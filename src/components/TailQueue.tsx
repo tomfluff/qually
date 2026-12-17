@@ -106,6 +106,18 @@ export function tailSequence(
     .sort((a, b) => (stats[a]?.segs ?? 0) - (stats[b]?.segs ?? 0) || a.localeCompare(b));
 }
 
+/** Which card the queue sits on. The cursor is held as a CODE, not a position:
+    a fold, a park on the shelf or a fold's new excerpt count rebuilds the
+    sequence, and an index remembered from the old one then pointed past the
+    card it meant, so an unread card was skipped. null, or a code that has
+    left the sequence, follows the work: the first card with no verdict yet. */
+export function cardAt(seq: string[], cursor: string | null, decided: (c: string) => boolean): number {
+  const i = cursor === null ? -1 : seq.indexOf(cursor);
+  if (i !== -1) return i;
+  const open = seq.findIndex((c) => !decided(c));
+  return open === -1 ? Math.max(0, seq.length - 1) : open;
+}
+
 export function tailQueue(
   codebook: Record<string, { def: string; parked?: boolean }>,
   stats: Record<string, { segs: number; pids: number }>,
@@ -201,12 +213,9 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
   const [lastFold, setLastFold] = useState<
     { code: string; into: string; entry: unknown } | null>(null);
   // null = follow the work: sit on the first card with no verdict yet
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
 
-  const firstOpen = seq.findIndex((c) => !verdicts.has(c));
-  const at = cursor === null
-    ? (firstOpen === -1 ? Math.max(0, seq.length - 1) : firstOpen)
-    : Math.min(cursor, Math.max(0, seq.length - 1));
+  const at = cardAt(seq, cursor, (c) => verdicts.has(c));
   const code = seq[at];
   const verdict = code ? verdicts.get(code) : undefined;
   const left = seq.filter((c) => !verdicts.has(c)).length;
@@ -215,10 +224,10 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
 
   const go = useCallback((delta: number) => {
     setCursor((cur) => {
-      const from = cur === null ? at : cur;
-      return Math.max(0, Math.min(seq.length - 1, from + delta));
+      const from = cardAt(seq, cur, (c) => verdicts.has(c));
+      return seq[Math.max(0, Math.min(seq.length - 1, from + delta))] ?? null;
     });
-  }, [at, seq.length]);
+  }, [seq, verdicts]);
 
   const lang = useStore((s) => s.ui.lang);
   const segs = useMemo(
@@ -272,9 +281,10 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       st.noteVerdict(code);
       earcon.accept();
     }
-    // move on to the next card with no verdict yet, or simply the next one
-    const after = seq.findIndex((c, i) => i > at && !lastVerdicts(useStore.getState().ledger).has(c));
-    setCursor(after === -1 ? Math.min(at + 1, seq.length - 1) : after);
+    // move on to the next card with no verdict yet, or simply the next one —
+    // named by its code, since this card may have just left the sequence
+    const now = lastVerdicts(useStore.getState().ledger);
+    setCursor(seq.find((c, i) => i > at && !now.has(c)) ?? seq[Math.min(at + 1, seq.length - 1)] ?? null);
   }, [code, segs.length, seq, at]);
 
   /** take the verdict off this card and leave it undecided */

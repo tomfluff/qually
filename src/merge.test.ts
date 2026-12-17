@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { describe, it, expect } from "vitest";
 import { mergeGroups } from "./merge";
-import type { Line } from "./state/store";
+import { laneAssign, type Line, type Segment } from "./state/store";
 
 const L = (id: number, speaker: string, text: string): Line => ({ id, ts: "", speaker, text });
 
@@ -164,5 +164,24 @@ describe("mergeGroups gap rule", () => {
         expect(finished(text), `${name}: ${text}`).toBe(false);
       }
     });
+  });
+});
+
+describe("laneAssign over merged rows", () => {
+  const seg = (sid: number, start: number, end: number): Segment =>
+    ({ sid, pid: "p", start, end, code: `c${sid}`, notes: "", proposedBy: "", status: "accepted" });
+
+  it("never puts two segments shown in one merged row in the same lane", () => {
+    // lines 1 and 2 are one row; a segment on each line is two bars in that row
+    const rows = mergeGroups([L(1, "P", "I zoom in then I"), L(2, "P", "pan across.")], true);
+    const laned = laneAssign([seg(1, 1, 1), seg(2, 2, 2)], rows);
+    expect(new Set(laned.map((s) => s.lane)).size).toBe(2);
+    // the segments keep their own line range; only the lane looks at the row
+    expect(laned.map((s) => [s.start, s.end])).toEqual([[1, 1], [2, 2]]);
+  });
+
+  it("packs by line when the lines are their own rows", () => {
+    const rows = mergeGroups([L(1, "P", "one."), L(2, "P", "two.")], true);
+    expect(laneAssign([seg(1, 1, 1), seg(2, 2, 2)], rows).map((s) => s.lane)).toEqual([0, 0]);
   });
 });

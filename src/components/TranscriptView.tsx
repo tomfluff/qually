@@ -532,12 +532,13 @@ export function TranscriptView() {
   const [codeMenu, setCodeMenu] = useState<{ code: string; x: number; y: number } | null>(null);
   const [aiPop, setAiPop] = useState<{ line: number; span: Flag; x: number; y: number } | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null); // line under repair (dblclick)
+  const [editingMid, setEditingMid] = useState<number | null>(null); // event note under edit (dblclick)
   // add/edit-event modal: a prefilled time (new event) or the marker being edited
   // lid/mid ride along so the modal can anchor its card to the row it came from
   const [addEv, setAddEv] = useState<{ t: number; lid: number } | { m: Marker } | null>(null);
   const eventAt = useStore((s) => s.eventAt);
   const setEventAt = useStore((s) => s.setEventAt);
-  useEffect(() => { setEditingId(null); setAiPop(null); setAddEv(null); setEventAt(null); }, [active, setEventAt]);
+  useEffect(() => { setEditingId(null); setEditingMid(null); setAiPop(null); setAddEv(null); setEventAt(null); }, [active, setEventAt]);
 
   // "After this line" as a default time: the next timed line's start − 1s, clamped
   // to the line's own start so a rapid-fire transcript can't push it before the
@@ -615,6 +616,15 @@ export function TranscriptView() {
     return m;
   }, [items]);
   itemIdxRef.current = itemIdx; // syncMinimap and keep-in-view run outside render
+  // The row being edited stays mounted while it is scrolled out of view. Its draft
+  // lives in the row, and blur is what saves it, but an unmounted textarea never
+  // blurs: scrolling away by minimap or PageDown silently threw the draft away.
+  // (+1: the top headroom pad is the VList's first child)
+  const keepMounted = useMemo(() => {
+    const i = editingId !== null ? itemIdx.get(editingId)
+      : editingMid !== null ? items.findIndex((it) => it.kind === "m" && it.m.mid === editingMid) : undefined;
+    return i === undefined || i < 0 ? undefined : [i + 1];
+  }, [editingId, editingMid, itemIdx, items]);
 
   // min/max of the selection, walked ONCE when it changes rather than on every scroll
   useEffect(() => {
@@ -979,8 +989,8 @@ export function TranscriptView() {
   // lane assignment for the active transcript (greedy interval graph)
   // rejected segments stay in the lanes (styled distinctly) so they can be re-accepted
   const laned = useMemo(
-    () => laneAssign(segments.filter((s) => s.pid === active)),
-    [segments, active]
+    () => laneAssign(segments.filter((s) => s.pid === active), groups),
+    [segments, active, groups]
   );
   // reserve 5 lanes; grow past that so text contracts instead of the strip scrolling
   const cols = Math.max(5, laned.reduce((m, s) => Math.max(m, s.lane + 1), 0));
@@ -1139,7 +1149,7 @@ export function TranscriptView() {
           live region can express our order + the AI marks + a whole multi-line selection.
           So the selection-announce effect above is the single, consistent voice; the rows
           drop role=option/aria-selected for the same reason. */}
-      <VList ref={vref} className="tviewlist" onScroll={onListScroll}
+      <VList ref={vref} className="tviewlist" onScroll={onListScroll} keepMounted={keepMounted}
         tabIndex={0} onKeyDown={onListKeyDown}
         aria-label={`Transcript ${active}. Press the down arrow to select a line, 1 to 9 to apply a code, Enter to play from the selected line, M to review the selected line's AI observations.`}
         style={{ height: "100%", flex: 1, minWidth: 0, fontSize, "--spk-w": spkWidth, "--lid-w": lidWidth, "--lane-w": `${LANE_W[laneWidth]}px` } as CSSProperties}>
@@ -1148,7 +1158,9 @@ export function TranscriptView() {
           ...items.map((it) => it.kind === "m" ? (
             <MarkerRow key={`m${it.m.mid}`} marker={it.m} offset={mkOffset}
               tsSample={tsSample} colors={markerColors} showLid={showLineNumbers}
-              stretchW={stretchCtx?.width} onEdit={() => setAddEv({ m: it.m })} />
+              stretchW={stretchCtx?.width} onEdit={() => setAddEv({ m: it.m })}
+              editing={editingMid === it.m.mid}
+              setEditing={(on) => setEditingMid(on ? it.m.mid : null)} />
           ) : (
             <Row
               key={`g${it.g.startId}`}
@@ -1290,7 +1302,7 @@ export function TranscriptView() {
 // The timecode plays from the moment the note was made: the marker's time is on the
 // video clock, so it goes back through the dock's offset to reach a line time — the
 // same conversion anchorMarkers uses, in the same direction.
-function MarkerRow({ marker, offset, tsSample, colors, showLid, stretchW, onEdit }: {
+function MarkerRow({ marker, offset, tsSample, colors, showLid, stretchW, onEdit, editing, setEditing }: {
   marker: Marker; offset: number;
   tsSample: string | undefined;          // a real line's timecode, to copy its shape
   colors: Record<string, string>;        // chosen event-type colours (ui.markerColors)
@@ -1299,8 +1311,10 @@ function MarkerRow({ marker, offset, tsSample, colors, showLid, stretchW, onEdit
   stretchW?: string;
   showLid: boolean;                      // line numbers on: pad so the chips still line up
   onEdit: () => void;                    // open the add-event modal on this event
+  /** lifted to the view, which keeps this row mounted while the note is open */
+  editing: boolean;
+  setEditing: (on: boolean) => void;
 }) {
-  const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(marker.label);
   // The box opens at the note's real height and grows as it's typed. rows={1}
   // alone showed a one-line slot with the rest of a long note scrolled out of

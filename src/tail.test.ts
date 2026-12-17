@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 // The thin tail queue: what it puts in front of you, and what it stops asking.
 import { describe, it, expect } from "vitest";
-import { tailQueue, tailSequence, triaged, lastVerdicts } from "./components/TailQueue";
+import { tailQueue, tailSequence, triaged, lastVerdicts, cardAt } from "./components/TailQueue";
 import type { Decision } from "./state/store";
 
 const cb = (...names: string[]) =>
@@ -122,4 +122,27 @@ it("the parked scope is the whole shelf, however thick the codes on it", () => {
   // a live code never appears in the shelf however thin it is
   expect(tailSequence(book, counts, 3, "parked")).not.toContain("stray");
 });
+});
+
+describe("where the queue's cursor lands", () => {
+  const open = () => false;
+
+  it("lands on the next unread card after a fold takes the current one away", () => {
+    // reading a, folding it into z: the queue moves on to b, which the old
+    // sequence had at index 1 and the rebuilt one (a gone) has at index 0
+    const before = tailSequence(cb("a", "b", "c", "z"), stats({ a: 1, b: 1, c: 1, z: 9 }), 1);
+    expect(before).toEqual(["a", "b", "c"]);
+    const next = before[1];
+    const after = tailSequence(cb("b", "c", "z"), stats({ b: 1, c: 1, z: 10 }), 1);
+    expect(after[cardAt(after, next, open)]).toBe("b");
+  });
+
+  it("follows the work when nothing, or a code that left, is the cursor", () => {
+    const seq = ["a", "b", "c"];
+    const decided = (c: string) => c === "a";
+    expect(cardAt(seq, null, decided)).toBe(1);
+    expect(cardAt(seq, "gone", decided)).toBe(1);
+    expect(cardAt(seq, "c", decided)).toBe(2);
+    expect(cardAt([], null, open)).toBe(0);
+  });
 });

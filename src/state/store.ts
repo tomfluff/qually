@@ -3789,13 +3789,24 @@ export const patternOf = (code: string): number => {
   return (h >>> 0) % PATTERNS;
 };
 
-export const laneAssign = (segs: Segment[]): (Segment & { lane: number })[] => {
-  const sorted = [...segs].sort((a, b) => a.start - b.start || b.end - a.end);
+// `rows` are the display rows when line merging joins several lines into one: a
+// row draws ONE bar per lane, so two segments that meet in a row must not share a
+// lane even when their own lines don't overlap. Each segment is widened to the
+// rows its ends fall in before the greedy pass; the segments keep their own ids.
+export const laneAssign = (
+  segs: Segment[],
+  rows?: readonly { startId: number; endId: number; ids: readonly number[] }[],
+): (Segment & { lane: number })[] => {
+  const rowOf = new Map<number, { startId: number; endId: number }>();
+  for (const r of rows ?? []) for (const id of r.ids) rowOf.set(id, r);
+  const lo = (s: Segment) => rowOf.get(s.start)?.startId ?? s.start;
+  const hi = (s: Segment) => rowOf.get(s.end)?.endId ?? s.end;
+  const sorted = [...segs].sort((a, b) => lo(a) - lo(b) || hi(b) - hi(a));
   const laneEnd: number[] = [];
   return sorted.map((s) => {
-    let lane = laneEnd.findIndex((e) => e < s.start);
+    let lane = laneEnd.findIndex((e) => e < lo(s));
     if (lane === -1) { lane = laneEnd.length; laneEnd.push(0); }
-    laneEnd[lane] = s.end;
+    laneEnd[lane] = hi(s);
     return { ...s, lane };
   });
 };
