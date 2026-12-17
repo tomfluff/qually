@@ -184,7 +184,8 @@ export function sanitizeSections(
   pid = "",
   max = SECTIONS_MAX,
   /** filled in with what was dropped, for the receipt: `decided` is already
-      marked or rejected, `unusable` anything else (label, lines, a repeat) */
+      there (marked, waiting or rejected), `unusable` anything else (label,
+      lines, a repeat, past the cap) */
   counts?: { unusable: number; decided: number },
 ): SectionProposal[] {
   const ids = new Set(lineIds);
@@ -194,7 +195,7 @@ export function sanitizeSections(
   const seen = new Set<string>();
   const out: SectionProposal[] = [];
   const bad = () => { if (counts) counts.unusable++; };
-  for (const p of reply) {
+  for (const [i, p] of reply.entries()) {
     const hit = vocab.canon.get(pairKey(p.dim ?? "", p.value ?? ""));
     if (!hit) { bad(); continue; } // not a declared label — the whole point
     if (!Number.isInteger(p.line_start) || !Number.isInteger(p.line_end)) { bad(); continue; }
@@ -215,7 +216,8 @@ export function sanitizeSections(
     // the wire, and this function's whole job is to not trust that. Both bounds
     // are on what gets PERSISTED: a candidate's `why` outlives the run in the
     // project file, so an unbounded one bloats every save from then on.
-    if (out.length >= max) break;
+    // and what the cap leaves unread is dropped too, so it is counted
+    if (out.length >= max) { if (counts) counts.unusable += reply.length - i - 1; break; }
   }
   return out;
 }

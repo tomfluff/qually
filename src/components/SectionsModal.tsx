@@ -169,8 +169,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
         <RunReceipt name="Find sections" noun={noun} {...runner.receipt(spec)}
           where={<>striped in the gutter of {pid}, and listed in <b>Assist → Sections</b>. Nothing counts
             towards your analysis until you accept it</>}
-          decided="sections already marked here, or rejected before"
-          unusableWhy="a label not in your brief, lines outside this transcript, or a repeat"
+          decided="sections already here: marked, waiting for review, or rejected before"
+          unusableWhy="a label not in your brief, lines outside this transcript, a repeat, or past the limit per run"
           reviewLabel="Review in Assist → Sections" onReview={review} onUndo={undoRun} onClose={onClose}>
           {runState.tally.landed > 0 && (
             <p className="about-lede">In the transcript, select a line inside one and press <kbd>Shift</kbd>+<kbd>F10</kbd> (or

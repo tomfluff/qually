@@ -96,6 +96,15 @@ test("every drop is counted for the receipt: unusable or already decided", () =>
   ], existing, "P09", undefined, counts);
   expect(out).toHaveLength(1);
   expect(counts).toEqual({ unusable: 3, decided: 1 });
+  // past the cap: not landed, and counted
+  const capped = { unusable: 0, decided: 0 };
+  const two = sanitizeSections(VOCAB, IDS, [
+    { dim: "phase", value: "task 1", line_start: 3, line_end: 4, why: "" },
+    { dim: "phase", value: "warm-up", line_start: 1, line_end: 2, why: "" },
+    { dim: "condition", value: "baseline", line_start: 1, line_end: 4, why: "" },
+  ], [], "P09", 1, capped);
+  expect(two).toHaveLength(1);
+  expect(capped).toEqual({ unusable: 2, decided: 0 });
 });
 
 test("an undeclared label is dropped, not negotiated", () => {
