@@ -1133,10 +1133,12 @@ function MapInner() {
   const codebookFp = useMemo(() => Object.keys(codebook).sort().join("\n"), [codebook]);
   const topicsStale = topicFp !== codebookFp;
   const [topicAiOpen, setTopicAiOpen] = useState(false);
+  // keyed by the capsule's cid, not its index: settling one capsule shifts
+  // every later index, and an open card or a loading pulse moved with it
   const [openCards, setOpenCards] = useState<Set<number>>(remembered.openCards);
   const cardOpened = useRef<number | null>(null); // the card just unfolded, to pan to
   useEffect(() => { remembered.openCards = openCards; }, [openCards]);
-  const [genCi, setGenCi] = useState<number | null>(null);
+  const [genCid, setGenCid] = useState<number | null>(null);
   // one cost gate, two questions: describing the group and arguing against it
   // send the same payload and differ only in what they ask of it
   const [confirmAi, setConfirmAi] = useState<
@@ -1183,8 +1185,10 @@ function MapInner() {
   useEffect(() => {
     const onToggle = (e: Event) => setOpenCards((old) => {
       const ci = (e as CustomEvent<number>).detail;
+      const cid = useStore.getState().codeClusters[ci]?.cid;
+      if (cid === undefined) return old;
       const n = new Set(old);
-      if (n.has(ci)) n.delete(ci); else { n.add(ci); cardOpened.current = ci; }
+      if (n.has(cid)) n.delete(cid); else { n.add(cid); cardOpened.current = ci; }
       return n;
     });
     window.addEventListener("qually:togglecard", onToggle);
@@ -1237,18 +1241,12 @@ function MapInner() {
   // in the file, so the review can continue in a later session
   const plan = useStore((st) => st.codePlan);
   const clusters = useStore((st) => st.codeClusters);
-  // openCards keys clusters by INDEX; whenever the cluster at an index
-  // changes identity (shrink, wholesale replace by a focus run), stale
-  // entries would light the wrong halo — keep only the ones whose survivor
-  // still matches
-  const prevSurvivors = useRef(clusters.map((c) => c.survivor));
+  // a settled capsule's card is forgotten with it (cids are never reused)
   useEffect(() => {
-    const prev = prevSurvivors.current;
-    const changed = clusters.length !== prev.length || clusters.some((c, i) => c.survivor !== prev[i]);
-    if (changed) {
-      setOpenCards((old) => new Set([...old].filter((ci) => clusters[ci]?.survivor === prev[ci])));
-    }
-    prevSurvivors.current = clusters.map((c) => c.survivor);
+    setOpenCards((old) => {
+      const kept = [...old].filter((cid) => clusters.some((c) => c.cid === cid));
+      return kept.length === old.size ? old : new Set(kept);
+    });
   }, [clusters]);
   // The view: Reconcile while ANYTHING is pending, Themes on an empty plan —
   // unless the researcher picked one this session. The override stays NULL
@@ -1632,8 +1630,9 @@ function MapInner() {
         // reserve room for the unfolded card below (reasoning + glimpse +
         // actions), so neighbors never sit under it
         const cardW = Math.max(280, Math.min(420, (packed.w + 2 * HALO_PAD) - 24));
-        const open = openCards.has(c.ci);
-        const showGlimpse = genCi === c.ci || !!c.desc;
+        const open = c.cid !== undefined && openCards.has(c.cid);
+        const gen = c.cid !== undefined && genCid === c.cid;
+        const showGlimpse = gen || !!c.desc;
         const lines = (text: string, width: number) =>
           text ? Math.ceil(text.length * (fs * 0.52) / width) : 0;
         // the glimpse sits in its own inset block (margins + padding + rule)
@@ -1648,7 +1647,7 @@ function MapInner() {
         // opening and folding never disturb a single position.
         const ratLines = open ? Math.max(1, lines(c.rationale ?? "", cardW - 24)) : 0;
         const glimpseLines = open && showGlimpse
-          ? Math.max(1, lines(genCi === c.ci ? "" : c.desc ?? "", cardW - 41)) : 0;
+          ? Math.max(1, lines(gen ? "" : c.desc ?? "", cardW - 41)) : 0;
         void ratLines; void glimpseLines;
         const cardH = 0;
         // the halo caption carries the name plus tag, count and fold arrow —
@@ -1688,7 +1687,7 @@ function MapInner() {
             // silent three-way merge and must show "joins existing"
             joins: !!b.c.newName && Object.keys(codebook).some((k) =>
               norm(k) === norm(b.c.newName!) && !b.c.codes.some((m) => norm(m) === norm(k))),
-            ci: b.c.ci, count: b.c.codes.length, open: openCards.has(b.c.ci),
+            ci: b.c.ci, count: b.c.codes.length, open: b.c.cid !== undefined && openCards.has(b.c.cid),
             // a proposal from before provenance was recorded says nothing
             // rather than claiming to be yours
             source: b.c.source,
@@ -1698,7 +1697,7 @@ function MapInner() {
           chipNodes.push(chipNode(m, { x: HALO_PAD + b.packed.pos[m].x, y: HALO_PAD + b.packed.pos[m].y }, key));
         // the unfolded card hangs below its halo on a stem — reasoning, the
         // AI glimpse (or its loading pulse), and the verdict, all foldable
-        if (openCards.has(b.c.ci)) {
+        if (b.c.cid !== undefined && openCards.has(b.c.cid)) {
           extraNodes.push({
             id: `card:${b.c.ci}`, type: "card" as const,
             position: { x: 12, y: b.h + 22 }, parentId: key,
@@ -1707,7 +1706,7 @@ function MapInner() {
             // floor matches .mapCardNode's min-width:400px, so RF's box for
             // the node is the box the card actually paints
             width: Math.max(400, Math.min(420, b.w - 24)),
-            data: { ci: b.c.ci, gen: genCi === b.c.ci,
+            data: { ci: b.c.ci, gen: b.c.cid !== undefined && genCid === b.c.cid,
               ...(b.c.codes.length === 2
                 ? { co: pairOf(cooc, b.c.codes[0], b.c.codes[1])?.count } : {}) },
           });
@@ -1771,7 +1770,7 @@ function MapInner() {
     // similar.ticked for the same reason — ticking one checkbox must not
     // re-layout a 178-code map. NOT audited beyond that; see FUTURE.md.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [codes, codebook, stats, cooc, codeGroups, plan, clusters, view, slot, mapPositions, mapIslandPos, openCards, genCi, segments, transcripts, topicGroups, similar, simTokens, bucketRev, stretches, activeDims]);
+  }, [codes, codebook, stats, cooc, codeGroups, plan, clusters, view, slot, mapPositions, mapIslandPos, openCards, genCid, segments, transcripts, topicGroups, similar, simTokens, bucketRev, stretches, activeDims]);
   const build = useCallback(() => layout.nodes, [layout]);
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -2031,7 +2030,7 @@ function MapInner() {
       requests: 1,
       fingerprint: () => { const i = ciNow(); return i < 0 ? "" : JSON.stringify([model, glimpseInputs(i), useStore.getState().ai.redactTerms]); },
       // the note streams into the card: open it so the pulse shows
-      onAttempt: () => { const i = ciNow(); if (i >= 0) { setOpenCards((old) => new Set(old).add(i)); setGenCi(i); } },
+      onAttempt: () => { if (ciNow() >= 0) { setOpenCards((old) => new Set(old).add(cid)); setGenCid(cid); } },
       call: () => ({ model, task: against ? "against" : "glimpse", pid: "(codebook)",
         lines: inputs.length, redactions: countRed(inputs, red) }),
       send: async (_i, { signal }) => {
@@ -2344,7 +2343,7 @@ function MapInner() {
   useEffect(() => {
     const job = jobRef.current;
     if (!mapEnd || !job) return;
-    setGenCi(null);
+    setGenCid(null);
     if (mapEnd.kind === "done") {
       if (job.done && !job.quiet) announce(job.done);
       focusMapSoon(job.focus ?? [], job.show ? ".mapFocusNote button" : undefined);

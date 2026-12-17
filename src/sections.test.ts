@@ -84,6 +84,20 @@ test("the prose half is what is left when the declarations are taken out", () =>
 const VOCAB = parseBrief("- phase: warm-up, task 1\n- condition: baseline");
 const IDS = [1, 2, 3, 4];
 
+test("every drop is counted for the receipt: unusable or already decided", () => {
+  const counts = { unusable: 0, decided: 0 };
+  const existing = [{ pid: "P09", start: 1, end: 2, dim: "phase", value: "warm-up", status: "rejected" }] as Stretch[];
+  const out = sanitizeSections(VOCAB, IDS, [
+    { dim: "phase", value: "task 1", line_start: 3, line_end: 4, why: "kept" },
+    { dim: "phase", value: "task 1", line_start: 3, line_end: 4, why: "a repeat" },
+    { dim: "mood", value: "tense", line_start: 1, line_end: 2, why: "undeclared" },
+    { dim: "phase", value: "task 1", line_start: 3, line_end: 99, why: "not a line here" },
+    { dim: "phase", value: "warm-up", line_start: 1, line_end: 2, why: "rejected before" },
+  ], existing, "P09", undefined, counts);
+  expect(out).toHaveLength(1);
+  expect(counts).toEqual({ unusable: 3, decided: 1 });
+});
+
 test("an undeclared label is dropped, not negotiated", () => {
   const out = sanitizeSections(VOCAB, IDS, [
     { dim: "phase", value: "task 1", line_start: 3, line_end: 4, why: "the second task begins" },

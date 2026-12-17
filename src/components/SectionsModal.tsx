@@ -142,14 +142,14 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     send: async (_i, { signal }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
-      const { sections, usage } = await proposeSections({
+      const { sections, usage, unusable, decided } = await proposeSections({
         key, model: model.id, lines, vocab, brief, redaction: red, markers, offset,
         existing: useStore.getState().stretches, pid, signal,
       });
       if (signal.aborted) return { got: {}, usage };
       const added = useStore.getState().landSections(pid, sections, AI_PROPOSED_BY_PREFIX + model.name);
       if (added) landedAt.current = useStore.getState().undoStack.length;
-      return { got: { landed: added }, usage };
+      return { got: { landed: added, unusable, skipped: decided }, usage };
     },
   };
   const review = () => {
@@ -169,6 +169,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
         <RunReceipt name="Find sections" noun={noun} {...runner.receipt(spec)}
           where={<>striped in the gutter of {pid}, and listed in <b>Assist → Sections</b>. Nothing counts
             towards your analysis until you accept it</>}
+          decided="sections already marked here, or rejected before"
+          unusableWhy="a label not in your brief, lines outside this transcript, or a repeat"
           reviewLabel="Review in Assist → Sections" onReview={review} onUndo={undoRun} onClose={onClose}>
           {runState.tally.landed > 0 && (
             <p className="about-lede">In the transcript, select a line inside one and press <kbd>Shift</kbd>+<kbd>F10</kbd> (or

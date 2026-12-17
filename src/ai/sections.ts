@@ -178,7 +178,7 @@ export async function proposeSections(opts: {
   key: string; model: string; lines: Line[]; vocab: Vocab; brief: string;
   redaction: Redaction; existing: Stretch[]; pid: string;
   markers?: Marker[]; offset?: number; signal?: AbortSignal;
-}): Promise<{ sections: SectionProposal[]; usage: Usage }> {
+}): Promise<{ sections: SectionProposal[]; usage: Usage; unusable: number; decided: number }> {
   const { data, usage } = await callJson<{
     sections: { dim: string; value: string; line_start: number; line_end: number; why: string }[];
   }>({
@@ -199,8 +199,9 @@ export async function proposeSections(opts: {
   // on the stretch, would be permanent
   const restored = (data.sections ?? []).map((s) =>
     ({ ...s, why: opts.redaction.restore(s.why ?? "") }));
+  const counts = { unusable: 0, decided: 0 };
   return {
-    sections: sanitizeSections(opts.vocab, opts.lines.map((l) => l.id), restored, opts.existing, opts.pid),
-    usage,
+    sections: sanitizeSections(opts.vocab, opts.lines.map((l) => l.id), restored, opts.existing, opts.pid, undefined, counts),
+    usage, ...counts,
   };
 }

@@ -183,6 +183,9 @@ export function sanitizeSections(
   existing: Stretch[] = [],
   pid = "",
   max = SECTIONS_MAX,
+  /** filled in with what was dropped, for the receipt: `decided` is already
+      marked or rejected, `unusable` anything else (label, lines, a repeat) */
+  counts?: { unusable: number; decided: number },
 ): SectionProposal[] {
   const ids = new Set(lineIds);
   const already = new Set(
@@ -190,15 +193,17 @@ export function sanitizeSections(
       .map((s) => `${pairKey(s.dim, s.value)}\u0000${s.start}\u0000${s.end}`));
   const seen = new Set<string>();
   const out: SectionProposal[] = [];
+  const bad = () => { if (counts) counts.unusable++; };
   for (const p of reply) {
     const hit = vocab.canon.get(pairKey(p.dim ?? "", p.value ?? ""));
-    if (!hit) continue; // not a declared label — the whole point
-    if (!Number.isInteger(p.line_start) || !Number.isInteger(p.line_end)) continue;
-    if (!ids.has(p.line_start!) || !ids.has(p.line_end!)) continue;
+    if (!hit) { bad(); continue; } // not a declared label — the whole point
+    if (!Number.isInteger(p.line_start) || !Number.isInteger(p.line_end)) { bad(); continue; }
+    if (!ids.has(p.line_start!) || !ids.has(p.line_end!)) { bad(); continue; }
     const start = Math.min(p.line_start!, p.line_end!);
     const end = Math.max(p.line_start!, p.line_end!);
     const key = `${pairKey(hit.dim, hit.value)}\u0000${start}\u0000${end}`;
-    if (seen.has(key) || already.has(key)) continue;
+    if (already.has(key)) { if (counts) counts.decided++; continue; }
+    if (seen.has(key)) { bad(); continue; }
     seen.add(key);
     // a reason is not optional to us even where the model skipped it: the
     // review dialog reads it aloud, and "" is at least an honest blank

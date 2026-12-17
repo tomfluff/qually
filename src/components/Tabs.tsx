@@ -562,16 +562,11 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
   const summaries = useStore((s) => s.summaries);
   const tailLimit = useStore((s) => s.ui.tailLimit) as TailLimit;
   const lang = useStore((s) => s.ui.lang);
-  return useMemo(() => {
-    const out: Partial<Record<AssistPanelId, string>> = {};
-    // the panel's own list, transcription errors included, so the number here
-    // is the number of rows you will find there
-    const notices = collectNotices(Object.keys(transcripts), transcripts, aiFlags, segments, lang).length;
-    if (notices) out.observations = `${notices} to review`;
-    const cand = segments.filter((x) => x.status === "candidate").length;
-    if (cand) out.suggest = `${cand} candidate${cand === 1 ? "" : "s"}`;
-    const sect = stretches.filter((x) => x.status === "candidate").length;
-    if (sect) out.sections = `${sect} to review`;
+  // the panel's own list, transcription errors included, so the number here
+  // is the number of rows you will find there. Its own memo, without the
+  // segments: coding a line changes no mark's count, only its "coded as",
+  // and every coding action used to re-hash every marked line here
+  const { notices, subs } = useMemo(() => {
     // hashed against the reading, like the panel it counts for — a line edited
     // since the run hides its proposals there, so it must not be counted here
     let subs = 0;
@@ -579,6 +574,15 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
       const f = aiFlags[`${p}:${l.id}`];
       if (f && f.hash === hashLine(l.text)) subs += f.spans.filter((x) => spanLens(x) === SUBST_LENS && x.fix).length;
     }
+    return { notices: collectNotices(Object.keys(transcripts), transcripts, aiFlags, [], lang).length, subs };
+  }, [transcripts, aiFlags, lang]);
+  return useMemo(() => {
+    const out: Partial<Record<AssistPanelId, string>> = {};
+    if (notices) out.observations = `${notices} to review`;
+    const cand = segments.filter((x) => x.status === "candidate").length;
+    if (cand) out.suggest = `${cand} candidate${cand === 1 ? "" : "s"}`;
+    const sect = stretches.filter((x) => x.status === "candidate").length;
+    if (sect) out.sections = `${sect} to review`;
     if (subs) out.contextualize = `${subs} to write in`;
     const written = Object.keys(summaries).filter((p) => (summaries[p] ?? "").trim() && transcripts[p]).length;
     const pids = Object.keys(transcripts).length;
@@ -591,7 +595,7 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
     if (answers.length) out.ask = `${answers.length} answered`;
     if (ledger.length) out.decisions = `${ledger.length} recorded`;
     return out;
-  }, [segments, stretches, transcripts, codebook, aiFlags, ledger, answers, summaries, tailLimit, lang]);
+  }, [notices, subs, segments, stretches, transcripts, codebook, ledger, answers, summaries, tailLimit]);
 }
 
 // The Map tab's menu: the seven views, the working three flat and the derived
