@@ -37,6 +37,7 @@ import { useDismiss, useMenuArrows, useMenuToggleFocus } from "../usePopover";
 import { Icon } from "./Icon";
 import { DecisionsList, DecisionsSide } from "./DecisionsPanel";
 import { TailQueue, TailSide, type TailLimit } from "./TailQueue";
+import { localDay } from "../format";
 
 // One AI observation, resolved against the current text (a stale hash means the line
 // was edited since the scan — those don't appear) and against your segments (an
@@ -1359,7 +1360,10 @@ function ContextSide({ onRun }: { onRun: (pid: string) => void }) {
   const n = (pid: string) => pending.filter((x) => x.pid === pid).length;
   // when this transcript was last read — the row has to say so, or the only
   // way to learn whether a file has been processed is to open the gate on it
-  const last = (pid: string) => aiLog.filter((c) => c.task === "contextualize" && c.pid === pid && !c.outcome).at(-1)?.at.slice(0, 10);
+  const last = (pid: string) => {
+    const at = aiLog.filter((c) => c.task === "contextualize" && c.pid === pid && !c.outcome).at(-1)?.at;
+    return at ? localDay(at) : undefined;
+  };
   return (
     <>
       <button className="btn groundBtn" onClick={() => onRun("")}

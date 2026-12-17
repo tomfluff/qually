@@ -56,6 +56,7 @@ export interface Answer {
   points: AnswerPoint[];
   unsupported: string[];    // what the material could not carry
   scope: { pids: string[]; codes: string[]; events: boolean; excerpts: boolean };
+  nEvents?: number;         // events sent (absent on answers saved before it was kept)
   model: string;
   costUsd: number;
 }

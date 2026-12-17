@@ -20,6 +20,7 @@ import { announce } from "../announce";
 import { earcon } from "../earcons";
 import { AiModal, LangFact, ModelPicker } from "./AiModal";
 import { Icon } from "./Icon";
+import { localDay } from "../format";
 
 export function SectionsModal({ pid: initial, choose, onClose }: {
   pid?: string; choose?: boolean; onClose: () => void;
@@ -126,7 +127,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
       const last = aiLog.filter((c) => c.task === "sections" && c.pid === p).at(-1);
       const cand = stretches.filter((s) => s.pid === p && s.status === "candidate").length;
       const marked = stretches.filter((s) => s.pid === p && (!s.status || s.status === "accepted")).length;
-      return { pid: p, n: transcripts[p].lines.length, at: last?.at.slice(0, 10) ?? null, cand, marked };
+      return { pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null, cand, marked };
     });
   }, [choose, tabs, transcripts, aiLog, stretches]);
 
@@ -194,7 +195,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                 ? <>No sections proposed. The transcript may not have the shape the brief
                   describes — or every section it found is already marked.</>
                 : <><b>{done.added} section{done.added === 1 ? "" : "s"}</b> proposed, striped in
-                  the transcript gutter. Right-click any line inside one to read why it was
+                  the transcript gutter. Right-click any line inside one, or select it and
+                  press <kbd>Shift</kbd>+<kbd>F10</kbd>, to read why it was
                   proposed and <b>accept</b> or <b>reject</b> it — nothing counts towards your
                   analysis until you accept it.</>}
             </p>

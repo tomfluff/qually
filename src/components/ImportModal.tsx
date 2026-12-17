@@ -140,7 +140,7 @@ export function ImportSignModal() {
             onClick={() => done(name)}>Sign {it} as “{name.trim() || "…"}”</button>
           <button className="btn" onClick={() => done(null)}>Keep as (default)</button>
         </div>
-        <div className="imp-note">Only these {n} imported {n === 1 ? "row" : "rows"} — your own codes aren't touched. One undo step.</div>
+        <div className="imp-note">{n === 1 ? "Only this imported row" : `Only these ${n} imported rows`} — your own codes aren't touched. One undo step.</div>
       </div>
     </div>
   );

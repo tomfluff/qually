@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { isRepair } from "../ai/flag";
 import { useDialogFocus } from "../useDialogFocus";
 import { onProjectSwap } from "../sessionReset";
+import { localDay } from "../format";
 
 // CSVs get a UTF-8 BOM: without it Excel decodes as the ANSI code page
 // (Shift-JIS on Japanese Windows) and every non-ASCII excerpt is mojibake.
@@ -100,7 +101,7 @@ export function ExportMenu() {
   // every exported filename leads with the project's name and today's date;
   // with no name yet, the first transcript stands in (the old behavior)
   const expBase = (name: string) =>
-    `${slug(name || tabs[0] || "qually")}-${new Date().toISOString().slice(0, 10)}`;
+    `${slug(name || tabs[0] || "qually")}-${localDay()}`;
   // Every export passes through here. A named project exports straight away; an
   // unnamed one asks once — name it (kept, editable in Settings) or skip.
   const withBase = (cb: (base: string) => void) => () => {
@@ -243,7 +244,7 @@ it round-trips everything, including corrections and AI observations.
             </div>
             <p className="about-lede">
               The project name leads every exported filename, with today's date —
-              like <code>{`${slug(nameDraft || "my-study")}-${new Date().toISOString().slice(0, 10)}-coded-segments.csv`}</code>.
+              like <code>{`${slug(nameDraft || "my-study")}-${localDay()}-coded-segments.csv`}</code>.
               Set once; change it any time in Settings.
             </p>
             <label className="signfield"><span>Project name</span>

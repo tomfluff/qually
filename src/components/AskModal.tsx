@@ -98,7 +98,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
       if (ctl.signal.aborted || !alive.current) return;
       useStore.getState().addAnswer({
         question, points: reply.points, unsupported: reply.unsupported,
-        scope, model: model.id, costUsd: usage.costUsd,
+        scope, nEvents: corpus.events.length, model: model.id, costUsd: usage.costUsd,
       });
       earcon.aiDone();
       announce(reply.points.length

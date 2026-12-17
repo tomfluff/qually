@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 import { test, expect } from "vitest";
-import { speakerGroupedText, speakerGroups } from "./format";
+import { localDay, speakerGroupedText, speakerGroups } from "./format";
 
 test("speaker grouping merges consecutive lines without changing clipboard text", () => {
   const lines = [
@@ -30,4 +30,16 @@ test("grouping keeps raw speaker labels apart, and survives blank input", () => 
   ]);
   expect(speakerGroupedText([{ speaker: "P", text: "kept" }, { speaker: "P", text: "  " }]))
     .toBe("P : kept ");
+});
+
+test("a run's date is the researcher's day, not the UTC one", () => {
+  const tz = process.env.TZ;
+  process.env.TZ = "Asia/Tokyo";
+  try {
+    // 01:34 JST on 18 December is still the 17th in UTC
+    expect(localDay("2026-12-17T16:34:00.000Z")).toBe("2026-12-18");
+    expect(localDay(new Date(2026, 0, 5))).toBe("2026-01-05");
+  } finally {
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
 });

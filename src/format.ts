@@ -16,3 +16,10 @@ export function speakerGroups(lines: { speaker: string; text: string }[]): { spe
 export function speakerGroupedText(lines: { speaker: string; text: string }[]): string {
   return speakerGroups(lines).map((g) => `${g.speaker} : ${g.text}`).join("\n");
 }
+
+// The researcher's own calendar day, YYYY-MM-DD. toISOString().slice(0, 10) is
+// the UTC day: in Tokyo a run at 01:34 read as the day before.
+export function localDay(d: Date | string = new Date()): string {
+  const t = typeof d === "string" ? new Date(d) : d;
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}

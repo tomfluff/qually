@@ -20,6 +20,7 @@ import { isEvidence } from "../stretches";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
 import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { localDay } from "../format";
 
 type Voice = "rewrite" | "context" | "exclude";
 
@@ -136,7 +137,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
         if (!f || f.hash !== hashLine(l.text)) continue;
         pending += f.spans.filter((sp) => spanLens(sp) === SUBST_LENS).length;
       }
-      return { pid: p, n: transcripts[p].lines.length, at: last?.at.slice(0, 10) ?? null, pending };
+      return { pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null, pending };
     });
   }, [choose, tabs, transcripts, lang, aiLog, aiFlags]);
 

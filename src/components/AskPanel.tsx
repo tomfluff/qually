@@ -129,7 +129,8 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
               <div className="askMeta">
                 {a.scope.pids.length} transcript{a.scope.pids.length === 1 ? "" : "s"}
                 {a.scope.excerpts && <> · {a.scope.codes.length} code{a.scope.codes.length === 1 ? "" : "s"}</>}
-                {a.scope.events && <> · events</>}
+                {a.scope.events && <> · {a.nEvents === undefined ? "with events"
+                  : `${a.nEvents} event${a.nEvents === 1 ? "" : "s"}`}</>}
                 {" · "}{a.model} · ${a.costUsd.toFixed(4)}
               </div>
             </div>

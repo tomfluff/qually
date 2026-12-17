@@ -21,6 +21,7 @@ import { earcon } from "../earcons";
 import { AiModal, LangFact, ModelPicker } from "./AiModal";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
+import { localDay } from "../format";
 
 export function SuggestModal({ pid: initial, choose, onClose }: {
   pid?: string; choose?: boolean; onClose: () => void;
@@ -169,7 +170,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
     return pids.filter((p) => transcripts[p]).map((p) => {
       const last = aiLog.filter((c) => c.task === "suggest" && c.pid === p).at(-1);
       return {
-        pid: p, n: transcripts[p].lines.length, at: last?.at.slice(0, 10) ?? null,
+        pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null,
         cands: segments.filter((s) => s.pid === p && s.status === "candidate").length,
       };
     });
