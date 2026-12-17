@@ -33,12 +33,13 @@ import { CodeCounts } from "./CodeCounts";
 import { Icon, countIconSize } from "./Icon";
 import { ReconcileModal } from "./ReconcileModal";
 import { GroupModal } from "./GroupModal";
-import { MapAiConfirmFacts, MapSendButton } from "./AiModal";
+import { MapAiGate } from "./AiModal";
+import { useAiRun, type RunSpec } from "./useAiRun";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
-import { type MergeCodeInput } from "../ai/dedupe";
+import { renderMergePayload, type MergeCodeInput } from "../ai/dedupe";
 import { announce } from "../announce";
 import { Provenance } from "./Provenance";
 import { onProjectSwap } from "../sessionReset";
@@ -53,7 +54,7 @@ import { openTailQueue } from "./TailQueue";
 import { TellApartModal } from "./TellApartModal";
 import { DescribeModal } from "./DescribeModal";
 import { estimateSimilarTokens, type SemanticMatch } from "../ai/similar";
-import { mergeScopedClusters, dropAction, estimateGlimpseTokens, glimpseCluster, argueAgainst, estimateAgainstTokens, reconcileFocus, mergeFocusResults, estimateFocusTokens, haloIdsFor, nameArea, estimateNameAreaTokens, type CodeAction, type ReconcilePlan } from "../ai/reconcile";
+import { mergeScopedClusters, dropAction, estimateGlimpseTokens, glimpseCluster, argueAgainst, estimateAgainstTokens, reconcileFocus, mergeFocusResults, estimateFocusTokens, haloIdsFor, nameArea, estimateNameAreaTokens, renderFocusPayload, type CodeAction, type ReconcilePlan } from "../ai/reconcile";
 import { useMenuArrows, useMenuToggleFocus } from "../usePopover";
 import { SimilarModal } from "./SimilarModal";
 import { CodeMenu } from "./CodeMenu";
@@ -102,6 +103,17 @@ const captionBox = (fs: number, zoom: number, cap: number, text: string, extraEm
   return { w: Math.round(measurer.measureText(text).width + size * extraEm), h: Math.round(size * 1.5) };
 };
 
+// A map shortcut's run: its stable name, its progress line, and what its
+// answer did (set as it lands), for the strip at the top of the map.
+type MapJob = {
+  name: string; progress: string; spec: RunSpec;
+  done?: string;
+  // makeArea announces for itself
+  quiet?: boolean;
+  // the nodes the answer is about, for the keyboard once it lands
+  focus?: string[];
+  show?: string[]; showLabel?: string;
+};
 type ChipData = { code: string; color: string; segs: number; pids: number; act?: CodeAction;
   /** compare view: the code's evidence split, appended to the tooltip */
   cover?: string };
@@ -653,6 +665,25 @@ const HaloNode = memo(function HaloNode({ data }: NodeProps<HaloNodeT>) {
 // — one foldable place for everything ABOUT the group; the halo's chips
 // already show membership and counts. The name lives on the caption
 // (double-click it to rename the merged concept).
+// After a verdict on a card, the card and its capsule are gone: focus the next
+// capsule's caption (the one now at this index, else the one before), else the
+// nodes in `also` (the merged code), else the view menu. Never the page. The
+// caption, not the next card: a card's first control is "Accept merge".
+const focusAfterCard = (ci: number, also: string[] = []) => {
+  let tries = 0;
+  const go = () => {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    const cl = useStore.getState().codeClusters;
+    const next = cl[ci] ?? cl[ci - 1];
+    const ids = [...haloIdOf(next?.cid), ...also];
+    const node = ids.map((id) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)).find(Boolean);
+    const hit = node && (node.tabIndex >= 0 ? node : node.querySelector<HTMLElement>("[tabindex='0'], button:not([disabled])"));
+    if (!hit && ids.length && tries++ < 12) { requestAnimationFrame(go); return; }
+    (hit ?? document.querySelector<HTMLElement>('[aria-label="Choose map view"]'))?.focus();
+  };
+  requestAnimationFrame(go);
+};
 const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   const cluster = useStore((st) => st.codeClusters[data.ci]);
   if (!cluster) return null;
@@ -661,7 +692,7 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   const canAccept = c.codes.length >= 2;
   const name = c.newName ?? c.survivor;
   const skip = () => {
-    st().dismissCluster(data.ci); earcon.skip();
+    st().dismissCluster(data.ci); earcon.skip(); focusAfterCard(data.ci);
     announce(`Rejected merging into “${name}”. Neither Consolidate nor Find duplicates will propose it again.`);
   };
   // the glimpse described a membership; if the group changed since, say so
@@ -690,6 +721,8 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
             {c.againstWeak ? "No real case against" : "The case against"}
             {againstStale && <span className="mapGlimpseStale" title="The group's members changed after this was written — ask again for a fresh one">may be outdated</span>}
           </span>
+          {/* an AI's words, labelled as such like the glimpse below */}
+          <Provenance model={c.againstModel} at={c.againstAt} />
           <div>{c.against}</div>
         </div>
       )}
@@ -698,12 +731,12 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
           <span className="mapNoteWho">AI glimpse{stale && <span className="mapGlimpseStale" title="The group's members changed after this was written — re-run “Describe this group” for a fresh one">may be outdated</span>}</span>
           {data.gen
             ? <div className="mapNoteGen">Reading the codes and their excerpts…</div>
-            : <div>{c.desc}</div>}
+            : <><Provenance model={c.descModel} at={c.descAt} /><div>{c.desc}</div></>}
         </div>
       )}
       <div className="mapCardActions">
         <button className="btn primary" disabled={!canAccept}
-          onClick={() => { st().applyCluster(data.ci); earcon.accept(); announce(`Merged ${c.codes.length} codes into “${name}”. Ctrl+Z takes it back.`); }}
+          onClick={() => { st().applyCluster(data.ci); earcon.accept(); focusAfterCard(data.ci, [name]); announce(`Merged ${c.codes.length} codes into “${name}”. Ctrl+Z takes it back.`); }}
           aria-label={`Accept merge: ${c.codes.length} codes into “${name}”`}
           title={canAccept ? `Merge ${c.codes.length} codes into ${c.newName ?? c.survivor} — one undo step` : "A merge needs at least 2 members"}>
           Accept merge
@@ -1115,15 +1148,27 @@ function MapInner() {
   // the by-definition view's way into the Definitions assist, preselected
   const [describeFor, setDescribeFor] = useState<string[] | null>(null);
   const areaConfirmRef = useKeepOnScreen<HTMLDivElement>([confirmArea]);
-  const [areaBusy, setAreaBusy] = useState(false);
   const focusConfirmRef = useKeepOnScreen<HTMLDivElement>([confirmFocus]);
-  const [focusBusy, setFocusBusy] = useState(false);
-  // what the run actually said, shown on the map until dismissed
-  const [focusNote, setFocusNote] = useState<null | {
-    text: string; cost: number;
-    // node ids the run produced, so the note can take you to them
-    show?: string[]; showLabel?: string;
-  }>(null);
+  // The four shortcuts run one at a time through the runner every gate uses
+  // (Stop, the project hold, the AI log, Try again), and how a run ended stays
+  // on the map in the strip at the top until dismissed, not only announced.
+  const mapRun = useAiRun();
+  const [mapJob, setMapJob] = useState<MapJob | null>(null);
+  const jobRef = useRef<MapJob | null>(null);
+  jobRef.current = mapJob;
+  const startMapJob = useCallback((job: MapJob) => {
+    setMapJob(job);
+    mapRun.start(job.spec);
+  }, [mapRun.start]); // eslint-disable-line react-hooks/exhaustive-deps -- start is stable
+  const patchJob = useCallback((p: Partial<MapJob>) => setMapJob((j) => j && { ...j, ...p }), []);
+  const endMapJob = () => { mapRun.reset(); setMapJob(null); };
+  // the runner stops its run when the map unmounts, as closing a gate would:
+  // leaving the map must not do that silently
+  const mapBusy = useRef(false);
+  mapBusy.current = mapRun.busy;
+  useEffect(() => () => {
+    if (mapBusy.current && jobRef.current) announce(`Leaving the map stopped “${jobRef.current.name}”. Nothing was written.`, { assertive: true });
+  }, []);
   // card fold/unfold arrives from the node components as an event
   useEffect(() => {
     const onToggle = (e: Event) => setOpenCards((old) => {
@@ -1957,102 +2002,55 @@ function MapInner() {
       name, def: st.codebook[name]?.def ?? "", excerpts: byCode.get(name) ?? [],
     }));
   }, []);
-  const runGlimpse = useCallback(async (ci: number) => {
+  // A card's note: the same payload, two questions (what the group means, the
+  // case against merging it). It lands on the card by the capsule's id, outside
+  // undo (setClusterNote), and only if the capsule still stands: a description
+  // of a proposal settled mid-flight has nowhere honest to land.
+  const startCardNote = useCallback((ci: number, ask: "describe" | "against", model: string) => {
     const st = useStore.getState();
-    const key = getKey();
-    if (!key) { announce("No API key set. Add one in Settings → AI.", { assertive: true }); return; }
+    const cid = st.codeClusters[ci]?.cid;
+    if (cid === undefined) return;
+    const against = ask === "against";
     const red = redactor(st.ai.redactTerms);
     const inputs = glimpseInputs(ci);
-    const call = {
-      model: st.ai.model, task: "glimpse", pid: "(codebook)",
-      lines: inputs.length, redactions: countRed(inputs, red),
-    };
-    // the capsule's id, taken NOW: the answer lands seconds later, and an
-    // index held across that gap names whatever proposal slid into its place
-    // if a merge or a dismissal reordered the list in between
-    const cid = st.codeClusters[ci]?.cid;
-    // and the membership that was SENT, for the same reason: a code dropped
-    // into the capsule mid-flight was never described, and must read stale
+    // the membership that was SENT: a code dropped into the capsule mid-flight
+    // was never described, and must read stale
     const sent = inputs.map((x) => x.name);
-    // the glimpse streams into the card — open it so the loading pulse shows
-    setOpenCards((old) => new Set(old).add(ci));
-    setGenCi(ci);
-    earcon.aiStart();
-    try {
-      const { glimpse, usage } = await glimpseCluster({
-        key, model: st.ai.model, codes: inputs, redaction: red,
-      });
-      const s2 = useStore.getState();
-      // by id, and only if the capsule still stands — a description of a
-      // proposal that was settled mid-flight has nowhere honest to land
-      if (cid !== undefined && s2.codeClusters.some((c) => c.cid === cid))
-        s2.setCodeClusters(s2.codeClusters.map((c) =>
-          (c.cid === cid ? { ...c, desc: glimpse, descCodes: sent } : c)));
-      s2.logAiCall({
-        at: new Date().toISOString(), ...call,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
-      announce("Group description ready.");
-      earcon.aiDone();
-      focusMapSoon(haloIdOf(cid));
-    } catch (e) {
-      useStore.getState().logAiIncomplete(e, call);
-      const msg = e instanceof AiError ? e.message : (e as Error).message;
-      announce(`Describe failed: ${msg}`, { assertive: true });
-      earcon.error();
-    } finally {
-      // only clear a pulse this run still owns: a second question started on
-      // another capsule mid-flight must not lose its pulse to this finish
-      setGenCi((cur) => (cur === ci ? null : cur));
-    }
-  }, [glimpseInputs, focusMapSoon]);
-
-  // The critic: same payload as the glimpse, opposite question. It goes into
-  // the card beside the reasoning, because the case against a merge belongs
-  // next to the case for it — not in a dialog you dismiss before deciding.
-  const runAgainst = useCallback(async (ci: number) => {
-    const st = useStore.getState();
-    const key = getKey();
-    if (!key) { announce("No API key set. Add one in Settings → AI.", { assertive: true }); return; }
-    const red = redactor(st.ai.redactTerms);
-    const inputs = glimpseInputs(ci);
-    const call = {
-      model: st.ai.model, task: "against", pid: "(codebook)",
-      lines: inputs.length, redactions: countRed(inputs, red),
+    const ciNow = () => useStore.getState().codeClusters.findIndex((c) => c.cid === cid);
+    const spec: RunSpec = {
+      requests: 1,
+      fingerprint: () => { const i = ciNow(); return i < 0 ? "" : JSON.stringify([model, glimpseInputs(i), useStore.getState().ai.redactTerms]); },
+      // the note streams into the card: open it so the pulse shows
+      onAttempt: () => { const i = ciNow(); if (i >= 0) { setOpenCards((old) => new Set(old).add(i)); setGenCi(i); } },
+      call: () => ({ model, task: against ? "against" : "glimpse", pid: "(codebook)",
+        lines: inputs.length, redactions: countRed(inputs, red) }),
+      send: async (_i, { signal }) => {
+        const key = getKey();
+        if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+        const at = new Date().toISOString();
+        const r = against
+          ? await argueAgainst({ key, model, codes: inputs, redaction: red, signal })
+          : await glimpseCluster({ key, model, codes: inputs, redaction: red, signal });
+        if (signal.aborted) return { got: {}, usage: r.usage };
+        const s2 = useStore.getState();
+        if (!s2.codeClusters.some((c) => c.cid === cid)) {
+          patchJob({ done: `The ${against ? "merge" : "group"} was settled before the answer came back, so it was not written.` });
+          return { got: { skipped: 1 }, usage: r.usage };
+        }
+        if ("against" in r) {
+          s2.setClusterNote(cid, { against: r.against, againstWeak: r.weak, againstCodes: sent, againstModel: model, againstAt: at });
+          patchJob({ done: r.weak ? "No real case against this merge: the card says so." : "The case against this merge is on the card.",
+            focus: haloIdOf(cid) });
+        } else {
+          s2.setClusterNote(cid, { desc: r.glimpse, descCodes: sent, descModel: model, descAt: at });
+          patchJob({ done: "The group's description is on its card.", focus: haloIdOf(cid) });
+        }
+        return { got: { landed: 1 }, usage: r.usage };
+      },
     };
-    // same id-not-index discipline as the glimpse, and the same sent
-    // membership: see runGlimpse
-    const cid = st.codeClusters[ci]?.cid;
-    const sent = inputs.map((x) => x.name);
-    setOpenCards((old) => new Set(old).add(ci));
-    setGenCi(ci);
-    earcon.aiStart();
-    try {
-      const { against, weak, usage } = await argueAgainst({
-        key, model: st.ai.model, codes: inputs, redaction: red,
-      });
-      const s2 = useStore.getState();
-      if (cid !== undefined && s2.codeClusters.some((c) => c.cid === cid))
-        s2.setCodeClusters(s2.codeClusters.map((c) =>
-          (c.cid === cid ? { ...c, against, againstWeak: weak, againstCodes: sent } : c)));
-      s2.logAiCall({
-        at: new Date().toISOString(), ...call,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
-      announce(weak ? "No real case against this merge." : "The case against this merge is on the card.");
-      earcon.aiDone();
-      focusMapSoon(haloIdOf(cid));
-    } catch (e) {
-      useStore.getState().logAiIncomplete(e, call);
-      const msg = e instanceof AiError ? e.message : (e as Error).message;
-      announce(`Could not argue: ${msg}`, { assertive: true });
-      earcon.error();
-    } finally {
-      setGenCi((cur) => (cur === ci ? null : cur));
-    }
-  }, [glimpseInputs, focusMapSoon]);
+    startMapJob({ name: against ? "Argue against this merge" : "Describe this group",
+      progress: against ? "Arguing against this merge…" : "Describing this group…", spec });
+  }, [glimpseInputs, startMapJob, patchJob]);
 
   // where each code currently lives, so a match can say "in <group>" and stay
   // unticked until the researcher deliberately takes it
@@ -2248,98 +2246,106 @@ function MapInner() {
     return label;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- showNodes is declared below (stable enough; same idiom as runSweep)
   }, []);
-  const runNameArea = useCallback(async (sel: string[]) => {
+  const startNameArea = useCallback((sel: string[], model: string) => {
     const st = useStore.getState();
-    const key = getKey();
-    if (!key) { announce("No API key set. Add one in Settings → AI.", { assertive: true }); return; }
     const codes = focusInputs(sel).focus;
     if (!codes.length) return;
     const red = redactor(st.ai.redactTerms);
-    const call = {
-      model: st.ai.model, task: "areas", pid: `(name area: ${codes.length} codes)`,
-      lines: codes.length, redactions: countRed(codes, red),
+    const spec: RunSpec = {
+      requests: 1,
+      fingerprint: () => JSON.stringify([model, focusInputs(sel).focus, useStore.getState().ai.redactTerms]),
+      call: () => ({ model, task: "areas", pid: `(name area: ${codes.length} codes)`,
+        lines: codes.length, redactions: countRed(codes, red) }),
+      send: async (_i, { signal }) => {
+        const key = getKey();
+        if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+        const r = await nameArea({ key, model, codes, redaction: red, signal });
+        if (signal.aborted) return { got: {}, usage: r.usage };
+        // codes deleted or merged away while it read them are not filed
+        const live = sel.filter((c) => Object.hasOwn(useStore.getState().codebook, c));
+        if (!live.length) {
+          patchJob({ done: "These codes were removed before the answer came back, so no area was made." });
+          return { got: { skipped: 1 }, usage: r.usage };
+        }
+        // makeArea announces what it filed; the strip says it again on screen
+        const label = makeArea(live, r.name, r.about);
+        patchJob({ done: `Made the area “${label}”. One Ctrl+Z takes it back.`, quiet: true,
+          // the new area's caption, where its name can be read and changed
+          focus: [`area:${label}`, ...live] });
+        return { got: { landed: 1 }, usage: r.usage };
+      },
     };
-    setAreaBusy(true);
-    earcon.aiStart();
-    announce("Asking for a name for this area…");
-    try {
-      const r = await nameArea({ key, model: st.ai.model, codes, redaction: red });
-      st.logAiCall({
-        at: new Date().toISOString(), ...call,
-        inTok: r.usage.inTok, outTok: r.usage.outTok, costUsd: +r.usage.costUsd.toFixed(5),
-      });
-      earcon.aiDone();
-      // the new area's caption, where its name can be read and changed
-      focusMapSoon([`area:${makeArea(sel, r.name, r.about)}`, ...sel]);
-    } catch (e) {
-      useStore.getState().logAiIncomplete(e, call);
-      earcon.error();
-      announce(`Could not name the area: ${e instanceof Error ? e.message : String(e)}`, { assertive: true });
-    } finally {
-      setAreaBusy(false);
-    }
-  }, [focusInputs, makeArea, focusMapSoon]);
+    startMapJob({ name: "Name this area", progress: "Naming this area…", spec });
+  }, [focusInputs, makeArea, startMapJob, patchJob]);
 
-  const runFocus = useCallback(async (codes: string[]) => {
+  const startFocus = useCallback((codes: string[], model: string) => {
     const st = useStore.getState();
-    const key = getKey();
-    if (!key) { announce("No API key set. Add one in Settings → AI.", { assertive: true }); return; }
     const { focus, context } = focusInputs(codes);
     if (!focus.length || !context.length) { announce("Nothing to compare these against.", { assertive: true }); return; }
     const red = redactor(st.ai.redactTerms);
     const inputs = [...focus, ...context];
-    const call = {
-      model: st.ai.model, task: "reconcile", pid: `(focus: ${focus.length} codes)`,
-      lines: inputs.length, redactions: countRed(inputs, red),
+    const spec: RunSpec = {
+      requests: 1,
+      fingerprint: () => JSON.stringify([model, focusInputs(codes), useStore.getState().ai.redactTerms]),
+      call: () => ({ model, task: "reconcile", pid: `(focus: ${focus.length} codes)`,
+        lines: inputs.length, redactions: countRed(inputs, red) }),
+      send: async (_i, { signal }) => {
+        const key = getKey();
+        if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+        const r = await reconcileFocus({ key, model, focus, context, redaction: red, signal });
+        if (signal.aborted) return { got: {}, usage: r.usage };
+        const s2 = useStore.getState();
+        const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed));
+        const nC = r.plan.clusters.length, nA = r.plan.actions.length;
+        if (nC + nA > 0) s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model);
+        // the answer is often "these are fine": say so rather than leaving the
+        // map looking unchanged and unexplained
+        const verdict = nC + nA === 0
+          ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
+          : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
+        const missed = r.unreviewed.length ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
+        // which nodes the run produced, so "Show" has somewhere to go: the
+        // halos for fresh clusters, else the chips the actions touched
+        const haloIds = haloIdsFor(useStore.getState().codeClusters, r.plan.clusters);
+        const show = haloIds.length ? haloIds : r.plan.actions.map((a) => a.code);
+        patchJob({
+          done: verdict + missed, focus: codes,
+          ...(show.length ? {
+            show,
+            showLabel: haloIds.length
+              ? `Show ${haloIds.length === 1 ? "the group" : `the ${haloIds.length} groups`}`
+              : `Show ${show.length === 1 ? "the code" : "the codes"}`,
+          } : {}),
+        });
+        if (nC) setViewOverride("reconcile");
+        return { got: { landed: nC + nA, unusable: r.unreviewed.length }, usage: r.usage };
+      },
     };
-    setFocusBusy(true);
-    earcon.aiStart();
-    announce(`Asking where ${focus.length} code${focus.length === 1 ? "" : "s"} belong…`);
-    try {
-      const r = await reconcileFocus({ key, model: st.ai.model, focus, context, redaction: red });
-      const s2 = useStore.getState();
-      const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed));
-      s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", st.ai.model);
-      s2.logAiCall({
-        at: new Date().toISOString(), ...call,
-        inTok: r.usage.inTok, outTok: r.usage.outTok, costUsd: +r.usage.costUsd.toFixed(5),
-      });
-      earcon.aiDone();
-      const nC = r.plan.clusters.length, nA = r.plan.actions.length;
-      // the answer is often "these are fine" — say so out loud rather than
-      // leaving the map looking unchanged and unexplained
-      const verdict = nC + nA === 0
-        ? `No changes proposed — the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
-        : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"} — on the map now.`;
-      const missed = r.unreviewed.length ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
-      // which nodes the run actually produced, so "Show" has somewhere to go:
-      // the halos for fresh clusters, else the chips the actions touched
-      const haloIds = haloIdsFor(useStore.getState().codeClusters, r.plan.clusters);
-      const show = haloIds.length ? haloIds : r.plan.actions.map((a) => a.code);
-      setFocusNote({
-        text: verdict + missed, cost: r.usage.costUsd,
-        ...(show.length ? {
-          show,
-          showLabel: haloIds.length
-            ? `Show ${haloIds.length === 1 ? "the group" : `the ${haloIds.length} groups`}`
-            : `Show ${show.length === 1 ? "the code" : "the codes"}`,
-        } : {}),
-      });
-      announce(verdict + missed);
-      if (nC) setViewOverride("reconcile");
-      // the note that landed, which carries the way to its result
-      focusMapSoon(codes, ".mapFocusNote button");
-    } catch (e) {
-      useStore.getState().logAiIncomplete(e, call);
-      const msg = e instanceof AiError ? e.message : (e as Error).message;
-      earcon.error();
-      setFocusNote({ text: `That request failed: ${msg}`, cost: 0 });
-      announce(`Where-do-these-belong failed: ${msg}`, { assertive: true });
-      focusMapSoon(codes, ".mapFocusNote button");
-    } finally {
-      setFocusBusy(false);
+    startMapJob({ name: "Where does this belong", progress: `Asking where ${focus.length === 1 ? "this code belongs" : `these ${focus.length} codes belong`}…`, spec });
+  }, [focusInputs, startMapJob, patchJob]);
+
+  // How a shortcut ended: said once, and the keyboard put somewhere real. The
+  // strip keeps saying it on screen until dismissed.
+  const mapEnd = mapRun.state.phase === "ended" ? mapRun.state.end : null;
+  useEffect(() => {
+    const job = jobRef.current;
+    if (!mapEnd || !job) return;
+    setGenCi(null);
+    if (mapEnd.kind === "done") {
+      if (job.done && !job.quiet) announce(job.done);
+      focusMapSoon(job.focus ?? [], job.show ? ".mapFocusNote button" : undefined);
+      return;
     }
-  }, [focusInputs, focusMapSoon]);
+    announce(mapEnd.kind === "stopped" ? `${job.name} stopped. Nothing was written.`
+      : `${job.name} failed: ${mapEnd.error}`, { assertive: mapEnd.kind === "failed" });
+    // to the strip's first button (Try again, else Dismiss) from wherever Send
+    // left the keyboard on the map, or from nowhere; not from another control
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected && !a.closest(".react-flow__node")) return;
+      document.querySelector<HTMLElement>(".mapFocusNote button")?.focus();
+    });
+  }, [mapEnd, focusMapSoon]);
 
   // Take me to what the run produced. Halos only exist in the Reconcile view,
   // islands only in Themes, so switch there first and then wait for React Flow
@@ -3098,19 +3104,32 @@ function MapInner() {
                 place — Firefox painted the in-place move as two steps (side, then
                 down), and a node created at its final spot has no way to travel */}
             {!selecting && <MiniMap key={mapMinimap} pannable zoomable position={mapMinimap} nodeColor={nodeColor} />}
-            {(focusBusy || focusNote) && (
+            {mapJob && mapRun.state.phase !== "idle" && (
               <Panel position="top-center" className="mapFocusNote">
-                {focusBusy
-                  ? <span className="mapNoteGen">Asking where these codes belong…</span>
+                {mapRun.busy
+                  ? <>
+                      <span className="mapNoteGen">{mapJob.progress}</span>
+                      <button className="btn" onClick={mapRun.stop}>Stop</button>
+                    </>
                   : <>
-                      <span>{focusNote!.text}</span>
-                      {focusNote!.cost > 0 && <span className="mapFocusCost">${focusNote!.cost.toFixed(4)} · logged</span>}
-                      {focusNote!.show && (
-                        <button className="btn primary" onClick={() => showNodes(focusNote!.show!)}>
-                          {focusNote!.showLabel}
+                      {mapEnd?.kind === "failed"
+                        ? <span className="mapRunFailed"><b>{mapJob.name} failed:</b> {mapEnd.error}</span>
+                        : mapEnd?.kind === "stopped"
+                          ? <span>{mapJob.name} stopped. Nothing was written.</span>
+                          : <span>{mapJob.done}</span>}
+                      {mapRun.state.tally.costUsd > 0 && (
+                        <span className="mapFocusCost">${mapRun.state.tally.costUsd.toFixed(4)} · logged</span>
+                      )}
+                      {mapEnd?.kind === "done" && mapJob.show && (
+                        <button className="btn primary" onClick={() => showNodes(mapJob.show!)}>
+                          {mapJob.showLabel}
                         </button>
                       )}
-                      <button className="btn" onClick={() => setFocusNote(null)}>Dismiss</button>
+                      {/* Try again only while the inputs are the ones approved */}
+                      {mapEnd?.kind !== "done" && mapRun.retryable(mapJob.spec) && (
+                        <button className="btn primary" onClick={() => mapRun.retry(mapJob.spec)}>Try again</button>
+                      )}
+                      <button className="btn" onClick={endMapJob}>Dismiss</button>
                     </>}
               </Panel>
             )}
@@ -3261,25 +3280,20 @@ function MapInner() {
         const st = useStore.getState();
         const { focus, context } = focusInputs(confirmFocus.codes);
         const red = redactor(st.ai.redactTerms);
-        const inTok = estimateFocusTokens(focus, context, red);
-        const model = modelOf(st.ai.model);
-        const cost = costOf(model, inTok, estimateTokens(" ".repeat(400)));
         const n = focus.length;
         return (
           <div ref={focusConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog"
             aria-label="Confirm AI request" aria-describedby="focus-confirm-text"
             style={{ left: confirmFocus.x, top: confirmFocus.y, fontSize: sidebarFontSize }}>
-            <div className="mapAiConfirmText" id="focus-confirm-text">
-              Where {n === 1 ? "does this code" : "do these codes"} belong? Sends {n} code{n === 1 ? "" : "s"} with
-              {n === 1 ? " its" : " their"} excerpts <b>plus your other {context.length} codes</b> as possible homes —
-              <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b> to OpenAI ({model.id}).
-              <MapAiConfirmFacts names={[...focus, ...context].map((c) => c.name)} />
-            </div>
-            <div className="mapCardActions">
-              <MapSendButton busy={focusBusy}
-                onSend={() => { const c = confirmFocus.codes; setConfirmFocus(null); focusMapSoon(c); void runFocus(c); }} />
-              <button className="btn" onClick={() => { focusMapSoon(confirmFocus.codes); setConfirmFocus(null); }}>Cancel</button>
-            </div>
+            <MapAiGate textId="focus-confirm-text" title="Where does this belong" busy={mapRun.busy}
+              sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts <b>plus your other {context.length} codes</b> as possible homes</>}
+              inTok={estimateFocusTokens(focus, context, red)} outTok={estimateTokens(" ".repeat(400))}
+              redactions={countRed([...focus, ...context], red)}
+              payload={() => renderFocusPayload(focus, context, red)}
+              names={[...focus, ...context].map((c) => c.name)}
+              outcome="Proposes merges or renames for these codes; each waits for you."
+              onSend={(model) => { const c = confirmFocus.codes; setConfirmFocus(null); focusMapSoon(c); startFocus(c, model); }}
+              onCancel={() => { focusMapSoon(confirmFocus.codes); setConfirmFocus(null); }} />
           </div>
         );
       })()}
@@ -3287,25 +3301,20 @@ function MapInner() {
         const st = useStore.getState();
         const codes = focusInputs(confirmArea.codes).focus;
         const red = redactor(st.ai.redactTerms);
-        const inTok = estimateNameAreaTokens(codes, red);
-        const model = modelOf(st.ai.model);
-        const cost = costOf(model, inTok, estimateTokens(" ".repeat(80)));
         const n = codes.length;
         return (
           <div ref={areaConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog"
             aria-label="Confirm AI request" aria-describedby="area-confirm-text"
             style={{ left: confirmArea.x, top: confirmArea.y, fontSize: sidebarFontSize }}>
-            <div className="mapAiConfirmText" id="area-confirm-text">
-              Name this area? The grouping stays yours — the AI writes only the label.
-              Sends {n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts —
-              <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b> to OpenAI ({model.id}).
-              <MapAiConfirmFacts names={codes.map((c) => c.name)} />
-            </div>
-            <div className="mapCardActions">
-              <MapSendButton busy={areaBusy}
-                onSend={() => { const c = confirmArea.codes; setConfirmArea(null); focusMapSoon(c); void runNameArea(c); }} />
-              <button className="btn" onClick={() => { focusMapSoon(confirmArea.codes); setConfirmArea(null); }}>Cancel</button>
-            </div>
+            <MapAiGate textId="area-confirm-text" title="Name this area" busy={mapRun.busy}
+              sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts</>}
+              inTok={estimateNameAreaTokens(codes, red)} outTok={estimateTokens(" ".repeat(80))}
+              redactions={countRed(codes, red)}
+              payload={() => renderMergePayload(codes, red)}
+              names={codes.map((c) => c.name)}
+              outcome="Creates an area with an AI-written name; one undo step. The grouping stays yours."
+              onSend={(model) => { const c = confirmArea.codes; setConfirmArea(null); focusMapSoon(c); startNameArea(c, model); }}
+              onCancel={() => { focusMapSoon(confirmArea.codes); setConfirmArea(null); }} />
           </div>
         );
       })()}
@@ -3490,32 +3499,31 @@ function MapInner() {
         const st = useStore.getState();
         const red = redactor(st.ai.redactTerms);
         const inputs = glimpseInputs(confirmAi.ci);
-        const inTok = confirmAi.ask === "against"
-          ? estimateAgainstTokens(inputs, red) : estimateGlimpseTokens(inputs, red);
-        const model = modelOf(st.ai.model);
-        const cost = costOf(model, inTok, estimateTokens(" ".repeat(80)));
+        const against = confirmAi.ask === "against";
         return (
           <div ref={aiConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog" aria-label="Confirm AI request"
             aria-describedby="ai-confirm-text"
             style={{ left: confirmAi.x, top: confirmAi.y, fontSize: sidebarFontSize }}>
-            <div className="mapAiConfirmText" id="ai-confirm-text">
-              {confirmAi.ask === "against" ? "Argue against this merge" : "Describe with AI"} — sends
-              {" "}<b>{inputs.length} codes with their excerpts · ≈{inTok.toLocaleString()} tokens
-              · ≈${cost.toFixed(4)}</b> to OpenAI ({model.id}).
-              <MapAiConfirmFacts names={inputs.map((c) => c.name)} />
-            </div>
-            <div className="mapCardActions">
-              <MapSendButton onSend={() => {
+            <MapAiGate textId="ai-confirm-text" title={against ? "Argue against this merge" : "Describe this group"}
+              busy={mapRun.busy}
+              sends={<>{inputs.length} codes with their excerpts</>}
+              inTok={against ? estimateAgainstTokens(inputs, red) : estimateGlimpseTokens(inputs, red)}
+              outTok={estimateTokens(" ".repeat(80))}
+              redactions={countRed(inputs, red)}
+              payload={() => renderMergePayload(inputs, red)}
+              names={inputs.map((c) => c.name)}
+              outcome={against ? "Writes a note on this merge card. Your codes don't change."
+                : "Writes a note on this group. Your codes don't change."}
+              onSend={(model) => {
                 const { ci, ask } = confirmAi;
                 setConfirmAi(null);
                 focusMapSoon(haloIdOf(useStore.getState().codeClusters[ci]?.cid));
-                void (ask === "against" ? runAgainst(ci) : runGlimpse(ci));
-              }} />
-              <button className="btn" onClick={() => {
+                startCardNote(ci, ask, model);
+              }}
+              onCancel={() => {
                 focusMapSoon(haloIdOf(useStore.getState().codeClusters[confirmAi.ci]?.cid));
                 setConfirmAi(null);
-              }}>Cancel</button>
-            </div>
+              }} />
           </div>
         );
       })()}

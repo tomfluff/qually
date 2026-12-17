@@ -109,8 +109,8 @@ export interface Project {
   codeClusters?: {
     cid?: number; survivor: string; codes: string[]; newName?: string; rationale: string;
     source?: DecisionSource; model?: string;
-    desc?: string; descCodes?: string[];
-    against?: string; againstWeak?: boolean; againstCodes?: string[];
+    desc?: string; descCodes?: string[]; descModel?: string; descAt?: string;
+    against?: string; againstWeak?: boolean; againstCodes?: string[]; againstModel?: string; againstAt?: string;
   }[];
   // Find duplicates' waiting pairs (D3) — optional: absent in older files
   mergeProposals?: { from: string; into: string; rationale: string; tier: "duplicate" | "overlap";

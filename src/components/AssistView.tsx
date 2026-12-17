@@ -942,9 +942,6 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
   // drafted against a definition you have since changed: still acceptable,
   // but it answers an older question, and that has to be visible in words
   const stale = current !== draft.prev;
-  const day = new Date(draft.at);
-  const when = Number.isNaN(day.getTime()) ? ""
-    : day.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   // before the verdict, while this card is still in the document
   const next = () => cardRef.current && refocusNeighbour(cardRef.current, ".defDraft", ".nActs button", ".bSideHead");
   const quit = () => {
@@ -955,7 +952,7 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
     <div ref={cardRef} className="nInst defDraft" style={{ "--lens-c": color } as CSSProperties}
       role="group" aria-label={`Draft definition for “${code}”`}>
       <div className="nFoot defDraftHead">
-        <span className="nRef">AI · {draft.modelName || draft.model}{when && ` · ${when}`}</span>
+        <Provenance model={draft.model || draft.modelName} at={draft.at} />
         {stale && <span className="defStale">Out of date: your definition changed after this was drafted</span>}
       </div>
       {editing ? (

@@ -154,3 +154,22 @@ describe("wave 4 review fixes", () => {
     expect(useStore.getState().ledger.at(-1)!.undone).toBeFalsy();
   });
 });
+
+describe("a map shortcut's note (wave 5)", () => {
+  beforeEach(reset);
+
+  it("survives Ctrl+Z on an unrelated change made before it landed", () => {
+    const st = useStore.getState();
+    st.setCodeClusters([{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "same" }]);
+    const cid = useStore.getState().codeClusters[0].cid!;
+    // an unrelated, undoable change, then the paid answer lands
+    useStore.getState().setStatus(3, "accepted");
+    useStore.getState().setClusterNote(cid, { against: "They differ.", againstWeak: false, againstCodes: ["small text", "tiny text"], againstModel: "gpt-5.6-luna" });
+    useStore.getState().undo();
+    expect(useStore.getState().segments.find((s) => s.sid === 3)!.status).toBe("candidate");
+    expect(useStore.getState().codeClusters[0]).toMatchObject({ against: "They differ.", againstModel: "gpt-5.6-luna" });
+    // undoing the capsule itself still removes it, note and all
+    useStore.getState().undo();
+    expect(useStore.getState().codeClusters).toEqual([]);
+  });
+});

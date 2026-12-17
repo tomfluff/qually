@@ -118,7 +118,12 @@ most valuable thing anyone could do for this project:
     closes, hands focus to the map's view menu.
   - The map's inline AI asks put focus back on the node they were about when their
     confirm closes, and on the card or note their answer lands in, unless you have
-    already moved on.
+    already moved on. A failed or stopped one puts it on the strip under the map's
+    bar (Try again, else Dismiss), which also carries Stop while a run is going.
+    Accept merge or Reject on a map card moves focus to the next capsule's caption,
+    else the merged code, else the map's view menu.
+  - Every AI provenance line ("AI · Luna · 2026-12-18") uses the researcher's local
+    day, in one format, drafts included.
 - Every icon-only control carries an accessible name; the tab strip is a `tablist`;
   the hotbar a labelled `toolbar`; code rows announce as "Apply code …, hotkey n,
   k segments" instead of a soup of child text; the code inputs are proper comboboxes;

@@ -3,8 +3,8 @@
 // Shared shell for the AI consent modals (scan / ground / merge / suggest). Each
 // modal keeps its own eligible-set, payload, and run loop; this owns the chrome
 // they all repeated: the backdrop, the focus-trapped dialog, and the head.
-import { useCallback, useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { MODELS } from "../ai/openai";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { MODELS, modelOf, costOf } from "../ai/openai";
 import { getKey, onKeyChange } from "../ai/key";
 import { termsInPlain, travelSummary, type TravelField } from "../ai/travels";
 import { announce, cancelAnnouncements } from "../announce";
@@ -219,21 +219,50 @@ export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled
 /** The map's one-line confirms: the same truths as a gate's footer, in the
     compact form a popover over the map can carry — what goes plain, the one
     consent sentence, and a Send that asks for the key first. */
-export function MapAiConfirmFacts({ names }: { names: string[] }) {
+/** The map shortcuts' gate (wave 5): the full gate's essentials, compact
+    enough to leave the map it is about in view. What is sent and where, the
+    redaction count, the price, this run's model, the exact payload, what
+    travels unredacted, what Send will change, and the one consent sentence. */
+export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, payload, names, outcome, busy, onSend, onCancel }: {
+  textId: string; title: string; sends: ReactNode; inTok: number; outTok: number; redactions: number;
+  /** the redacted request, built only when the preview is opened */
+  payload: () => string; names: string[];
+  /** what Send changes, in one line */
+  outcome: string;
+  /** another map shortcut is running: one at a time */
+  busy: boolean;
+  onSend: (model: string) => void; onCancel: () => void;
+}) {
+  const [model, setModel] = useState(() => useStore.getState().ai.model);
+  const [shown, setShown] = useState(false);
+  const hasKey = useHasKey();
+  const cost = costOf(modelOf(model), inTok, outTok);
   return (
     <>
-      <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: names }]} />
-      <p className="ai-consent mapAiConsent">{CONSENT}</p>
+      <div className="mapAiConfirmText" id={textId}>
+        <b className="mapAiTitle">{title} (AI)</b>
+        <p>
+          Sends {sends} to <b>OpenAI</b> · redacted <b>{redactions}</b> ·
+          <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b>
+        </p>
+        <ModelPicker modelId={model} onPick={setModel} disabled={busy} />
+        <details className="mapAiPayload" onToggle={(e) => setShown(e.currentTarget.open)}>
+          <summary>Exactly what leaves your device</summary>
+          {shown && <pre className="nicescroll">{payload()}</pre>}
+        </details>
+        <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: names }]} />
+        <p className="mapAiOutcome">{outcome}</p>
+        <p className="ai-consent mapAiConsent">{CONSENT}</p>
+      </div>
+      <div className="mapCardActions">
+        {/* the same element with or without a key, so closing Settings hands
+            focus back to it and it is Send by then */}
+        <button className="btn primary" autoFocus disabled={busy}
+          onClick={hasKey ? () => onSend(model) : openAiSettings}>
+          {busy ? "Another AI request is running" : hasKey ? "Send to OpenAI" : "Add your OpenAI key to send"}
+        </button>
+        <button className="btn" onClick={onCancel}>Cancel — send nothing</button>
+      </div>
     </>
-  );
-}
-
-export function MapSendButton({ busy, onSend }: { busy?: boolean; onSend: () => void }) {
-  const hasKey = useHasKey();
-  return (
-    <button className="btn primary" autoFocus disabled={busy}
-      onClick={hasKey ? onSend : openAiSettings}>
-      {busy ? "Asking…" : hasKey ? "Send to OpenAI" : "Add your OpenAI key to send"}
-    </button>
   );
 }

@@ -248,6 +248,36 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   Group into themes / Sort into areas, Consolidate (with what is pending) and the
   Summarize picker (`RunReadoutLine.tsx`).
 
+## The map shortcuts (2026-12-18, wave 5: change 11)
+
+The four asks on the map (Describe this group, Argue against this merge, Where
+does this belong, Name this area) open a compact gate (`MapAiGate` in
+`AiModal.tsx`), small enough to leave the map in view, with a full gate's parts:
+the feature's name marked "(AI)"; what is sent to OpenAI with the redaction count,
+tokens and price; this run's model; "Exactly what leaves your device" (the
+redacted payload, built when opened); "Travels as written" with its redaction
+warning; one line saying what Send changes; the consent sentence; Send and
+"Cancel — send nothing". Escape cancels.
+
+- **One at a time, through `useAiRun`.** Stop, the project hold, the AI log and
+  Try again come with it. While one runs, a strip under the map's bar says what
+  it is doing, with **Stop**. When it ends the strip says what happened, with its
+  cost, and stays until dismissed: the answer (with "Show the group" where there
+  is somewhere to go), "stopped. Nothing was written", or "failed: …" with **Try
+  again** while the inputs are the ones approved. Focus goes to the node the
+  answer is about, or to Try again after a failure. Leaving the map stops a run,
+  as closing a gate would, and says so.
+- **Its target gone.** A card settled while its note was being written, or codes
+  deleted while an area was being named: the answer is dropped and the strip and
+  the announcement say so.
+- **Paid notes stay.** A group's description and the case against a merge are
+  written outside undo (`setClusterNote`), and `restore` keeps the live notes on
+  any capsule that still stands (`keepNotes`): Ctrl+Z on some other change no
+  longer erases an answer that was paid for. Each note shows "AI · model · date".
+- **Card verdicts.** Accept merge and Reject name their item, announce what they
+  did, and move focus to the next capsule's caption (else the merged code, else
+  the view menu), never to the page.
+
 ## Where runs start (Assist tab)
 
 Observations and Suggest both group by **transcript** or by their own axis (lens /

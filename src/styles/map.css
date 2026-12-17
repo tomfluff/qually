@@ -229,7 +229,7 @@
 .mapNoteGen { color:var(--muted); font-style:italic; animation:notePulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .mapNoteGen { animation:none } }
 /* the one-line AI confirm */
-.mapAiConfirm { max-width:40ch; padding:8px 4px 2px; }
+.mapAiConfirm { max-width:46ch; padding:8px 4px 2px; max-height:calc(100vh - 16px); overflow-y:auto; }
 .mapAiConfirmText { padding:0 10px 4px; line-height:1.4; }
 .mapAiConfirmText b { font-variant-numeric:tabular-nums; }
 /* research text is quotable: the card's reasoning, the glimpse and the case
@@ -338,9 +338,12 @@
 
 /* the answer to "where do these belong" — it stays until dismissed, because a
    run that proposes nothing must not look like a run that did nothing */
-.mapFocusNote { display:flex; align-items:center; gap:12px; max-width:min(70ch, 80vw);
+/* max-content: centred at left:50%, shrink-to-fit would leave it half the map wide */
+.mapFocusNote { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; width:max-content; max-width:min(70ch, 92vw);
   padding:8px 12px; background:var(--panel); border:1px solid var(--accent);
   border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.3); }
+/* under the bar, like Find: centred at the top it sat beneath the bar's controls */
+.react-flow__panel.top.mapFocusNote { top:66px; }
 .mapFocusNote .mapFocusCost { color:var(--muted); font-size:.85em; white-space:nowrap; }
 .mapFocusNote .btn { flex:none; }
 /* the node's own button states (it is no longer inside menu chrome, so it
@@ -474,3 +477,13 @@
    words as a gate's footer, at popover size */
 .mapAiConfirmText .ai-travels { font-size:1em; margin-top:6px; }
 .mapAiConsent { margin:6px 0 0; padding:5px 8px; font-size:1em; }
+/* the compact gate (wave 5): the full gate's parts, at popover size */
+.mapAiConfirmText p { margin:4px 0; }
+.mapAiTitle { display:block; margin-bottom:2px; }
+.mapAiConfirmText .ai-sec { margin-top:8px; }
+.mapAiPayload { margin:6px 0; }
+.mapAiPayload summary { cursor:pointer; }
+.mapAiPayload pre { margin:4px 0 0; padding:8px; max-height:11em; overflow:auto; white-space:pre-wrap;
+  font-size:.85em; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+.mapAiOutcome { font-weight:600; }
+.mapFocusNote .mapRunFailed b { color:var(--err); }

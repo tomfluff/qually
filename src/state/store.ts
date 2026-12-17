@@ -149,6 +149,30 @@ interface CodeCluster {
   against?: string;
   againstWeak?: boolean;
   againstCodes?: string[];
+  // which model wrote each note, and when (the card's provenance line)
+  descModel?: string; descAt?: string;
+  againstModel?: string; againstAt?: string;
+}
+// The card's paid notes. They sit outside undo, like a typed note: Ctrl+Z on
+// some other change must not erase an answer that was paid for.
+type ClusterNote = Pick<CodeCluster, "desc" | "descCodes" | "descModel" | "descAt"
+  | "against" | "againstWeak" | "againstCodes" | "againstModel" | "againstAt">;
+const NOTE_KEYS = ["desc", "descCodes", "descModel", "descAt",
+  "against", "againstWeak", "againstCodes", "againstModel", "againstAt"] as const;
+/** A restored cluster list with each cluster's notes as they are now, where
+    that cluster still stands. */
+export function keepNotes(restored: CodeCluster[], live: CodeCluster[]): CodeCluster[] {
+  const byCid = new Map(live.flatMap((c) => (c.cid === undefined ? [] : [[c.cid, c] as const])));
+  return restored.map((c) => {
+    const now = c.cid === undefined ? undefined : byCid.get(c.cid);
+    if (!now) return c;
+    const next: CodeCluster = { ...c };
+    for (const k of NOTE_KEYS) {
+      if (now[k] === undefined) delete next[k];
+      else (next as unknown as Record<string, unknown>)[k] = now[k];
+    }
+    return next;
+  });
 }
 export interface Selection { pid: string | null; anchor: number | null; head: number | null; lines: Set<number>; }
 export interface Ui {
@@ -718,6 +742,8 @@ export interface State {
   setStretchColor: (value: string, color: string) => void;
   setCodePlan: (plan: CodePlanAction[]) => void;
   setCodeClusters: (clusters: CodeCluster[]) => void;
+  /** Write a map shortcut's note on a card, outside undo (see keepNotes). */
+  setClusterNote: (cid: number, note: ClusterNote) => void;
   /** turn a merge proposal down — the record wants the noes as much as the yeses */
   dismissCluster: (ci: number) => void;
   /** a Find duplicates run lands: its proposals join the waiting ones (a pair
@@ -1195,7 +1221,7 @@ function restore(get: () => State, set: (p: Partial<State>) => void, o: Snap) {
     codeAreasFp: o.codeAreasFp ?? cur.codeAreasFp,
     stretches: o.stretches ?? cur.stretches,
     codePlan: o.codePlan ?? cur.codePlan,
-    codeClusters: o.codeClusters ?? cur.codeClusters,
+    codeClusters: o.codeClusters ? keepNotes(o.codeClusters, cur.codeClusters) : cur.codeClusters,
     mergeProposals: o.mergeProposals ?? cur.mergeProposals,
     mapPositions: o.mapPositions ?? cur.mapPositions,
     mapIslandPos: o.mapIslandPos ?? cur.mapIslandPos,
@@ -3192,6 +3218,8 @@ export const useStore = create<State>()(
       },
       flipMergeProposal: (key) => set({ mergeProposals: get().mergeProposals.map((x) =>
         pairKey(x.from, x.into) === key ? { ...x, flipped: !x.flipped } : x) }),
+      setClusterNote: (cid, note) => set({ codeClusters: get().codeClusters.map((c) =>
+        (c.cid === cid ? { ...c, ...note } : c)) }),
       setCodeClusters: (clusters) => { get().pushUndo(); set({ codeClusters: stampCids(clusters)
         // one policy for every cluster entering the store: a survivor that is
         // still a member holds (renaming a halo or storing a glimpse must not
