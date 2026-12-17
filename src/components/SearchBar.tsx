@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Virtualizer } from "virtua";
 import { linesOf, useStore } from "../state/store";
 import { findMatches, replaceOccurrence, scopeFilter, parseRange } from "../search";
 import { Icon } from "./Icon";
@@ -108,8 +109,12 @@ export function SearchBar() {
     if (cur) scrollToLine(cur.line);
   }, [tabMatches, at, setSearch, scrollToLine]);
 
-  // "All": every loaded transcript, grouped by participant
+  // "All": every loaded transcript, grouped by participant. On the DEFERRED
+  // query: the pass over every line of every transcript is tens of ms on a big
+  // study, and it ran on each keystroke before the letter could even appear.
+  const allQuery = useDeferredValue(query);
   const allResults = useMemo(() => {
+    const query = allQuery;
     if (scope !== "all" || !query) return [] as { pid: string; hits: { line: number; text: string; count: number }[]; total: number }[];
     const groups = [];
     for (const pid of Object.keys(transcripts)) {
@@ -122,8 +127,15 @@ export function SearchBar() {
       if (hits.length) groups.push({ pid, hits, total: hits.reduce((a, h) => a + h.count, 0) });
     }
     return groups;
-  }, [transcripts, lang, query, scope, inScope]);
+  }, [transcripts, lang, allQuery, scope, inScope]);
   const allTotal = allResults.reduce((a, g) => a + g.total, 0);
+  // one flat row list (group heads + hits) for the virtualizer: every hit used
+  // to be a mounted, highlighted DOM row — "t" over 20 transcripts was 55k rows
+  // and four seconds a keystroke, with the box only capping the height
+  const allRows = useMemo(() => allResults.flatMap((g, k) => [
+    { kind: "head" as const, pid: g.pid, total: g.total, first: k === 0 },
+    ...g.hits.map((h) => ({ kind: "hit" as const, pid: g.pid, line: h.line, text: h.text })),
+  ]), [allResults]);
 
   if (!open) return null;
   const step = (d: number) => { if (tabMatches.length) setIdx((at + d + tabMatches.length) % tabMatches.length); };
@@ -212,7 +224,7 @@ export function SearchBar() {
           <span className="searchcount" role="status">
             {scope === "tab"
               ? (query ? `${tabMatches.length ? at + 1 : 0}/${tabMatches.length}` : "")
-              : (query ? `${allTotal}` : "")}
+              : (query && allQuery === query ? `${allTotal}` : "")}
           </span>
           {scope === "tab" && <>
             <button className="btn iconbtn" onClick={() => step(-1)} disabled={!tabMatches.length} title="Previous (Shift+Enter)">
@@ -324,24 +336,28 @@ export function SearchBar() {
 
       {scope === "all" && query && (
         <div className="searchresults nicescroll">
-          {allResults.length === 0
-            ? <div className="empty">No matches.</div>
-            : allResults.map((g) => (
-              <div key={g.pid} className="searchgroup">
-                <div className="searchgrouphead">{g.pid} <span className="cnt">{g.total}</span></div>
-                {g.hits.map((h) => (
-                  // focusable like the Browse rows: Tab reaches a hit, Enter/Space jumps
-                  <div key={h.line} className="searchhit" role="button" tabIndex={0}
-                    onClick={() => jumpTo(g.pid, h.line)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpTo(g.pid, h.line); }
-                    }}>
-                    <span className="searchlid">{h.line}</span>
-                    <span className="searchtext">{searchHighlight(h.text, query)}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
+          {allRows.length === 0
+            // not while the deferred pass is still catching up with the typing
+            ? allQuery === query && <div className="empty">No matches.</div>
+            : (
+              // the Virtualizer scrolls with its parent, so the box keeps its
+              // max-height and only the rows near the viewport exist
+              <Virtualizer data={allRows}>
+                {(r) => r.kind === "head"
+                  ? <div key={`h:${r.pid}`} className={"searchgrouphead" + (r.first ? "" : " later")}>{r.pid} <span className="cnt">{r.total}</span></div>
+                  : (
+                    // focusable like the Browse rows: Tab reaches a hit, Enter/Space jumps
+                    <div key={`${r.pid}:${r.line}`} className="searchhit" role="button" tabIndex={0}
+                      onClick={() => jumpTo(r.pid, r.line)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpTo(r.pid, r.line); }
+                      }}>
+                      <span className="searchlid">{r.line}</span>
+                      <span className="searchtext">{searchHighlight(r.text, allQuery)}</span>
+                    </div>
+                  )}
+              </Virtualizer>
+            )}
         </div>
       )}
     </div>

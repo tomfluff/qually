@@ -83,7 +83,9 @@
 .segmented.searchscope .seg { flex:0 0 auto; padding:.3em .7em; font-size:.92em; }
 .searchresults { max-height:min(50vh, 420px); overflow-y:auto; border-top:1px solid var(--line);
   padding:6px; }
-.searchgroup { margin-bottom:6px; }
+/* the "All" list is virtualized flat (no per-group box), so the gap between
+   participants rides on the head itself — padding, which the virtualizer measures */
+.searchgrouphead.later { padding-top:10px; }
 .searchgrouphead { font-size:11px; font-weight:700; color:var(--muted);
   text-transform:uppercase; letter-spacing:.06em; padding:4px 6px 2px; }
 .searchgrouphead .cnt { font-weight:400; font-size:1em; } /* the head is already 11px */
