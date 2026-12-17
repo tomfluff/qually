@@ -65,6 +65,9 @@ export function DescribeModal({ initial, onClose }: {
     const byCode = new Map<string, { excerpts: string[]; segs: number; pids: Set<string> }>();
     for (const s of segments) {
       if (s.status !== "accepted" || !transcripts[s.pid]) continue;
+      // a set-aside code's draft would wait where the Definitions panel never
+      // lists it: it is out of the analysis, so it is out of the run
+      if (codebook[s.code]?.parked) continue;
       const e = byCode.get(s.code) ?? { excerpts: [], segs: 0, pids: new Set<string>() };
       e.segs++; e.pids.add(s.pid);
       if (e.excerpts.length < DESC_EXEMPLARS) {

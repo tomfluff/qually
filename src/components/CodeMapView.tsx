@@ -2054,7 +2054,7 @@ function MapInner() {
     });
     announce(rows.length
       ? `${rows.length} code${rows.length === 1 ? "" : "s"} with similar wording to ${source}`
-      : `No codes share wording with ${source}. Ask the AI for semantic matches.`);
+      : `No codes share wording with ${source}. Find similar codes asks the AI for matches in meaning.`);
   }, [homeOf]);
   // The paid second look is protected by the same full disclosure gate as the
   // other AI assists. Its result still lands in the tethered map panel, where
@@ -2879,6 +2879,9 @@ function MapInner() {
     const down = (e: MouseEvent) => {
       const t = e.target as Element;
       if (t.closest(".mapMenu")) return;
+      // a dialog over the map (Settings, opened by a confirm's "Add your
+      // OpenAI key") is not the map: the confirm must still be there after
+      if (t.closest(".about-backdrop")) return;
       // the bar's toggles manage their own menus in onClick (a mousedown-close
       // here would fire a moment before the click reopens) — but pressing one
       // must still dismiss the canvas popovers, or a bar menu opens over a

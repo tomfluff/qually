@@ -86,6 +86,9 @@
    them whole; drop the UA's border, padding and min-inline-size:min-content,
    which would let a wide payload line push the dialog wider than the screen */
 .ai-lock { border:0; margin:0; padding:0; min-inline-size:0; }
+/* while a run is out the controls are locked; they must look it, or the model
+   picker and the filters read as live (their own :hover still painted) */
+.ai-lock:disabled :is(button, select, textarea, input:not(label input), label) { opacity:.55; cursor:default; pointer-events:none; }
 .ai-check .imp-actions { flex-shrink:0; margin-top:12px; }
 /* A short viewport — 200% zoom on a laptop is 360px tall — left the pinned
    footer (consent, Send, Cancel) with room for one line of body: the payload a

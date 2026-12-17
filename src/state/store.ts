@@ -424,6 +424,11 @@ export interface DefDraft {
   // definition does not bring it back. Rejected drafts are never listed.
   status: "waiting" | "rejected";
 }
+/** A draft that still asks for a verdict. One that has come to equal the
+    definition since it landed (typed in, imported, merged over) proposes
+    nothing, as an echo at landing proposes nothing (landDefDrafts). */
+export const draftWaiting = (e: { def?: string; defDraft?: DefDraft } | undefined): boolean =>
+  e?.defDraft?.status === "waiting" && e.defDraft.text !== (e.def ?? "").trim();
 
 export interface State {
   transcripts: Record<string, { lines: Line[] }>;
@@ -3065,7 +3070,7 @@ export const useStore = create<State>()(
       acceptDefDraft: (code, edited) => {
         const cur = get().codebook[code];
         const draft = Object.hasOwn(get().codebook, code) ? cur.defDraft : undefined;
-        if (draft?.status !== "waiting") return false;
+        if (!draft || !draftWaiting(cur)) return false;
         const text = (edited ?? draft.text).trim();
         if (!text) return false;
         // Verbatim model text stays marked AI however it got here, including
@@ -3084,7 +3089,7 @@ export const useStore = create<State>()(
       rejectDefDraft: (code) => {
         const cur = get().codebook[code];
         const draft = Object.hasOwn(get().codebook, code) ? cur.defDraft : undefined;
-        if (draft?.status !== "waiting") return false;
+        if (!draft || !draftWaiting(cur)) return false;
         get().pushUndo();
         set({ codebook: { ...get().codebook, [code]: { ...cur, defDraft: { ...draft, status: "rejected" } } } });
         // the model's words are not the researcher's reason: same rule as

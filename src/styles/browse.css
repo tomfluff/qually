@@ -284,7 +284,7 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
    proposal card every Assist list uses, set in from the definition above it */
 .defDraft { margin:10px 0 0; }
 .defDraftHead { margin-top:0; margin-bottom:4px; flex-wrap:wrap; }
-.defStale { font-size:.75em; color:var(--warn); font-weight:600; }
+.defStale { font-size:.9em; color:var(--warn); font-weight:600; }
 /* picks the caller made that this dialog can't offer (no coded excerpts yet) */
 .descDropped { color:var(--muted); font-size:.92em; line-height:1.45; margin:8px 0 0; }
 

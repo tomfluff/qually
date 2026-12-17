@@ -3,7 +3,7 @@
 // Shared shell for the AI consent modals (scan / ground / merge / suggest). Each
 // modal keeps its own eligible-set, payload, and run loop; this owns the chrome
 // they all repeated: the backdrop, the focus-trapped dialog, and the head.
-import { useCallback, useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { MODELS } from "../ai/openai";
 import { getKey, onKeyChange } from "../ai/key";
 import { termsInPlain, travelSummary, type TravelField } from "../ai/travels";
@@ -40,16 +40,6 @@ export function AiModal({ title, busy, onClose, children }: {
     document.addEventListener("keydown", onEsc, true);
     return () => document.removeEventListener("keydown", onEsc, true);
   }, [busy, onClose]);
-  // Closed while a run was in flight is Stop: every gate's Stop aborts and
-  // closes. Its progress line ("Suggesting codes… 2/3") stayed in the live
-  // region after the dialog was gone, so drop it and say what happened instead.
-  const busyRef = useRef(busy);
-  useEffect(() => { busyRef.current = busy; }, [busy]);
-  useEffect(() => () => {
-    if (!busyRef.current) return;
-    cancelAnnouncements();
-    announce("Stopped. Nothing more will be sent.");
-  }, []);
   return (
     <div className="about-backdrop" onMouseDown={() => !busy && onClose()}>
       {/* ai-check: a fixed-head / scrolling-body / pinned-footer layout so the
@@ -167,7 +157,7 @@ export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; s
           <b>{hits.length === 1 ? "One of your redaction terms appears" : `${hits.length} of your redaction terms appear`}
           {" "}where redaction does not reach:</b>{" "}
           {hits.map((h, i) => (
-            <span key={`${h.value}|${h.term}`}>{i > 0 && "; "}“{h.term}” in the {h.what} “{h.value}”</span>
+            <span key={`${h.what}|${h.value}|${h.term}`}>{i > 0 && "; "}“{h.term}” in the {h.what} “{h.value}”</span>
           ))}. Rename {hits.length === 1 ? "it" : "them"}, or send {hits.length === 1 ? "it" : "them"} as written.
         </p>
       )}
@@ -182,9 +172,23 @@ export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; s
     it and it is Send by then. */
 export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend }: {
   busy: boolean; requests: number; busyLabel: string; onSend: () => void; onStop: () => void;
-  disabled?: boolean; blockedLabel?: string; title?: string; stopRef?: Ref<HTMLButtonElement>; hideSend?: boolean;
+  disabled?: boolean; blockedLabel?: string; title?: string; stopRef?: RefObject<HTMLButtonElement | null>; hideSend?: boolean;
 }) {
   const hasKey = useHasKey();
+  // Send disables itself (and the fieldset locks the body) the instant it is
+  // pressed, so focus would fall to <body>, outside the dialog's Tab trap,
+  // for the whole run. Stop is what replaced it; Stop gets it.
+  const own = useRef<HTMLButtonElement>(null);
+  const stop = stopRef ?? own;
+  useEffect(() => { if (busy) stop.current?.focus(); }, [busy, stop]);
+  // Stop aborts and closes the gate. Its progress line ("Suggesting codes…")
+  // stayed in the live region after the dialog was gone: drop it, and say
+  // what happened instead. Here, not on unmount — a gate that closes itself
+  // on success (Ask) is not stopped.
+  const stopNow = () => {
+    if (busy) { cancelAnnouncements(); announce("Stopped. Nothing more will be sent."); }
+    onStop();
+  };
   const send = `Send ${requests} request${requests === 1 ? "" : "s"} to OpenAI`;
   return (
     <>
@@ -197,7 +201,7 @@ export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled
             {busy ? busyLabel : !hasKey ? "Add your OpenAI key to send" : disabled && blockedLabel ? blockedLabel : send}
           </button>
         )}
-        <button ref={stopRef} className="btn" onClick={onStop}>
+        <button ref={stop} className="btn" onClick={stopNow}>
           {busy ? "Stop" : "Cancel — send nothing"}
         </button>
       </div>

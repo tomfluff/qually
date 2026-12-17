@@ -6,7 +6,7 @@
 // suggest are also where their runs START: each groups by transcript or by its own
 // axis, and a transcript row carries the sparkle that opens that run's consent gate.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { linesOf, useStore, liveCodes, type Segment, type Line, type LineFlags, type DefDraft, type State } from "../state/store";
+import { draftWaiting, linesOf, useStore, liveCodes, type Segment, type Line, type LineFlags, type DefDraft, type State } from "../state/store";
 import { announce } from "../announce";
 import { onProjectSwap } from "../sessionReset";
 import type { Lang } from "../lineText";
@@ -200,7 +200,7 @@ export function AssistView() {
   // codes carrying an AI draft still waiting for a verdict; the ones the Show
   // filter or a selection hides are counted, or a Review from the gate's
   // receipt could land on a list where none of them is visible
-  const draftCodes = liveCodes(codebook).filter((c) => codebook[c].defDraft?.status === "waiting");
+  const draftCodes = liveCodes(codebook).filter((c) => draftWaiting(codebook[c]));
   const hiddenDrafts = draftCodes.filter((c) => !shownDefCodes.includes(c)).length;
 
   // Same gesture as the Codebook's code list: plain click picks one (or clears
@@ -879,7 +879,7 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
                       carries a disclosure for a few of the code's quotes */}
                   <DefLine code={c} excerpts
                     onEditing={(on) => onEditing(c, on)} />
-                  {codebook[c].defDraft?.status === "waiting" && (
+                  {draftWaiting(codebook[c]) && (
                     <DraftProposal code={c} draft={codebook[c].defDraft!} current={codebook[c].def}
                       color={codebook[c].color} onEditing={(on) => onEditing(c, on)} />
                   )}
@@ -938,9 +938,8 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
       ) : (
         <>
           <div className="nLine">{draft.text}</div>
-          <div className="nWhy">
-            {current ? <>Replaces your definition: “{current}”</> : "No definition yet"}
-          </div>
+          {/* the code's own line above already says "No definition yet" */}
+          {current && <div className="nWhy">Replaces your definition: “{current}”</div>}
           <div className="nFoot">
             <span className="nActs">
               <button className="nBtn pri" aria-label={`Accept the draft for “${code}”`}
