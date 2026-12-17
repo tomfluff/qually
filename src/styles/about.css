@@ -128,7 +128,7 @@
    label to wrap ("Transcription errors feeds / the line editor"), which read as two
    unrelated lines. Below ~2 columns' worth of room it collapses to one full-width
    column instead. */
-.ai-lenses { display:grid; grid-template-columns:repeat(auto-fit, minmax(19em, 1fr)); gap:3px 14px; }
+.ai-lenses { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(19em, 100%), 1fr)); gap:3px 14px; }
 /* The consolidation permissions are three short titles, not lens descriptions,
    so they sit on one row and wrap only when the text size leaves them no
    choice — three ticks read as one question that way, rather than as a list. */

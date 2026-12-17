@@ -24,6 +24,10 @@
      5.5:1 on white failed AA there (3.6:1). #134e4a is 9.5:1 on white and
      ≥5.3:1 on every row tint the palettes can make. */
   --subst-ink:#134e4a;
+  /* "coded" / "kept" badge text, drawn on a 10% tint of the code green
+     (#3fa860). The green itself was 2.7:1 on that tint in light; this is
+     5.9:1. Dark keeps the green, which already clears it (5.1:1). */
+  --ok-ink:#1e6b38;
   --row-hover:#ebebeb; --mm-w:66px;
   /* reading font for transcript text + excerpts; App.tsx sets it from ui.fontFamily */
   --read-font:system-ui, Segoe UI, Roboto, sans-serif;
@@ -44,6 +48,7 @@
   --err:#e0554f;
   --find-ring:#e8b563;
   --subst-ink:#5eead4;
+  --ok-ink:#3fa860;
   --row-hover:#23282e;
 }
 /* Honour the OS "increase contrast" setting rather than making users hunt for it. */

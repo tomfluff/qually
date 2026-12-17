@@ -56,6 +56,9 @@ test("theme colours that carry text clear WCAG AA (4.5:1)", () => {
   expect(contrast("#4a4a4a", "#ffffff")).toBeGreaterThanOrEqual(4.5); // light --fg-dim
   expect(contrast("#97a3ad", "#161a1e")).toBeGreaterThanOrEqual(4.5); // dark --muted
   expect(contrast("#a8b0b8", "#161a1e")).toBeGreaterThanOrEqual(4.5); // dark --fg-dim
+  // --ok-ink on its badge: #3fa860 at 10% over --bg
+  expect(contrast("#1e6b38", "#ecf6ef")).toBeGreaterThanOrEqual(4.5); // light --ok-ink
+  expect(contrast("#3fa860", "#1a2825")).toBeGreaterThanOrEqual(4.5); // dark --ok-ink
 });
 
 // The "researcher is R" convention was removed because it dimmed a participant called

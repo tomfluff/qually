@@ -174,7 +174,7 @@ button.bCtxChip:hover { color:var(--fg); border-color:var(--muted); }
 .nWhy { color:var(--muted); font-size:.85em; margin-top:2px; }
 .nFoot { display:flex; align-items:center; gap:9px; margin-top:6px; }
 .nRef { font-size:.75em; color:var(--muted); font-variant-numeric:tabular-nums; }
-.nCoded { font-size:.7em; color:var(--ok, #3fa860); border:1px solid currentColor;
+.nCoded { font-size:.7em; color:var(--ok-ink); border:1px solid currentColor;
   border-radius:999px; padding:1px 8px;
   background:color-mix(in srgb, #3fa860 10%, transparent); }
 .nActs { margin-left:auto; display:flex; gap:5px; }
@@ -264,7 +264,7 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 /* the folded-in code is de-emphasised (it disappears on merge); the kept one holds full weight */
 .mDrop { color:var(--fg-dim); text-decoration:line-through; text-decoration-color:var(--muted); }
 .mKeepTag { margin-left:6px; font-size:.68em; font-weight:700; text-transform:uppercase;
-  letter-spacing:.05em; color:var(--ok, #3fa860); border:1px solid currentColor; border-radius:999px;
+  letter-spacing:.05em; color:var(--ok-ink); border:1px solid currentColor; border-radius:999px;
   padding:1px 7px; background:color-mix(in srgb, #3fa860 10%, transparent); }
 /* Definition cards (Assist → Definitions): one per code. Borrows the mProp
    card language. */

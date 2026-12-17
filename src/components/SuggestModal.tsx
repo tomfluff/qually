@@ -364,7 +364,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   <input type="checkbox" checked={onlySel} disabled={busy}
                       onChange={() => setOnlySel((v) => !v)} />
                   <span>Only the {selIds.size} line{selIds.size === 1 ? "" : "s"} you selected{" "}
-                  <em>suggestions land only there, and the rest of {pid} is not sent</em></span>
+                  <em>suggestions land only there, and the rest of {pid} is not sent, apart from any codebook examples taken from it</em></span>
                 </label>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
@@ -462,7 +462,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   </div>
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
-                      The priciest run. <b>Terra</b> usually codes better than Luna. Pick it above.
+                      The cheapest run. <b>Terra</b> usually codes better than Luna. Pick it above.
                     </div>
                   )}
                 </>
