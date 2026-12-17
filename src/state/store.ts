@@ -2364,7 +2364,9 @@ export const useStore = create<State>()(
               : s.stretches.some((x) => x.status)
                 || Object.values(s.studyBrief).some((t) => t.trim()) ? 2 : 1,
           savedAt: new Date().toISOString(),
-          transcripts: s.transcripts, segments: s.segments, codebook: s.codebook,
+          // a run id is session bookkeeping (Review, Undo this run), not part
+          // of the segment contract: it stays out of the file
+          transcripts: s.transcripts, segments: s.segments.map(({ runId: _r, ...x }) => x), codebook: s.codebook,
           extSegRows: s.extSegRows, tabs: s.tabs, pinnedTabs: s.pinnedTabs, active: s.active,
           hotbar: s.hotbar, video: s.video,
           ai: s.ai, aiFlags: s.aiFlags, aiGrounds: s.aiGrounds, aiLog: s.aiLog,

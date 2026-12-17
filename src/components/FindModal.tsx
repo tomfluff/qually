@@ -320,10 +320,9 @@ export function FindModal({ initialCodes = [], onClose }: {
   const jobs = useMemo(() => perPid.flatMap((t) => t.chunks.map((chunk) => ({ pid: t.pid, chunk, omitted: t.omitted }))),
     [perPid]);
   // what was approved, as one string: Try again resends only if this is unchanged
-  const fingerprint = useMemo(() => JSON.stringify([mode, model.id,
+  const fingerprint = () => JSON.stringify([mode, model.id,
     jobs.map((j) => [j.pid, j.chunk.map((l) => [l.id, l.speaker, l.text, l.coded ?? null]), [...j.omitted]]),
-    mode === "codes" ? codes : question, [...context].sort(), withParked, ai.redactTerms]),
-  [mode, model.id, jobs, codes, question, context, withParked, ai.redactTerms]);
+    mode === "codes" ? codes : question, [...context].sort(), withParked, ai.redactTerms]);
   const noun: [string, string] = ["candidate coding", "candidate codings"];
   // whether this attempt has pushed its undo step; reset on Send and Try again
   const pushed = useRef(false);
@@ -332,6 +331,24 @@ export function FindModal({ initialCodes = [], onClose }: {
   const labelRef = useRef<string | null>(null);
   const spec: RunSpec = {
     requests: jobs.length, fingerprint,
+    label: (i) => jobs[i].pid,
+    onAttempt: (kind) => {
+      pushed.current = false;
+      if (kind !== "start") return;
+      labelRef.current = null;
+      if (mode === "question") {
+        // Up front, not on the first hit: the claim this feature rests on is
+        // that the code is yours before the model reads a line. A search that
+        // finds nothing leaves it behind empty, like any code made and not used
+        // — far better than the name you typed vanishing. One undo step with
+        // the run's codings: createDefined defines it in the same step. Here,
+        // after the re-entry guard: a second Send must not make it twice.
+        const st = useStore.getState();
+        st.pushUndo(); pushed.current = true;
+        labelRef.current = st.createDefined(name.trim(), about.trim());
+      }
+      setMade(labelRef.current);
+    },
     call: (i) => ({
       model: model.id, task: "find", pid: jobs[i].pid, lines: jobs[i].chunk.length,
       redactions: lineRedactions(jobs[i].chunk, red) + askedRedactions,
@@ -372,23 +389,7 @@ export function FindModal({ initialCodes = [], onClose }: {
     },
   };
   const [made, setMade] = useState<string | null>(null);
-  const send = () => {
-    pushed.current = false;
-    labelRef.current = null;
-    if (mode === "question") {
-      // Up front, not on the first hit: the claim this feature rests on is
-      // that the code is yours before the model reads a line. A search that
-      // finds nothing leaves it behind empty, like any code made and not used
-      // — far better than the name you typed vanishing. One undo step with the
-      // run's codings: createDefined defines it in the same step.
-      const st = useStore.getState();
-      st.pushUndo(); pushed.current = true;
-      labelRef.current = st.createDefined(name.trim(), about.trim());
-    }
-    setMade(labelRef.current);
-    runner.start(spec);
-  };
-  const retryWhich = runner.retryable(fingerprint);
+
   const review = () => {
     reviewRun({ panel: "suggest", runId: runState.runId, at: runState.at });
     const st = useStore.getState();
@@ -400,19 +401,14 @@ export function FindModal({ initialCodes = [], onClose }: {
     useStore.getState().deleteSegmentsBy({ status: "candidate", runId: runState.runId });
     onClose();
   };
-  const back = (e: { currentTarget: HTMLElement }) => {
-    const dialog = e.currentTarget.closest("[role=dialog]");
-    runner.reset();
-    requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("h2")?.focus());
-  };
+
 
   return (
     <AiModal title="Find passages" busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
-        <RunReceipt name="Find passages" state={runState} noun={noun}
-          where={<>in <b>Assist → Suggest codes</b></>}
-          onReview={review} onUndo={undoRun} onBack={back} onClose={onClose}
-          retry={retryWhich && { which: retryWhich, onRetry: () => { pushed.current = false; runner.retry(spec); } }}>
+        <RunReceipt name="Find passages" noun={noun}
+          where={<>waiting in <b>Assist → Suggest codes</b></>}
+          {...runner.receipt(spec)} onReview={review} onUndo={undoRun} onClose={onClose}>
           {/* naming before seeing evidence is the cost of this mode; undoing
               that has to be one gesture from here, not a hunt in the codebook */}
           {made && runState.tally.landed === 0 && Object.hasOwn(useStore.getState().codebook, made) && (
@@ -661,7 +657,7 @@ export function FindModal({ initialCodes = [], onClose }: {
 
           <SendFooter busy={busy} requests={requests} busyLabel="Searching…"
             status={progressLine(runState.statuses, runState.tally.landed, noun)}
-            onSend={send} disabled={!ready}
+            onSend={() => runner.start(spec)} disabled={!ready}
             blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
               : mode === "question" && !named ? "Name it and describe it"
                 : !chosen.length ? "Pick at least one transcript"
@@ -669,7 +665,7 @@ export function FindModal({ initialCodes = [], onClose }: {
                     /* transcripts ARE picked; every speaker in them is
                        context-only, so nothing in them can be a hit */
                     : "Set at least one speaker to searched"}
-            onStop={runner.stop} />
+            onStop={busy ? runner.stop : onClose} />
         </>
       )}
     </AiModal>

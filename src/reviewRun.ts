@@ -5,9 +5,12 @@
 // and nothing about it is worth saving. Showing all again drops it, and the
 // list's own filter, untouched underneath, is back as it was.
 import { create } from "zustand";
+import { onProjectSwap } from "./sessionReset";
 
 export interface ReviewRun { panel: "suggest"; runId: string; at: string }
 
 export const useReviewRun = create<{ run: ReviewRun | null }>(() => ({ run: null }));
 export const reviewRun = (r: ReviewRun) => useReviewRun.setState({ run: r });
 export const clearReviewRun = () => useReviewRun.setState({ run: null });
+// another project's run ids match nothing here
+onProjectSwap(clearReviewRun);

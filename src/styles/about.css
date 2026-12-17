@@ -265,6 +265,8 @@
 .ai-status { flex-shrink:0; margin:8px 0 0; color:var(--muted); }
 .ai-status:empty { margin:0; }
 /* the receipt: how a run ended, in the gate it ran from */
+/* room above the heading for its focus ring, which the scrolling body clips */
+.ai-receipt { padding-top:6px; }
 .ai-receipt-head { margin:0 0 8px; font-size:1.15em; }
 .ai-receipt-head:focus { outline:none; }
 .ai-receipt-head:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:4px; }

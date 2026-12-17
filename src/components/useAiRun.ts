@@ -8,7 +8,7 @@
 // each request's state, the re-entry guard, the project hold, and how the run
 // ended; the gate supplies what one request does, and renders RunReceipt.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { holdAi, type Usage } from "../ai/openai";
+import { AiError, holdAi, type Usage } from "../ai/openai";
 import { clearInflight, markInflight, type InflightCall } from "../ai/inflight";
 import { addTally, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
 import { earcon } from "../earcons";
@@ -18,8 +18,15 @@ import { activeKey } from "../state/persistence";
 export interface RunSpec {
   /** how many requests the approved plan sends */
   requests: number;
-  /** the approved inputs, as a string: Try again needs them unchanged */
-  fingerprint: string;
+  /** the approved inputs, as a string: Try again needs them unchanged. A
+      function, so a corpus-sized string is built at Send and on the
+      receipt, not on every keystroke in the gate. */
+  fingerprint: () => string;
+  /** what request i covers, when a number alone says little ("P02") */
+  label?: (i: number) => string;
+  /** each attempt, after the re-entry guard and before the first request:
+      "start" for Send, "retry" for Try again (an undo flag, a code to make) */
+  onAttempt?: (kind: "start" | "retry") => void;
   /** request i as the AI log records it (the run id is added here) */
   call: (i: number) => Omit<InflightCall, "runId">;
   /** Send request i and land what it returned; say what landed. Check
@@ -47,7 +54,10 @@ export function useAiRun() {
   const live = useRef(false);               // the synchronous re-entry guard
   const abort = useRef<AbortController | null>(null);
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; abort.current?.abort(); }, []);
+  useEffect(() => {
+    alive.current = true; // StrictMode mounts twice: the second mount is alive
+    return () => { alive.current = false; abort.current?.abort(); };
+  }, []);
 
   const loop = useCallback(async (spec: RunSpec, base: RunState, which: number[]) => {
     const statuses = [...base.statuses];
@@ -87,6 +97,7 @@ export function useAiRun() {
       put({ phase: "ended", end: { kind: "done" }, statuses: [...statuses], tally });
     } catch (e) {
       // a request that failed before it was dispatched (no key) never left
+      const at = i;
       if ((e as { notSent?: boolean })?.notSent && i >= 0) { statuses[i] = "never"; i = -1; }
       // Only the request in flight: the earlier ones logged themselves, and
       // the later ones never left. It was dispatched, so the data left
@@ -97,7 +108,11 @@ export function useAiRun() {
       if (!stopped) earcon.error();
       put({
         phase: "ended", statuses: [...statuses], tally,
-        end: stopped ? { kind: "stopped" } : { kind: "failed", at: i, error: e instanceof Error ? e.message : String(e) },
+        end: stopped ? { kind: "stopped" } : {
+          kind: "failed", at,
+          // an AiError is already worded for the researcher; anything else is not
+          error: e instanceof AiError ? e.message : `Unexpected error: ${e instanceof Error ? e.message : String(e)}`,
+        },
       });
     } finally {
       release();
@@ -112,28 +127,47 @@ export function useAiRun() {
     const base: RunState = {
       phase: "running", runId: `run_${crypto.randomUUID()}`, at: new Date().toISOString(),
       statuses: Array<ReqStatus>(spec.requests).fill("never"), tally: emptyTally(), end: null,
-      fingerprint: spec.fingerprint,
+      fingerprint: spec.fingerprint(),
     };
+    spec.onAttempt?.("start");
     void loop(spec, base, base.statuses.map((_, k) => k));
   }, [loop]);
 
   /** Which requests Try again would send, or null when the inputs changed. */
-  const retryable = (fingerprint: string) =>
+  const retryable = (spec: RunSpec) =>
     state.phase === "ended" && state.end?.kind !== "done"
-      ? retryPlan(state.statuses, state.fingerprint, fingerprint) : null;
+      ? retryPlan(state.statuses, state.fingerprint, spec.fingerprint()) : null;
 
   /** Resend what never completed, under the same run. */
   const retry = useCallback((spec: RunSpec) => {
     if (live.current) return;
-    const which = retryPlan(state.statuses, state.fingerprint, spec.fingerprint);
+    const which = retryPlan(state.statuses, state.fingerprint, spec.fingerprint());
     if (!which) return;
     live.current = true;
     const statuses = state.statuses.map((s) => (s === "done" ? s : "never" as const));
+    spec.onAttempt?.("retry");
     void loop(spec, { ...state, statuses }, which);
   }, [loop, state]);
 
   const stop = useCallback(() => abort.current?.abort(), []);
   const reset = useCallback(() => { if (!live.current) setState(IDLE); }, []);
 
-  return { state, start, retry, retryable, stop, reset, busy: state.phase === "running" };
+  // back to the gate for a fresh approval: its heading takes focus, as on open
+  const back = useCallback((e: { currentTarget: HTMLElement }) => {
+    const dialog = e.currentTarget.closest("[role=dialog]");
+    reset();
+    requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("h2")?.focus());
+  }, [reset]);
+
+  /** What every gate's RunReceipt takes from the run: its state, Try again
+      (when the approved inputs are unchanged) and the way back to the gate. */
+  const receipt = (spec: RunSpec) => {
+    const which = retryable(spec);
+    return {
+      state, onBack: back, label: spec.label,
+      retry: which && { which, onRetry: () => retry(spec) },
+    };
+  };
+
+  return { state, start, retry, retryable, stop, reset, receipt, busy: state.phase === "running" };
 }

@@ -307,7 +307,10 @@ export function AssistView() {
   const runRev = panel === "suggest" && reviewing?.panel === "suggest" ? reviewing : null;
   const runCandidates = useMemo(() => (runRev ? candidates.filter((c) => c.runId === runRev.runId) : null),
     [runRev, candidates]);
+  // leaving the panel, or the Assist tab altogether, ends the review: coming
+  // back shows the list as you left it, not the run's slice of it
   useEffect(() => { if (panel !== "suggest") clearReviewRun(); }, [panel]);
+  useEffect(() => clearReviewRun, []);
   const rightRef = useRef<HTMLDivElement | null>(null);
   // arriving from the receipt: focus the first result still waiting
   useEffect(() => {

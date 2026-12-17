@@ -8,13 +8,13 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { requestStory, spanWords, yieldOf } from "../ai/run";
 import type { RunState } from "./useAiRun";
 
-export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, children }: {
+export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, children }: {
   /** the feature's stable name, e.g. "Suggest codes" */
   name: string;
   state: RunState;
   /** what lands: ["candidate coding", "candidate codings"] */
   noun: [string, string];
-  /** where it waits: "in Assist → Suggest codes, and striped in P01" */
+  /** where it is, after the count: "waiting in Assist → Suggest codes" */
   where: ReactNode;
   onReview?: () => void;
   onUndo?: () => void;
@@ -22,6 +22,8 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   retry?: { which: number[]; onRetry: () => void } | null;
   /** back to the gate, for a fresh approval: offered when Try again can't be */
   onBack?: (e: { currentTarget: HTMLElement }) => void;
+  /** what request i covered ("P02"), from the run's spec */
+  label?: (i: number) => string;
   onClose: () => void;
   /** feature-specific notes, after the outcome */
   children?: ReactNode;
@@ -35,8 +37,7 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   const landed = tally.landed > 0;
   // the heading takes focus, so it carries the outcome on its own: a screen
   // reader hears "Done: 4 candidate codings", not just "Done"
-  const heading = end.kind === "failed" ? "Failed"
-    : end.kind === "stopped" ? (landed ? `Stopped: ${n(tally.landed, noun)} kept` : "Stopped")
+  const heading = end.kind !== "done" ? `${end.kind === "failed" ? "Failed" : "Stopped"}${landed ? `: ${n(tally.landed, noun)} kept` : ""}`
       : landed ? `Done: ${n(tally.landed, noun)}` : y === "nothing-found" ? "Nothing found" : "Nothing usable";
   const answers = (k: number) => `${k} answer${k === 1 ? " was" : "s were"}`;
   return (
@@ -45,12 +46,13 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
         <h3 ref={head} tabIndex={-1} className="ai-receipt-head">{heading}</h3>
         {end.kind === "failed" && (
           <p role="alert" className="ai-err">
-            {name} failed{statuses.length > 1 ? ` on request ${end.at + 1}` : ""}: {end.error}
+            {name} failed{statuses.length > 1 && end.at >= 0
+              ? ` on request ${end.at + 1}${label ? ` (${label(end.at)})` : ""}` : ""}: {end.error}
           </p>
         )}
         {end.kind === "done" ? (
           <p className="about-lede">
-            {y === "landed" && <><b>{n(tally.landed, noun)}</b> waiting {where}.</>}
+            {y === "landed" && <><b>{n(tally.landed, noun)}</b> {where}.</>}
             {y === "nothing-found" && <>The model found nothing to propose. Nothing landed.</>}
             {y === "all-unusable" && <>The model answered, but {tally.unusable === 1 ? "its one answer was"
               : `all ${tally.unusable} answers were`} unusable: {tally.unusable === 1 ? "it" : "they"} named lines
@@ -65,8 +67,14 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
           </p>
         ) : (
           <>
-            {requestStory(statuses, end, tally.landed, noun).map((s) => <p key={s} className="about-lede">{s}</p>)}
-            {landed && <p className="about-lede">{tally.landed === 1 ? "It is" : "They are"} waiting {where}.</p>}
+            {requestStory(statuses, end, tally.landed, noun, label).map((s) => <p key={s} className="about-lede">{s}</p>)}
+            {landed && <p className="about-lede">{tally.landed === 1 ? "It is" : "They are"} {where}.</p>}
+            {(tally.unusable > 0 || tally.skipped > 0) && (
+              <p className="about-lede">
+                {tally.unusable > 0 && <>{answers(tally.unusable)} discarded as unusable. </>}
+                {tally.skipped > 0 && <>{tally.skipped} skipped as already decided.</>}
+              </p>
+            )}
           </>
         )}
         {children}
@@ -79,8 +87,10 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
             Try again: send {retry.which.length === 1 ? "request" : "requests"} {spanWords(retry.which)}
           </button>
         )}
-        {!retry && end.kind !== "done" && onBack && (
-          <button className={"btn" + (landed && onReview ? "" : " primary")} onClick={onBack}>Change the request…</button>
+        {/* always beside Try again: the receipt hides the gate, so a run that
+            failed on its model or its size can only be changed from there */}
+        {end.kind !== "done" && onBack && (
+          <button className={"btn" + ((landed && onReview) || retry ? "" : " primary")} onClick={onBack}>Change the request…</button>
         )}
         {landed && onUndo && <button className="btn" onClick={onUndo}>Undo this run</button>}
         <button className={"btn" + ((landed && onReview) || retry || (end.kind !== "done" && onBack) ? "" : " primary")}

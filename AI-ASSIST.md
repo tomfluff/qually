@@ -117,12 +117,13 @@ Suggest codes and Find passages run through `components/useAiRun.ts` and end in
   device and may be billed; its answer is ignored), and which were never sent.
 - **Try again** resends only the requests that never completed, under the same
   run, and only while the approved inputs are unchanged (a fingerprint of lines,
-  codes, speakers, model and redaction terms). Otherwise the receipt offers
-  "Change the request…", back to the gate for a fresh approval.
+  codes, speakers, model and redaction terms). Beside it on every Stopped or Failed
+  receipt, "Change the request…" goes back to the gate for a fresh approval, to
+  pick another model or a narrower scope.
 - **Review** opens Assist → Suggest codes filtered to this run's candidates still
   waiting ("from the run at 01:31 · Show all"), with focus on the first. The list's
-  own filter is untouched underneath, and leaving the panel drops the run filter
-  (`reviewRun.ts`, session state).
+  own filter is untouched underneath; leaving the panel or the Assist tab, or
+  switching project, drops the run filter (`reviewRun.ts`, session state).
 - **Undo this run** deletes the run's candidate codings as one undo step, with a
   Decisions row like Clear candidates, and closes the gate.
 - **A reload mid-run** re-sends nothing. Each request is marked in localStorage

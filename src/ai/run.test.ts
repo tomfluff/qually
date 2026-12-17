@@ -55,6 +55,6 @@ describe("run receipts", () => {
     expect(progressLine(["done", "inflight", "never"], 1, noun)).toBe("Request 2 of 3 · 1 candidate coding so far");
     // a Try again resends 3 after 1 and 2 are done: it is still request 3
     expect(progressLine(["done", "done", "inflight"], 4, noun)).toBe("Request 3 of 3 · 4 candidate codings so far");
-    expect(progressLine(["inflight"], 0, noun)).toBe("Waiting for the answer · 0 candidate codings so far");
+    expect(progressLine(["inflight"], 0, noun)).toBe("Waiting for the answer…");
   });
 });

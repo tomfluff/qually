@@ -49,8 +49,11 @@ export function spanWords(idx: number[]): string {
   return `${runs.slice(0, -1).join(", ")} and ${runs.at(-1)}`;
 }
 
-const reqs = (idx: number[], total: number) =>
-  total === 1 ? "The request" : `${idx.length === 1 ? "Request" : "Requests"} ${spanWords(idx)}`;
+// `label`: what a request covers, where a number alone says little ("P02")
+const reqs = (idx: number[], total: number, label?: (i: number) => string) =>
+  total === 1 ? "The request"
+    : idx.length === 1 ? `Request ${idx[0] + 1}${label ? ` (${label(idx[0])})` : ""}`
+      : `Requests ${spanWords(idx)}`;
 
 export const indicesWhere = (s: ReqStatus[], v: ReqStatus) =>
   s.flatMap((x, i) => (x === v ? [i] : []));
@@ -58,23 +61,24 @@ export const indicesWhere = (s: ReqStatus[], v: ReqStatus) =>
 /** The sentences a Stopped or Failed receipt says about the requests, in order:
     what finished, what was on the wire, what never left. `landedWords` is the
     feature's own noun for what lands ("candidate coding(s)"). */
-export function requestStory(statuses: ReqStatus[], end: RunEnd, landed: number, noun: [string, string]): string[] {
+export function requestStory(statuses: ReqStatus[], end: RunEnd, landed: number, noun: [string, string],
+  label?: (i: number) => string): string[] {
   const total = statuses.length;
   const done = indicesWhere(statuses, "done");
   const inflight = indicesWhere(statuses, "inflight");
   const never = indicesWhere(statuses, "never");
   const out: string[] = [];
   if (done.length) {
-    out.push(`${reqs(done, total)} finished: ${landed === 0 ? `no ${noun[1]} landed.`
+    out.push(`${reqs(done, total, label)} finished: ${landed === 0 ? `no ${noun[1]} landed.`
       : `${landed} ${landed === 1 ? noun[0] : noun[1]} landed and ${landed === 1 ? "is" : "are"} kept.`}`);
   }
   if (inflight.length) {
     out.push(end.kind === "stopped"
-      ? `${reqs(inflight, total)} had left your device when you stopped; it may be billed, and its answer was ignored.`
-      : `${reqs(inflight, total)} failed after it left your device; it may be billed.`);
+      ? `${reqs(inflight, total, label)} had left your device when you stopped; it may be billed, and its answer was ignored.`
+      : `${reqs(inflight, total, label)} failed after it left your device; it may be billed.`);
   }
   if (never.length) {
-    out.push(`${reqs(never, total)} ${never.length === 1 ? "was" : "were"} never sent.`);
+    out.push(`${reqs(never, total, label)} ${never.length === 1 ? "was" : "were"} never sent.`);
   }
   return out;
 }
@@ -83,9 +87,9 @@ export function requestStory(statuses: ReqStatus[], end: RunEnd, landed: number,
     landed so far. Spoken politely, once per request — not a ticking counter. */
 export function progressLine(statuses: ReqStatus[], landed: number, noun: [string, string]): string {
   const n = statuses.length;
+  if (n === 1) return "Waiting for the answer…"; // nothing lands before it
   const k = statuses.indexOf("inflight");
-  const where = n === 1 ? "Waiting for the answer"
-    : `Request ${k < 0 ? indicesWhere(statuses, "done").length : k + 1} of ${n}`;
+  const where = `Request ${k < 0 ? indicesWhere(statuses, "done").length : k + 1} of ${n}`;
   return `${where} · ${landed} ${landed === 1 ? noun[0] : noun[1]} so far`;
 }
 

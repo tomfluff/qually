@@ -194,11 +194,12 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
 
   const exampleFrom = [...new Set(chosen.flatMap((c) => [...(from.get(c.name) ?? [])]))].sort();
   // what was approved, as one string: Try again resends only if this is unchanged
-  const fingerprint = useMemo(() => JSON.stringify([pid, model.id, chunks.map((c) => c.map((l) => [l.id, l.speaker, l.text])),
-    chosen, [...context].sort(), [...(omitted ?? [])], ai.redactTerms]), [pid, model.id, chunks, chosen, context, omitted, ai.redactTerms]);
+  const fingerprint = () => JSON.stringify([pid, model.id, chunks.map((c) => c.map((l) => [l.id, l.speaker, l.text])),
+    chosen, [...context].sort(), [...(omitted ?? [])], ai.redactTerms]);
   const noun: [string, string] = ["candidate coding", "candidate codings"];
   const spec: RunSpec = {
     requests: chunks.length, fingerprint,
+    onAttempt: () => { undoFor.current = ""; },
     call: (i) => ({
       model: model.id, task: "suggest", pid,
       // text AND speaker, plus the codebook that rides every chunk — count
@@ -245,7 +246,6 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
   };
   // which run has pushed its undo step; cleared on each Send and Try again
   const undoFor = useRef("");
-  const retryWhich = runner.retryable(fingerprint);
   const review = () => {
     reviewRun({ panel: "suggest", runId: runState.runId, at: runState.at });
     const st = useStore.getState();
@@ -259,21 +259,15 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
     useStore.getState().deleteSegmentsBy({ status: "candidate", runId: runState.runId });
     onClose();
   };
-  // back to the gate for a fresh approval: its heading takes focus, as on open
-  const back = (e: { currentTarget: HTMLElement }) => {
-    const dialog = e.currentTarget.closest("[role=dialog]");
-    runner.reset();
-    requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("h2")?.focus());
-  };
+
 
   return (
     <AiModal title={pid ? <>Suggest codes for “{pid}”</> : <>Suggest codes</>} busy={busy} onClose={onClose}>
 
         {runState.phase === "ended" ? (
-          <RunReceipt name="Suggest codes" state={runState} noun={noun}
-            where={<>in <b>Assist → Suggest codes</b>, and striped in {pid}</>}
-            onReview={review} onUndo={undoRun} onBack={back} onClose={onClose}
-            retry={retryWhich && { which: retryWhich, onRetry: () => { undoFor.current = ""; runner.retry(spec); } }} />
+          <RunReceipt name="Suggest codes" noun={noun}
+            where={<>waiting in <b>Assist → Suggest codes</b>, and striped in {pid}</>}
+            {...runner.receipt(spec)} onReview={review} onUndo={undoRun} onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>
@@ -434,7 +428,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
             ) : (
               <SendFooter busy={busy} requests={chunks.length} busyLabel="Suggesting…"
                 status={progressLine(runState.statuses, runState.tally.landed, noun)}
-                onSend={() => { undoFor.current = ""; runner.start(spec); }} onStop={runner.stop} />
+                onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}
