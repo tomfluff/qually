@@ -158,6 +158,9 @@ button.bCtxChip:hover { color:var(--fg); border-color:var(--muted); }
 .sortseg .seg { flex:0 0 auto; font-size:.78em; padding:3px 12px; }
 .nCount { color:var(--muted); font-size:.8em; white-space:nowrap; }
 
+/* Review from a run's receipt: what the list is narrowed to, and the way out */
+.runFilter { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 12px;
+  padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); line-height:1.45; }
 .nGrp { font-size:.72em; text-transform:uppercase; letter-spacing:.09em; color:var(--muted);
   font-weight:700; margin:16px 0 6px; }
 /* In the worklists the heading is a NAME — the transcript, the code, the lens

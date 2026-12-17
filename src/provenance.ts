@@ -191,9 +191,9 @@ export function aiSpend(log: readonly AiCall[]): AiSpend {
   const rows = Array.isArray(log) ? log : [];
   const out: AiSpend = { calls: rows.length, unfinished: 0, inTok: 0, outTok: 0, cachedTok: 0, writeTok: 0, costUsd: 0 };
   for (const c of rows) {
-    // aborted and failed both DISPATCHED — the transcript went out either way,
+    // aborted, failed and interrupted (a reload mid-request) all DISPATCHED — the transcript went out either way,
     // and the API may have charged for it while reporting nothing back
-    if (c.outcome === "aborted" || c.outcome === "failed") out.unfinished++;
+    if (c.outcome === "aborted" || c.outcome === "failed" || c.outcome === "interrupted") out.unfinished++;
     out.inTok += num(c.inTok);
     out.outTok += num(c.outTok);
     out.cachedTok += num(c.cachedTok);

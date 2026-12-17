@@ -8,17 +8,19 @@
 // Two callers, two scopes: the transcript's own code sidebar locks the scope to that
 // transcript (its menu says "AI for this transcript"), while the Assist tab passes
 // `choose` and picks from the corpus in here — Assist has no active transcript.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AI_PROPOSED_BY_PREFIX, guessQuiet, linesOf, liveCodes, useStore } from "../state/store";
 import { getKey } from "../ai/key";
-import { modelOf, estimateTokens, costOf, AiError, runKey } from "../ai/openai";
+import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { chunksOf, renderSuggestChunk, estimateSuggestTokens, suggestChunk, overlapsExisting,
   SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { progressLine } from "../ai/run";
+import { reviewRun } from "../reviewRun";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
 import { localDay } from "../format";
@@ -73,22 +75,8 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
   const segments = useStore((s) => s.segments);
   const codebook = useStore((s) => s.codebook);
   const ai = useStore((s) => s.ai);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ added: number; skipped: number; unusable: number; cost: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-  // frozen at Send: `chunks` is a live memo, so a control changing mid-run moved
-  // the denominator under a numerator that only climbs — the button, and a
-  // screen reader reading it, could say "3/1"
-  const [total, setTotal] = useState(0);
-  const abort = useRef<AbortController | null>(null);
-  // Send disables itself the instant it is pressed, so focus falls to <body> —
-  // and useDialogFocus's Tab trap listens on the dialog, where a keydown on
-  // <body> never arrives. Hand focus to whatever replaced it. Same fix, and
-  // same reason, as FindModal.
-  const stopRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (busy) stopRef.current?.focus(); }, [busy]);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -204,132 +192,88 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
   const preview = chunks.length ? renderSuggestChunk(chunks[0].slice(0, 8), chosen, red, context) : "";
   const ready = chosen.length > 0 && lines.length > 0;
 
-  const once = useRunGuard();
   const exampleFrom = [...new Set(chosen.flatMap((c) => [...(from.get(c.name) ?? [])]))].sort();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    setBusy(true); setErr(null);
-    announce(`Suggesting codes for ${pid} in ${chunks.length} request${chunks.length === 1 ? "" : "s"}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    setTotal(chunks.length);
-    const by = AI_PROPOSED_BY_PREFIX + model.name;
-    // stable for this run, distinct between runs: the codebook is what is
-    // cached, so a run with a different book must not land on the same entry
-    // OPAQUE. This string is a request field, and it was carrying the pid —
-    // which is a filename the researcher chose and is very often a participant
-    // identifier. Redaction never touched it, the payload preview never showed
-    // it, and the gate's "redacted N" never counted it, so a transcript called
-    // "Jane Doe" left the device in the clear from a dialog promising otherwise.
-    // The key only has to group one run's requests, and a nonce does that.
-    const cacheKey = runKey();
-    let added = 0, skipped = 0, unusable = 0, cost = 0, pushed = false;
-    // hoisted out of the loop so the catch can name the one chunk in flight
-    let i = 0;
-    try {
-      for (; i < chunks.length; i++) {
-        // Stop landing between chunks: the next fetch would reject as an
-        // AbortError without dispatching, and the catch would then disclose
-        // lines that never left. Nothing more is sent, so nothing more is logged.
-        if (abort.current.signal.aborted) return;
-        const { proposals, rejected, usage } = await suggestChunk({
-          key, model: model.id, lines: chunks[i], codes: chosen, redaction: red, context, omitted,
-          // only across a run of more than one request: a cache write bills at
-          // 1.25x, so asking on a single request costs more than not asking.
-          // Keyed on the run so its windows reach the same machine.
-          cacheKey: chunks.length > 1 ? cacheKey : undefined,
-          signal: abort.current.signal,
-        });
-        unusable += rejected;
-        for (const p of proposals) {
-          // read live each time: catches candidates added earlier in THIS run and
-          // any the user accepted/added in another view during the async run
-          const st = useStore.getState();
-          // hasOwn, not truthiness: a code legitimately named "toString" or
-            // "constructor" still resolves through Object.prototype after it is
-            // deleted, so the check passed and a candidate landed for a code
-            // that is no longer in the book. Parked counts as gone too — a
-            // proposal for a code you set aside is one you asked not to see.
-            if (!Object.hasOwn(st.codebook, p.code) || st.codebook[p.code]?.parked) { skipped++; continue; }              // code renamed/deleted mid-run
-          if (overlapsExisting(st.segments, pid, p)) { skipped++; continue; }
-          if (!pushed) { st.pushUndo(); pushed = true; }                  // one undo entry for the whole run
-          st.addSegment(pid, p.startLine, p.endLine, p.code, by, "candidate");
-          added++;
-        }
-        useStore.getState().logAiCall({
-          at: new Date().toISOString(), model: model.id, task: "suggest", pid,
-          // text AND speaker, plus the codebook that rides every chunk —
-          // count what the renderer actually replaces
-          lines: chunks[i].length,
-          redactions: chunks[i].reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0)
-            + chosen.reduce((n, c) => n + red.count(c.def) + c.excerpts.reduce((m, e) => m + red.count(e), 0), 0),
-          inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-        });
-        cost += usage.costUsd;
-        setProgress(i + 1);
-      }
-      setDone({ added, skipped, unusable, cost });
-      earcon.aiDone();
-      announce(`Suggestions complete: ${added} candidate coding${added === 1 ? "" : "s"} added.`);
-    } catch (e) {
-      // The request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete). Only the
-      // chunk in flight: the earlier chunks logged themselves on success, and
-      // the later ones never left, so logging the whole run here would count
-      // the first twice and disclose the second falsely.
-      const c = chunks[i];
-      if (c) useStore.getState().logAiIncomplete(e, {
-        model: model.id, task: "suggest", pid,
-        // the SAME count the success row uses: the codebook rides every chunk,
-        // so a failure row that counts only the transcript reports zero
-        // redactions for a request that carried a redacted definition
-        lines: c.length,
-        redactions: c.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0)
-          + chosen.reduce((n, cd) => n + red.count(cd.def) + cd.excerpts.reduce((m, e2) => m + red.count(e2), 0), 0),
+  // what was approved, as one string: Try again resends only if this is unchanged
+  const fingerprint = useMemo(() => JSON.stringify([pid, model.id, chunks.map((c) => c.map((l) => [l.id, l.speaker, l.text])),
+    chosen, [...context].sort(), [...(omitted ?? [])], ai.redactTerms]), [pid, model.id, chunks, chosen, context, omitted, ai.redactTerms]);
+  const noun: [string, string] = ["candidate coding", "candidate codings"];
+  const spec: RunSpec = {
+    requests: chunks.length, fingerprint,
+    call: (i) => ({
+      model: model.id, task: "suggest", pid,
+      // text AND speaker, plus the codebook that rides every chunk — count
+      // what the renderer actually replaces; the same count on a failure row
+      lines: chunks[i].length,
+      redactions: chunks[i].reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0)
+        + chosen.reduce((n, c) => n + red.count(c.def) + c.excerpts.reduce((m, x) => m + red.count(x), 0), 0),
+    }),
+    send: async (i, { signal, runId }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const { proposals, rejected, usage } = await suggestChunk({
+        key, model: model.id, lines: chunks[i], codes: chosen, redaction: red, context, omitted,
+        // only across a run of more than one request: a cache write bills at
+        // 1.25x, so asking on a single request costs more than not asking.
+        // Keyed on the run so its windows reach the same machine — and
+        // OPAQUE: this is a request field, and it once carried the pid, which
+        // is a filename the researcher chose and often a participant ID.
+        cacheKey: chunks.length > 1 ? runId : undefined,
+        signal,
       });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Suggest codes failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      // an answer that lands after Stop is ignored: the receipt says so
+      if (signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
+      const by = AI_PROPOSED_BY_PREFIX + model.name;
+      let landed = 0, skipped = 0;
+      for (const p of proposals) {
+        // read live each time: catches candidates added earlier in THIS run and
+        // any the user accepted/added in another view during the async run
+        const st = useStore.getState();
+        // hasOwn, not truthiness: a code legitimately named "toString" or
+        // "constructor" still resolves through Object.prototype after it is
+        // deleted. Parked counts as gone too — a proposal for a code you set
+        // aside is one you asked not to see.
+        if (!Object.hasOwn(st.codebook, p.code) || st.codebook[p.code]?.parked) { skipped++; continue; } // renamed/deleted mid-run
+        if (overlapsExisting(st.segments, pid, p)) { skipped++; continue; }
+        // one undo entry for the whole run; a Try again adds its own, since
+        // you may have decided things in between
+        if (undoFor.current !== runId) { st.pushUndo(); undoFor.current = runId; }
+        st.addSegment(pid, p.startLine, p.endLine, p.code, by, "candidate", "", runId);
+        landed++;
+      }
+      return { got: { landed, skipped, unusable: rejected }, usage };
+    },
+  };
+  // which run has pushed its undo step; cleared on each Send and Try again
+  const undoFor = useRef("");
+  const retryWhich = runner.retryable(fingerprint);
+  const review = () => {
+    reviewRun({ panel: "suggest", runId: runState.runId, at: runState.at });
+    const st = useStore.getState();
+    st.setUi({ assistPanel: "suggest" });
+    st.setActive("assist");
+    onClose();
+  };
+  // one undo step of its own, and a Decisions row like Clear candidates; the
+  // receipt has nothing left to describe, so the gate closes
+  const undoRun = () => {
+    useStore.getState().deleteSegmentsBy({ status: "candidate", runId: runState.runId });
+    onClose();
+  };
+  // back to the gate for a fresh approval: its heading takes focus, as on open
+  const back = (e: { currentTarget: HTMLElement }) => {
+    const dialog = e.currentTarget.closest("[role=dialog]");
+    runner.reset();
+    requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("h2")?.focus());
+  };
 
   return (
     <AiModal title={pid ? <>Suggest codes for “{pid}”</> : <>Suggest codes</>} busy={busy} onClose={onClose}>
 
-        {done ? (
-          <>
-            <div className="ai-body">
-              <p className="about-lede">
-                {done.added === 0
-                  ? <>No new codings proposed{done.skipped > 0 && <> ({done.skipped} skipped — those ranges already carry the code)</>}.</>
-                  : <>Added <b>{done.added} candidate coding{done.added === 1 ? "" : "s"}</b>
-                    {done.skipped > 0 && <> ({done.skipped} skipped as already coded)</>} — review them in the{" "}
-                    <b>Assist</b> tab's <b>Suggest codes</b> panel, or striped in the transcript.</>}
-              </p>
-              {/* A proposal the guard could not verify — a line id outside the
-                  window, a code that is not in the book — is dropped, and
-                  dropping it in silence reads as "nothing here". Say it, so a
-                  window too wide for the model to answer accurately looks like
-                  what it is rather than like an empty transcript. */}
-              {done.unusable > 0 && (
-                <p className="about-lede">
-                  {done.unusable} answer{done.unusable === 1 ? " was" : "s were"} discarded as
-                  unusable — the model named a line or a code that was not in the request.
-                </p>
-              )}
-              <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-            </div>
-            <div className="imp-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
-          </>
+        {runState.phase === "ended" ? (
+          <RunReceipt name="Suggest codes" state={runState} noun={noun}
+            where={<>in <b>Assist → Suggest codes</b>, and striped in {pid}</>}
+            onReview={review} onUndo={undoRun} onBack={back} onClose={onClose}
+            retry={retryWhich && { which: retryWhich, onRetry: () => { undoFor.current = ""; runner.retry(spec); } }} />
         ) : (
           <>
             <AiBody busy={busy}>
@@ -482,16 +426,15 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
               )}
             </AiBody>
 
-            {err && <div className="ai-err">{err}</div>}
-
             {!ready ? (
               <div className="imp-actions">
                 {chosen.length > 0 && !pid && <button className="btn primary" disabled>Pick a transcript</button>}
                 <button className="btn" onClick={onClose}>Close</button>
               </div>
             ) : (
-              <SendFooter busy={busy} requests={chunks.length} busyLabel={`Suggesting… ${progress}/${total}`}
-                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} stopRef={stopRef} />
+              <SendFooter busy={busy} requests={chunks.length} busyLabel="Suggesting…"
+                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+                onSend={() => { undoFor.current = ""; runner.start(spec); }} onStop={runner.stop} />
             )}
           </>
         )}

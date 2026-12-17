@@ -29,7 +29,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { linesOf, liveCodes, parkedCodes, useStore, guessQuiet, type Line } from "../state/store";
 import { getKey } from "../ai/key";
-import { modelOf, estimateTokens, costOf, AiError, runKey } from "../ai/openai";
+import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor, type Redaction } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { norm } from "../contract/segments";
@@ -37,9 +37,11 @@ import { chunksOf, estimateSuggestTokens, renderSuggestChunk, suggestChunk,
   overlapsExisting, SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
 import { findChunksOf, estimateFindTokens, renderFindChunk, findChunk } from "../ai/find";
 import { lineSize, WINDOW_PACK, codedLines } from "../ai/pack";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
+import { progressLine } from "../ai/run";
+import { reviewRun } from "../reviewRun";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
 
@@ -122,20 +124,8 @@ export function FindModal({ initialCodes = [], onClose }: {
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
 
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [err, setErr] = useState<string | null>(null);
-  const [done, setDone] = useState<{ added: number; skipped: number; unusable: number; cost: number } | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  // Send disables itself the instant it is pressed, so the focused element
-  // vanishes and focus falls to <body> — and the dialog's trap listens on the
-  // dialog, so Tab then walks the page BEHIND an aria-modal dialog for the whole
-  // run. Hand focus to whatever replaced it: Stop while running, Done at the end.
-  const stopRef = useRef<HTMLButtonElement>(null);
-  const doneRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (busy) stopRef.current?.focus(); }, [busy]);
-  useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
 
   const all = useMemo(() => Object.keys(transcripts).sort(), [transcripts]);
   const chosen = useMemo(() => all.filter((p) => pids.has(p)), [all, pids]);
@@ -326,140 +316,114 @@ export function FindModal({ initialCodes = [], onClose }: {
   const ready = chosen.length > 0 && requests > 0
     && (mode === "codes" ? picked.length > 0 : named && !clash);
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    setBusy(true); setErr(null); setProgress(0);
-    announce(`Searching ${chosen.length} transcript${chosen.length === 1 ? "" : "s"} across ${requests} request${requests === 1 ? "" : "s"}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    const by = `AI · ${model.name}`;
-    const cacheKey = runKey();   // opaque: see SuggestModal — never researcher data
-    // The code is the researcher's, written before the model read anything —
-    // created here so a hit has somewhere to land, and left behind empty if the
-    // search finds nothing, exactly like any code they make and never use.
-    let added = 0, skipped = 0, unusable = 0, cost = 0, pushed = false, sent = 0;
-    let label = mode === "codes" ? null : name.trim();
-    if (label) {
-      // Up front, not on the first hit: the claim this feature rests on is that
-      // the code is yours before the model reads a line. Made here, a search
-      // that finds nothing leaves an empty code behind — the same thing that
-      // happens whenever anyone makes a code and does not use it, and far
-      // better than the name they typed vanishing.
-      const st = useStore.getState();
-      st.pushUndo(); pushed = true;
-      // one step: setDef pushes an undo of its own, so creating and defining
-      // separately made the run two entries with a def-less code between them
-      // the CANONICAL name: createDefined resolves "giving   up" onto an
-      // existing "Giving Up" and returns that, and coding under the raw string
-      // would land segments on a codebook key that does not exist
-      label = st.createDefined(label, about.trim());
-    }
-    let job: { pid: string; chunk: Line[] } | null = null;
-    try {
-      for (const t of perPid) {
-        for (const c of t.chunks) {
-          if (abort.current.signal.aborted) return;
-          job = { pid: t.pid, chunk: c };
-          let props: { startLine: number; endLine: number; code: string }[];
-          let rejected: number, usage;
-          if (mode === "codes") {
-            const r = await suggestChunk({
-              key, model: model.id, lines: c, codes, redaction: red, context, omitted: t.omitted,
-              cacheKey: requests > 1 ? cacheKey : undefined, signal: abort.current.signal,
-            });
-            props = r.proposals; rejected = r.rejected; usage = r.usage;
-          } else {
-            const r = await findChunk({
-              key, model: model.id, lines: c, question,
-              redaction: red, context, omitted: t.omitted,
-              cacheKey: requests > 1 ? cacheKey : undefined, signal: abort.current.signal,
-            });
-            props = r.hits.map((h) => ({ startLine: h.startLine, endLine: h.endLine, code: label! }));
-            rejected = r.rejected; usage = r.usage;
-          }
-          unusable += rejected;
-          for (const p of props) {
-            const st = useStore.getState();
-            if (!pushed) { st.pushUndo(); pushed = true; }   // one undo entry for the whole run
-            // hasOwn, not truthiness: a code legitimately named "toString" or
-            // "constructor" still resolves through Object.prototype after it is
-            // deleted, so the check passed and a candidate landed for a code
-            // that is no longer in the book. Parked counts as gone too — a
-            // proposal for a code you set aside is one you asked not to see.
-            if (!Object.hasOwn(st.codebook, p.code) || (!withParked && st.codebook[p.code]?.parked)) { skipped++; continue; }   // renamed or deleted mid-run
-            if (overlapsExisting(st.segments, t.pid, p)) { skipped++; continue; }
-            st.addSegment(t.pid, p.startLine, p.endLine, p.code, by, "candidate");
-            added++;
-          }
-          useStore.getState().logAiCall({
-            at: new Date().toISOString(), model: model.id, task: "find", pid: t.pid,
-            lines: c.length,
-            redactions: lineRedactions(c, red) + askedRedactions,
-            inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-            costUsd: +usage.costUsd.toFixed(5),
-          });
-          cost += usage.costUsd;
-          setProgress(++sent);
-        }
+  // one request per window of each transcript, in order
+  const jobs = useMemo(() => perPid.flatMap((t) => t.chunks.map((chunk) => ({ pid: t.pid, chunk, omitted: t.omitted }))),
+    [perPid]);
+  // what was approved, as one string: Try again resends only if this is unchanged
+  const fingerprint = useMemo(() => JSON.stringify([mode, model.id,
+    jobs.map((j) => [j.pid, j.chunk.map((l) => [l.id, l.speaker, l.text, l.coded ?? null]), [...j.omitted]]),
+    mode === "codes" ? codes : question, [...context].sort(), withParked, ai.redactTerms]),
+  [mode, model.id, jobs, codes, question, context, withParked, ai.redactTerms]);
+  const noun: [string, string] = ["candidate coding", "candidate codings"];
+  // whether this attempt has pushed its undo step; reset on Send and Try again
+  const pushed = useRef(false);
+  // the code a question-mode run lands on: made at Send, before the model reads
+  // a line, and reused by a Try again (createDefined returns the canonical name)
+  const labelRef = useRef<string | null>(null);
+  const spec: RunSpec = {
+    requests: jobs.length, fingerprint,
+    call: (i) => ({
+      model: model.id, task: "find", pid: jobs[i].pid, lines: jobs[i].chunk.length,
+      redactions: lineRedactions(jobs[i].chunk, red) + askedRedactions,
+    }),
+    send: async (i, { signal, runId }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const { pid, chunk, omitted } = jobs[i];
+      // opaque, and the run's own: see SuggestModal — never researcher data
+      const cacheKey = jobs.length > 1 ? runId : undefined;
+      let props: { startLine: number; endLine: number; code: string }[], rejected: number, usage;
+      if (mode === "codes") {
+        const r = await suggestChunk({ key, model: model.id, lines: chunk, codes, redaction: red, context, omitted, cacheKey, signal });
+        props = r.proposals; rejected = r.rejected; usage = r.usage;
+      } else {
+        const r = await findChunk({ key, model: model.id, lines: chunk, question, redaction: red, context, omitted, cacheKey, signal });
+        props = r.hits.map((h) => ({ startLine: h.startLine, endLine: h.endLine, code: labelRef.current! }));
+        rejected = r.rejected; usage = r.usage;
       }
-      setDone({ added, skipped, unusable, cost });
-      earcon.aiDone();
-      announce(`Find passages complete: ${added} candidate coding${added === 1 ? "" : "s"} added.`);
-    } catch (e) {
-      // Only the request in flight: the earlier ones logged themselves on
-      // success and the later ones never left, so logging the whole run here
-      // would count the first twice and disclose the second falsely.
-      if (job) useStore.getState().logAiIncomplete(e, {
-        model: model.id, task: "find", pid: job.pid,
-        lines: job.chunk.length,
-        redactions: lineRedactions(job.chunk, red)
-          + askedRedactions,
-      });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg); earcon.error();
-      announce(`Find passages failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
+      // an answer that lands after Stop is ignored: the receipt says so
+      if (signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
+      const by = `AI · ${model.name}`;
+      let landed = 0, skipped = 0;
+      for (const p of props) {
+        const st = useStore.getState();
+        // hasOwn, not truthiness: a code legitimately named "toString" or
+        // "constructor" still resolves through Object.prototype after it is
+        // deleted, so the check passed and a candidate landed for a code
+        // that is no longer in the book. Parked counts as gone too — a
+        // proposal for a code you set aside is one you asked not to see.
+        if (!Object.hasOwn(st.codebook, p.code) || (!withParked && st.codebook[p.code]?.parked)) { skipped++; continue; } // renamed or deleted mid-run
+        if (overlapsExisting(st.segments, pid, p)) { skipped++; continue; }
+        if (!pushed.current) { st.pushUndo(); pushed.current = true; } // one undo entry for the whole run
+        st.addSegment(pid, p.startLine, p.endLine, p.code, by, "candidate", "", runId);
+        landed++;
+      }
+      return { got: { landed, skipped, unusable: rejected }, usage };
+    },
+  };
+  const [made, setMade] = useState<string | null>(null);
+  const send = () => {
+    pushed.current = false;
+    labelRef.current = null;
+    if (mode === "question") {
+      // Up front, not on the first hit: the claim this feature rests on is
+      // that the code is yours before the model reads a line. A search that
+      // finds nothing leaves it behind empty, like any code made and not used
+      // — far better than the name you typed vanishing. One undo step with the
+      // run's codings: createDefined defines it in the same step.
+      const st = useStore.getState();
+      st.pushUndo(); pushed.current = true;
+      labelRef.current = st.createDefined(name.trim(), about.trim());
     }
-  });
+    setMade(labelRef.current);
+    runner.start(spec);
+  };
+  const retryWhich = runner.retryable(fingerprint);
+  const review = () => {
+    reviewRun({ panel: "suggest", runId: runState.runId, at: runState.at });
+    const st = useStore.getState();
+    st.setUi({ assistPanel: "suggest" });
+    st.setActive("assist");
+    onClose();
+  };
+  const undoRun = () => {
+    useStore.getState().deleteSegmentsBy({ status: "candidate", runId: runState.runId });
+    onClose();
+  };
+  const back = (e: { currentTarget: HTMLElement }) => {
+    const dialog = e.currentTarget.closest("[role=dialog]");
+    runner.reset();
+    requestAnimationFrame(() => dialog?.querySelector<HTMLElement>("h2")?.focus());
+  };
 
   return (
     <AiModal title="Find passages" busy={busy} onClose={onClose}>
-      {done ? (
-        <>
-          <div className="ai-body">
+      {runState.phase === "ended" ? (
+        <RunReceipt name="Find passages" state={runState} noun={noun}
+          where={<>in <b>Assist → Suggest codes</b></>}
+          onReview={review} onUndo={undoRun} onBack={back} onClose={onClose}
+          retry={retryWhich && { which: retryWhich, onRetry: () => { pushed.current = false; runner.retry(spec); } }}>
+          {/* naming before seeing evidence is the cost of this mode; undoing
+              that has to be one gesture from here, not a hunt in the codebook */}
+          {made && runState.tally.landed === 0 && Object.hasOwn(useStore.getState().codebook, made) && (
             <p className="about-lede">
-              {done.added === 0
-                ? <>Nothing new found{done.skipped > 0 && <> ({done.skipped} already coded)</>}.
-                  {mode === "question" && <> <b>{name.trim()}</b> is in your codebook.</>}</>
-                : <>Added <b>{done.added} candidate coding{done.added === 1 ? "" : "s"}</b>
-                  {done.skipped > 0 && <> ({done.skipped} already coded)</>} — review them in{" "}
-                  <b>Assist → Suggest codes</b>.</>}
-            </p>
-            {done.unusable > 0 && (
-              <p className="about-lede">
-                {done.unusable} unusable answer{done.unusable === 1 ? "" : "s"} discarded.
-              </p>
-            )}
-            <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-          </div>
-          <div className="imp-actions">
-            <button ref={doneRef} className="btn primary" onClick={onClose}>Done</button>
-            {/* naming before seeing evidence is the cost of this mode; undoing
-                that has to be one gesture from here, not a hunt in the codebook */}
-            {done.added === 0 && mode === "question" && Object.hasOwn(useStore.getState().codebook, name.trim()) && (
-              <button className="btn" onClick={() => { useStore.getState().deleteCode(name.trim()); onClose(); }}>
-                Delete “{name.trim()}”
+              <b>{made}</b> is in your codebook, with no codings.{" "}
+              <button className="btn" onClick={() => { useStore.getState().deleteCode(made); onClose(); }}>
+                Delete “{made}”
               </button>
-            )}
-          </div>
-        </>
+            </p>
+          )}
+        </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
@@ -695,10 +659,9 @@ export function FindModal({ initialCodes = [], onClose }: {
             </div>
           )}
 
-          {err && <div className="ai-err">{err}</div>}
-
-          <SendFooter busy={busy} requests={requests} busyLabel={`Searching… ${progress}/${requests}`}
-            onSend={run} disabled={!ready} stopRef={stopRef}
+          <SendFooter busy={busy} requests={requests} busyLabel="Searching…"
+            status={progressLine(runState.statuses, runState.tally.landed, noun)}
+            onSend={send} disabled={!ready}
             blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
               : mode === "question" && !named ? "Name it and describe it"
                 : !chosen.length ? "Pick at least one transcript"
@@ -706,7 +669,7 @@ export function FindModal({ initialCodes = [], onClose }: {
                     /* transcripts ARE picked; every speaker in them is
                        context-only, so nothing in them can be a hit */
                     : "Set at least one speaker to searched"}
-            onStop={() => { abort.current?.abort(); onClose(); }} />
+            onStop={runner.stop} />
         </>
       )}
     </AiModal>

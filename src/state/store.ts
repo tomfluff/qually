@@ -12,6 +12,7 @@ import { previewImport, remapSegment, type ImportPreview } from "../align";
 import { DEFAULT_MODEL } from "../ai/openai";
 import { hashLine, spanLens, isRepair, applySpanFixes, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
+import { takeInflight } from "../ai/inflight";
 import { FORMAT, VERSION, SPAN_SLACK, cleanHotbar, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
@@ -92,6 +93,10 @@ export const MAP_RING_PX: Record<MapRingSize, number> = { xs: 1, sm: 2, md: 4, l
 export interface Segment {
   sid: number; pid: string; start: number; end: number; code: string;
   notes: string; proposedBy: string; status: string;
+  /** The AI run that proposed it (AiCall.runId): what "Review" and "Undo this
+      run" on a receipt select by. Session-and-autosave only — the project
+      file's segment contract does not carry it. */
+  runId?: string;
 }
 // One spelling at every write and read edge: provenance detection must not drift
 // from the label the proposal modals persist into project files.
@@ -336,7 +341,11 @@ export interface AiCall {
       complete while being wrong in the one direction that matters. Token counts
       and cost are what the API reported, so they are 0 when it reported nothing;
       the money may still have been spent. */
-  outcome?: "aborted" | "failed";
+  outcome?: "aborted" | "failed" | "interrupted";
+  /** The run this request belonged to — one id per approval, shared by its
+      requests and by every proposal they landed, so "this run" can be reviewed
+      and undone as one. Absent on rows written before runs had ids. */
+  runId?: string;
 }
 
 // The DECISION ledger, the other half of the provenance story. aiLog records
@@ -553,7 +562,7 @@ export interface State {
   createDefined: (code: string, def: string) => string;
   /** returns false when the span was already coded that way (a dedup) */
   addSegment: (pid: string, start: number, end: number, code: string,
-    proposedBy?: string, status?: string, notes?: string) => boolean;
+    proposedBy?: string, status?: string, notes?: string, runId?: string) => boolean;
   applyCode: (code: string) => void;
   selectLine: (id: number, opts?: { extend?: boolean; toggle?: boolean }) => void;
   moveSelection: (dir: -1 | 1, extend: boolean) => void;
@@ -617,7 +626,7 @@ export interface State {
   logAiCall: (call: AiCall) => void;
   /** A run that reached OpenAI and did not come back — aborted, or failed after
       dispatch. The transcript went either way, so the log records it. */
-  logAiIncomplete: (e: unknown, c: Pick<AiCall, "model" | "task" | "pid" | "lines" | "redactions">) => void;
+  logAiIncomplete: (e: unknown, c: Pick<AiCall, "model" | "task" | "pid" | "lines" | "redactions" | "runId">) => void;
   exportAiLog: () => string;
   logDecision: (d: Omit<Decision, "at" | "undone"> & { at?: string }) => void;
   exportLedger: () => string;
@@ -717,7 +726,8 @@ export interface State {
   deleteSegment: (sid: number) => void;
   // Bulk cleanup of a status across one transcript or all of them. Returns how
   // many went, so the caller can say it out loud.
-  deleteSegmentsBy: (opts: { pid?: string; status: Segment["status"] }) => number;
+  /** `runId`: only what that AI run landed — the receipt's "Undo this run" */
+  deleteSegmentsBy: (opts: { pid?: string; status: Segment["status"]; runId?: string }) => number;
   setStatus: (sid: number, status: string) => void;
   // reconciliation's "remove": every accepted segment of the code is rejected in
   // one undoable step — the data stays in the file, the code goes quiet
@@ -1477,7 +1487,7 @@ export const useStore = create<State>()(
         return name;
       },
 
-      addSegment: (pid, start, end, code, proposedBy, status = "accepted", notes = "") => {
+      addSegment: (pid, start, end, code, proposedBy, status = "accepted", notes = "", runId) => {
         const s = get();
         // Unset name => "(default)", the visible marker for "coded, nobody signed".
         // Never empty: proposed_by is the column that tells two coders apart, and an
@@ -1493,7 +1503,7 @@ export const useStore = create<State>()(
         // false message with no way past it.
         if (s.segments.some((x) => x.pid === pid && x.start === start && x.end === end
           && norm(x.code) === norm(code) && x.proposedBy === by && x.status === status)) return false;
-        set({ segments: [...s.segments, { sid: s.nextSid, pid, start, end, code, notes, proposedBy: by, status }], nextSid: s.nextSid + 1 });
+        set({ segments: [...s.segments, { sid: s.nextSid, pid, start, end, code, notes, proposedBy: by, status, ...(runId ? { runId } : {}) }], nextSid: s.nextSid + 1 });
         return true;
       },
 
@@ -2109,7 +2119,7 @@ export const useStore = create<State>()(
         get().aiLog as unknown as Record<string, unknown>[],
         // outcome: blank for a run that completed, which is what every row
         // written before the field existed was (see AiCall)
-        ["at", "model", "task", "pid", "lines", "redactions", "inTok", "outTok", "costUsd", "outcome"]
+        ["at", "model", "task", "pid", "lines", "redactions", "inTok", "outTok", "costUsd", "outcome", "runId"]
       ),
 
       // The other half of the CSV interchange story: importCodebook has always
@@ -2511,9 +2521,10 @@ export const useStore = create<State>()(
       // The way out of a suggestion run you didn't want: rejecting each candidate
       // one at a time is the same work twice over. Undoable in one step — this can
       // remove a lot at once, and the accepted case removes actual analysis.
-      deleteSegmentsBy: ({ pid, status }) => {
+      deleteSegmentsBy: ({ pid, status, runId }) => {
         const s = get();
-        const doomed = s.segments.filter((x) => x.status === status && (!pid || x.pid === pid));
+        const doomed = s.segments.filter((x) => x.status === status && (!pid || x.pid === pid)
+          && (!runId || x.runId === runId));
         if (!doomed.length) return 0;
         get().pushUndo();
         const gone = new Set(doomed.map((x) => x.sid));
@@ -3425,6 +3436,11 @@ export const useStore = create<State>()(
         markHydrated();
         scrollFor(activeKey()); // the project that opened brings its own reading positions
         if (s) migrateState(s);
+        // requests that were on the wire when the page went away (ai/inflight.ts)
+        const lost = takeInflight(activeKey());
+        if (lost.length) useStore.setState((st) => ({ aiLog: [...st.aiLog, ...lost.map((x) => ({
+          ...x.call, at: x.at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" as const,
+        }))] }));
       },
     }
   )

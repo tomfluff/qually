@@ -83,6 +83,12 @@ most valuable thing anyone could do for this project:
   closes Settings only. A redaction term found in a code name or label is named in
   visible text, not marked by colour. Settings' default-model buttons carry
   `aria-pressed`, like the gate's picker.
+- A run in Suggest codes or Find passages reports progress in one `role=status`
+  line inside the dialog, and ends in a receipt in the same dialog: focus goes to
+  its heading, which carries the outcome ("Done: 4 candidate codings", "Stopped: 2
+  candidate codings kept"), never to Try again or Undo, which a stray Enter would
+  press. A failure is `role=alert`. Review lands on the first result still waiting,
+  with a visible "Show all" to leave the run filter.
 - Every modal is a labelled `role="dialog"` with `aria-modal`, a focus trap, and focus
   restoration to the opener. Popovers (segment editor, code menu, AI mark, color picker,
   settings) are labelled dialogs too, and `Esc` always closes and hands focus back

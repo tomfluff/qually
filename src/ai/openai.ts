@@ -112,6 +112,14 @@ export const worthCaching = (prefixText: string, requests: number) =>
 // it lands, so a project switch waits for them (src/state/projects.ts).
 let inFlight = 0;
 export const aiBusy = () => inFlight > 0;
+/** Hold the project for a whole run, not just while each request is out: a
+    switch between two requests let the rest of the run answer into the project
+    switched to. Returns the release, which is safe to call twice. */
+export function holdAi(): () => void {
+  inFlight++;
+  let held = true;
+  return () => { if (held) { held = false; inFlight--; } };
+}
 
 // One structured-output call. Returns the parsed object plus what it actually cost.
 export async function callJson<T>(opts: Parameters<typeof request>[0]): Promise<{ data: T; usage: Usage }> {

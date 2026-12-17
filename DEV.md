@@ -45,7 +45,10 @@ is required.
   network. Every consent gate is assembled from `components/AiModal.tsx`
   (`AiModal`, `AiBody`, `SendFooter`, `TravelsAsWritten`, `useRunGuard`); a new
   AI action uses those rather than its own footer, lock or consent wording
-  (AI-ASSIST.md, "The gate, shared").
+  (AI-ASSIST.md, "The gate, shared"). Its run goes through `useAiRun` (request
+  plan, run id, logging, project hold, Stop and Try again) and ends in
+  `RunReceipt` (AI-ASSIST.md, "A run, and how it ends"); `ai/run.ts` holds the
+  pure parts and their tests.
 - `src/video/`, `src/markers.ts`, `src/stretches.ts`, and the map modules contain
   the media, session-event, section, and code-map domains.
 - Tests are colocated under `src/`; pure helpers deliberately exported for tests

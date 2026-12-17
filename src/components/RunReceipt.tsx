@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Yotam Sechayk
+// How an AI run ended, said once, in the gate it ran from. The gate never
+// closes on its own: a run ends here, as Done, Nothing usable, Stopped or
+// Failed, with what it cost and what landed. Focus goes to the heading — never
+// straight onto Try again or Undo, which a stray Enter would then press.
+import { useEffect, useRef, type ReactNode } from "react";
+import { requestStory, spanWords, yieldOf } from "../ai/run";
+import type { RunState } from "./useAiRun";
+
+export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, children }: {
+  /** the feature's stable name, e.g. "Suggest codes" */
+  name: string;
+  state: RunState;
+  /** what lands: ["candidate coding", "candidate codings"] */
+  noun: [string, string];
+  /** where it waits: "in Assist → Suggest codes, and striped in P01" */
+  where: ReactNode;
+  onReview?: () => void;
+  onUndo?: () => void;
+  /** the requests Try again would send, or null when it cannot */
+  retry?: { which: number[]; onRetry: () => void } | null;
+  /** back to the gate, for a fresh approval: offered when Try again can't be */
+  onBack?: (e: { currentTarget: HTMLElement }) => void;
+  onClose: () => void;
+  /** feature-specific notes, after the outcome */
+  children?: ReactNode;
+}) {
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { head.current?.focus(); }, [state.end]);
+  const { tally, end, statuses } = state;
+  if (!end) return null;
+  const n = (k: number, [one, many]: [string, string]) => `${k} ${k === 1 ? one : many}`;
+  const y = yieldOf(tally);
+  const landed = tally.landed > 0;
+  // the heading takes focus, so it carries the outcome on its own: a screen
+  // reader hears "Done: 4 candidate codings", not just "Done"
+  const heading = end.kind === "failed" ? "Failed"
+    : end.kind === "stopped" ? (landed ? `Stopped: ${n(tally.landed, noun)} kept` : "Stopped")
+      : landed ? `Done: ${n(tally.landed, noun)}` : y === "nothing-found" ? "Nothing found" : "Nothing usable";
+  const answers = (k: number) => `${k} answer${k === 1 ? " was" : "s were"}`;
+  return (
+    <>
+      <div className="ai-body nicescroll ai-receipt">
+        <h3 ref={head} tabIndex={-1} className="ai-receipt-head">{heading}</h3>
+        {end.kind === "failed" && (
+          <p role="alert" className="ai-err">
+            {name} failed{statuses.length > 1 ? ` on request ${end.at + 1}` : ""}: {end.error}
+          </p>
+        )}
+        {end.kind === "done" ? (
+          <p className="about-lede">
+            {y === "landed" && <><b>{n(tally.landed, noun)}</b> waiting {where}.</>}
+            {y === "nothing-found" && <>The model found nothing to propose. Nothing landed.</>}
+            {y === "all-unusable" && <>The model answered, but {tally.unusable === 1 ? "its one answer was"
+              : `all ${tally.unusable} answers were`} unusable: {tally.unusable === 1 ? "it" : "they"} named lines
+              or codes that weren't sent. Nothing landed.</>}
+            {y === "all-decided" && <>Everything the model proposed was already decided — coded already, or
+              rejected there before. Nothing new landed.</>}
+            {y === "mixed-nothing" && <>Nothing usable: {answers(tally.unusable)} unusable, and the rest were
+              already decided. Nothing landed.</>}
+            {landed && tally.unusable > 0 && <> {answers(tally.unusable)} discarded as unusable — the model
+              named a line or a code that was not in the request.</>}
+            {landed && tally.skipped > 0 && <> {tally.skipped} skipped as already decided.</>}
+          </p>
+        ) : (
+          <>
+            {requestStory(statuses, end, tally.landed, noun).map((s) => <p key={s} className="about-lede">{s}</p>)}
+            {landed && <p className="about-lede">{tally.landed === 1 ? "It is" : "They are"} waiting {where}.</p>}
+          </>
+        )}
+        {children}
+        <div className="imp-stats"><div>Cost: <b>${tally.costUsd.toFixed(4)}</b> · every request is in the AI log</div></div>
+      </div>
+      <div className="imp-actions">
+        {landed && onReview && <button className="btn primary" onClick={onReview}>Review{end.kind === "done" ? "" : ` ${tally.landed}`}</button>}
+        {retry && (
+          <button className={"btn" + (landed && onReview ? "" : " primary")} onClick={retry.onRetry}>
+            Try again: send {retry.which.length === 1 ? "request" : "requests"} {spanWords(retry.which)}
+          </button>
+        )}
+        {!retry && end.kind !== "done" && onBack && (
+          <button className={"btn" + (landed && onReview ? "" : " primary")} onClick={onBack}>Change the request…</button>
+        )}
+        {landed && onUndo && <button className="btn" onClick={onUndo}>Undo this run</button>}
+        <button className={"btn" + ((landed && onReview) || retry || (end.kind !== "done" && onBack) ? "" : " primary")}
+          onClick={onClose}>Close</button>
+      </div>
+    </>
+  );
+}

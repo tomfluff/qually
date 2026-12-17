@@ -81,15 +81,54 @@ what it promises is said once:
   cannot change mid-run — seven gates had left the model picker live. Every run
   function goes through `useRunGuard`, a ref set before the first await, so a
   double click or a second Ctrl+Enter cannot start a second paid run.
-- **Stopping clears the progress line.** Closing a gate while busy (every Stop does)
+- **Stopping clears the progress line.** Stop, in a gate that closes on Stop,
   cancels the queued polite announcement and says "Stopped. Nothing more will be
-  sent." instead of leaving "Suggesting codes…" in the live region.
+  sent." instead of leaving "Suggesting codes…" in the live region. (Said by Stop
+  itself: Ask closes itself on success and is not stopped.)
 - **Stable names.** The gate title, progress line and error prefix use one name per
   feature: Scan for observations, Suggest codes, Find passages, Find sections,
   Contextualize, Summarize session, Ask, Ground codes, Draft definitions, Find
   duplicates, Consolidate, Group into themes, Sort into areas, Find similar codes.
   Launchers may say more ("Find more of this…") but open the gate of that name.
   The log's task ids (`suggest`, `group`, …) are data and did not change.
+
+## A run, and how it ends (2026-12-18, wave 2: Suggest codes and Find passages)
+
+Suggest codes and Find passages run through `components/useAiRun.ts` and end in
+`components/RunReceipt.tsx`; the other gates follow in wave 3.
+
+- **A run has an identity.** Each approval gets a `runId`, written on every AI log
+  row it causes (and in the AI log CSV) and on every candidate coding it lands
+  (`Segment.runId`, session and autosave only — the project file's segment contract
+  does not carry it). The same id is the run's prompt-cache key: opaque, never
+  researcher data.
+- **The run holds the project.** `holdAi()` keeps `aiBusy()` true for the whole
+  run, not only while each request is out, so a project switch between two
+  requests cannot let the rest answer into the project switched to.
+- **Each request has a state**: never sent, in flight, done. The dialog shows one
+  `role=status` line while the run is out ("Request 2 of 3 · 4 candidate codings so
+  far") instead of announcing through the app-wide region.
+- **The gate never closes on its own.** Done, Nothing found, Nothing usable (all
+  answers unusable / all already decided / both, each said differently), Stopped
+  and Failed are all receipts in the gate. Focus goes to the receipt's heading,
+  which carries the count ("Done: 4 candidate codings"), never to a button. A
+  failure is `role=alert`, in one place. Stopped and Failed say which requests
+  finished and what they landed (kept), which one was in flight (it left the
+  device and may be billed; its answer is ignored), and which were never sent.
+- **Try again** resends only the requests that never completed, under the same
+  run, and only while the approved inputs are unchanged (a fingerprint of lines,
+  codes, speakers, model and redaction terms). Otherwise the receipt offers
+  "Change the request…", back to the gate for a fresh approval.
+- **Review** opens Assist → Suggest codes filtered to this run's candidates still
+  waiting ("from the run at 01:31 · Show all"), with focus on the first. The list's
+  own filter is untouched underneath, and leaving the panel drops the run filter
+  (`reviewRun.ts`, session state).
+- **Undo this run** deletes the run's candidate codings as one undo step, with a
+  Decisions row like Clear candidates, and closes the gate.
+- **A reload mid-run** re-sends nothing. Each request is marked in localStorage
+  before it leaves (`ai/inflight.ts`) and cleared once its row is written; a mark
+  left at the next boot becomes an AI log row with outcome `interrupted`, counted
+  with the unfinished requests.
 
 ## Where runs start (Assist tab)
 

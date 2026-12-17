@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Yotam Sechayk
+// The run half of an AI gate, shared. Every modal carried its own copy of this
+// loop — AbortController, progress counters, a catch that logs the one request
+// in flight — and each copy ended differently: Stop closed the dialog in
+// silence, a failure landed in one of three places, a run that landed nothing
+// read as "nothing found" whatever the reason. This owns the plan of requests,
+// each request's state, the re-entry guard, the project hold, and how the run
+// ended; the gate supplies what one request does, and renders RunReceipt.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { holdAi, type Usage } from "../ai/openai";
+import { clearInflight, markInflight, type InflightCall } from "../ai/inflight";
+import { addTally, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
+import { earcon } from "../earcons";
+import { useStore } from "../state/store";
+import { activeKey } from "../state/persistence";
+
+export interface RunSpec {
+  /** how many requests the approved plan sends */
+  requests: number;
+  /** the approved inputs, as a string: Try again needs them unchanged */
+  fingerprint: string;
+  /** request i as the AI log records it (the run id is added here) */
+  call: (i: number) => Omit<InflightCall, "runId">;
+  /** Send request i and land what it returned; say what landed. Check
+      `signal` before landing anything: an answer that arrives after Stop is
+      ignored, and the receipt says so. */
+  send: (i: number, ctx: { signal: AbortSignal; runId: string }) =>
+    Promise<{ got: Partial<Omit<RunTally, "costUsd">>; usage: Usage }>;
+}
+
+export interface RunState {
+  phase: "idle" | "running" | "ended";
+  runId: string;
+  statuses: ReqStatus[];
+  tally: RunTally;
+  end: RunEnd | null;
+  fingerprint: string;
+  /** when the run started, for "from the run at 01:31" */
+  at: string;
+}
+
+const IDLE: RunState = { phase: "idle", runId: "", statuses: [], tally: emptyTally(), end: null, fingerprint: "", at: "" };
+
+export function useAiRun() {
+  const [state, setState] = useState<RunState>(IDLE);
+  const live = useRef(false);               // the synchronous re-entry guard
+  const abort = useRef<AbortController | null>(null);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; abort.current?.abort(); }, []);
+
+  const loop = useCallback(async (spec: RunSpec, base: RunState, which: number[]) => {
+    const statuses = [...base.statuses];
+    let tally = base.tally;
+    const ctl = new AbortController();
+    abort.current = ctl;
+    // the whole run holds the project, not each request: an answer lands in
+    // whichever project is open when it arrives (src/state/projects.ts)
+    const release = holdAi();
+    const put = (patch: Partial<RunState>) => { if (alive.current) setState((s) => ({ ...s, ...patch })); };
+    put({ ...base, phase: "running", statuses: [...statuses], end: null });
+    earcon.aiStart();
+    let i = -1;
+    let mark = "";
+    try {
+      for (const k of which) {
+        // Stop between requests: nothing more is sent, and the next one never left
+        if (ctl.signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
+        i = k;
+        statuses[k] = "inflight";
+        put({ statuses: [...statuses] });
+        const call = { ...spec.call(k), runId: base.runId };
+        mark = markInflight(activeKey(), call);
+        const { got, usage } = await spec.send(k, { signal: ctl.signal, runId: base.runId });
+        useStore.getState().logAiCall({
+          at: new Date().toISOString(), ...call,
+          inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
+          costUsd: +usage.costUsd.toFixed(5),
+        });
+        clearInflight(mark); mark = "";
+        statuses[k] = "done";
+        tally = addTally(tally, { ...got, costUsd: usage.costUsd });
+        i = -1;
+        put({ statuses: [...statuses], tally });
+      }
+      earcon.aiDone();
+      put({ phase: "ended", end: { kind: "done" }, statuses: [...statuses], tally });
+    } catch (e) {
+      // a request that failed before it was dispatched (no key) never left
+      if ((e as { notSent?: boolean })?.notSent && i >= 0) { statuses[i] = "never"; i = -1; }
+      // Only the request in flight: the earlier ones logged themselves, and
+      // the later ones never left. It was dispatched, so the data left
+      // whether or not an answer came back (logAiIncomplete).
+      if (i >= 0) useStore.getState().logAiIncomplete(e, { ...spec.call(i), runId: base.runId });
+      if (mark) clearInflight(mark);
+      const stopped = (e as Error)?.name === "AbortError";
+      if (!stopped) earcon.error();
+      put({
+        phase: "ended", statuses: [...statuses], tally,
+        end: stopped ? { kind: "stopped" } : { kind: "failed", at: i, error: e instanceof Error ? e.message : String(e) },
+      });
+    } finally {
+      release();
+      live.current = false;
+    }
+  }, []);
+
+  /** Start a fresh run of the approved plan. Ignored while one is running. */
+  const start = useCallback((spec: RunSpec) => {
+    if (live.current) return;
+    live.current = true;
+    const base: RunState = {
+      phase: "running", runId: `run_${crypto.randomUUID()}`, at: new Date().toISOString(),
+      statuses: Array<ReqStatus>(spec.requests).fill("never"), tally: emptyTally(), end: null,
+      fingerprint: spec.fingerprint,
+    };
+    void loop(spec, base, base.statuses.map((_, k) => k));
+  }, [loop]);
+
+  /** Which requests Try again would send, or null when the inputs changed. */
+  const retryable = (fingerprint: string) =>
+    state.phase === "ended" && state.end?.kind !== "done"
+      ? retryPlan(state.statuses, state.fingerprint, fingerprint) : null;
+
+  /** Resend what never completed, under the same run. */
+  const retry = useCallback((spec: RunSpec) => {
+    if (live.current) return;
+    const which = retryPlan(state.statuses, state.fingerprint, spec.fingerprint);
+    if (!which) return;
+    live.current = true;
+    const statuses = state.statuses.map((s) => (s === "done" ? s : "never" as const));
+    void loop(spec, { ...state, statuses }, which);
+  }, [loop, state]);
+
+  const stop = useCallback(() => abort.current?.abort(), []);
+  const reset = useCallback(() => { if (!live.current) setState(IDLE); }, []);
+
+  return { state, start, retry, retryable, stop, reset, busy: state.phase === "running" };
+}

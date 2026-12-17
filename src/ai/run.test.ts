@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Yotam Sechayk
+// The receipt's words about a run's requests. A Stop used to close the gate in
+// silence; the first receipt draft then said "the rest was not sent" while one
+// request was still on the wire. These pin what each request is called.
+import { describe, expect, it } from "vitest";
+import { progressLine, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
+
+const N: [string, string] = ["candidate coding", "candidate codings"];
+
+describe("run receipts", () => {
+  it("names request numbers the way a reader says them", () => {
+    expect(spanWords([0])).toBe("1");
+    expect(spanWords([0, 1])).toBe("1 and 2");
+    expect(spanWords([1, 2, 3])).toBe("2–4");
+    expect(spanWords([0, 2, 3, 4, 6])).toBe("1, 3–5 and 7");
+  });
+
+  it("tells a stop with a request in flight truthfully", () => {
+    expect(requestStory(["done", "inflight", "never"], { kind: "stopped" }, 2, N)).toEqual([
+      "Request 1 finished: 2 candidate codings landed and are kept.",
+      "Request 2 had left your device when you stopped; it may be billed, and its answer was ignored.",
+      "Request 3 was never sent.",
+    ]);
+  });
+
+  it("a stop before anything was sent says only that", () => {
+    expect(requestStory(["never", "never"], { kind: "stopped" }, 0, N)).toEqual(["Requests 1 and 2 were never sent."]);
+    expect(requestStory(["never"], { kind: "stopped" }, 0, N)).toEqual(["The request was never sent."]);
+  });
+
+  it("a failure names what it landed earlier", () => {
+    expect(requestStory(["done", "inflight", "never"], { kind: "failed", at: 1, error: "x" }, 1, N)).toEqual([
+      "Request 1 finished: 1 candidate coding landed and is kept.",
+      "Request 2 failed after it left your device; it may be billed.",
+      "Request 3 was never sent.",
+    ]);
+  });
+
+  it("tells the four kinds of nothing apart", () => {
+    expect(yieldOf({ ...emptyTally(), landed: 1, unusable: 3 })).toBe("landed");
+    expect(yieldOf(emptyTally())).toBe("nothing-found");
+    expect(yieldOf({ ...emptyTally(), unusable: 3 })).toBe("all-unusable");
+    expect(yieldOf({ ...emptyTally(), skipped: 2 })).toBe("all-decided");
+    expect(yieldOf({ ...emptyTally(), skipped: 2, unusable: 1 })).toBe("mixed-nothing");
+  });
+
+  it("retries only what never completed, and only for the approved inputs", () => {
+    expect(retryPlan(["done", "inflight", "never"], "a", "a")).toEqual([1, 2]);
+    expect(retryPlan(["done", "inflight", "never"], "a", "b")).toBeNull();
+    expect(retryPlan(["done", "done"], "a", "a")).toBeNull();
+  });
+  it("says where a run is, by request, and what it has landed", () => {
+    const noun: [string, string] = ["candidate coding", "candidate codings"];
+    expect(progressLine(["done", "inflight", "never"], 1, noun)).toBe("Request 2 of 3 · 1 candidate coding so far");
+    // a Try again resends 3 after 1 and 2 are done: it is still request 3
+    expect(progressLine(["done", "done", "inflight"], 4, noun)).toBe("Request 3 of 3 · 4 candidate codings so far");
+    expect(progressLine(["inflight"], 0, noun)).toBe("Waiting for the answer · 0 candidate codings so far");
+  });
+});

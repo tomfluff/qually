@@ -170,9 +170,13 @@ export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; s
     opens Settings → AI — the missing key used to surface only after Send. The
     same button element in both states, so closing Settings hands focus back to
     it and it is Send by then. */
-export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend }: {
+export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend, status }: {
   busy: boolean; requests: number; busyLabel: string; onSend: () => void; onStop: () => void;
   disabled?: boolean; blockedLabel?: string; title?: string; stopRef?: RefObject<HTMLButtonElement | null>; hideSend?: boolean;
+  /** the run's one progress line (useAiRun gates): in the dialog, where focus
+      is, instead of the app-wide live region that outlived the run. Such a
+      gate ends in a receipt, which says "Stopped" itself. */
+  status?: string;
 }) {
   const hasKey = useHasKey();
   // Send disables itself (and the fieldset locks the body) the instant it is
@@ -186,13 +190,16 @@ export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled
   // what happened instead. Here, not on unmount — a gate that closes itself
   // on success (Ask) is not stopped.
   const stopNow = () => {
-    if (busy) { cancelAnnouncements(); announce("Stopped. Nothing more will be sent."); }
+    if (busy && status === undefined) { cancelAnnouncements(); announce("Stopped. Nothing more will be sent."); }
     onStop();
   };
   const send = `Send ${requests} request${requests === 1 ? "" : "s"} to OpenAI`;
   return (
     <>
       {!hideSend && <p className="ai-consent">{CONSENT}</p>}
+      {/* always mounted, so the first line is spoken: a live region that
+          appears with its text in it is often not */}
+      {status !== undefined && <p className="ai-status" role="status">{busy ? status : ""}</p>}
       <div className="imp-actions">
         {!hideSend && (
           <button className="btn primary" disabled={busy || (hasKey && disabled)}

@@ -38,6 +38,7 @@ import { Icon } from "./Icon";
 import { DecisionsList, DecisionsSide } from "./DecisionsPanel";
 import { TailQueue, TailSide, type TailLimit } from "./TailQueue";
 import { localDay } from "../format";
+import { clearReviewRun, useReviewRun } from "../reviewRun";
 
 // One AI observation, resolved against the current text (a stale hash means the line
 // was edited since the scan — those don't appear) and against your segments (an
@@ -300,6 +301,23 @@ export function AssistView() {
   const liveSuggestSel = suggestGroups.some((g) => g.key === suggestSel) ? suggestSel : null;
   const shownCandidates = liveSuggestSel == null ? candidates
     : candidates.filter((c) => (suggestBy === "transcript" ? c.pid : c.code) === liveSuggestSel);
+  // "Review" on a run's receipt: just what that run landed. The list's own
+  // filter is untouched underneath, so Show all puts it back as it was.
+  const reviewing = useReviewRun((s) => s.run);
+  const runRev = panel === "suggest" && reviewing?.panel === "suggest" ? reviewing : null;
+  const runCandidates = useMemo(() => (runRev ? candidates.filter((c) => c.runId === runRev.runId) : null),
+    [runRev, candidates]);
+  useEffect(() => { if (panel !== "suggest") clearReviewRun(); }, [panel]);
+  const rightRef = useRef<HTMLDivElement | null>(null);
+  // arriving from the receipt: focus the first result still waiting
+  useEffect(() => {
+    if (!runRev) return;
+    const f = requestAnimationFrame(() => {
+      const pane = rightRef.current;
+      (pane?.querySelector<HTMLElement>(".nInst .nActs button") ?? pane?.querySelector<HTMLElement>(".runFilter button"))?.focus();
+    });
+    return () => cancelAnimationFrame(f);
+  }, [runRev]);
 
   const accept = (p: MergeProposal) => {
     const swap = flipped.has(pairKey(p));
@@ -682,7 +700,7 @@ export function AssistView() {
 
       <Resizer clamp={(w) => Math.max(sidebarFontSize * 14, Math.min(520, w))} onWidth={(w) => setUi({ browseLeftWidth: w })} />
 
-      <div className="browse-right nicescroll" ref={paneRef}
+      <div className="browse-right nicescroll" ref={(el) => { paneRef(el); rightRef.current = el; }}
         onScroll={(e) => { remembered.scroll[panel] = e.currentTarget.scrollTop; }}>
         {panel === "tail" ? (
           <TailQueue limit={tailLimit} />
@@ -726,8 +744,22 @@ export function AssistView() {
         ) : (
           // resolved here, once, so the list below reads excerpts in the same
           // language the transcript and the codebook are showing
-          <SuggestList candidates={shownCandidates} groupBy={suggestBy}
-            transcripts={viewTranscripts(transcripts, lang)} codebook={codebook} pidOrder={allPids} />
+          <>
+            {runRev && runCandidates && (
+              <div className="runFilter">
+                {runCandidates.length
+                  ? <>Showing the {runCandidates.length} candidate coding{runCandidates.length === 1 ? "" : "s"} still
+                    waiting from the run at {new Date(runRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</>
+                  : <>Every candidate coding from the run at{" "}
+                    {new Date(runRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} is decided.</>}
+                {" "}<button className="nBtn" onClick={clearReviewRun}>Show all</button>
+              </div>
+            )}
+            {(!runCandidates || runCandidates.length > 0) && (
+              <SuggestList candidates={runCandidates ?? shownCandidates} groupBy={suggestBy}
+                transcripts={viewTranscripts(transcripts, lang)} codebook={codebook} pidOrder={allPids} />
+            )}
+          </>
         )}
       </div>
       {mergeOpen && <MergeModal onProposals={(p) => { setProposals(p); setFlipped(new Set()); }}
