@@ -86,6 +86,9 @@ export function useAiRun() {
           at: new Date().toISOString(), ...call,
           inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
           costUsd: +usage.costUsd.toFixed(5),
+          // an answer that came back as Stop was pressed: the request was
+          // stopped, so the run readout must not read it as finished
+          ...(ctl.signal.aborted ? { outcome: "aborted" as const } : {}),
         });
         clearInflight(mark); mark = "";
         if (ctl.signal.aborted) {

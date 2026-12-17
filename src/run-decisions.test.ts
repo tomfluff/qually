@@ -5,7 +5,7 @@
 // methods paragraph counts definition verdicts and applied runs apart from the
 // codebook and the coding verdicts. Transcription errors join the Observations list.
 import { describe, it, expect, beforeEach } from "vitest";
-import { liveCodes, logRunDecision, useStore, type AiCall, type Decision } from "./state/store";
+import { liveCodes, logRunDecision, reviseRunDecision, useStore, type AiCall, type Decision } from "./state/store";
 import { parseProject } from "./project";
 import { methodsParagraph } from "./provenance";
 import { decisionKindLabel, decisionMovedLabel } from "./components/DecisionsPanel";
@@ -117,14 +117,24 @@ describe("applied-run decisions", () => {
     expect(useStore.getState().ledger[0].undone).toBeFalsy();
   });
 
-  it("leaves grounding to its own way back: Ctrl+Z on an older step does not mark it", () => {
-    useStore.getState().setCodeGroups([{ name: "Legibility", codes: ["small text"] }]);
-    logRunDecision("ground", { codes: ["small text"], moved: 2, model: "Terra" });
+  it("takes a Ground run back with Ctrl+Z, grounding and row together", () => {
+    const st = useStore.getState();
+    // the run's own undo step, then its landing, then its row (as GroundModal does)
+    st.pushUndo();
+    st.addGrounds({ 7: { hash: "h", quotes: ["tiny"] } as never });
+    logRunDecision("ground", { codes: ["small text"], moved: 1, model: "Terra" });
     useStore.getState().undo();
-    expect(useStore.getState().ledger[0].undone).toBeFalsy();
-    // the receipt's Undo this run marks it
-    useStore.getState().markDecisionUndone(0);
+    expect(useStore.getState().aiGrounds[7]).toBeUndefined();
     expect(useStore.getState().ledger[0].undone).toBe(true);
+  });
+
+  it("revises a retried run's row instead of adding a second", () => {
+    logRunDecision("ground", { codes: ["small text"], moved: 5, model: "Terra" });
+    reviseRunDecision(0, { codes: ["small text", "low contrast"], moved: 8 });
+    const l = useStore.getState().ledger;
+    expect(l).toHaveLength(1);
+    expect(l[0].moved).toBe(8);
+    expect(l[0].why).toBe("Applied the model's grounding to 8 codings");
   });
 });
 

@@ -166,7 +166,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   return (
     <AiModal title={pid ? <>Scan for observations in “{pid}”</> : <>Scan for observations</>} busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
-          <RunReceipt name="Scan for observations" noun={noun} {...runner.receipt(spec)}
+          <RunReceipt unusableWhy="it quoted words that are not in the line, or a line that was not sent" name="Scan for observations" noun={noun} {...runner.receipt(spec)}
             where={<>in {pid}, and in <b>Assist → Observations</b></>}
             reviewLabel="Review in Assist → Observations" onReview={review} onClose={onClose}>
             {counts.errors > 0 && (

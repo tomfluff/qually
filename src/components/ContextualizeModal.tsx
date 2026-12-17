@@ -172,7 +172,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
   return (
     <AiModal title={pid ? <>Contextualize “{pid}”</> : <>Contextualize</>} busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
-        <RunReceipt name="Contextualize" noun={noun} {...runner.receipt(spec)}
+        <RunReceipt unusableWhy="a quote not found once in its line, or a term not in your brief" name="Contextualize" noun={noun} {...runner.receipt(spec)}
           where={<>marked in {pid}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
             you write it in</>}
           reviewLabel="Review in Assist → Contextualize" onReview={review} onClose={onClose}>

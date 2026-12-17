@@ -267,7 +267,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
     <AiModal title={pid ? <>Suggest codes for “{pid}”</> : <>Suggest codes</>} busy={busy} onClose={onClose}>
 
         {runState.phase === "ended" ? (
-          <RunReceipt name="Suggest codes" noun={noun}
+          <RunReceipt unusableWhy="it named a line or a code that was not sent" name="Suggest codes" noun={noun}
             where={<>waiting in <b>Assist → Suggest codes</b>, and striped in {pid}</>}
             {...runner.receipt(spec)} onReview={review} onUndo={undoRun} onClose={onClose} />
         ) : (

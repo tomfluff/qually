@@ -127,13 +127,15 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
         if (signal.aborted) return { got: {}, usage: r.usage };
         plan = r.plan; usage = r.usage;
       }
-      // the model that produced these rides along, so a decision made from
-      // them a week later can still name it
-      onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id });
       // report what THIS run produced; the merged plan (with pre-existing
       // pending work) still goes to the map via onPlan
       const nC = fresh ? fresh.clusters : plan.clusters.length;
       const nA = fresh ? fresh.actions : plan.actions.length;
+      // the model that produced these rides along, so a decision made from
+      // them a week later can still name it. A whole-codebook run that came
+      // back empty keeps what is pending (and where you placed it) rather than
+      // clearing it: "Nothing landed" must stay true
+      if (meta || nC + nA > 0) onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id });
       setDone({ clusters: nC, actions: nA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
       return { got: { landed: nC + nA }, usage };
     },

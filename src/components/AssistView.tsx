@@ -1226,7 +1226,7 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
             {groupBy === "lens" ? lensOf(g)?.label ?? g : g}
           </div>
           {shown.filter((n) => (groupBy === "transcript" ? n.pid : n.lens) === g).map((n) => {
-            const key = `${n.pid}:${n.id}:${n.quote}`;
+            const key = `${n.pid}:${n.id}:${n.lens}:${n.quote}`;
             // colour comes from the instance's OWN lens: a group can hold several
             // (grouped by transcript) and one shared colour would misattribute them
             const c = lensOf(n.lens)?.color ?? "#888";

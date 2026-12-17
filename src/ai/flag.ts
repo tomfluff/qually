@@ -143,8 +143,10 @@ export const spanLens = (f: { lens?: string }) => f.lens ?? "transcription";
 export const lineSafe = (fix: string, quote: string) =>
   !/[\r\n\u0000-\u001f\u0085\u2028\u2029\u202a-\u202e]/.test(fix) && fix.length <= quote.length * 4 + 40;
 /** A mark that is an EDIT to apply (transcription repair, substitution) rather
-    than an observation to triage — kept out of the Observations panel, its
-    counts and its export, and retired by applyFix when its fix is written in. */
+    than an observation to triage — substitutions are kept out of the
+    Observations panel (transcription errors are listed there in their own
+    group, never counted as coded), and both are retired by applyFix when the
+    fix is written in. */
 export const isRepair = (f: { lens?: string }) => spanLens(f) === "transcription" || spanLens(f) === SUBST_LENS;
 
 const PREAMBLE = `You are scanning an automatic speech-recognition transcript of a research interview. Apply ONLY the scans listed below, marking instances for the researcher to review — you never create codes or themes and never summarise; each mark carries only the short note its scan asks for.

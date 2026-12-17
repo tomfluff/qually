@@ -59,7 +59,8 @@ export function MergeModal({ onProposals, onClose }: {
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { proposals, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
-      onProposals(proposals.map((x) => ({ ...x, model: model.id })));
+      // an empty answer keeps the proposals still waiting
+      if (proposals.length) onProposals(proposals.map((x) => ({ ...x, model: model.id })));
       return { got: { landed: proposals.length }, usage };
     },
   };
@@ -67,7 +68,7 @@ export function MergeModal({ onProposals, onClose }: {
   // closing it, with focus on the first of them
   const review = () => {
     onClose();
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(".mProp .mActs button")?.focus());
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".mProp .mSwap")?.focus());
   };
 
   return (

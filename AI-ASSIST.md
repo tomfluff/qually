@@ -130,8 +130,14 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   Decisions row like Clear candidates, and closes the gate. Elsewhere it is the
   run's own undo step (Find sections, Draft definitions, Group, Sort into areas),
   offered only while nothing has been done since; Ground codes puts back each
-  segment's previous grounding (grounding is not an undo step) and marks its
-  Decisions row reversed.
+  segment's previous grounding and marks its Decisions row reversed, and offers
+  this also when the run replaced earlier groundings with none.
+- **An empty answer keeps what is waiting**: Find duplicates keeps its waiting
+  pairs, Consolidate (whole codebook) its pending plan and placements, Group and
+  Sort into areas their layout. "Nothing landed" stays true.
+- **Unusable answers are explained per feature** (`unusableWhy` on the receipt):
+  Suggest and Find name a line or code not sent; Scan quotes words not in the
+  line; Contextualize a quote not found once, or a term not in the brief.
 - **An answer that arrives as Stop is pressed** is logged with its cost and
   ignored: the request stays "in flight" on the receipt.
 - **Summarize** ends in "Draft ready" (focus on that heading, never on Use).
@@ -162,10 +168,13 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   summary used (`summary`: no codes, `pid` names the transcript; the CSV's last
   column, `transcript`). Source `ai`, with the model. A gate writes one with
   `logRunDecision(kind, { codes, moved, model, pid })` after the change lands, so
-  undoing the change marks the row reversed. A summary and grounding are outside
-  the undo history, so Ctrl+Z never marks their rows reversed; their own way back
-  (Restore my previous summary, Ground's Undo this run) does, with
-  `markDecisionUndone`. These kinds need a v3 file (a v2 build
+  undoing the change marks the row reversed. A Ground run is one undo step
+  (pushed before its first landing), so Ctrl+Z takes back the grounding and marks
+  its row; its receipt's Undo this run puts back each segment's earlier grounding
+  even after other steps, and marks the row too. Try again revises the run's one
+  row (`reviseRunDecision`) rather than adding a second. A summary is outside the
+  undo history, so Ctrl+Z never marks its row reversed; Restore my previous
+  summary does, with `markDecisionUndone`. These kinds need a v3 file (a v2 build
   counts every AI row as a codebook proposal) and no new version: every v3+ build
   counts from a fixed list of kinds and keeps an unknown kind as written.
 - **The methods paragraph** keeps them out of the codebook and coding counts, and

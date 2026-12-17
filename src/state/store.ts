@@ -380,9 +380,10 @@ const INERT_DECISIONS = new Set<DecisionKind>(["keep"]);
 // A summary is not in the undo snapshot (a paid artifact an unrelated Ctrl+Z
 // must not erase), so undo cannot have reversed it either: restore leaves the
 // row alone rather than flag a summary that is still in place as reversed.
-// Grounding is not in the snapshot either; each takes its own way back (the
-// run's receipt), which marks the row with markDecisionUndone.
-const OUTSIDE_UNDO = new Set<DecisionKind>(["summary", "ground"]);
+// Its own way back (the receipt's Restore) marks the row with markDecisionUndone.
+// Grounding IS in the snapshot (it rides with its segments), so a Ground run
+// is one undo step of its own and its row follows the state like any other.
+const OUTSIDE_UNDO = new Set<DecisionKind>(["summary"]);
 export interface Decision {
   at: string;              // ISO
   kind: DecisionKind;
@@ -2015,10 +2016,9 @@ export const useStore = create<State>()(
       },
       // grounding results merge in; a deleted segment's record goes with it (below)
       addGrounds: (recs) => set({ aiGrounds: { ...get().aiGrounds, ...recs } }),
-      // Ground's "Undo this run". Not through pushUndo: grounding never was
-      // an undo step (it is emphasis on your own coding, kept out of Ctrl+Z
-      // so an unrelated undo cannot erase a paid result) — this is the one
-      // deliberate way back, record by record.
+      // Ground's "Undo this run": record by record, so it works even after
+      // other steps were taken since (the run's own undo step, pushed before
+      // its first landing, is what Ctrl+Z takes back)
       restoreGrounds: (before) => {
         const next = { ...get().aiGrounds };
         for (const [sid, rec] of Object.entries(before)) {
@@ -3524,6 +3524,13 @@ const RUN_WHY: Record<RunDecisionKind, (n: number, s: string) => string> = {
     never flagged by Ctrl+Z (see OUTSIDE_UNDO).
     `codes`: the codes it touched (grounded, or placed in a group or area);
     `moved`: codings grounded, or groups or areas made; omit for a summary. */
+/** A run that was tried again: its one row now says what the whole run did. */
+export function reviseRunDecision(at: number, { codes, moved }: { codes: string[]; moved: number }): void {
+  const d = useStore.getState().ledger[at];
+  if (!d || !(d.kind in RUN_WHY)) return;
+  useStore.setState({ ledger: useStore.getState().ledger.map((x, i) => (i === at
+    ? { ...x, codes, moved, why: RUN_WHY[d.kind as RunDecisionKind](moved, moved === 1 ? "" : "s") } : x)) });
+}
 export function logRunDecision(kind: RunDecisionKind,
   { codes, moved, model, pid }: { codes: string[]; moved?: number; model: string; pid?: string }): void {
   useStore.getState().logDecision({

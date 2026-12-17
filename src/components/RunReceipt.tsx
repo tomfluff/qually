@@ -8,7 +8,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { requestStory, spanWords, yieldOf } from "../ai/run";
 import type { RunState } from "./useAiRun";
 
-export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, decided, reviewLabel, children }: {
+export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, decided, unusableWhy, canUndo, reviewLabel, children }: {
   /** the feature's stable name, e.g. "Suggest codes" */
   name: string;
   state: RunState;
@@ -24,6 +24,11 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   onBack?: (e: { currentTarget: HTMLElement }) => void;
   /** what "already decided" means for this feature */
   decided?: string;
+  /** why this feature throws an answer away, in brackets after "unusable" */
+  unusableWhy?: string;
+  /** offer Undo this run even when nothing countable landed (a run that
+      replaced earlier results with nothing still changed something) */
+  canUndo?: boolean;
   /** the Review button's words, where "Review" alone says too little */
   reviewLabel?: string;
   /** what request i covered ("P02"), from the run's spec */
@@ -59,13 +64,11 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
             {y === "landed" && <><b>{n(tally.landed, noun)}</b> {where}.</>}
             {y === "nothing-found" && <>The model found nothing to propose. Nothing landed.</>}
             {y === "all-unusable" && <>The model answered, but {tally.unusable === 1 ? "its one answer was"
-              : `all ${tally.unusable} answers were`} unusable: {tally.unusable === 1 ? "it" : "they"} named lines
-              or codes that weren't sent. Nothing landed.</>}
+              : `all ${tally.unusable} answers were`} unusable ({unusableWhy ?? "not matched to what was sent"}). Nothing landed.</>}
             {y === "all-decided" && <>Everything the model proposed was already decided — {decided ?? "coded already, or rejected there before"}. Nothing new landed.</>}
             {y === "mixed-nothing" && <>Nothing usable: {answers(tally.unusable)} unusable, and the rest were
               already decided. Nothing landed.</>}
-            {landed && tally.unusable > 0 && <> {answers(tally.unusable)} discarded as unusable — the model
-              named a line or a code that was not in the request.</>}
+            {landed && tally.unusable > 0 && <> {answers(tally.unusable)} discarded as unusable ({unusableWhy ?? "not matched to what was sent"}).</>}
             {landed && tally.skipped > 0 && <> {tally.skipped} skipped as already decided ({decided ?? "coded already, or rejected there before"}).</>}
           </p>
         ) : (
@@ -96,7 +99,7 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
         {end.kind !== "done" && onBack && (
           <button className={"btn" + ((landed && onReview) || retry ? "" : " primary")} onClick={onBack}>Change the request…</button>
         )}
-        {landed && onUndo && <button className="btn" onClick={onUndo}>Undo this run</button>}
+        {(landed || canUndo) && onUndo && <button className="btn" onClick={onUndo}>Undo this run</button>}
         <button className={"btn" + ((landed && onReview) || retry || (end.kind !== "done" && onBack) ? "" : " primary")}
           onClick={onClose}>Close</button>
       </div>

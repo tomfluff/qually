@@ -113,7 +113,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
         key, model: model.id, events: evSel, excerpts: exSel, context, redaction: red, sections, signal,
       });
       if (signal.aborted) return { got: {}, usage };
-      setDraft({ text: summary });
+      if (summary.trim()) setDraft({ text: summary });
       return { got: { landed: summary.trim() ? 1 : 0 }, usage };
     },
   };
