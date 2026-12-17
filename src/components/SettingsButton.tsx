@@ -111,9 +111,11 @@ export function SettingsButton() {
                 container overflows sideways (fills the height, then starts a new column to
                 the right). One category at a time, each panel scrolls vertically. */}
             <div className="set-body">
+              {/* aria-pressed / aria-current mirror every class "on" below: the class
+                  alone told a screen reader nothing about which option is chosen */}
               <nav className="set-nav">
                 {TABS.map((t) => (
-                  <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}</button>
+                  <button key={t} className={tab === t ? "on" : ""} aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}>{t}</button>
                 ))}
               </nav>
               <div className="set-panel nicescroll">
@@ -121,16 +123,16 @@ export function SettingsButton() {
                 <div className="set-h">Colour</div>
                 <div className="srow">
                   <span>Theme</span>
-                  <div className="segmented">
-                    <button className={"seg" + (!dark ? " on" : "")} onClick={() => { if (dark) toggleTheme(); }}>Light</button>
-                    <button className={"seg" + (dark ? " on" : "")} onClick={() => { if (!dark) toggleTheme(); }}>Dark</button>
+                  <div className="segmented" role="group" aria-label="Theme">
+                    <button className={"seg" + (!dark ? " on" : "")} aria-pressed={!dark} onClick={() => { if (dark) toggleTheme(); }}>Light</button>
+                    <button className={"seg" + (dark ? " on" : "")} aria-pressed={dark} onClick={() => { if (!dark) toggleTheme(); }}>Dark</button>
                   </div>
                 </div>
                 <div className="srow">
                   <span>Primary colour</span>
-                  <div className="swatches">
+                  <div className="swatches" role="group" aria-label="Primary colour">
                     {PALETTES.map((p) => (
-                      <button key={p.id} className={"swatchbtn" + (accent === p.id ? " on" : "")}
+                      <button key={p.id} className={"swatchbtn" + (accent === p.id ? " on" : "")} aria-pressed={accent === p.id}
                         style={{ background: dark ? p.dark : p.light }}
                         title={p.name} onClick={() => setUi({ accent: p.id })} />
                     ))}
@@ -157,10 +159,10 @@ export function SettingsButton() {
                 <div className="settings-note">Everything except the transcript. For buttons and icons too, use browser zoom (<kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>Ctrl</kbd> <kbd>-</kbd>, <kbd>Ctrl</kbd> <kbd>0</kbd> resets).</div>
                 <div className="srow">
                   <span>Reading font</span>
-                  <div className="segmented fontseg">
-                    <button className={"seg" + (fontFamily === "system" ? " on" : "")} onClick={() => setUi({ fontFamily: "system" })}>System</button>
-                    <button className={"seg" + (fontFamily === "serif" ? " on" : "")} style={{ fontFamily: "Georgia, serif" }} onClick={() => setUi({ fontFamily: "serif" })}>Serif</button>
-                    <button className={"seg" + (fontFamily === "atkinson" ? " on" : "")} style={{ fontFamily: "'Atkinson Hyperlegible', sans-serif" }} onClick={() => setUi({ fontFamily: "atkinson" })}>Atkinson</button>
+                  <div className="segmented fontseg" role="group" aria-label="Reading font">
+                    <button className={"seg" + (fontFamily === "system" ? " on" : "")} aria-pressed={fontFamily === "system"} onClick={() => setUi({ fontFamily: "system" })}>System</button>
+                    <button className={"seg" + (fontFamily === "serif" ? " on" : "")} aria-pressed={fontFamily === "serif"} style={{ fontFamily: "Georgia, serif" }} onClick={() => setUi({ fontFamily: "serif" })}>Serif</button>
+                    <button className={"seg" + (fontFamily === "atkinson" ? " on" : "")} aria-pressed={fontFamily === "atkinson"} style={{ fontFamily: "'Atkinson Hyperlegible', sans-serif" }} onClick={() => setUi({ fontFamily: "atkinson" })}>Atkinson</button>
                   </div>
                 </div>
                 <div className="settings-note"><b>Atkinson Hyperlegible</b> keeps easily-confused letters (b/d, I/l/1, O/0) distinct — designed for low vision.</div>
@@ -170,32 +172,32 @@ export function SettingsButton() {
                 <div className="set-h">Layout</div>
                 <div className="srow">
                   <span>Line numbers</span>
-                  <div className="segmented">
-                    <button className={"seg" + (!showLineNumbers ? " on" : "")} onClick={() => setUi({ showLineNumbers: false })}>Off</button>
-                    <button className={"seg" + (showLineNumbers ? " on" : "")} onClick={() => setUi({ showLineNumbers: true })}>On</button>
+                  <div className="segmented" role="group" aria-label="Line numbers">
+                    <button className={"seg" + (!showLineNumbers ? " on" : "")} aria-pressed={!showLineNumbers} onClick={() => setUi({ showLineNumbers: false })}>Off</button>
+                    <button className={"seg" + (showLineNumbers ? " on" : "")} aria-pressed={showLineNumbers} onClick={() => setUi({ showLineNumbers: true })}>On</button>
                   </div>
                 </div>
                 <div className="srow">
                   <span>Speaker names</span>
-                  <div className="segmented">
-                    <button className={"seg" + (speakerNames === "full" ? " on" : "")} onClick={() => setUi({ speakerNames: "full" })}>Full</button>
-                    <button className={"seg" + (speakerNames === "short" ? " on" : "")} onClick={() => setUi({ speakerNames: "short" })}>Short</button>
+                  <div className="segmented" role="group" aria-label="Speaker names">
+                    <button className={"seg" + (speakerNames === "full" ? " on" : "")} aria-pressed={speakerNames === "full"} onClick={() => setUi({ speakerNames: "full" })}>Full</button>
+                    <button className={"seg" + (speakerNames === "short" ? " on" : "")} aria-pressed={speakerNames === "short"} onClick={() => setUi({ speakerNames: "short" })}>Short</button>
                   </div>
                 </div>
                 <div className="settings-note">Short shows a unique abbreviation (hover for the full name).</div>
                 <div className="srow">
                   <span>Merge split lines</span>
-                  <div className="segmented">
-                    <button className={"seg" + (!mergeLines ? " on" : "")} onClick={() => setUi({ mergeLines: false })}>Off</button>
-                    <button className={"seg" + (mergeLines ? " on" : "")} onClick={() => setUi({ mergeLines: true })}>On</button>
+                  <div className="segmented" role="group" aria-label="Merge split lines">
+                    <button className={"seg" + (!mergeLines ? " on" : "")} aria-pressed={!mergeLines} onClick={() => setUi({ mergeLines: false })}>Off</button>
+                    <button className={"seg" + (mergeLines ? " on" : "")} aria-pressed={mergeLines} onClick={() => setUi({ mergeLines: true })}>On</button>
                   </div>
                 </div>
                 <div className="settings-note">Joins a speaker's unfinished lines into one reading unit — a line is finished when it ends in a sentence mark, in any script.</div>
                 <div className="srow">
                   <span>Merge by pause</span>
-                  <div className="segmented">
-                    <button className={"seg" + (!mergeGapOn ? " on" : "")} onClick={() => setUi({ mergeGapOn: false })}>Off</button>
-                    <button className={"seg" + (mergeGapOn ? " on" : "")} onClick={() => setUi({ mergeGapOn: true })}>On</button>
+                  <div className="segmented" role="group" aria-label="Merge by pause">
+                    <button className={"seg" + (!mergeGapOn ? " on" : "")} aria-pressed={!mergeGapOn} onClick={() => setUi({ mergeGapOn: false })}>Off</button>
+                    <button className={"seg" + (mergeGapOn ? " on" : "")} aria-pressed={mergeGapOn} onClick={() => setUi({ mergeGapOn: true })}>On</button>
                   </div>
                 </div>
                 {mergeGapOn && (
@@ -210,9 +212,9 @@ export function SettingsButton() {
                 <div className="settings-note">Also joins one speaker's consecutive lines when the pause between them fits the gap.</div>
                 <div className="srow">
                   <span>Minimap</span>
-                  <div className="segmented">
-                    <button className={"seg" + (minimapDetail === "detailed" ? " on" : "")} onClick={() => setUi({ minimapDetail: "detailed" })}>Detailed</button>
-                    <button className={"seg" + (minimapDetail === "simplified" ? " on" : "")} onClick={() => setUi({ minimapDetail: "simplified" })}>Simple</button>
+                  <div className="segmented" role="group" aria-label="Minimap">
+                    <button className={"seg" + (minimapDetail === "detailed" ? " on" : "")} aria-pressed={minimapDetail === "detailed"} onClick={() => setUi({ minimapDetail: "detailed" })}>Detailed</button>
+                    <button className={"seg" + (minimapDetail === "simplified" ? " on" : "")} aria-pressed={minimapDetail === "simplified"} onClick={() => setUi({ minimapDetail: "simplified" })}>Simple</button>
                   </div>
                 </div>
                 <div className="settings-note">Simple uses bigger, blockier marks. Drag the minimap's edge to widen it.</div>
@@ -241,16 +243,16 @@ export function SettingsButton() {
                 <div className="set-h">Editing loop</div>
                 <div className="srow">
                   <span>Loop while editing</span>
-                  <div className="segmented">
-                    <button className={"seg" + (!loopEdit ? " on" : "")} onClick={() => setUi({ loopEdit: false })}>Off</button>
-                    <button className={"seg" + (loopEdit ? " on" : "")} onClick={() => setUi({ loopEdit: true })}>On</button>
+                  <div className="segmented" role="group" aria-label="Loop while editing">
+                    <button className={"seg" + (!loopEdit ? " on" : "")} aria-pressed={!loopEdit} onClick={() => setUi({ loopEdit: false })}>Off</button>
+                    <button className={"seg" + (loopEdit ? " on" : "")} aria-pressed={loopEdit} onClick={() => setUi({ loopEdit: true })}>On</button>
                   </div>
                 </div>
                 <div className="srow">
                   <span>Loop speed</span>
-                  <div className="segmented loopseg">
+                  <div className="segmented loopseg" role="group" aria-label="Loop speed">
                     {LOOP_SPEEDS.map((s) => (
-                      <button key={s} className={"seg" + (loopSpeed === s ? " on" : "")}
+                      <button key={s} className={"seg" + (loopSpeed === s ? " on" : "")} aria-pressed={loopSpeed === s}
                         onClick={() => setUi({ loopSpeed: s })}>{s}×</button>
                     ))}
                   </div>
@@ -267,9 +269,9 @@ export function SettingsButton() {
                 <div className="settings-note">Leads every exported filename, with the export date. Saved in the project file.</div>
                 <div className="srow">
                   <span>Sounds</span>
-                  <div className="segmented">
-                    <button className={"seg" + (!mapSounds ? " on" : "")} onClick={() => setUi({ mapSounds: false })}>Off</button>
-                    <button className={"seg" + (mapSounds ? " on" : "")} onClick={() => setUi({ mapSounds: true })}>On</button>
+                  <div className="segmented" role="group" aria-label="Sounds">
+                    <button className={"seg" + (!mapSounds ? " on" : "")} aria-pressed={!mapSounds} onClick={() => setUi({ mapSounds: false })}>Off</button>
+                    <button className={"seg" + (mapSounds ? " on" : "")} aria-pressed={mapSounds} onClick={() => setUi({ mapSounds: true })}>On</button>
                   </div>
                 </div>
                 <div className="settings-note">Quiet confirmation sounds for coding, undo, and AI replies.</div>
@@ -298,25 +300,25 @@ export function SettingsButton() {
                 <div className="set-h">Lanes</div>
                 <div className="srow">
                   <span>Lane width</span>
-                  <div className="segmented">
+                  <div className="segmented" role="group" aria-label="Lane width">
                     {(["xs", "sm", "md", "lg"] as const).map((sz) => (
-                      <button key={sz} className={"seg" + (laneWidth === sz ? " on" : "")} onClick={() => setUi({ laneWidth: sz })}>{sz}</button>
+                      <button key={sz} className={"seg" + (laneWidth === sz ? " on" : "")} aria-pressed={laneWidth === sz} onClick={() => setUi({ laneWidth: sz })}>{sz}</button>
                     ))}
                   </div>
                 </div>
                 <div className="srow">
                   <span>Code patterns</span>
-                  <div className="segmented">
-                    <button className={"seg" + (!lanePattern ? " on" : "")} onClick={() => setUi({ lanePattern: false })}>Off</button>
-                    <button className={"seg" + (lanePattern ? " on" : "")} onClick={() => setUi({ lanePattern: true })}>On</button>
+                  <div className="segmented" role="group" aria-label="Code patterns">
+                    <button className={"seg" + (!lanePattern ? " on" : "")} aria-pressed={!lanePattern} onClick={() => setUi({ lanePattern: false })}>Off</button>
+                    <button className={"seg" + (lanePattern ? " on" : "")} aria-pressed={lanePattern} onClick={() => setUi({ lanePattern: true })}>On</button>
                   </div>
                 </div>
                 <div className="settings-note">A texture as well as a colour, so codes stay apart without relying on hue.</div>
                 <div className="srow">
                   <span>Mixed-speaker badge</span>
-                  <div className="segmented">
+                  <div className="segmented" role="group" aria-label="Mixed-speaker badge">
                     {(["xs", "sm", "md", "lg"] as const).map((sz) => (
-                      <button key={sz} className={"seg" + (warnSize === sz ? " on" : "")} onClick={() => setUi({ warnSize: sz })}>{sz}</button>
+                      <button key={sz} className={"seg" + (warnSize === sz ? " on" : "")} aria-pressed={warnSize === sz} onClick={() => setUi({ warnSize: sz })}>{sz}</button>
                     ))}
                   </div>
                 </div>
@@ -326,17 +328,17 @@ export function SettingsButton() {
                 <div className="set-h">Section marks</div>
                 <div className="srow">
                   <span>Band thickness</span>
-                  <div className="segmented">
+                  <div className="segmented" role="group" aria-label="Band thickness">
                     {(["xs", "sm", "md", "lg"] as const).map((sz) => (
-                      <button key={sz} className={"seg" + (stretchBand === sz ? " on" : "")} onClick={() => setUi({ stretchBand: sz })}>{sz}</button>
+                      <button key={sz} className={"seg" + (stretchBand === sz ? " on" : "")} aria-pressed={stretchBand === sz} onClick={() => setUi({ stretchBand: sz })}>{sz}</button>
                     ))}
                   </div>
                 </div>
                 <div className="srow">
                   <span>Label size</span>
-                  <div className="segmented">
+                  <div className="segmented" role="group" aria-label="Label size">
                     {(["sm", "md", "lg"] as const).map((sz) => (
-                      <button key={sz} className={"seg" + (stretchLabel === sz ? " on" : "")} onClick={() => setUi({ stretchLabel: sz })}>{sz}</button>
+                      <button key={sz} className={"seg" + (stretchLabel === sz ? " on" : "")} aria-pressed={stretchLabel === sz} onClick={() => setUi({ stretchLabel: sz })}>{sz}</button>
                     ))}
                   </div>
                 </div>
@@ -344,17 +346,17 @@ export function SettingsButton() {
                 <div className="set-h">Shortcuts</div>
                 <div className="srow">
                   <span>Hotbar 1–9</span>
-                  <div className="segmented">
-                    <button className={"seg" + (mode === "auto" ? " on" : "")} onClick={() => setHotbarMode("auto")}>Auto</button>
-                    <button className={"seg" + (mode === "pinned" ? " on" : "")} onClick={() => setHotbarMode("pinned")}>Pinned</button>
+                  <div className="segmented" role="group" aria-label="Hotbar 1–9">
+                    <button className={"seg" + (mode === "auto" ? " on" : "")} aria-pressed={mode === "auto"} onClick={() => setHotbarMode("auto")}>Auto</button>
+                    <button className={"seg" + (mode === "pinned" ? " on" : "")} aria-pressed={mode === "pinned"} onClick={() => setHotbarMode("pinned")}>Pinned</button>
                   </div>
                 </div>
                 <div className="settings-note">Auto fills the tiles with your most-used codes; pinned shows only codes you pin.</div>
                 <div className="srow">
                   <span>Popup cards</span>
-                  <div className="segmented">
-                    <button className={"seg" + (palettePos === "auto" ? " on" : "")} onClick={() => setUi({ palettePos: "auto" })}>Near</button>
-                    <button className={"seg" + (palettePos === "centered" ? " on" : "")} onClick={() => setUi({ palettePos: "centered" })}>Center</button>
+                  <div className="segmented" role="group" aria-label="Popup cards">
+                    <button className={"seg" + (palettePos === "auto" ? " on" : "")} aria-pressed={palettePos === "auto"} onClick={() => setUi({ palettePos: "auto" })}>Near</button>
+                    <button className={"seg" + (palettePos === "centered" ? " on" : "")} aria-pressed={palettePos === "centered"} onClick={() => setUi({ palettePos: "centered" })}>Center</button>
                   </div>
                 </div>
                 <div className="settings-note">Where the code palette (<kbd>0</kbd>) and the add-event card open: next to the lines they're about, or screen-centered.</div>
@@ -418,7 +420,7 @@ function SpeakerRows() {
             {/* The control previews its own effect: an "A" at each weight, rather than
                 three words to read (and translate). The note below carries the meaning;
                 aria-label carries it for a screen reader. */}
-            <div className="segmented wseg">
+            <div className="segmented wseg" role="group" aria-label={`${sp} weight`}>
               {WEIGHTS.map(([id, label]) => (
                 <button key={id} className={"seg " + (w === id ? "on " : "") + `wt-${id}`}
                   aria-label={`${sp}: ${label}`} aria-pressed={w === id}
@@ -522,9 +524,9 @@ function AiSettings() {
 
       <div className="set-h">Model</div>
       <div className="srow aicol">
-        <div className="segmented aimodels">
+        <div className="segmented aimodels" role="group" aria-label="Model">
           {MODELS.map((m) => (
-            <button key={m.id} className={"seg" + (ai.model === m.id ? " on" : "")}
+            <button key={m.id} className={"seg" + (ai.model === m.id ? " on" : "")} aria-pressed={ai.model === m.id}
               title={`${m.blurb} — $${m.in}/$${m.out} per 1M tokens in/out`}
               onClick={() => setAi({ model: m.id })}>{m.name}</button>
           ))}

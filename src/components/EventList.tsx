@@ -205,7 +205,9 @@ export function HeightGrip({ height, onHeight, label = "Resize the events list",
       aria-label={label} onMouseDown={down}
       onKeyDown={(e) => {
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-        e.preventDefault();
+        // the divider's arrow, not the transcript's: App's window handler
+        // would also move the coding selection on the same press
+        e.preventDefault(); e.stopPropagation();
         onHeight(height + (e.key === "ArrowUp" ? 16 : -16));
       }} />
   );

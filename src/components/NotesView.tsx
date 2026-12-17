@@ -101,7 +101,9 @@ export function NotesView() {
     if (!e.ctrlKey && !e.metaKey) return;
     const ta = taRef.current;
     if (!ta) return;
-    // the click already placed the caret — read the line under it
+    // the click already placed the caret — read the line under it. That is
+    // why this runs on CLICK: on mousedown the browser has not moved the caret
+    // yet, and a Ctrl+click followed whichever stamp the OLD caret was on.
     const a = ta.selectionStart ?? 0;
     const line = notes.slice(notes.lastIndexOf("\n", a - 1) + 1,
       notes.indexOf("\n", a) === -1 ? notes.length : notes.indexOf("\n", a));
@@ -203,7 +205,7 @@ export function NotesView() {
           aria-label="Project notes"
           // N types the letter while you write (as it must), so Escape is the
           // keyboard way back to where you were
-          onMouseDown={jumpFromStamp}
+          onClick={jumpFromStamp}
           onMouseMove={hoverChip}
           onKeyDown={(e) => {
             // Ctrl/Cmd+M: stamp without leaving the keyboard (M for moment)

@@ -48,7 +48,7 @@ export function CodeMenu({ code, x, y, onClose }: {
   // user is dropped on <body> after every rename made from the map. The CANVAS,
   // not #codemap: it already carries a tabIndex and an accessible label, where
   // the outer div is an unnamed box that would take the caret and say nothing.
-  useMenuFocus(ref, { home: ".cbList, .cbSide, .sideList, .codeList, [role=listbox], .mapCanvas" });
+  const opener = useMenuFocus(ref, { home: ".cbList, .cbSide, .sideList, .codeList, [role=listbox], .mapCanvas" });
 
   // Every mode swaps this menu's contents, so the control that was focused
   // unmounts and nothing claims the caret: opening "Merge into", or coming Back
@@ -93,7 +93,7 @@ export function CodeMenu({ code, x, y, onClose }: {
           <button onClick={() => setMode("rename")}><Icon name="pencil" size={15} />Rename</button>
           {/* the same editor the Codebook uses, in a thin dialog: a definition
               runs to a paragraph and a menu row can only show three lines of it */}
-          <button onClick={() => { openDefine(code); onClose(); }}><Icon name="text" size={15} />Edit definition</button>
+          <button onClick={() => { openDefine(code, opener.current); onClose(); }}><Icon name="text" size={15} />Edit definition</button>
           <button onClick={pickColor}><Icon name="droplet" size={15} />Change color</button>
           {/* the saturation question, asked from the code itself: where ELSE
               does this apply, across transcripts you have not looked at again */}

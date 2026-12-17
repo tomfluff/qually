@@ -37,7 +37,11 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
       const f = focusables();
       if (!f.length) return;
       const first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      // The container itself holding focus (initialFocus "container") sits
+      // before every control in tab order, so Shift+Tab from it would walk
+      // straight out backwards: wrap it to the last control, Tab to the first.
+      if (document.activeElement === el) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     // A control that DISABLES itself while focused hands focus to <body>, and

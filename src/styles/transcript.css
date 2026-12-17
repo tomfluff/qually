@@ -45,6 +45,7 @@
 .lineRow .lid { width:var(--lid-w, 4ch); text-align:right; color:var(--muted); flex-shrink:0;
   user-select:none; white-space:nowrap; }
 .lineRow.merged .lid { font-variant-numeric:tabular-nums; }
+.lineRow:hover .lid, .lineRow.selected .lid { color:var(--muted-sel); }
 /* Timecode: a quiet tint of the speaker's colour — the "who" cue you catch in
    peripheral vision while reading. Text stays --fg on a light wash, so it is legible
    whatever the speaker colour is (a fully saturated chip here would have to solve

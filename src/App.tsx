@@ -143,6 +143,8 @@ export function App() {
   const searchOpen = useStore((s) => s.search.open);
   // Codebook and Assist are non-transcript views; transcript-only chrome hides on both.
   const onTranscript = isTranscriptView(active);
+  // the skip link needs a list to land on, not just a transcript-kind tab
+  const hasList = useStore((s) => !!s.transcripts[s.active]);
 
   // useLayoutEffect, NOT useEffect: React runs effects child-first, so every
   // canvas in the app painted BEFORE this attribute was written and read the
@@ -236,8 +238,10 @@ export function App() {
         else s.clearSelection();
         return;
       }
-      // arrow nav: plain jumps to the adjacent line, Shift moves the head (W2 item 7)
-      if ((e.key === "ArrowUp" || e.key === "ArrowDown") && isTranscriptView(s.active)
+      // arrow nav: plain jumps to the adjacent line, Shift moves the head (W2 item 7).
+      // Not an arrow some control already used (a divider resizing, a list walking
+      // its rows): one press moved that AND the coding selection.
+      if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.defaultPrevented && isTranscriptView(s.active)
         && s.selection.pid === s.active && s.selection.lines.size) {
         e.preventDefault();
         s.moveSelection(e.key === "ArrowDown" ? 1 : -1, e.shiftKey);
@@ -296,6 +300,14 @@ export function App() {
 
   return (
     <div id="app" className={zen ? "zen" : ""}>
+      {/* WCAG 2.4.1: the toolbar, the tab strip and two tab stops per sidebar
+          code row (184 with 60 codes) stood between a keyboard and the reading */}
+      {hasData && onTranscript && hasList && (
+        <a className="skiplink" href="#transcript" onClick={(e) => {
+          e.preventDefault();
+          document.querySelector<HTMLElement>(".tviewlist")?.focus();
+        }}>Skip to transcript</a>
+      )}
       <Toolbar />
       {hasData && <Tabs key={`tabs-${projectSession}`} />}
       <div id="main" key={`main-${projectSession}`}>

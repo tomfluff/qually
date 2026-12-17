@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useLayoutEffect, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "../state/store";
 import { CodeCombobox } from "./CodeCombobox";
+import { useDialogFocus } from "../useDialogFocus";
 
 // Shared with AddEventModal — the two anchored cards must stay the same size
 // family or a tweak to one silently desynchronises the pair.
@@ -49,6 +50,14 @@ export function CommandPalette() {
       ? { top: bottom + GAP, left, listMax }
       : { bottom: window.innerHeight - top + GAP, left, listMax });
   }, [open, palettePos, sidebarFontSize, W]);
+  // Contained like every other modal card: Tab used to walk out to <body> or the
+  // toolbar (Shift+Tab to the video dock) with the palette still open over them.
+  // On close focus goes back to the transcript list, not to whatever opened the
+  // palette (the hotbar's "0" tile): Space and Enter there would reopen it
+  // instead of playing. With no list on screen (the map), the opener it is.
+  const backTo = useRef<HTMLElement | null>(null);
+  backTo.current = document.querySelector<HTMLElement>(".tviewlist");
+  const dialogRef = useDialogFocus({ returnFocus: backTo });
 
   if (!open) return null;
   const anchored = pos !== null;
@@ -58,7 +67,7 @@ export function CommandPalette() {
   return (
     <div className={"palette-backdrop" + (anchored ? " anchored" : "")} onMouseDown={close}>
       <div className={"palette" + (anchored ? " palette-anchored" : "")}
-        role="dialog" aria-label="Code palette"
+        ref={dialogRef} role="dialog" aria-modal={true} aria-label="Code palette"
         style={{
           fontSize: sidebarFontSize, // sized like the sidebar/popovers (children are em-based)
           ...(anchored ? {

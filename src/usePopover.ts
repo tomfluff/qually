@@ -78,7 +78,10 @@ export function useToggleMenu() {
   const setOpen: React.Dispatch<React.SetStateAction<boolean>> = (value) => {
     // A menu item may open a dialog in the same commit that removes it. Give
     // the dialog a surviving opener before the focused item disappears.
-    if (value === false && menuRef.current?.contains(document.activeElement)) btnRef.current?.focus();
+    // <body> counts too: a mouse click on an item focuses nothing in Safari (or
+    // when driven by script), and the dialog would record <body> as its opener.
+    const act = document.activeElement;
+    if (value === false && (act === document.body || menuRef.current?.contains(act))) btnRef.current?.focus();
     setOpenState(value);
   };
   useDismiss(menuRef, () => setOpen(false), {
@@ -218,6 +221,9 @@ export function useMenuFocus(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
+  // for a menu item that opens a dialog and closes the menu in one go: the item
+  // dies with the menu, so the dialog needs the menu's OWN opener to return to
+  return openerRef;
 }
 
 /** The menu's focusable items, in DOM order. Anything focus() cannot actually

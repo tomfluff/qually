@@ -18,8 +18,10 @@ import { withSubs } from "../markup";
 // reading text setting rather than the .about 1rem floor, so it scales like
 // everything else. The menu's own form could only show three lines of a
 // paragraph.
-let openFn: ((code: string) => void) | null = null;
-export function openDefine(code: string) { openFn?.(code); }
+let openFn: ((code: string, returnTo?: HTMLElement | null) => void) | null = null;
+// returnTo: where focus goes on close when the focused element will not survive
+// (CodeMenu's item dies with the menu; its own opener, the row's ⋯, does not)
+export function openDefine(code: string, returnTo?: HTMLElement | null) { openFn?.(code, returnTo); }
 
 export function DefineHost() {
   const [code, setCode] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export function DefineHost() {
   // of a dialog announced as modal
   const dialogRef = useDialogFocus();
   useEffect(() => {
-    openFn = (c) => { opener.current = document.activeElement as HTMLElement | null; setCode(c); };
+    openFn = (c, returnTo) => { opener.current = returnTo ?? document.activeElement as HTMLElement | null; setCode(c); };
     return () => { openFn = null; };
   }, []);
   useEffect(() => {

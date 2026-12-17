@@ -723,6 +723,22 @@ export function AssistView() {
   );
 }
 
+// The Sections/Contextualize refocus, for the lists that lacked it (Merge,
+// Suggest, Observations): a verdict unmounts the focused row and focus fell to
+// <body>. Aim for the same action on a neighbouring row, else the list's first
+// button once React has committed.
+function refocusKin(from: HTMLElement, rowSel: string) {
+  const row = from.closest(rowSel);
+  const kin = [row?.nextElementSibling, row?.previousElementSibling].find((el) => el?.matches(rowSel));
+  const btns = [...(kin?.querySelectorAll<HTMLElement>("button") ?? [])];
+  const target = btns.find((b) => b.textContent === from.textContent) ?? btns[0];
+  requestAnimationFrame(() => {
+    if (document.activeElement !== document.body) return; // the user already moved on
+    (target?.isConnected ? target
+      : document.querySelector<HTMLElement>(".mList button, .groundBtn"))?.focus();
+  });
+}
+
 // The merge proposals, each a pair the AI thinks is one concept. Accept runs the
 // undoable mergeCode; the swap flips which code survives before you commit.
 function MergeList({ proposals, codebook, flipped, onAccept, onSkip, onFlip }: {
@@ -761,8 +777,8 @@ function MergeList({ proposals, codebook, flipped, onAccept, onSkip, onFlip }: {
             </div>
             {p.rationale && <div className="mWhy">{p.rationale}</div>}
             <div className="mActs">
-              <button className="nBtn pri" onClick={() => onAccept(p)}>Merge</button>
-              <button className="nBtn" onClick={() => onSkip(p)}>Skip</button>
+              <button className="nBtn pri" onClick={(e) => { refocusKin(e.currentTarget, ".mProp"); onAccept(p); }}>Merge</button>
+              <button className="nBtn" onClick={(e) => { refocusKin(e.currentTarget, ".mProp"); onSkip(p); }}>Skip</button>
             </div>
           </div>
         );
@@ -975,8 +991,8 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
               interviewer dominated read as the participant's words */}
           <span className="nRef"><span className="refspk">{ex?.speaker}</span>{s.pid}:{range}</span>
           <span className="nActs">
-            <button className="nBtn pri" onClick={() => setStatus(s.sid, "accepted")}>Accept</button>
-            <button className="nBtn" onClick={() => setStatus(s.sid, "rejected")}>Reject</button>
+            <button className="nBtn pri" onClick={(e) => { refocusKin(e.currentTarget, ".nInst"); setStatus(s.sid, "accepted"); }}>Accept</button>
+            <button className="nBtn" onClick={(e) => { refocusKin(e.currentTarget, ".nInst"); setStatus(s.sid, "rejected"); }}>Reject</button>
             <button className="nBtn" onClick={() => jumpTo(s.pid, s.start)}>Open</button>
           </span>
         </div>
@@ -1130,7 +1146,7 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
                       {!n.codedAs && <button className="nBtn pri" onClick={() => setCoding(key)}>Code</button>}
                       <button className="nBtn" onClick={() => jumpTo(n.pid, n.id)}>Open</button>
                       <button className="nBtn" title="Remove this observation (it won't be re-fetched)"
-                        onClick={() => useStore.getState().dismissNotice(n.pid, n.id, n.lens, n.quote)}>Dismiss</button>
+                        onClick={(e) => { refocusKin(e.currentTarget, ".nInst"); useStore.getState().dismissNotice(n.pid, n.id, n.lens, n.quote); }}>Dismiss</button>
                     </span>
                   </div>
                 )}

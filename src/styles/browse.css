@@ -15,6 +15,7 @@
   border-radius:8px; cursor:pointer; user-select:none; }
 .bCode:hover { background:var(--sel); }
 .bCode.sel { background:var(--sel); }
+.bCode:hover .cnt, .bCode.sel .cnt { color:var(--muted-sel); } /* --muted is 3.94:1 on --sel */
 .bCodeMain { display:flex; align-items:center; gap:8px; line-height:1; }
 /* narrow pane: ONE line still — the name clips, the counts stay put (the old
    fallback stacked them on a second line; rows must not grow when the pane

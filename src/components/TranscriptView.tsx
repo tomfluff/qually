@@ -14,7 +14,7 @@ import { Icon } from "./Icon";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { Resizer } from "./Resizer";
 import { seekVideo, loopLine, loopWindow, hasVideo, setPlaybackRate } from "../video/seek";
-import { useDismiss, useClampToViewport, useMenuArrows, useMenuFocus, useMenuToggleFocus } from "../usePopover";
+import { useDismiss, useClampToViewport, useMenuArrows, useMenuFocus, useMenuToggleFocus, OVERLAY_SELECTOR } from "../usePopover";
 import { CreatableCombobox } from "./CreatableCombobox";
 import { stretchColorOf, stretchDims, visible, evidence, pendingAt, type Stretch } from "../stretches";
 import { hashLine, lensOf, spanLens, isRepair, type Flag } from "../ai/flag";
@@ -206,7 +206,7 @@ export function TranscriptView() {
     return { list, dims, bandPx, labelPx, pillW, leadIn, colW, width: `${widthPx}px`, widthPx,
       colors: stretchColors, dark, sorted, si };
   }, [allStretches, active, stretchBand, stretchLabel, stretchColors, dark, stretchView]);
-  const [stretchMenu, setStretchMenu] = useState<{ x: number; y: number; start: number; end: number; addAfter: Group } | null>(null);
+  const [stretchMenu, setStretchMenu] = useState<{ x: number; y: number; start: number; end: number; addAfter: Group; edit: number } | null>(null);
   // Click a label pill to act on THAT stretch — accept or reject it while it is
   // a proposal, edit/recolour/remove once it is a mark. A plain LEFT click,
   // because a pill is a control the researcher can see: making them find the
@@ -857,7 +857,7 @@ export function TranscriptView() {
       e.preventDefault(); // also keeps the browser's own menu from opening over ours
       const r = document.getElementById(`trow-${g.startId}`)?.getBoundingClientRect();
       setStretchMenu({ x: r ? r.left + 24 : 80, y: r ? r.bottom : 80,
-        start: first, end: last, addAfter: g });
+        start: first, end: last, addAfter: g, edit: sel.head ?? first });
       return;
     }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -930,9 +930,12 @@ export function TranscriptView() {
   // One line: "selected|not selected, speaker, text, time". Many: "N selected" then
   // speaker + text for every selected line (no time). Full speaker label always — short
   // mode is a visual abbreviation, no use to a listener. (line.speaker is the full label.)
+  // `viewed`, not the stored lines: the rows show the reading language, and
+  // announcing the source text under an English reading read out a line the
+  // screen did not show.
   useEffect(() => {
-    const lines = transcript?.lines;
-    if (headId === null || !lines) return;
+    const lines = viewed;
+    if (headId === null) return;
     const at = (id: number) => lines.find((l) => l.id === id);
     // AI marks on a line, spoken after it: non-transcription notices as their type
     // (the lens label), transcription errors as "possible transcript errors:" plus the
@@ -969,6 +972,11 @@ export function TranscriptView() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
+      // a key some owner already handled, or one pressed inside an overlay (a
+      // long "Merge into" list scrolls on PageDown), is not the transcript's:
+      // paging the list behind an open menu moved the page out from under it
+      if (e.defaultPrevented || document.querySelector(OVERLAY_SELECTOR)
+        || t.closest?.("[role=dialog], [role=menu], [role=listbox]")) return;
       const v = vref.current;
       if (!v) return;
       if (e.key === "PageDown" || e.key === "PageUp") {
@@ -1149,8 +1157,10 @@ export function TranscriptView() {
           live region can express our order + the AI marks + a whole multi-line selection.
           So the selection-announce effect above is the single, consistent voice; the rows
           drop role=option/aria-selected for the same reason. */}
+      {/* role=region: ACCESSIBILITY.md's "focusable region" (an aria-label on a
+          bare div names nothing); id is the skip link's target */}
       <VList ref={vref} className="tviewlist" onScroll={onListScroll} keepMounted={keepMounted}
-        tabIndex={0} onKeyDown={onListKeyDown}
+        id="transcript" role="region" tabIndex={0} onKeyDown={onListKeyDown}
         aria-label={`Transcript ${active}. Press the down arrow to select a line, 1 to 9 to apply a code, Enter to play from the selected line, M to review the selected line's AI observations.`}
         style={{ height: "100%", flex: 1, minWidth: 0, fontSize, "--spk-w": spkWidth, "--lid-w": lidWidth, "--lane-w": `${LANE_W[laneWidth]}px` } as CSSProperties}>
         {[
@@ -1190,7 +1200,7 @@ export function TranscriptView() {
                   const b = boundsOf(sel);
                   const lastG = groups.find((g) => b.last >= g.startId && b.last <= g.endId) ?? it.g;
                   setStretchMenu({ x: e.clientX, y: e.clientY,
-                    start: b.first, end: b.last, addAfter: lastG });
+                    start: b.first, end: b.last, addAfter: lastG, edit: st.selection.head ?? b.first });
                 } else if (pendingAt(useStore.getState().stretches, active, it.g.startId, it.g.endId).length) {
                   // A right-click on a STRIPED section is a request to judge it.
                   // Without this the only way to reach the verdict was to select
@@ -1198,7 +1208,7 @@ export function TranscriptView() {
                   // the gutter's own pills are aria-hidden and mouse-only, so
                   // there would be no keyboard route to a verdict at all.
                   setStretchMenu({ x: e.clientX, y: e.clientY,
-                    start: it.g.startId, end: it.g.endId, addAfter: it.g });
+                    start: it.g.startId, end: it.g.endId, addAfter: it.g, edit: it.g.startId });
                 } else openAddEvent(it.g);
               }}
               onLaneClick={(seg, e) =>
@@ -1225,7 +1235,15 @@ export function TranscriptView() {
               current={search.current}
               editingId={editingId}
               onEditStart={setEditingId}
-              onEditEnd={() => setEditingId(null)}
+              onEditEnd={() => {
+                setEditingId(null);
+                // the textarea dies with the edit and focus would fall to <body>;
+                // back to the list, so a keyboard edit resumes where it started
+                requestAnimationFrame(() => {
+                  if (document.activeElement === document.body)
+                    document.querySelector<HTMLElement>(".tviewlist")?.focus();
+                });
+              }}
               flagsByLine={flagsByLine}
               readingTranslated={readingTranslated}
               nextTsOf={(id) => {
@@ -1278,6 +1296,7 @@ export function TranscriptView() {
         <StretchMenu x={stretchMenu.x} y={stretchMenu.y} start={stretchMenu.start} end={stretchMenu.end}
           after={stretchMenu.addAfter.endId}
           pid={active} onAddEvent={() => openAddEvent(stretchMenu.addAfter)}
+          edit={stretchMenu.edit} onEditLine={() => setEditingId(stretchMenu.edit)}
           onClose={() => setStretchMenu(null)} />
       )}
       {pillMenu && (
@@ -1403,13 +1422,15 @@ function MarkerRow({ marker, offset, tsSample, colors, showLid, stretchW, onEdit
 // The mark-stretch menu: right-click on a selection. One form, two lists —
 // what to mark these lines as (dimension + value, both remembering what the
 // project already uses), and what already covers them, unmarkable in place.
-function StretchMenu({ x, y, start, end, after, pid, onAddEvent, onClose }: {
+function StretchMenu({ x, y, start, end, after, pid, onAddEvent, edit, onEditLine, onClose }: {
   // `after` is where the event actually lands (the containing group's last
   // line) — usually === end, but a selection can outlive a merge-settings
   // change and end mid-group, and the label must not name a line the event
   // won't follow
   x: number; y: number; start: number; end: number; after: number; pid: string;
   onAddEvent: () => void; onClose: () => void;
+  // the line editor's keyboard door: it otherwise opens only on a double-click
+  edit: number; onEditLine: () => void;
 }) {
   const fs = useStore((s) => s.ui.sidebarFontSize);
   const stretches = useStore((s) => s.stretches);
@@ -1494,6 +1515,10 @@ function StretchMenu({ x, y, start, end, after, pid, onAddEvent, onClose }: {
         <button onClick={() => { onAddEvent(); onClose(); }}>
           <span className="stLead"><Icon name="file-plus" size={15} /></span>
           Add event after line {after}…
+        </button>
+        <button onClick={() => { onEditLine(); onClose(); }}>
+          <span className="stLead"><Icon name="pencil" size={15} /></span>
+          Edit the text of line {edit}…
         </button>
         <button onClick={() => setMode("mark")}>
           <span className="stLead"><Icon name="bookmark" size={15} /></span>

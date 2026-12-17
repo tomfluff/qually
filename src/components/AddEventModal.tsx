@@ -18,6 +18,7 @@ import { useStore } from "../state/store";
 import { fmtLike, markerColor, markerKey, type Marker } from "../markers";
 import { tsToSec } from "../video/seek";
 import { CreatableCombobox } from "./CreatableCombobox";
+import { useDialogFocus } from "../useDialogFocus";
 
 import { GAP, widthFor } from "./CommandPalette"; // the palette's sizing — one anchored-card family
 const chromeFor = (fs: number) => Math.round(fs * 14.5); // hint + note + meta row + button
@@ -45,9 +46,10 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
   const [text, setText] = useState(marker?.label ?? "");
   const [err, setErr] = useState<string | null>(null);
 
-  // Escape closes from ANYWHERE, document-level and capture-phase: the card has
-  // no focus trap, so Tab can walk out of it, and the dialog's own onKeyDown then
-  // never hears the key (App's overlay branch would swallow it instead). The one
+  // Escape closes from ANYWHERE, document-level and capture-phase: the card had
+  // no focus trap once (it has one now, below), Tab walked out of it, and the
+  // dialog's own onKeyDown then never heard the key (App's overlay branch
+  // swallowed it instead). Kept so Escape holds wherever focus ends up. The one
   // exception is the type combobox's open list — its own Escape closes just the
   // list, so this handler stands down while the list is up.
   useEffect(() => {
@@ -92,6 +94,12 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
   // while the card is still empty; after that, Esc and the button are the exits
   const safeClose = () => { if (!text.trim()) onClose(); };
 
+  // Tab cycles inside the card: it is aria-modal, and Tab past Add event used
+  // to land on the page behind it. No returnFocus: the note's autoFocus claims
+  // focus first, so the hook records no opener, and both callers already hand
+  // focus back to the transcript list in onClose.
+  const dialogRef = useDialogFocus();
+
   return (
     <div className={"about-backdrop addev-back" + (anchored ? " anchored" : "")} onMouseDown={safeClose}>
       {/* No title bar and no Cancel button: the hint line says what this is and how
@@ -101,7 +109,7 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
       {/* aria-modal even when anchored: the backdrop makes it pointer-modal, and
           saying otherwise to assistive tech would be a lie */}
       <div className={"about imp addev" + (anchored ? " addev-anchored" : "")}
-        role="dialog" aria-modal={true}
+        ref={dialogRef} role="dialog" aria-modal={true}
         aria-label={marker ? "Edit event" : "Add event"}
         style={{
           fontSize: fs,

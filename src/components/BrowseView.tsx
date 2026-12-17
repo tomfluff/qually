@@ -825,7 +825,9 @@ function CbViewMenu({ showRejected, setShowRejected, facets, setFacets, ui, setU
     || ui.codeSort !== "name" || hasCodebookFacets(facets);
   return (
     <div className="cbMenuWrap">
-      <button className="btn cbMenuBtn cbViewBtn" ref={btnRef} aria-haspopup="menu" aria-expanded={open}
+      {/* no aria-haspopup: the popup is a labelled group of checkboxes and
+          buttons (a disclosure), and "menu" promised a role=menu it is not */}
+      <button className="btn cbMenuBtn cbViewBtn" ref={btnRef} aria-expanded={open}
         title="Codebook options" onClick={() => setOpen((v) => !v)}>
         Options <Icon name={open ? "chevron-up" : "chevron-down"} size={12} />
         {nonDefault && <span className="cbDot" aria-hidden="true" />}

@@ -203,13 +203,15 @@ it round-trips everything, including corrections and AI observations.
 
   return (
     <div className="settings-wrap" ref={ref}>
-      <button ref={trigger} className="btn iconlabel" aria-expanded={open} aria-haspopup="true"
+      {/* a disclosure, not a menu: aria-haspopup="true" promised role=menu and
+          arrow keys, and the list is plain buttons in the tab order */}
+      <button ref={trigger} className="btn iconlabel" aria-expanded={open}
         onClick={() => setOpen((o) => !o)} title="Export">
         <Icon name="download" size={16} /> Export
         <Icon name="chevron-down" size={13} />
       </button>
       {open && (
-        <div className="exmenu nicescroll" style={{ maxHeight: cap }}>
+        <div className="exmenu nicescroll" role="group" aria-label="Export" style={{ maxHeight: cap }}>
           <div className="exsec">Save &amp; continue</div>
           {item("Project (.qually.json)", "Transcripts, corrections, codes, AI observations. Load it to pick up where you left off.", doProject, true)}
           <div className="exsec">Share &amp; publish</div>

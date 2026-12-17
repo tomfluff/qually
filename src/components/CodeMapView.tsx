@@ -1310,6 +1310,9 @@ function MapInner() {
       width: widths.get(c)!, height: ch,
       selected: remembered.selected.has(c),
       draggable: slot !== null,
+      // React Flow's default is an unnamed role=group: a tab stop that said
+      // nothing about which code it was
+      ariaRole: "button", ariaLabel: c,
       data: { code: c, color: codebook[c]?.color || "#999", segs: stats[c]?.segs ?? 0, pids: stats[c]?.pids ?? 0, act: actOf.get(c),
         ...(cover ? { cover } : {}) },
     });
@@ -2982,7 +2985,20 @@ function MapInner() {
         )}
       </div>
       <div className="mapCanvas" ref={canvasRef} tabIndex={-1}
-        aria-label={`${spec.label} view. ${spec.drag}.`}>
+        aria-label={`${spec.label} view. ${spec.drag}.`}
+        // React Flow moves a focused, selected node (or the selection box) on
+        // the arrows but fires no drag callback, so the move lived only in its
+        // internal nodes and the next rebuild put it back. Commit on keyup
+        // through the drop path, so a press (or a held key) is one undo step.
+        onKeyUp={(e) => {
+          if (!ARROW[e.key] || !slot) return;
+          const el = e.target as HTMLElement;
+          if (!el.matches(".react-flow__node, .react-flow__nodesselection-rect")) return;
+          const sel = getNodes().filter((x) => x.selected && x.draggable !== false);
+          const id = el.getAttribute("data-id");
+          const n = id ? sel.find((x) => x.id === id) : sel[0];
+          if (n) onNodeDragStop(null, n, sel);
+        }}>
         {codes.length === 0
           ? <div className="empty">No codes yet — the map draws itself as you code.</div>
           : (

@@ -74,7 +74,7 @@ export function HotbarDock() {
         ))}
         <div className="hbslot">
           <button className="tile newcode" onClick={() => useStore.getState().setPalette(true)}
-            data-tip="new / find code… (fuzzy search)">
+            data-tip="new / find code… (fuzzy search)" aria-label="New or find a code (key 0)">
             <Icon name="library-plus" size={20} />
           </button>
           <span className="tnum" aria-hidden="true">0</span>

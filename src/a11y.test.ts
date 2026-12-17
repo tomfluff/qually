@@ -61,6 +61,18 @@ test("theme colours that carry text clear WCAG AA (4.5:1)", () => {
   expect(contrast("#3fa860", "#1a2825")).toBeGreaterThanOrEqual(4.5); // dark --ok-ink
 });
 
+// --muted-sel: --muted on a tinted row. #6b6b6b passed on white but fell to 3.54:1
+// on the selected+hovered row (the accent at 24%), and 3.94:1 on a selected
+// Codebook row (--sel, 18%). color-mix in srgb is a straight per-channel blend.
+test("muted text on a hovered or selected row clears AA on every primary", () => {
+  const mix = (hex: string, p: number) => "#" + [1, 3, 5]
+    .map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * p + 255 * (1 - p)).toString(16).padStart(2, "0"))
+    .join("");
+  for (const p of PALETTES) for (const pct of [0.15, 0.18, 0.24]) // --row-sel, --sel, --row-sel-hover
+    expect(contrast("#595959", mix(p.light, pct)), `${p.name} at ${pct * 100}%`).toBeGreaterThanOrEqual(4.5);
+  expect(contrast("#595959", "#ebebeb")).toBeGreaterThanOrEqual(4.5); // light --row-hover
+});
+
 // The "researcher is R" convention was removed because it dimmed a participant called
 // Rachel. A prefix test (^r\b) reintroduced it through the back door: it matched
 // "R. Singh" and "Rae". The guess must be a WHOLE-LABEL match or nothing.
