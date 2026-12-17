@@ -11,6 +11,8 @@
 import { useState } from "react";
 import { useStore, type Answer } from "../state/store";
 import { refTarget } from "../askCorpus";
+import { announce } from "../announce";
+import { refocusNeighbour } from "../useDialogFocus";
 
 import { Icon } from "./Icon";
 
@@ -105,7 +107,13 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
             <div key={a.aid} className="askAns">
               <div className="askQ">
                 <span className="askQText">{a.question}</span>
-                <DeleteAnswer onConfirm={() => del(a.aid)} />
+                <DeleteAnswer onConfirm={(from) => {
+                  // the card unmounts under the keyboard: move on to the next
+                  // answer (or the one before, or the panel heading), and say so
+                  refocusNeighbour(from, ".askAns", "button", ".bSideHead");
+                  del(a.aid);
+                  announce("Answer deleted");
+                }} />
               </div>
               {a.points.map((p, i) => (
                 <div key={i} className="askPoint">
@@ -143,12 +151,12 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
 
 // An answer cost an API call and is a study artifact, so it does not go on one
 // stray click — but it is also not worth a dialog. Two clicks, in place.
-function DeleteAnswer({ onConfirm }: { onConfirm: () => void }) {
+function DeleteAnswer({ onConfirm }: { onConfirm: (from: HTMLElement) => void }) {
   const [armed, setArmed] = useState(false);
   if (!armed) return <button className="nBtn" title="Delete this answer" onClick={() => setArmed(true)}>Delete</button>;
   return (
     <span className="askDel">
-      <button className="nBtn danger" autoFocus onClick={onConfirm}>Delete for good</button>
+      <button className="nBtn danger" autoFocus onClick={(e) => onConfirm(e.currentTarget)}>Delete for good</button>
       <button className="nBtn" onClick={() => setArmed(false)}>Keep</button>
     </span>
   );

@@ -6,7 +6,7 @@
 // suggest are also where their runs START: each groups by transcript or by its own
 // axis, and a transcript row carries the sparkle that opens that run's consent gate.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { linesOf, useStore, liveCodes, type Segment, type Line, type LineFlags } from "../state/store";
+import { linesOf, useStore, liveCodes, type Segment, type Line, type LineFlags, type DefDraft, type State } from "../state/store";
 import { announce } from "../announce";
 import { onProjectSwap } from "../sessionReset";
 import type { Lang } from "../lineText";
@@ -24,14 +24,14 @@ import { FindModal } from "./FindModal";
 import { SectionsModal } from "./SectionsModal";
 import { ContextualizeModal } from "./ContextualizeModal";
 import { gapsOf, suspicious } from "../ai/contextualize";
-import { useDialogFocus } from "../useDialogFocus";
+import { useDialogFocus, refocusNeighbour } from "../useDialogFocus";
 import { stretchColorOf, isEvidence } from "../stretches";
 import { AiCheckModal } from "./AiCheckModal";
 import { SummarizeModal } from "./SummarizeModal";
 import { openSummary } from "./SummaryView";
 import type { MergeProposal } from "../ai/dedupe";
 import { segExcerpt } from "../contract/excerpt";
-import { DefLine } from "./CodeDef";
+import { DefEditor, DefLine } from "./CodeDef";
 import { codeStats, sortCodes, SORTS, type CodeStat, type SortBy } from "../codeStats";
 import { useDismiss, useMenuArrows, useMenuToggleFocus } from "../usePopover";
 import { Icon } from "./Icon";
@@ -197,6 +197,12 @@ export function AssistView() {
       ? [...base, editingDef] : base;
   })();
 
+  // codes carrying an AI draft still waiting for a verdict; the ones the Show
+  // filter or a selection hides are counted, or a Review from the gate's
+  // receipt could land on a list where none of them is visible
+  const draftCodes = liveCodes(codebook).filter((c) => codebook[c].defDraft?.status === "waiting");
+  const hiddenDrafts = draftCodes.filter((c) => !shownDefCodes.includes(c)).length;
+
   // Same gesture as the Codebook's code list: plain click picks one (or clears
   // it), Ctrl/Cmd toggles, Shift takes the range — over the order on screen, so
   // a range means what it looks like.
@@ -303,6 +309,8 @@ export function AssistView() {
     // another model, and it outlives a settings change in this very cache
     useStore.getState().mergeCode(from, into, p.rationale, "ai", p.model ?? useStore.getState().ai.model);
     earcon.join();
+    // the card is gone and focus has moved on; say what happened, once
+    announce(`Merged “${from}” into “${into}”`);
     setProposals((ps) => ps.filter((x) => x !== p));
   };
   const skip = (p: MergeProposal) => {
@@ -312,6 +320,7 @@ export function AssistView() {
       why: p.rationale || "A proposed merge, turned down",
     });
     earcon.skip();
+    announce(`Skipped merging “${p.from}” and “${p.into}”`);
     setProposals((ps) => ps.filter((x) => x !== p));
   };
   const toggleFlip = (p: MergeProposal) => setFlipped((f) => {
@@ -359,12 +368,17 @@ export function AssistView() {
     : notices.filter((n) => (obsBy === "lens" ? n.lens : n.pid) === liveObsSel);
 
   return (
-    <div id="browse" style={{ fontSize }}>
+    // data-focus-owner: a gate opened from here whose opener cannot take focus
+    // back (Ask's button, disabled once the question clears) returns it to the
+    // panel's heading rather than to <body>; see useDialogFocus
+    <div id="browse" style={{ fontSize }} data-focus-owner=".bSideHead">
       <div className="browse-left cbSide" style={{ width: leftWidth, fontSize: sidebarFontSize }}>
         {/* the panel (Observations / Merge / Suggest) is picked from the Assist tab's
             own menu — this heading just names what's showing. It stays fixed; the
-            list below scrolls inside cbList so the scrollbar clears the drag divider. */}
-        <div className="bSideHead">{panel === "tail" ? "The thin tail" : panel === "decisions" ? "Decisions" : panel === "merge" ? "Merge duplicates" : panel === "ask" ? "Ask" : panel === "describe" ? "Definitions" : panel === "suggest" ? "Suggest codes" : panel === "sections" ? "Sections" : panel === "contextualize" ? "Contextualize" : panel === "summary" ? "Transcript summary" : "Observations"}</div>
+            list below scrolls inside cbList so the scrollbar clears the drag divider.
+            Focusable from script only: it is where focus lands when a verdict
+            empties a list or a gate's opener is gone, so it has to be able to. */}
+        <div className="bSideHead" role="heading" aria-level={2} tabIndex={-1}>{panel === "tail" ? "The thin tail" : panel === "decisions" ? "Decisions" : panel === "merge" ? "Merge duplicates" : panel === "ask" ? "Ask" : panel === "describe" ? "Definitions" : panel === "suggest" ? "Suggest codes" : panel === "sections" ? "Sections" : panel === "contextualize" ? "Contextualize" : panel === "summary" ? "Transcript summary" : "Observations"}</div>
 
         <div className="cbList nicescroll" ref={listRef}
           onScroll={(e) => { remembered.leftScroll[panel] = e.currentTarget.scrollTop; }}>
@@ -476,15 +490,28 @@ export function AssistView() {
           </>
         ) : panel === "describe" ? (
           <>
-            <button className="btn groundBtn" onClick={() => setDescribeOpen(true)} disabled={mergeableCount < 1}
+            {/* Disabled, with the reason in words, when the list on the right is
+                empty: the gate used to open with nothing ticked while this note
+                read "Drafts the 0 codes". */}
+            <button className="btn groundBtn" onClick={() => setDescribeOpen(true)}
+              disabled={mergeableCount < 1 || shownDefCodes.length === 0}
               title="Ask the AI to draft definitions from each code's excerpts (sends them to OpenAI after your approval)">
               <Icon name="sparkle" size={15} /> Draft definitions
             </button>
             <div className="bSideNote">
               {mergeableCount < 1
                 ? "Drafted from coded excerpts — code a bit first."
-                : `Drafts the ${shownDefCodes.length} code${shownDefCodes.length === 1 ? "" : "s"} on the right from how you used them. Written straight in; edit here after.`}
+                : shownDefCodes.length === 0
+                ? "No codes in view to draft for. Widen the Show filter below."
+                : `Drafts the ${shownDefCodes.length} code${shownDefCodes.length === 1 ? "" : "s"} on the right from how you used them. Each draft waits there for you to accept, edit or reject.`}
             </div>
+            {draftCodes.length > 0 && (
+              <div className="bSideNote">
+                <b>{draftCodes.length}</b> draft{draftCodes.length === 1 ? "" : "s"} waiting
+                {hiddenDrafts > 0 && <>, {hiddenDrafts} hidden by the filter{" "}
+                  <button className="defClear" onClick={() => pickDefScope("all")}>Show all codes</button></>}
+              </div>
+            )}
             {liveCodes(codebook).length > 0 && (
               <>
                 <div className="aByLabel" id="defScopeLabel">Show</div>
@@ -723,22 +750,6 @@ export function AssistView() {
   );
 }
 
-// The Sections/Contextualize refocus, for the lists that lacked it (Merge,
-// Suggest, Observations): a verdict unmounts the focused row and focus fell to
-// <body>. Aim for the same action on a neighbouring row, else the list's first
-// button once React has committed.
-function refocusKin(from: HTMLElement, rowSel: string) {
-  const row = from.closest(rowSel);
-  const kin = [row?.nextElementSibling, row?.previousElementSibling].find((el) => el?.matches(rowSel));
-  const btns = [...(kin?.querySelectorAll<HTMLElement>("button") ?? [])];
-  const target = btns.find((b) => b.textContent === from.textContent) ?? btns[0];
-  requestAnimationFrame(() => {
-    if (document.activeElement !== document.body) return; // the user already moved on
-    (target?.isConnected ? target
-      : document.querySelector<HTMLElement>(".mList button, .groundBtn"))?.focus();
-  });
-}
-
 // The merge proposals, each a pair the AI thinks is one concept. Accept runs the
 // undoable mergeCode; the swap flips which code survives before you commit.
 function MergeList({ proposals, codebook, flipped, onAccept, onSkip, onFlip }: {
@@ -776,9 +787,10 @@ function MergeList({ proposals, codebook, flipped, onAccept, onSkip, onFlip }: {
               {p.tier === "overlap" && <span className="mTier">worth considering</span>}
             </div>
             {p.rationale && <div className="mWhy">{p.rationale}</div>}
+            {/* refocus first: the verdict unmounts this card under the keyboard */}
             <div className="mActs">
-              <button className="nBtn pri" onClick={(e) => { refocusKin(e.currentTarget, ".mProp"); onAccept(p); }}>Merge</button>
-              <button className="nBtn" onClick={(e) => { refocusKin(e.currentTarget, ".mProp"); onSkip(p); }}>Skip</button>
+              <button className="nBtn pri" onClick={(e) => { refocusNeighbour(e.currentTarget, ".mProp", ".mActs button"); onAccept(p); }}>Merge</button>
+              <button className="nBtn" onClick={(e) => { refocusNeighbour(e.currentTarget, ".mProp", ".mActs button"); onSkip(p); }}>Skip</button>
             </div>
           </div>
         );
@@ -787,12 +799,13 @@ function MergeList({ proposals, codebook, flipped, onAccept, onSkip, onFlip }: {
   );
 }
 
-// The codebook's definitions as they stand — the surface the describe run
-// writes into. Drafting/editing/applying happens in the modal; this list is
-// where you see which codes still have no definition.
+// The codebook's definitions as they stand, and the review desk for Draft
+// definitions: a run's drafts wait here under their codes until you accept,
+// edit or reject each one (DraftProposal). Also where you see which codes still
+// have no definition.
 function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, undefinedCodes,
   onEditing, picked, total, onClear }: {
-  codebook: Record<string, { color: string; def: string; status: string; defAi?: boolean }>;
+  codebook: State["codebook"];
   codes: string[];                       // already filtered by the sidebar and sorted
   stats: Record<string, CodeStat>;
   sortBy: SortBy;
@@ -811,7 +824,8 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
     return (
       <div className="empty">
         No codes yet. Once you've coded, run <b>Draft definitions</b> on the left and the AI
-        drafts a definition for each code from its excerpts — you edit and apply every one.
+        drafts a definition for each code from its excerpts. Each draft waits under its code
+        for you to accept, edit or reject; your codebook changes only when you accept one.
       </div>
     );
   }
@@ -865,6 +879,10 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
                       carries a disclosure for a few of the code's quotes */}
                   <DefLine code={c} excerpts
                     onEditing={(on) => onEditing(c, on)} />
+                  {codebook[c].defDraft?.status === "waiting" && (
+                    <DraftProposal code={c} draft={codebook[c].defDraft!} current={codebook[c].def}
+                      color={codebook[c].color} onEditing={(on) => onEditing(c, on)} />
+                  )}
                 </div>
               </div>
             );
@@ -872,6 +890,70 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
         </div>
       )}
     </>
+  );
+}
+
+// One AI-drafted definition waiting on its code (decision D1). The codebook,
+// the map and every other surface keep showing the CURRENT definition; this card
+// is the only place the draft appears, with what it would replace beside it, so
+// the verdict is made with both in view. Each verdict is one undo step and one
+// Decisions row (see acceptDefDraft / rejectDefDraft).
+function DraftProposal({ code, draft, current, color, onEditing }: {
+  code: string; draft: DefDraft; current: string; color: string;
+  onEditing: (on: boolean) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  // drafted against a definition you have since changed: still acceptable,
+  // but it answers an older question, and that has to be visible in words
+  const stale = current !== draft.prev;
+  const day = new Date(draft.at);
+  const when = Number.isNaN(day.getTime()) ? ""
+    : day.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  // before the verdict, while this card is still in the document
+  const next = () => cardRef.current && refocusNeighbour(cardRef.current, ".defDraft", ".nActs button", ".bSideHead");
+  const quit = () => {
+    setEditing(false); onEditing(false);
+    requestAnimationFrame(() => editRef.current?.focus());
+  };
+  return (
+    <div ref={cardRef} className="nInst defDraft" style={{ "--lens-c": color } as CSSProperties}
+      role="group" aria-label={`Draft definition for “${code}”`}>
+      <div className="nFoot defDraftHead">
+        <span className="nRef">AI · {draft.modelName || draft.model}{when && ` · ${when}`}</span>
+        {stale && <span className="defStale">Out of date: your definition changed after this was drafted</span>}
+      </div>
+      {editing ? (
+        // the same editor the definition line uses; what you save is yours,
+        // unless it is the draft word for word
+        <DefEditor initial={draft.text} label={`Edit the draft for “${code}”, then accept it`}
+          saveLabel="Accept" onCancel={quit}
+          onSave={(t) => {
+            if (!t) { announce("Write a definition, or Cancel to keep the draft waiting."); return; }
+            next();
+            setEditing(false); onEditing(false);
+            useStore.getState().acceptDefDraft(code, t);
+          }} />
+      ) : (
+        <>
+          <div className="nLine">{draft.text}</div>
+          <div className="nWhy">
+            {current ? <>Replaces your definition: “{current}”</> : "No definition yet"}
+          </div>
+          <div className="nFoot">
+            <span className="nActs">
+              <button className="nBtn pri" aria-label={`Accept the draft for “${code}”`}
+                onClick={() => { next(); useStore.getState().acceptDefDraft(code); }}>Accept</button>
+              <button className="nBtn" ref={editRef} aria-label={`Edit, then accept the draft for “${code}”`}
+                onClick={() => { setEditing(true); onEditing(true); }}>Edit, then accept</button>
+              <button className="nBtn" aria-label={`Reject the draft for “${code}”`}
+                onClick={() => { next(); useStore.getState().rejectDefDraft(code); }}>Reject</button>
+            </span>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -991,8 +1073,9 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
               interviewer dominated read as the participant's words */}
           <span className="nRef"><span className="refspk">{ex?.speaker}</span>{s.pid}:{range}</span>
           <span className="nActs">
-            <button className="nBtn pri" onClick={(e) => { refocusKin(e.currentTarget, ".nInst"); setStatus(s.sid, "accepted"); }}>Accept</button>
-            <button className="nBtn" onClick={(e) => { refocusKin(e.currentTarget, ".nInst"); setStatus(s.sid, "rejected"); }}>Reject</button>
+            {/* refocus first: the verdict unmounts this row under the keyboard */}
+            <button className="nBtn pri" onClick={(e) => { refocusNeighbour(e.currentTarget, ".nInst", ".nActs button"); setStatus(s.sid, "accepted"); }}>Accept</button>
+            <button className="nBtn" onClick={(e) => { refocusNeighbour(e.currentTarget, ".nInst", ".nActs button"); setStatus(s.sid, "rejected"); }}>Reject</button>
             <button className="nBtn" onClick={() => jumpTo(s.pid, s.start)}>Open</button>
           </span>
         </div>
@@ -1146,7 +1229,13 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
                       {!n.codedAs && <button className="nBtn pri" onClick={() => setCoding(key)}>Code</button>}
                       <button className="nBtn" onClick={() => jumpTo(n.pid, n.id)}>Open</button>
                       <button className="nBtn" title="Remove this observation (it won't be re-fetched)"
-                        onClick={(e) => { refocusKin(e.currentTarget, ".nInst"); useStore.getState().dismissNotice(n.pid, n.id, n.lens, n.quote); }}>Dismiss</button>
+                        onClick={(e) => {
+                          // the row unmounts under the keyboard, and the store
+                          // says nothing: move on, and say what happened
+                          refocusNeighbour(e.currentTarget, ".nInst", ".nActs button");
+                          useStore.getState().dismissNotice(n.pid, n.id, n.lens, n.quote);
+                          announce(`Observation at ${n.pid}:${n.id} dismissed`);
+                        }}>Dismiss</button>
                     </span>
                   </div>
                 )}
@@ -1273,22 +1362,8 @@ function SectionList({ onRun }: { onRun: (pid: string) => void }) {
   }
   const groups = [...tabs, ...new Set(cands.map((c) => c.st.pid))]
     .filter((p, k, a) => a.indexOf(p) === k && cands.some((c) => c.st.pid === p));
-  // A verdict unmounts the row under the keyboard, and focus would otherwise
-  // fall to <body> — the next Tab restarts from the top of the page, which
-  // reads as the panel throwing you out. The neighbouring rows survive the
-  // re-render, so aim for the same button on one of them; once React has
-  // committed, settle for whatever the list (or the rail) still offers.
-  const refocus = (from: HTMLElement) => {
-    const row = from.closest(".nInst");
-    const kin = [row?.nextElementSibling, row?.previousElementSibling]
-      .find((el) => el?.classList.contains("nInst"));
-    const target = kin?.querySelector<HTMLElement>(".nActs button");
-    requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return; // the user already moved on
-      (target?.isConnected ? target
-        : document.querySelector<HTMLElement>(".mList button, .groundBtn"))?.focus();
-    });
-  };
+  // a verdict unmounts the row under the keyboard: see refocusNeighbour
+  const refocus = (from: HTMLElement) => refocusNeighbour(from, ".nInst", ".nActs button");
   return (
     <div className="mList">
       {groups.map((pid) => (
@@ -1445,17 +1520,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
     );
   }
   const groups = pids.filter((p) => pending.some((x) => x.pid === p));
-  const refocus = (from: HTMLElement) => {
-    const row = from.closest(".nInst");
-    const kin = [row?.nextElementSibling, row?.previousElementSibling]
-      .find((el) => el?.classList.contains("nInst"));
-    const target = kin?.querySelector<HTMLElement>(".nActs button");
-    requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
-      (target?.isConnected ? target
-        : document.querySelector<HTMLElement>(".mList button, .groundBtn"))?.focus();
-    });
-  };
+  const refocus = (from: HTMLElement) => refocusNeighbour(from, ".nInst", ".nActs button");
   const c = lensOf(SUBST_LENS)?.color;
   const writeAll = (pid: string, from: HTMLElement, skip?: typeof suspicious) => {
     refocus(from);

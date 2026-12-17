@@ -1,4 +1,4 @@
-import { useCallback, type RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
@@ -8,18 +8,41 @@ const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), texta
 // component mounts per-open (AiCheckModal) or stays mounted and renders its
 // dialog conditionally (AboutButton, ImportModal). On attach: move focus
 // inside. While up: Tab cycles within the dialog instead of escaping into the
-// page beneath. On detach: hand focus back to whatever opened it.
+// page beneath. On detach: hand focus back to whatever opened it — or, when
+// that is gone or disabled, to its OWNER (see data-focus-owner below).
 //
 // initialFocus "container" parks focus on the dialog element itself (give it
 // tabIndex={-1}) instead of its first control — for popovers whose first
 // control is an input that would swallow app-level shortcuts (the segment
 // popover's notes field vs Ctrl+C-copies-the-segment). Tab still enters the
 // controls as the first stop.
+// initialFocus "heading" parks it on the dialog's heading (give it
+// tabIndex={-1}): the AI gates. Landing on the close X, as they used to, put a
+// magnifier user in the top-right corner of a dialog whose title they never
+// saw, and a screen reader announced "Close, button" before anything else.
+//
+// data-focus-owner: put it on a container that OWNS the controls that open
+// dialogs, with an optional selector list naming what inside it should take
+// focus back, in order of preference (`data-focus-owner=".aiMenuBtn"`). It is
+// read when the opener cannot take focus back: a menu item that unmounted with
+// its menu, Ask's button disabled once the question clears. Without it focus
+// fell to <body>, and the next Tab restarted from the top of the page.
 export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
-  opts?: { initialFocus?: "first" | "container"; returnFocus?: RefObject<HTMLElement | null> }
+  opts?: { initialFocus?: "first" | "container" | "heading"; returnFocus?: RefObject<HTMLElement | null> }
 ) {
   const returnFocus = opts?.returnFocus;
   const initial = opts?.initialFocus ?? "first";
+  // Read while RENDERING, before the commit that mounts the dialog: a menu item
+  // that opened it is still in the document now, and already gone by the time
+  // the ref attaches (the menu closes in the same commit). Once, on the first
+  // render: for a dialog that mounts per open, that IS the open; one that stays
+  // mounted is opened by a control that survives, which attach reads directly.
+  const seen = useRef<{ opener: HTMLElement | null; owner: HTMLElement | null } | null>(null);
+  if (seen.current === null) {
+    const a = typeof document === "undefined" ? null : document.activeElement;
+    const el = a instanceof HTMLElement && a !== document.body ? a : null;
+    seen.current = { opener: el, owner: el?.closest<HTMLElement>("[data-focus-owner]") ?? null };
+  }
   return useCallback((el: T | null) => {
     if (!el) return;
     const active = document.activeElement as HTMLElement | null;
@@ -29,19 +52,28 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
     // element attached. Same reason the opener isn't taken from inside — that
     // node dies with the dialog, and focus()ing it on close lands on <body>.
     const inside = !!active && el.contains(active);
-    const opener = returnFocus?.current ?? (inside ? null : active);
+    const live = !inside && active && active !== document.body ? active : null;
+    const pre = seen.current;
+    const opener = returnFocus?.current
+      ?? live ?? (pre?.opener && !el.contains(pre.opener) ? pre.opener : null);
+    const owner = live?.closest<HTMLElement>("[data-focus-owner]") ?? pre?.owner ?? null;
     const focusables = () => [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (!inside) (initial === "container" ? el : focusables()[0] ?? el).focus();
+    if (!inside) {
+      const head = initial === "heading" ? el.querySelector<HTMLElement>("h1, h2, h3, [role=heading]") : null;
+      (initial === "container" ? el : head ?? focusables()[0] ?? el).focus();
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
       const f = focusables();
       if (!f.length) return;
       const first = f[0], last = f[f.length - 1];
-      // The container itself holding focus (initialFocus "container") sits
-      // before every control in tab order, so Shift+Tab from it would walk
-      // straight out backwards: wrap it to the last control, Tab to the first.
-      if (document.activeElement === el) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      // Shift+Tab from the heading or the dialog itself (neither is in the tab
+      // order) must wrap too: the browser would otherwise walk backwards out of
+      // the dialog into the page beneath. Tab from the dialog itself (initialFocus
+      // "container") goes to the first control.
+      const at = f.indexOf(document.activeElement as HTMLElement);
+      if (document.activeElement === el && !e.shiftKey) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && at <= 0) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     // A control that DISABLES itself while focused hands focus to <body>, and
@@ -74,7 +106,85 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
     return () => {
       el.removeEventListener("keydown", onKey);
       el.removeEventListener("focusout", onOut);
-      opener?.focus?.();
+      // A frame later, not now: the commit that closes the dialog can also be
+      // the one that unmounts or disables the opener (a done screen that
+      // switches view), and an element still attached at this instant may not
+      // be by the end of it. And only if focus is lost: a caller that already
+      // put it somewhere on purpose (FindHost, "Review" on a receipt) wins.
+      requestAnimationFrame(() => {
+        if (!focusLost()) return;
+        const back = firstUsable([opener, ownerTarget(owner)]);
+        if (!back) return;
+        // a container is not focusable on its own (useMenuFocus's home, likewise)
+        if (!back.hasAttribute("tabindex") && back.tabIndex < 0) back.tabIndex = -1;
+        back.focus();
+      });
     };
   }, [initial, returnFocus]);
+}
+
+const focusLost = () => {
+  const a = document.activeElement;
+  return !a || a === document.body || !a.isConnected;
+};
+
+/** The first candidate focus can actually land on: still in the document and
+    not disabled. focus() on anything else is a silent no-op that leaves the
+    caret on <body>. Duck-typed so it can be tested without a DOM. */
+export function firstUsable<E extends { isConnected: boolean; disabled?: boolean }>(
+  cands: (E | null | undefined)[],
+): E | null {
+  return cands.find((c): c is E => !!c && c.isConnected && !c.disabled) ?? null;
+}
+
+/** What an owner hands focus to: the first match of its selector list, in the
+    list's order (not document order), else the owner itself. */
+function ownerTarget(owner: HTMLElement | null): HTMLElement | null {
+  if (!owner?.isConnected) return null;
+  for (const sel of (owner.dataset.focusOwner ?? "").split(",")) {
+    const t = sel.trim() ? owner.querySelector<HTMLElement>(sel.trim()) : null;
+    if (firstUsable([t])) return t;
+  }
+  return owner;
+}
+
+/** On the next frame, if the gesture just made left focus on <body>, move it
+    to the first of these that exists — for a done screen that switches view
+    ("Review"), or a summary that lands in another tab. A frame, so the view it
+    names has rendered; and only if lost, so a user who already moved on keeps
+    their place. */
+export function refocusSoon(...selectors: string[]) {
+  requestAnimationFrame(() => {
+    if (!focusLost()) return;
+    for (const sel of selectors) {
+      const t = document.querySelector<HTMLElement>(sel);
+      if (t) { t.focus(); return; }
+    }
+  });
+}
+
+/** A verdict unmounts the row under the keyboard, and focus would otherwise
+    fall to <body> — the next Tab restarts from the top of the page, which
+    reads as the panel throwing you out. Call it BEFORE the verdict, while the
+    row is still there: it finds the next row of the same kind in reading order
+    (or else the previous one) and, once React has committed, puts focus on
+    that row's first action; failing that, on `fallback`. Rows are found in
+    document order rather than as siblings, so a list grouped under headings
+    still moves on to the next group. Lifted from SectionList, which had the
+    first copy. */
+export function refocusNeighbour(from: HTMLElement, row: string, acts: string,
+  fallback = ".mList button, .groundBtn") {
+  const mine = from.closest(row);
+  const rows = mine ? [...document.querySelectorAll(row)] : [];
+  const i = rows.indexOf(mine as Element);
+  // the same action on the neighbour when it has one (Reject moves to the next
+  // Reject), else its first
+  const target = [rows[i + 1], rows[i - 1]].map((r) => {
+    const btns = [...(r?.querySelectorAll<HTMLElement>(acts) ?? [])];
+    return btns.find((b) => b.textContent === from.textContent) ?? btns[0];
+  }).find(Boolean);
+  requestAnimationFrame(() => {
+    if (!focusLost()) return; // the user already moved on
+    (target?.isConnected ? target : document.querySelector<HTMLElement>(fallback))?.focus();
+  });
 }

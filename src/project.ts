@@ -19,7 +19,7 @@
 // what colour each one is, is a fact about the STUDY, not a display preference — a
 // colleague opening the file should see the same people marked the same way. Optional,
 // so a v1 file written before this existed still loads (openProject re-guesses).
-import type { Ai, AiCall, Answer, Decision, DecisionSource, Line, LineFlags, Segment, SpeakerWeight } from "./state/store";
+import type { Ai, AiCall, Answer, Decision, DecisionSource, DefDraft, Line, LineFlags, Segment, SpeakerWeight } from "./state/store";
 import type { GroundRec } from "./ai/ground";
 import { isRepair } from "./ai/flag";
 import type { Marker } from "./markers";
@@ -57,7 +57,10 @@ export interface Project {
   // parked (optional) records a code set aside from the working codebook. Its
   // segments are untouched, so a build that does not know the flag simply shows
   // the code again — the safe direction for an unknown field.
-  codebook: Record<string, { color: string; def: string; status: string; colorLock?: boolean; defAi?: boolean; parked?: boolean }>;
+  // defDraft (optional) is an AI-drafted definition still waiting for a verdict,
+  // or one rejected (kept so a re-run does not bring it back). It never stands
+  // in for `def`: a build that does not know it shows the definition as is.
+  codebook: Record<string, { color: string; def: string; status: string; colorLock?: boolean; defAi?: boolean; parked?: boolean; defDraft?: DefDraft }>;
   extSegRows: Record<string, string>[];
   tabs: string[];
   pinnedTabs?: string[]; // optional: absent in files written before tab pinning
@@ -296,8 +299,24 @@ function cleanCodebook(v: unknown): Project["codebook"] {
       ...(typeof x.defAi === "boolean" ? { defAi: x.defAi } : {}),
       ...(typeof x.parked === "boolean" ? { parked: x.parked } : {}),
     };
+    // Model text the panel renders and an accept would write into `def`: a
+    // hand-edited draft with a missing field would throw in render or write
+    // "undefined" as a definition, so it is dropped rather than repaired.
+    const d = cleanDefDraft(x.defDraft);
+    if (d) out[name].defDraft = d; else delete out[name].defDraft;
   }
   return { ...out };
+}
+
+function cleanDefDraft(v: unknown): DefDraft | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const d = v as Record<string, unknown>;
+  if (typeof d.text !== "string" || !d.text.trim() || typeof d.prev !== "string") return undefined;
+  if (d.status !== "waiting" && d.status !== "rejected") return undefined;
+  return { text: d.text, prev: d.prev, status: d.status,
+    model: typeof d.model === "string" ? d.model : "",
+    modelName: typeof d.modelName === "string" ? d.modelName : "",
+    at: typeof d.at === "string" ? d.at : "" };
 }
 
 // Tabs.tsx maps over this every render, so a string here is a white screen.

@@ -145,6 +145,11 @@ type MapNode = ChipNodeT | IslandNodeT | HaloNodeT | CardNodeT | SimilarNodeT | 
 /** What a node is CALLED — the thing map search matches on, and the only text
     a researcher can be looking for when they type into it. Cards and stems
     have no name of their own; they hang off a chip that does. */
+// The node a merge capsule's AI answer belongs to, for focus: the capsule,
+// whose caption is its one focusable part. Not the card the answer lands in:
+// the card's first control is "Accept merge", and a stray Enter must not merge.
+const haloIdOf = (cid?: number): string[] => (cid === undefined ? [] : [`halo:${cid}`]);
+
 const labelOf = (n: MapNode): string =>
   n.type === "chip" ? n.data.code
     : n.type === "island" || n.type === "halo" ? n.data.name : "";
@@ -1707,6 +1712,32 @@ function MapInner() {
   const build = useCallback(() => layout.nodes, [layout]);
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  // The map's inline AI asks (describe a group, argue against a merge, where do
+  // these belong, name an area) confirm in a small popover that unmounts the
+  // moment you answer it, and their answers land seconds later — both used to
+  // leave the keyboard on <body>. This puts it back on what the ask was ABOUT:
+  // the `first` selector when it matches (the note a run lands in), else the
+  // first of `ids` that has a node (the capsule asked about, the chips that
+  // were selected), else the selection, else the canvas. Only when focus is
+  // lost, so an answer landing never pulls someone who has moved on. A few
+  // frames of retry, because a view switch renders the nodes late.
+  const focusMapSoon = useCallback((ids: string[] = [], first?: string) => {
+    let tries = 0;
+    // a chip is focusable itself; a capsule or area only through its caption
+    const into = (n: HTMLElement | null | undefined) =>
+      n && (n.tabIndex >= 0 ? n : n.querySelector<HTMLElement>("[tabindex='0'], button:not([disabled])"));
+    const go = () => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected) return;
+      const canvas = canvasRef.current;
+      const hit = (first ? canvas?.querySelector<HTMLElement>(first) : null)
+        ?? ids.map((id) => into(canvas?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)))
+          .find(Boolean);
+      if (!hit && ids.length && tries++ < 12) { requestAnimationFrame(go); return; }
+      (hit ?? into(canvas?.querySelector<HTMLElement>(".react-flow__node.selected")) ?? canvas)?.focus();
+    };
+    requestAnimationFrame(go);
+  }, []);
   // ── Find on the map ────────────────────────────────────────────────────
   // The map is the one view where "where is that code?" has no answer without
   // panning around hunting for it. Same contract as the transcript's search
@@ -1940,6 +1971,7 @@ function MapInner() {
       });
       announce("Group description ready.");
       earcon.aiDone();
+      focusMapSoon(haloIdOf(cid));
     } catch (e) {
       useStore.getState().logAiIncomplete(e, call);
       const msg = e instanceof AiError ? e.message : (e as Error).message;
@@ -1950,7 +1982,7 @@ function MapInner() {
       // another capsule mid-flight must not lose its pulse to this finish
       setGenCi((cur) => (cur === ci ? null : cur));
     }
-  }, [glimpseInputs]);
+  }, [glimpseInputs, focusMapSoon]);
 
   // The critic: same payload as the glimpse, opposite question. It goes into
   // the card beside the reasoning, because the case against a merge belongs
@@ -1987,6 +2019,7 @@ function MapInner() {
       });
       announce(weak ? "No real case against this merge." : "The case against this merge is on the card.");
       earcon.aiDone();
+      focusMapSoon(haloIdOf(cid));
     } catch (e) {
       useStore.getState().logAiIncomplete(e, call);
       const msg = e instanceof AiError ? e.message : (e as Error).message;
@@ -1995,7 +2028,7 @@ function MapInner() {
     } finally {
       setGenCi((cur) => (cur === ci ? null : cur));
     }
-  }, [glimpseInputs]);
+  }, [glimpseInputs, focusMapSoon]);
 
   // where each code currently lives, so a match can say "in <group>" and stay
   // unticked until the researcher deliberately takes it
@@ -2188,6 +2221,7 @@ function MapInner() {
     earcon.join();
     announce(`Filed ${sel.length} code${sel.length === 1 ? "" : "s"} in “${label}”${name ? "" : " — double-click the caption to name it"}`);
     showNodes([`area:${label}`], "areas", null);
+    return label;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- showNodes is declared below (stable enough; same idiom as runSweep)
   }, []);
   const runNameArea = useCallback(async (sel: string[]) => {
@@ -2211,7 +2245,8 @@ function MapInner() {
         inTok: r.usage.inTok, outTok: r.usage.outTok, costUsd: +r.usage.costUsd.toFixed(5),
       });
       earcon.aiDone();
-      makeArea(sel, r.name, r.about);
+      // the new area's caption, where its name can be read and changed
+      focusMapSoon([`area:${makeArea(sel, r.name, r.about)}`, ...sel]);
     } catch (e) {
       useStore.getState().logAiIncomplete(e, call);
       earcon.error();
@@ -2219,7 +2254,7 @@ function MapInner() {
     } finally {
       setAreaBusy(false);
     }
-  }, [focusInputs, makeArea]);
+  }, [focusInputs, makeArea, focusMapSoon]);
 
   const runFocus = useCallback(async (codes: string[]) => {
     const st = useStore.getState();
@@ -2268,16 +2303,19 @@ function MapInner() {
       });
       announce(verdict + missed);
       if (nC) setViewOverride("reconcile");
+      // the note that landed, which carries the way to its result
+      focusMapSoon(codes, ".mapFocusNote button");
     } catch (e) {
       useStore.getState().logAiIncomplete(e, call);
       const msg = e instanceof AiError ? e.message : (e as Error).message;
       earcon.error();
       setFocusNote({ text: `That request failed: ${msg}`, cost: 0 });
       announce(`Where-do-these-belong failed: ${msg}`, { assertive: true });
+      focusMapSoon(codes, ".mapFocusNote button");
     } finally {
       setFocusBusy(false);
     }
-  }, [focusInputs]);
+  }, [focusInputs, focusMapSoon]);
 
   // Take me to what the run produced. Halos only exist in the Reconcile view,
   // islands only in Themes, so switch there first and then wait for React Flow
@@ -2859,15 +2897,19 @@ function MapInner() {
       // A consent modal owns Escape while it is in front; closing the map panel
       // underneath it would also throw away the result the approved run lands in.
       if ((e.target as Element | null)?.closest?.(".about-backdrop")) return;
-      if (e.key === "Escape") { e.stopPropagation(); close(); setSimilar(null); }
+      // a menu or confirm unmounting under the keyboard drops focus to <body>
+      if (e.key === "Escape") { e.stopPropagation(); close(); setSimilar(null); focusMapSoon(); }
     };
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key, true);
     return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key, true); };
-  }, [menu, confirmAi, confirmRelayout, helpOpen, similar, confirmFocus, confirmArea, layoutMenu, mapSetMenu, compareMenu]);
+  }, [menu, confirmAi, confirmRelayout, helpOpen, similar, confirmFocus, confirmArea, layoutMenu, mapSetMenu, compareMenu, focusMapSoon]);
 
   return (
-    <div id="codemap" className={"view-" + view} style={{ fontSize: MAP_FS }}>
+    // data-focus-owner: a gate opened from a map menu ("Define these codes with
+    // AI…") closes back to the selected node, or the canvas (see useDialogFocus)
+    <div id="codemap" className={"view-" + view} style={{ fontSize: MAP_FS }}
+      data-focus-owner=".react-flow__node-chip.selected, .mapCanvas">
       {/* One floating pill: chrome first (help, settings, layout — the same in
           every view), then THIS view's actions, icon+name so they read without
           a hover. Which view this is lives on the Map tab's menu now. */}
@@ -3210,8 +3252,8 @@ function MapInner() {
             </div>
             <div className="mapCardActions">
               <MapSendButton busy={focusBusy}
-                onSend={() => { const c = confirmFocus.codes; setConfirmFocus(null); void runFocus(c); }} />
-              <button className="btn" onClick={() => setConfirmFocus(null)}>Cancel</button>
+                onSend={() => { const c = confirmFocus.codes; setConfirmFocus(null); focusMapSoon(c); void runFocus(c); }} />
+              <button className="btn" onClick={() => { focusMapSoon(confirmFocus.codes); setConfirmFocus(null); }}>Cancel</button>
             </div>
           </div>
         );
@@ -3236,8 +3278,8 @@ function MapInner() {
             </div>
             <div className="mapCardActions">
               <MapSendButton busy={areaBusy}
-                onSend={() => { const c = confirmArea.codes; setConfirmArea(null); void runNameArea(c); }} />
-              <button className="btn" onClick={() => setConfirmArea(null)}>Cancel</button>
+                onSend={() => { const c = confirmArea.codes; setConfirmArea(null); focusMapSoon(c); void runNameArea(c); }} />
+              <button className="btn" onClick={() => { focusMapSoon(confirmArea.codes); setConfirmArea(null); }}>Cancel</button>
             </div>
           </div>
         );
@@ -3441,9 +3483,13 @@ function MapInner() {
               <MapSendButton onSend={() => {
                 const { ci, ask } = confirmAi;
                 setConfirmAi(null);
+                focusMapSoon(haloIdOf(useStore.getState().codeClusters[ci]?.cid));
                 void (ask === "against" ? runAgainst(ci) : runGlimpse(ci));
               }} />
-              <button className="btn" onClick={() => setConfirmAi(null)}>Cancel</button>
+              <button className="btn" onClick={() => {
+                focusMapSoon(haloIdOf(useStore.getState().codeClusters[confirmAi.ci]?.cid));
+                setConfirmAi(null);
+              }}>Cancel</button>
             </div>
           </div>
         );

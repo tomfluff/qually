@@ -733,7 +733,8 @@ function CbAiMenu({ onGround, onDescribe, onFind, fontSize }: {
 }) {
   const { open, setOpen, btnRef, menuRef, arrows } = useToggleMenu();
   return (
-    <div className="cbMenuWrap">
+    // a gate opened from this menu closes back to its button (see useDialogFocus)
+    <div className="cbMenuWrap" data-focus-owner=".cbMenuBtn">
       <button className="btn aibtn cbMenuBtn" ref={btnRef} aria-haspopup="menu" aria-expanded={open}
         title="AI for the codebook" aria-label="AI for the codebook" onClick={() => setOpen((v) => !v)}>
         <Icon name="sparkle" size={15} /> <Icon name={open ? "chevron-up" : "chevron-down"} size={12} />

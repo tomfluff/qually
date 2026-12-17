@@ -101,6 +101,45 @@ function codeExcerpts(code: string, max = 3): { text: string; ref: string; speak
   return out;
 }
 
+// The definition editor, shared by the definition line and by an AI draft's
+// "Edit, then accept" (the Definitions panel): one place where a definition is
+// typed, so both have the same keys, the same growing box and the same buttons.
+// onSave gets the trimmed text.
+export function DefEditor({ initial, label, onSave, onCancel, saveLabel = "Save", className = "" }: {
+  initial: string; label: string; onSave: (text: string) => void; onCancel: () => void;
+  saveLabel?: string; className?: string;
+}) {
+  const [v, setV] = useState(initial);
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  // grow to the text: scrollHeight is the PADDING box, and these are border-box,
+  // so the border has to be added back or the last line sits under the edge
+  const fit = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  };
+  useEffect(() => { fit(taRef.current); }, []);
+  const save = () => onSave(v.trim());
+  return (
+    <div className={`defLine editing ${className}`}>
+      <textarea ref={taRef} className="defEdit" rows={2} autoFocus value={v}
+        aria-label={label} placeholder="Marks moments where…"
+        onChange={(e) => { setV(e.target.value); fit(e.target); }}
+        onKeyDown={(e) => {
+          // Enter makes a new line here (definitions run to a paragraph), so
+          // the commit key is Ctrl/Cmd+Enter — the buttons carry the rest
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+          else if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
+        }} />
+      <div className="defBar">
+        <button className="nBtn pri" onMouseDown={(e) => e.preventDefault()} onClick={save}>{saveLabel}</button>
+        <button className="nBtn" onMouseDown={(e) => e.preventDefault()} onClick={onCancel}>Cancel</button>
+        <span className="defHint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> {saveLabel.toLowerCase()} · <kbd>Esc</kbd> cancel</span>
+      </div>
+    </div>
+  );
+}
+
 // The definition line: the text (or its absence) with its provenance badge,
 // double-click to edit in place — the transcript's gesture. `excerpts` adds a
 // disclosure with a few of the code's own quotes, for surfaces that don't
@@ -118,30 +157,17 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
   const setDef = useStore((s) => s.setDef);
   const [editing, setEditing] = useState(autoEdit);
   const [open, setOpen] = useState(false);
-  const [v, setV] = useState(() => useStore.getState().codebook[code]?.def ?? "");
-  const taRef = useRef<HTMLTextAreaElement>(null);
   const stop = () => { setEditing(false); onEditing?.(false); onDone?.(); };
 
-  // grow to the text: scrollHeight is the PADDING box, and these are border-box,
-  // so the border has to be added back or the last line sits under the edge
-  const fit = (el: HTMLTextAreaElement | null) => {
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
-  };
-  useEffect(() => { if (editing) fit(taRef.current); }, [editing]);
   // the row can still go away for reasons the list doesn't control (the code is
   // deleted or merged) — don't leave it pinned open forever
   useEffect(() => () => onEditing?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
-  // re-seed when the dialog route opens on a different code
-  useEffect(() => { if (autoEdit && entry) setV(entry.def); }, [autoEdit, code]); // eslint-disable-line react-hooks/exhaustive-deps
   // below every hook: an early return above one makes the hook order depend on
   // whether the code still exists
   if (!entry) return null;
 
-  const start = () => { setV(entry.def); setEditing(true); onEditing?.(true); };
-  const save = () => {
-    const t = v.trim();
+  const start = () => { setEditing(true); onEditing?.(true); };
+  const save = (t: string) => {
     // Saving the text UNCHANGED isn't authorship: it must not relabel an AI
     // definition as human-written, which would claim someone vouched for text
     // nobody touched.
@@ -150,24 +176,9 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
   };
 
   if (editing) {
-    return (
-      <div className={`defLine editing ${className}`}>
-        <textarea ref={taRef} className="defEdit" rows={2} autoFocus value={v}
-          aria-label={`Definition for ${code}`} placeholder="Marks moments where…"
-          onChange={(e) => { setV(e.target.value); fit(e.target); }}
-          onKeyDown={(e) => {
-            // Enter makes a new line here (definitions run to a paragraph), so
-            // the commit key is Ctrl/Cmd+Enter — the buttons carry the rest
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
-            else if (e.key === "Escape") { e.stopPropagation(); stop(); }
-          }} />
-        <div className="defBar">
-          <button className="nBtn pri" onMouseDown={(e) => e.preventDefault()} onClick={save}>Save</button>
-          <button className="nBtn" onMouseDown={(e) => e.preventDefault()} onClick={stop}>Cancel</button>
-          <span className="defHint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel</span>
-        </div>
-      </div>
-    );
+    // keyed by code: the dialog route re-seeds when it opens on a different code
+    return <DefEditor key={code} initial={entry.def} label={`Definition for ${code}`}
+      className={className} onSave={save} onCancel={stop} />;
   }
 
   const ex = excerpts && open ? codeExcerpts(code) : [];

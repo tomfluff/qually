@@ -660,3 +660,45 @@ transcript. Logged as `task: "contextualize"`.
   this should too once a re-run is observed to be a real workflow.
 - Windowing (bounded by the cap instead), and any replacement the researcher
   did not name — the vocabulary is the brief's brackets, nothing else.
+
+## Draft definitions — drafts wait for your verdict (D1, 2026-12-18)
+
+The run drafts a definition per code from up to `DESC_EXEMPLARS` of its coded
+excerpts (`ai/describe.ts`, one request). It used to write those drafts straight
+into the codebook, replacing definitions the researcher had written, with one
+Ctrl+Z for the whole run and no row in Decisions. It was the only codebook run
+that overwrote your own words with nothing to review, against the house rule:
+the AI proposes, the researcher decides.
+
+- **Landing** (`landDefDrafts`, one undo step): each draft is stored ON its code
+  as `defDraft` — the text (placeholders restored), `prev` (the definition it was
+  drafted against, maybe empty), the model id and name, the time, and a status
+  (`waiting` / `rejected`). On the entry rather than in a side table, so a rename
+  carries it, a delete or merge drops it with the code, undo snapshots it, and it
+  travels in the workspace and the project file with the codebook. Nothing in
+  `def` changes, so the Codebook, the map and every definition line keep showing
+  the current definition.
+- **Not stored:** a draft identical (trimmed) to the current definition (the model
+  is told to refine the existing one, so echoes are routine); and a draft whose
+  text you already rejected against the same definition. A different text, or a
+  definition you have changed since, is a new proposal.
+- **Review** is in Assist → Definitions, under each code's definition: "AI ·
+  {model} · {date}", the draft, "Replaces your definition: …" or "No definition
+  yet", and "Out of date" in words when your definition changed after the draft
+  was made (still acceptable). Actions, right-aligned: **Accept**, **Edit, then
+  accept** (the same inline editor the panel uses), **Reject**. Rejected drafts
+  are not listed. No bulk accept yet (D8 is a later wave).
+- **Verdicts** (`acceptDefDraft`, `rejectDefDraft`): each is one undo step and one
+  Decisions row (`accept-definition` / `reject-definition`, source `ai`, with the
+  model). Text accepted word for word keeps `defAi: true`, even through an editor
+  saved unchanged; edited text is the researcher's (`defAi: false`). Undoing an
+  accept restores the old definition AND the waiting draft. These rows make an
+  exported project at least v3, for the same reason verdict rows on codings do.
+- **Receipt:** "{N} draft definitions waiting in Assist → Definitions. Nothing in
+  your codebook changed yet", what was not kept and why, unusable answers, the
+  cost, and **Review in Assist → Definitions**, which opens the panel with focus on
+  the first waiting draft. A run where every draft matched what you have says
+  that, not "the model returned no definitions".
+- The Definitions launcher is disabled, with the reason in words, when the list
+  it would draft for is empty; the side panel counts waiting drafts and offers
+  "Show all codes" when the Show filter hides some.

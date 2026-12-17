@@ -280,9 +280,11 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 /* the evidence count is a stat, right-aligned like everywhere else it appears
    (sidebar rows, codebook list) rather than crowding the code's name */
 .descHead .cnt { margin-left:auto; }
-/* what a describe run wrote, listed on the receipt */
-.descWrote { display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:10px; }
-.descWroteOne { display:inline-flex; align-items:center; gap:6px; font-size:.92em; }
+/* an AI draft waiting under its code's definition (DraftProposal): the
+   proposal card every Assist list uses, set in from the definition above it */
+.defDraft { margin:10px 0 0; }
+.defDraftHead { margin-top:0; margin-bottom:4px; flex-wrap:wrap; }
+.defStale { font-size:.75em; color:var(--warn); font-weight:600; }
 /* picks the caller made that this dialog can't offer (no coded excerpts yet) */
 .descDropped { color:var(--muted); font-size:.92em; line-height:1.45; margin:8px 0 0; }
 
@@ -576,8 +578,8 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 .dvKind { flex:none; min-width:5.5em; font-size:.82em; letter-spacing:.02em; color:var(--muted);
   border:1px solid var(--line); border-radius:999px; padding:1px 8px; text-align:center; }
 .dvKind.merge, .dvKind.rename,
-.dvKind.accept-coding, .dvKind.accept-section { color:var(--fg-dim); }
-.dvKind.reject-coding, .dvKind.reject-section,
+.dvKind.accept-coding, .dvKind.accept-section, .dvKind.accept-definition { color:var(--fg-dim); }
+.dvKind.reject-coding, .dvKind.reject-section, .dvKind.reject-definition,
 .dvKind.discard-coding, .dvKind.discard-section { color:var(--warn); }
 .dvBody { min-width:0; display:flex; flex-direction:column; gap:4px; }
 .dvCodes { display:flex; flex-wrap:wrap; gap:6px; align-items:baseline; }

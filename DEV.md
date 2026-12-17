@@ -112,7 +112,10 @@ Search replacement uses the same provenance path. Segment references remain tied
 line IDs; editing wording must not silently move or delete coding.
 
 The `.qually.json` format is the lossless handoff and backup format. Add project
-fields explicitly in `Project`, export, parsing/defaulting, and tests. A newer file
+fields explicitly in `Project`, export, parsing/defaulting, and tests. Per-code data
+that must follow a code (an AI draft definition, `defDraft`) lives on the codebook
+entry itself, so rename, merge, delete, undo and the file carry it without a
+separate list of places to update. A newer file
 version must be refused when an older build cannot interpret it safely.
 
 ## Offline and single-file constraints

@@ -16,7 +16,9 @@ import { Icon } from "./Icon";
 export function AiModal({ title, busy, onClose, children }: {
   title: ReactNode; busy: boolean; onClose: () => void; children: ReactNode;
 }) {
-  const dialogRef = useDialogFocus();
+  // Focus opens on the heading, not the close X (see useDialogFocus): the title
+  // is what a magnifier needs in view, and Tab goes on into the gate from there.
+  const dialogRef = useDialogFocus({ initialFocus: "heading" });
   const titleId = useId();
   // No font-size of its own — it takes .about's 1rem floor. This used to override that
   // with ui.fontSize, the READING ramp (the transcript's 12–48px), which does not belong
@@ -56,7 +58,7 @@ export function AiModal({ title, busy, onClose, children }: {
       <div className="about imp ai-check" ref={dialogRef} role="dialog" aria-modal="true"
         aria-labelledby={titleId} onMouseDown={(e) => e.stopPropagation()}>
         <div className="about-head">
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId} tabIndex={-1}>{title}</h2>
           <button className="btn iconbtn" onClick={onClose} disabled={busy} title="Close">
             <Icon name="x" size={16} />
           </button>

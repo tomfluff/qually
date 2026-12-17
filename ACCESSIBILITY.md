@@ -87,6 +87,23 @@ most valuable thing anyone could do for this project:
   restoration to the opener. Popovers (segment editor, code menu, AI mark, color picker,
   settings) are labelled dialogs too, and `Esc` always closes and hands focus back
   (in the code menu's sub-forms it steps back to the menu first).
+- **Focus never falls to the page** after an AI receipt, a verdict, or a map shortcut.
+  The rules, all in `useDialogFocus.ts`:
+  - The AI gates open with focus on their **heading** (static, `tabIndex=-1`), not the
+    close X, so the title is in view under magnification; Tab goes on into the gate,
+    and Shift+Tab from the heading wraps inside the dialog.
+  - On close, focus goes back to the opener. When the opener is gone (a menu item that
+    unmounted with its menu) or disabled (Ask's button once the question clears), it
+    goes to the opener's **owner**: the nearest `data-focus-owner` container, which
+    names what should take it (the AI menu's button in the transcript sidebar and the
+    Codebook, the selected node or the canvas on the map, the panel heading in Assist).
+  - A verdict in an Assist list (Accept, Reject, Merge, Skip, Dismiss, a draft
+    definition's verdict, deleting an Ask answer) moves focus to the next item's first
+    action, else the previous one, else the panel heading (`refocusNeighbour`), and the
+    verdict is announced once.
+  - The map's inline AI asks put focus back on the node they were about when their
+    confirm closes, and on the card or note their answer lands in, unless you have
+    already moved on.
 - Every icon-only control carries an accessible name; the tab strip is a `tablist`;
   the hotbar a labelled `toolbar`; code rows announce as "Apply code …, hotkey n,
   k segments" instead of a soup of child text; the code inputs are proper comboboxes;

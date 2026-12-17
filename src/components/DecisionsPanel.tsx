@@ -21,6 +21,9 @@ const KIND_LABEL: Record<Decision["kind"], string> = {
   keep: "kept", define: "kept apart", park: "set aside", unpark: "brought back", dismiss: "turned down",
   "accept-coding": "accepted", "reject-coding": "turned down", "discard-coding": "discarded",
   "accept-section": "accepted", "reject-section": "turned down", "discard-section": "discarded",
+  // the codes column already names the code; the label has to say WHAT about
+  // it was decided, or this row reads like an accepted coding
+  "accept-definition": "accepted definition", "reject-definition": "rejected definition",
 };
 export const decisionKindLabel = (d: Decision) => KIND_LABEL[d.kind] ?? d.kind;
 export const decisionRowKey = (d: Decision) => `${d.at}:${d.kind}`;

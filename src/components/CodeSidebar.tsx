@@ -61,7 +61,9 @@ export function CodeSidebar() {
       {/* + new code, with the transcript's AI actions in a menu beside it. The AI
           acts on THIS transcript (the sidebar only renders for a transcript view),
           so its home is here, not the global toolbar. */}
-      <div className="sidebarNewRow">
+      {/* data-focus-owner: a gate opened from the AI menu below closes back to
+          the menu's button, since the menu item that opened it is long gone */}
+      <div className="sidebarNewRow" data-focus-owner=".aiMenuBtn">
         <CodeCombobox placeholder="+ New code" />
         <button className="btn aibtn aiMenuBtn" ref={aiBtnRef}
           aria-haspopup="menu" aria-expanded={aiMenu}

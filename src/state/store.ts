@@ -352,7 +352,10 @@ type DecisionKind =
   | "keep" | "park" | "unpark" | "dismiss" // the tail queue's outcomes
   | "define" // tell-apart's "that is the difference" — it WRITES definitions
   | "accept-coding" | "reject-coding" | "discard-coding"
-  | "accept-section" | "reject-section" | "discard-section";
+  | "accept-section" | "reject-section" | "discard-section"
+  // a verdict on an AI-drafted definition (see DefDraft): accepting one WRITES
+  // the definition, rejecting one is remembered on the code
+  | "accept-definition" | "reject-definition";
 /** where the idea came from — NOT who performed it. Every decision is the researcher's. */
 export type DecisionSource = "you" | "wording" | "ai";
 /** decisions that record a judgement without changing anything (see restore) */
@@ -402,6 +405,26 @@ const sectionDecisionLabels = (items: Pick<Stretch, "dim" | "value">[]) =>
   // field; consumers use the row kind to keep it out of code links and history.
   distinct(items.map((x) => `${x.dim}: ${x.value}`));
 
+/** An AI-drafted definition waiting on its code for the researcher's verdict.
+    It lives ON the codebook entry rather than in a side table, so every path that
+    already carries a code's data carries it too: a rename moves it, a merge or a
+    delete drops it with the entry, undo snapshots it, and the project file and
+    the saved workspace hold it with the codebook. A draft never touches `def`:
+    only an accept writes (see acceptDefDraft). */
+export interface DefDraft {
+  text: string;        // what the model drafted, placeholders restored
+  // the definition it was drafted against, maybe "". When the code's definition
+  // no longer equals this, the draft answers a question nobody is asking any
+  // more and the panel says it is out of date.
+  prev: string;
+  model: string;       // the model id, for the ledger
+  modelName: string;   // the name the panel shows, as it was when drafted
+  at: string;          // ISO, when the run landed
+  // "rejected" is kept so a re-run proposing the SAME text against the SAME
+  // definition does not bring it back. Rejected drafts are never listed.
+  status: "waiting" | "rejected";
+}
+
 export interface State {
   transcripts: Record<string, { lines: Line[] }>;
   segments: Segment[];
@@ -416,7 +439,8 @@ export interface State {
   // outcome a thin code needs when neither keeping nor destroying it is honest.
   // Its segments stay exactly as they are; only the lists you code from stop
   // offering it. See parkedOut()/liveCodes() below.
-  codebook: Record<string, { color: string; def: string; status: string; colorLock?: boolean; defAi?: boolean; parked?: boolean }>;
+  // defDraft: an AI-drafted definition waiting for a verdict (see DefDraft).
+  codebook: Record<string, { color: string; def: string; status: string; colorLock?: boolean; defAi?: boolean; parked?: boolean; defDraft?: DefDraft }>;
   extSegRows: Record<string, string>[];
   tabs: string[];
   pinnedTabs: string[]; // pids pinned to the FRONT of the tab list, in pin order
@@ -724,9 +748,16 @@ export interface State {
   /** the distinguishing sentence: it defines BOTH codes, in one step */
   defineBoth: (a: string, b: string, def: string, source?: DecisionSource, model?: string) => void;
   setDef: (code: string, def: string, ai?: boolean) => void;
-  // returns the codes it actually wrote — a draft that echoes what is already
-  // stored changes nothing, and the receipt must not claim it did
-  applyDrafts: (drafts: { code: string; def: string }[]) => string[];
+  /** a Draft definitions run landing: each draft waits on its code. Returns
+      what the receipt has to say: the codes now waiting, the drafts not kept
+      because they matched the definition already there, and the drafts not
+      brought back because you had rejected that very text before. */
+  landDefDrafts: (drafts: { code: string; def: string }[], model: { id: string; name: string }) =>
+    { waiting: string[]; same: number; rejected: number };
+  /** write a waiting draft as the definition; `edited` is the text after
+      "Edit, then accept" (yours, unless it is the draft word for word) */
+  acceptDefDraft: (code: string, edited?: string) => boolean;
+  rejectDefDraft: (code: string) => boolean;
   setFontSize: (n: number) => void;
   setSidebarFontSize: (n: number) => void;
   setUi: (patch: Partial<Ui>) => void;
@@ -2310,7 +2341,10 @@ export const useStore = create<State>()(
             ? VERSION
             : s.ledger.some((d) =>
               d.kind === "accept-coding" || d.kind === "reject-coding" || d.kind === "discard-coding"
-              || d.kind === "accept-section" || d.kind === "reject-section" || d.kind === "discard-section")
+              || d.kind === "accept-section" || d.kind === "reject-section" || d.kind === "discard-section"
+              // the same reason: an AI-sourced verdict a v2 build would count
+              // as a codebook consolidation
+              || d.kind === "accept-definition" || d.kind === "reject-definition")
               ? 3
               : s.stretches.some((x) => x.status)
                 || Object.values(s.studyBrief).some((t) => t.trim()) ? 2 : 1,
@@ -2994,31 +3028,71 @@ export const useStore = create<State>()(
           codebook: { ...get().codebook, [code]: { ...cur, def, defAi: !!def && ai === true } },
         });
       },
-      // A whole AI run's definitions written as ONE undoable step — twelve
-      // setDef calls would cost twelve Ctrl+Z presses to walk back a single
-      // action the researcher took once. Returns how many entries changed.
-      applyDrafts: (drafts) => {
-        const cb = get().codebook;
-        const next = { ...cb };
-        const changed: string[] = [];
+      // Draft definitions used to write straight into the codebook, replacing
+      // definitions the researcher had written, with one Ctrl+Z for the whole
+      // run and no row in Decisions. Now a run only PROPOSES: each draft waits on
+      // its code until you accept, edit or reject it, as every other codebook run
+      // in the app already does. Landing is still one undo step, like
+      // landSections: the run is one thing that happened.
+      landDefDrafts: (drafts, model) => {
+        const next = { ...get().codebook };
+        const waiting: string[] = [];
+        let same = 0, rejected = 0;
+        const at = new Date().toISOString();
         for (const d of drafts) {
+          const text = d.def.trim();
+          if (!Object.hasOwn(next, d.code) || !text) continue;
           const cur = next[d.code];
-          const def = d.def.trim();
-          if (!Object.hasOwn(next, d.code) || !def) continue;
-          // A draft that comes back identical to what is already stored is not
-          // authorship by anyone: keep the provenance it had, or a definition
-          // the researcher wrote gets relabelled as the model's work (the model
-          // is fed the current definition and told to refine it, so an echo is
-          // routine).
-          const defAi = def === (cur.def ?? "").trim() ? !!cur.defAi : true;
-          if (cur.def === def && !!cur.defAi === defAi) continue;
-          next[d.code] = { ...cur, def, defAi };
-          changed.push(d.code);
+          // The model is fed the current definition and told to refine it, so an
+          // echo is routine. It proposes nothing, and listing it would ask you
+          // to rule on your own words.
+          if (text === (cur.def ?? "").trim()) { same++; continue; }
+          // The same text against the same definition is the proposal you
+          // already turned down; a new text, or a definition that has changed
+          // since, is a new question and may be asked again.
+          const old = cur.defDraft;
+          if (old?.status === "rejected" && old.text === text && old.prev === cur.def) { rejected++; continue; }
+          next[d.code] = { ...cur, defDraft: {
+            text, prev: cur.def, model: model.id, modelName: model.name, at, status: "waiting" } };
+          waiting.push(d.code);
         }
-        if (!changed.length) return [];
+        if (waiting.length) {
+          get().pushUndo();
+          set({ codebook: next });
+        }
+        return { waiting, same, rejected };
+      },
+      acceptDefDraft: (code, edited) => {
+        const cur = get().codebook[code];
+        const draft = Object.hasOwn(get().codebook, code) ? cur.defDraft : undefined;
+        if (draft?.status !== "waiting") return false;
+        const text = (edited ?? draft.text).trim();
+        if (!text) return false;
+        // Verbatim model text stays marked AI however it got here, including
+        // an editor opened and saved without a change: nobody shaped it, so
+        // nobody may be credited with it. Any change makes the words yours.
+        const ai = text === draft.text;
         get().pushUndo();
-        set({ codebook: next });
-        return changed;
+        const { defDraft: _gone, ...rest } = cur;
+        set({ codebook: { ...get().codebook, [code]: { ...rest, def: text, defAi: ai } } });
+        get().logDecision({ kind: "accept-definition", codes: [code], source: "ai", model: draft.model,
+          why: ai ? "Accepted the drafted definition as written"
+            : "Edited the drafted definition, then accepted it" });
+        announce(`Definition for ${code} ${ai ? "accepted" : "edited and accepted"}`);
+        return true;
+      },
+      rejectDefDraft: (code) => {
+        const cur = get().codebook[code];
+        const draft = Object.hasOwn(get().codebook, code) ? cur.defDraft : undefined;
+        if (draft?.status !== "waiting") return false;
+        get().pushUndo();
+        set({ codebook: { ...get().codebook, [code]: { ...cur, defDraft: { ...draft, status: "rejected" } } } });
+        // the model's words are not the researcher's reason: same rule as
+        // setStretchStatus, which keeps the pitch off the verdict row
+        get().logDecision({ kind: "reject-definition", codes: [code], source: "ai", model: draft.model,
+          why: "Rejected the drafted definition" });
+        announce(`Draft for ${code} rejected`);
+        return true;
       },
       renameCode: (code, newName, why, source, model, undoable = true) => {
         const name = newName.trim();

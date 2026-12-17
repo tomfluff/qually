@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Yotam Sechayk
 // Draft codebook definitions from usage. One shot over the codes that have
 // accepted segments (name + current definition + sample excerpts each) → a
-// drafted definition per code. The AI only DRAFTS; the researcher edits and
-// applies each one in the modal (through the existing setDef). Nothing is
-// applied here.
+// drafted definition per code. The AI only DRAFTS: each draft waits on its code
+// (landDefDrafts) until the researcher accepts, edits or rejects it in Assist →
+// Definitions. Nothing is written here.
 import { callJson, estimateTokens, type Usage } from "./openai";
 import { restore, type Redaction } from "./redact";
 
@@ -59,7 +59,7 @@ const SCHEMA = {
 
 export async function describeCodes(opts: {
   key: string; model: string; codes: DescCodeInput[]; redaction: Redaction; signal?: AbortSignal;
-}): Promise<{ drafts: DescDraft[]; usage: Usage }> {
+}): Promise<{ drafts: DescDraft[]; unusable: number; usage: Usage }> {
   const { data, usage } = await callJson<{ descriptions: DescDraft[] }>({
     key: opts.key,
     model: opts.model,
@@ -69,13 +69,17 @@ export async function describeCodes(opts: {
     schema: SCHEMA,
     signal: opts.signal,
   });
-  return { drafts: sanitizeDescribeReply(opts.codes, data.descriptions ?? [], opts.redaction), usage };
+  const reply = data.descriptions ?? [];
+  const drafts = sanitizeDescribeReply(opts.codes, reply, opts.redaction);
+  // counted, not dropped in silence: a receipt that says "no definitions" when
+  // the model answered for codes it was never sent describes the wrong failure
+  return { drafts, unusable: reply.length - drafts.length, usage };
 }
 
 // The trust boundary, testable without the network: a draft is only usable for
 // a code we actually sent (an invented name would write a definition onto
 // nothing — or the wrong thing), non-empty, and once per code (first wins).
-// A definition is WRITTEN INTO the codebook and exported from there, so a
+// An accepted draft is WRITTEN INTO the codebook and exported from there, so a
 // placeholder left in one is permanent and meaningless to everyone who reads
 // the file. The model is told to refine the existing definition, which is fed
 // to it redacted, so it echoes the token back as a matter of course.

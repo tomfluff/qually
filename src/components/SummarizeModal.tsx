@@ -18,6 +18,7 @@ import { announce } from "../announce";
 import { earcon } from "../earcons";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 import { openSummary } from "./SummaryView";
+import { refocusSoon } from "../useDialogFocus";
 
 /** The most estimated input tokens one summary may send. A summary reads the
     whole selection in ONE call — there is no window to fall back to — so the
@@ -136,6 +137,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     announce(`Summary saved for ${pid}.`);
     onClose();
     openSummary(pid); // land where the text now lives, editable
+    // and put the keyboard there too: opened from Assist, the opener went with
+    // the view, and focus fell to the page
+    refocusSoon(".sumText", ".sumFab");
   };
 
   return (

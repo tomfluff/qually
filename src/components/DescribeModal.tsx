@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Yotam Sechayk
 // Consent gate for AI-drafted code definitions. Scope: every code with at least
 // one accepted segment (the excerpts are the evidence a definition is grounded
-// in). Sending WRITES the drafts — one undoable step — and reports the cost,
-// like every other AI run in the app. There is no review desk: a stack of
-// textareas in a dialog was a worse editor than the Definitions panel the
-// researcher already has, and it made a paid run discardable by a stray click.
+// in). Sending PROPOSES: each draft waits on its code in Assist → Definitions,
+// where the researcher accepts, edits or rejects it (landDefDrafts). It used to
+// write straight in over definitions the researcher had written, which no other
+// codebook run does. The review happens in that panel, not in this dialog: a
+// stack of textareas here was a worse editor than the panel, and it made a paid
+// run discardable by a stray click.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { linesOf, useStore } from "../state/store";
 import { getKey } from "../ai/key";
@@ -15,6 +17,7 @@ import { segExcerpt } from "../contract/excerpt";
 import { describeCodes, renderDescribePayload, estimateDescribeTokens, DESC_EXEMPLARS,
   type DescCodeInput } from "../ai/describe";
 import { announce } from "../announce";
+import { refocusSoon } from "../useDialogFocus";
 import { earcon } from "../earcons";
 import { sortCodes, type SortBy } from "../codeStats";
 import { CodePickBar, CodePickRow } from "./CodePicker";
@@ -32,12 +35,13 @@ export function DescribeModal({ initial, onClose }: {
   const transcripts = useStore((s) => s.transcripts);
   const lang = useStore((s) => s.ui.lang);
   const codebook = useStore((s) => s.codebook);
-  const applyDrafts = useStore((s) => s.applyDrafts);
   const ai = useStore((s) => s.ai);
   const [busy, setBusy] = useState(false);
-  // null = still on the consent stage; after the run, what was written and what
-  // it cost — the same receipt every other AI run shows.
-  const [done, setDone] = useState<{ names: string[]; cost: number } | null>(null);
+  // null = still on the consent stage; after the run, what now waits for you,
+  // what was not kept and why, and what it cost — the receipt every run shows.
+  const [done, setDone] = useState<{
+    waiting: number; same: number; rejected: number; unusable: number; cost: number;
+  } | null>(null);
   const [checked, setChecked] = useState<Set<string> | null>(initial ? new Set(initial) : null); // null = every code
   const [sortBy, setSortBy] = useState<SortBy>("name");
   const [err, setErr] = useState<string | null>(null);
@@ -125,11 +129,11 @@ export function DescribeModal({ initial, onClose }: {
       setErr(m); announce(m, { assertive: true }); return;
     }
     setBusy(true); setErr(null);
-    announce(`Drafting definitions for ${sent.length} codes…`);
+    announce(`Drafting definitions for ${sent.length} code${sent.length === 1 ? "" : "s"}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     try {
-      const { drafts, usage } = await describeCodes({
+      const { drafts, unusable, usage } = await describeCodes({
         key, model: model.id, codes: sent, redaction: red, signal: abort.current.signal,
       });
       useStore.getState().logAiCall({
@@ -138,17 +142,17 @@ export function DescribeModal({ initial, onClose }: {
         inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
           costUsd: +usage.costUsd.toFixed(5),
       });
-      // written straight in, as one undo step — editing happens afterwards in
-      // the Definitions panel, which scales with the reading-size setting and
-      // shows the excerpts each definition is answerable to
-      // what was WRITTEN, not what came back: a draft identical to the stored
-      // definition changes nothing and must not be counted as a write
-      const names = applyDrafts(drafts.map((d) => ({ code: d.code, def: d.definition })));
-      setDone({ names, cost: usage.costUsd });
+      // Proposed, not written: each draft waits on its code in the Definitions
+      // panel, which scales with the reading-size setting and shows the
+      // excerpts each definition is answerable to. The counts are what was
+      // KEPT, not what came back: a draft identical to the stored definition
+      // proposes nothing and must not be counted as one.
+      const r = useStore.getState().landDefDrafts(
+        drafts.map((d) => ({ code: d.code, def: d.definition })), { id: model.id, name: model.name });
+      const d = { waiting: r.waiting.length, same: r.same, rejected: r.rejected, unusable, cost: usage.costUsd };
+      setDone(d);
       earcon.aiDone();
-      announce(names.length
-        ? `${names.length} definition${names.length === 1 ? "" : "s"} written.`
-        : "The model returned no definitions.");
+      announce(receiptLine(d));
     } catch (e) {
       // the request was dispatched, so the data left whether or not an answer
       // came back — the provenance log says so (see logAiIncomplete)
@@ -169,34 +173,55 @@ export function DescribeModal({ initial, onClose }: {
         <>
           <div className="ai-body nicescroll">
             <p className="about-lede">
-              {done.names.length === 0
-                ? <>The model returned no definitions — nothing has changed.</>
-                : <><b>{done.names.length} definition{done.names.length === 1 ? "" : "s"} written.</b> They
-                  are marked <span className="defTag ai">AI</span> until you edit them — double-click
-                  any definition in the Codebook or the Definitions panel to reshape it.
-                  One <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the whole run.</>}
+              {done.waiting > 0
+                ? <><b>{receiptLine(done)}</b> Nothing in your codebook changed yet: each one waits for
+                  you to accept, edit or reject it.</>
+                : receiptLine(done)}
             </p>
-            {done.names.length > 0 && (
-              <div className="descWrote">
-                {done.names.map((c) => (
-                  <span key={c} className="descWroteOne">
-                    <span className="mSw" style={{ background: codebook[c]?.color || "#999" }} />
-                    {c}
-                  </span>
-                ))}
-              </div>
+            {/* what was not kept, and why — only beside drafts that were, or the
+                headline above has already said it */}
+            {done.waiting > 0 && done.same > 0 && (
+              <p className="about-lede">
+                {done.same} draft{done.same === 1 ? "" : "s"} matched your current
+                definition and {done.same === 1 ? "was" : "were"} not kept.
+              </p>
+            )}
+            {done.waiting > 0 && done.rejected > 0 && (
+              <p className="about-lede">
+                {done.rejected} draft{done.rejected === 1 ? " was one" : "s were ones"} you had already
+                rejected, and {done.rejected === 1 ? "was" : "were"} not brought back.
+              </p>
+            )}
+            {done.waiting > 0 && done.unusable > 0 && (
+              <p className="about-lede">
+                {done.unusable} unusable answer{done.unusable === 1 ? "" : "s"} discarded.
+              </p>
             )}
             <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
           </div>
-          <div className="imp-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
+          <div className="imp-actions">
+            {/* no Review when there is nothing to review */}
+            {done.waiting > 0 && (
+              <button className="btn primary" onClick={() => {
+                const st = useStore.getState();
+                st.setUi({ assistPanel: "describe" });
+                st.setActive("assist");
+                onClose();
+                // the first draft still waiting, or the panel's heading when a
+                // Show filter hides them (the panel then says so)
+                refocusSoon(".defDraft .nActs button", ".bSideHead");
+              }}>Review in Assist → Definitions</button>
+            )}
+            <button className={"btn" + (done.waiting > 0 ? "" : " primary")} onClick={onClose}>Done</button>
+          </div>
         </>
       ) : (
         <>
           <AiBody busy={busy}>
             <p className="about-lede">
-              Drafts each definition from the excerpts you coded with it. Drafts go straight
-              into the codebook, marked AI until you edit them — one <kbd>Ctrl</kbd>+<kbd>Z</kbd>{" "}
-              takes the whole run back.
+              Drafts each definition from the excerpts you coded with it. Each draft waits in
+              Assist → Definitions for you to accept, edit or reject; nothing in your codebook
+              changes until you do.
             </p>
             {codes.length === 0 ? (
               <p className="about-lede" style={{ marginTop: 10 }}>
@@ -205,16 +230,13 @@ export function DescribeModal({ initial, onClose }: {
               </p>
             ) : (
               <>
-                {/* above the picker, not below it: at a normal window size this
-                    box scrolled out of sight while Send stayed visible and
-                    enabled, which is precisely backwards for the one sentence
-                    naming participant data */}
-                <div className="ai-warn">
+                {/* what leaves, stated before the controls that change it. The consent
+                    sentence itself is in the pinned footer (SendFooter). */}
+                <p className="ai-sends">
                   <b>This sends {sent.length} code{sent.length === 1 ? "" : "s"} — names, current definitions,
-                  and up to {DESC_EXEMPLARS} excerpts each — to OpenAI.</b> Excerpts are participant
-                  data; make sure this is allowed by your consent form and ethics approval.
-                  Definitions you already wrote are replaced.
-                </div>
+                  and up to {DESC_EXEMPLARS} excerpts each.</b> A definition you already wrote is
+                  replaced only if you accept its draft.
+                </p>
                 {dropped.length > 0 && (
                   <p className="descDropped">
                     {dropped.length === (initial?.length ?? 0)
@@ -273,4 +295,22 @@ export function DescribeModal({ initial, onClose }: {
       )}
     </AiModal>
   );
+}
+
+/** The receipt's headline, also what is announced: the four outcomes are four
+    different sentences, because "the model returned no definitions" was said of
+    a run whose every draft simply matched what you already had. */
+function receiptLine(d: { waiting: number; same: number; rejected: number; unusable: number }): string {
+  if (d.waiting > 0)
+    return `${d.waiting} draft definition${d.waiting === 1 ? "" : "s"} waiting in Assist → Definitions.`;
+  if (d.same + d.rejected > 0) {
+    const why = d.rejected === 0 ? "matched the definition you already have"
+      : d.same === 0 ? "was one you had already rejected"
+      : "matched your current definition or one you had already rejected";
+    return `Nothing to review: every draft ${why}. Nothing changed.`
+      + (d.unusable ? ` ${d.unusable} unusable answer${d.unusable === 1 ? "" : "s"} discarded.` : "");
+  }
+  if (d.unusable > 0)
+    return `None of the model's ${d.unusable} answer${d.unusable === 1 ? "" : "s"} could be used. Nothing changed.`;
+  return "The model returned no definitions. Nothing changed.";
 }
