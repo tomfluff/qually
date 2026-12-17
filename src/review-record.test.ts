@@ -173,3 +173,19 @@ describe("a map shortcut's note (wave 5)", () => {
     expect(useStore.getState().codeClusters).toEqual([]);
   });
 });
+
+describe("a map shortcut's note and a rename (wave 5 review)", () => {
+  beforeEach(reset);
+
+  it("undoing a rename leaves the note matching its capsule, not stale", () => {
+    useStore.getState().setCodeClusters([{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "" }]);
+    const cid = useStore.getState().codeClusters[0].cid!;
+    useStore.getState().setClusterNote(cid, { desc: "Text size.", descCodes: ["small text", "tiny text"], descAt: "2026-12-18T00:00:00.000Z" });
+    useStore.getState().renameCode("tiny text", "wee text");
+    useStore.getState().undo();
+    const c = useStore.getState().codeClusters[0];
+    expect(c.codes).toEqual(["small text", "tiny text"]);
+    expect(c.descCodes).toEqual(["small text", "tiny text"]);
+    expect(c.desc).toBe("Text size.");
+  });
+});

@@ -267,13 +267,18 @@ warning; one line saying what Send changes; the consent sentence; Send and
   again** while the inputs are the ones approved. Focus goes to the node the
   answer is about, or to Try again after a failure. Leaving the map stops a run,
   as closing a gate would, and says so.
+- **Where does this belong** still clears pending proposals that touch the codes
+  it reviewed, even when its answer is "fine where they are", and the strip says
+  how many it cleared.
 - **Its target gone.** A card settled while its note was being written, or codes
   deleted while an area was being named: the answer is dropped and the strip and
   the announcement say so.
 - **Paid notes stay.** A group's description and the case against a merge are
   written outside undo (`setClusterNote`), and `restore` keeps the live notes on
   any capsule that still stands (`keepNotes`): Ctrl+Z on some other change no
-  longer erases an answer that was paid for. Each note shows "AI · model · date".
+  longer erases an answer that was paid for. Only a note that changed moves; an
+  unchanged one keeps the snapshot's member list, so undoing a rename does not
+  mark it "may be outdated". Each note shows "AI · model · date".
 - **Card verdicts.** Accept merge and Reject name their item, announce what they
   did, and move focus to the next capsule's caption (else the merged code, else
   the view menu), never to the page.

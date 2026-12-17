@@ -239,9 +239,9 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
   const cost = costOf(modelOf(model), inTok, outTok);
   return (
     <>
-      <div className="mapAiConfirmText" id={textId}>
+      <div className="mapAiConfirmText">
         <b className="mapAiTitle">{title} (AI)</b>
-        <p>
+        <p id={textId}>
           Sends {sends} to <b>OpenAI</b> · redacted <b>{redactions}</b> ·
           <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b>
         </p>
@@ -257,11 +257,12 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
       <div className="mapCardActions">
         {/* the same element with or without a key, so closing Settings hands
             focus back to it and it is Send by then */}
-        <button className="btn primary" autoFocus disabled={busy}
+        <button className="btn primary" autoFocus={!busy} disabled={busy}
           onClick={hasKey ? () => onSend(model) : openAiSettings}>
           {busy ? "Another AI request is running" : hasKey ? "Send to OpenAI" : "Add your OpenAI key to send"}
         </button>
-        <button className="btn" onClick={onCancel}>Cancel — send nothing</button>
+        {/* while another run goes, Send is disabled: focus starts here instead */}
+        <button className="btn" autoFocus={busy} onClick={onCancel}>Cancel — send nothing</button>
       </div>
     </>
   );

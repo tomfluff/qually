@@ -673,7 +673,8 @@ const focusAfterCard = (ci: number, also: string[] = []) => {
   let tries = 0;
   const go = () => {
     const a = document.activeElement;
-    if (a && a !== document.body && a.isConnected) return;
+    // the card's buttons may briefly belong to the next proposal (index-keyed)
+    if (a && a !== document.body && a.isConnected && !a.closest('[data-id^="card:"]')) return;
     const cl = useStore.getState().codeClusters;
     const next = cl[ci] ?? cl[ci - 1];
     const ids = [...haloIdOf(next?.cid), ...also];
@@ -1158,10 +1159,19 @@ function MapInner() {
   jobRef.current = mapJob;
   const startMapJob = useCallback((job: MapJob) => {
     setMapJob(job);
+    // Send leaves focus on the map node; the strip with Stop has to be named
+    announce(`${job.progress} Stop is under the map's bar.`);
     mapRun.start(job.spec);
   }, [mapRun.start]); // eslint-disable-line react-hooks/exhaustive-deps -- start is stable
   const patchJob = useCallback((p: Partial<MapJob>) => setMapJob((j) => j && { ...j, ...p }), []);
-  const endMapJob = () => { mapRun.reset(); setMapJob(null); };
+  const endMapJob = () => { mapRun.reset(); setMapJob(null); focusMapSoon(); };
+  // Try again only while the inputs are the ones approved. The fingerprint is
+  // built from the codebook's excerpts: once per change, not per render (pan)
+  const mapRedact = useStore((s) => s.ai.redactTerms);
+  const mapClusters = useStore((s) => s.codeClusters);
+  const canRetry = useMemo(() => !!mapJob && mapRun.state.phase === "ended" && !!mapRun.retryable(mapJob.spec),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the inputs the fingerprints read
+    [mapJob, mapRun.state, segments, codebook, mapClusters, mapRedact]);
   // the runner stops its run when the map unmounts, as closing a gate would:
   // leaving the map must not do that silently
   const mapBusy = useRef(false);
@@ -2297,19 +2307,23 @@ function MapInner() {
         const s2 = useStore.getState();
         const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed));
         const nC = r.plan.clusters.length, nA = r.plan.actions.length;
-        if (nC + nA > 0) s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model);
+        // pending proposals touching these codes give way to the answer, even an
+        // empty one ("fine where they are"), as they always did
+        if (nC + nA > 0 || merged.replaced > 0) s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model);
         // the answer is often "these are fine": say so rather than leaving the
         // map looking unchanged and unexplained
         const verdict = nC + nA === 0
           ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
           : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
+        const cleared = nC + nA === 0 && merged.replaced > 0
+          ? ` ${merged.replaced} pending proposal${merged.replaced === 1 ? "" : "s"} that touched ${focus.length === 1 ? "it" : "them"} ${merged.replaced === 1 ? "was" : "were"} cleared.` : "";
         const missed = r.unreviewed.length ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
         // which nodes the run produced, so "Show" has somewhere to go: the
         // halos for fresh clusters, else the chips the actions touched
         const haloIds = haloIdsFor(useStore.getState().codeClusters, r.plan.clusters);
         const show = haloIds.length ? haloIds : r.plan.actions.map((a) => a.code);
         patchJob({
-          done: verdict + missed, focus: codes,
+          done: verdict + cleared + missed, focus: codes,
           ...(show.length ? {
             show,
             showLabel: haloIds.length
@@ -2342,7 +2356,10 @@ function MapInner() {
     // left the keyboard on the map, or from nowhere; not from another control
     requestAnimationFrame(() => {
       const a = document.activeElement;
-      if (a && a !== document.body && a.isConnected && !a.closest(".react-flow__node")) return;
+      // never out of a field being typed in (a caption rename): a stray Enter
+      // on Try again would resend a paid request
+      if (a && a !== document.body && a.isConnected
+        && (!a.closest(".react-flow__node") || a.matches("input, textarea, [contenteditable]"))) return;
       document.querySelector<HTMLElement>(".mapFocusNote button")?.focus();
     });
   }, [mapEnd, focusMapSoon]);
@@ -3105,11 +3122,11 @@ function MapInner() {
                 down), and a node created at its final spot has no way to travel */}
             {!selecting && <MiniMap key={mapMinimap} pannable zoomable position={mapMinimap} nodeColor={nodeColor} />}
             {mapJob && mapRun.state.phase !== "idle" && (
-              <Panel position="top-center" className="mapFocusNote">
+              <Panel position="top-center" className="mapFocusNote" role="group" aria-label="AI request on the map">
                 {mapRun.busy
                   ? <>
                       <span className="mapNoteGen">{mapJob.progress}</span>
-                      <button className="btn" onClick={mapRun.stop}>Stop</button>
+                      <button className="btn" onClick={mapRun.stop} aria-label={`Stop: ${mapJob.name}`}>Stop</button>
                     </>
                   : <>
                       {mapEnd?.kind === "failed"
@@ -3126,10 +3143,14 @@ function MapInner() {
                         </button>
                       )}
                       {/* Try again only while the inputs are the ones approved */}
-                      {mapEnd?.kind !== "done" && mapRun.retryable(mapJob.spec) && (
-                        <button className="btn primary" onClick={() => mapRun.retry(mapJob.spec)}>Try again</button>
+                      {mapEnd?.kind !== "done" && canRetry && (
+                        <button className="btn primary" aria-label={`Try again: ${mapJob.name}`} onClick={() => {
+                          mapRun.retry(mapJob.spec);
+                          // the button goes with the retry: Stop takes its place
+                          requestAnimationFrame(() => document.querySelector<HTMLElement>(".mapFocusNote button")?.focus());
+                        }}>Try again</button>
                       )}
-                      <button className="btn" onClick={endMapJob}>Dismiss</button>
+                      <button className="btn" onClick={endMapJob} aria-label={`Dismiss: ${mapJob.name}`}>Dismiss</button>
                     </>}
               </Panel>
             )}
@@ -3283,7 +3304,7 @@ function MapInner() {
         const n = focus.length;
         return (
           <div ref={focusConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog"
-            aria-label="Confirm AI request" aria-describedby="focus-confirm-text"
+            aria-label="Where does this belong (AI)" aria-describedby="focus-confirm-text"
             style={{ left: confirmFocus.x, top: confirmFocus.y, fontSize: sidebarFontSize }}>
             <MapAiGate textId="focus-confirm-text" title="Where does this belong" busy={mapRun.busy}
               sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts <b>plus your other {context.length} codes</b> as possible homes</>}
@@ -3304,7 +3325,7 @@ function MapInner() {
         const n = codes.length;
         return (
           <div ref={areaConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog"
-            aria-label="Confirm AI request" aria-describedby="area-confirm-text"
+            aria-label="Name this area (AI)" aria-describedby="area-confirm-text"
             style={{ left: confirmArea.x, top: confirmArea.y, fontSize: sidebarFontSize }}>
             <MapAiGate textId="area-confirm-text" title="Name this area" busy={mapRun.busy}
               sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts</>}
@@ -3501,7 +3522,8 @@ function MapInner() {
         const inputs = glimpseInputs(confirmAi.ci);
         const against = confirmAi.ask === "against";
         return (
-          <div ref={aiConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog" aria-label="Confirm AI request"
+          <div ref={aiConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog"
+            aria-label={confirmAi.ask === "against" ? "Argue against this merge (AI)" : "Describe this group (AI)"}
             aria-describedby="ai-confirm-text"
             style={{ left: confirmAi.x, top: confirmAi.y, fontSize: sidebarFontSize }}>
             <MapAiGate textId="ai-confirm-text" title={against ? "Argue against this merge" : "Describe this group"}

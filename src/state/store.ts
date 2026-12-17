@@ -157,8 +157,8 @@ interface CodeCluster {
 // some other change must not erase an answer that was paid for.
 type ClusterNote = Pick<CodeCluster, "desc" | "descCodes" | "descModel" | "descAt"
   | "against" | "againstWeak" | "againstCodes" | "againstModel" | "againstAt">;
-const NOTE_KEYS = ["desc", "descCodes", "descModel", "descAt",
-  "against", "againstWeak", "againstCodes", "againstModel", "againstAt"] as const;
+const NOTE_GROUPS = [["desc", "descCodes", "descModel", "descAt"],
+  ["against", "againstWeak", "againstCodes", "againstModel", "againstAt"]] as const;
 /** A restored cluster list with each cluster's notes as they are now, where
     that cluster still stands. */
 export function keepNotes(restored: CodeCluster[], live: CodeCluster[]): CodeCluster[] {
@@ -167,9 +167,16 @@ export function keepNotes(restored: CodeCluster[], live: CodeCluster[]): CodeClu
     const now = c.cid === undefined ? undefined : byCid.get(c.cid);
     if (!now) return c;
     const next: CodeCluster = { ...c };
-    for (const k of NOTE_KEYS) {
-      if (now[k] === undefined) delete next[k];
-      else (next as unknown as Record<string, unknown>)[k] = now[k];
+    // a note group moves only when its answer differs (a newer one landed):
+    // the same answer keeps the snapshot's member list, which a rename undone
+    // here has just put back
+    for (const keys of NOTE_GROUPS) {
+      const [text, , , at] = [keys[0], keys[1], keys[keys.length - 2], keys[keys.length - 1]];
+      if (now[text] === c[text] && now[at] === c[at]) continue;
+      for (const k of keys) {
+        if (now[k] === undefined) delete next[k];
+        else (next as unknown as Record<string, unknown>)[k] = now[k];
+      }
     }
     return next;
   });
