@@ -18,7 +18,7 @@ import { proposeSections, estimateSectionsTokens, renderSections, eventRedaction
   SECTIONS_TOKEN_CAP, SECTIONS_MAX, SECTION_OUT_TOKENS } from "../ai/sections";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 import { Icon } from "./Icon";
 import { localDay } from "../format";
 
@@ -133,7 +133,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
 
   const ready = !!pid && lines.length > 0 && declared > 0 && !tooBig;
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
@@ -141,7 +142,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     }
     if (!ready) return;
     setBusy(true); setErr(null);
-    announce(`Reading ${pid} for sections…`);
+    announce(`Find sections: reading ${pid}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     const by = AI_PROPOSED_BY_PREFIX + model.name;
@@ -179,11 +180,11 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Sections run failed: ${msg}`, { assertive: true });
+      announce(`Find sections failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <AiModal title={pid ? <>Find sections in “{pid}”</> : <>Find sections</>} busy={busy} onClose={onClose}>
@@ -195,8 +196,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                 ? <>No sections proposed. The transcript may not have the shape the brief
                   describes — or every section it found is already marked.</>
                 : <><b>{done.added} section{done.added === 1 ? "" : "s"}</b> proposed, striped in
-                  the transcript gutter. Right-click any line inside one, or select it and
-                  press <kbd>Shift</kbd>+<kbd>F10</kbd>, to read why it was
+                  the transcript gutter. Select a line inside one and press{" "}
+                  <kbd>Shift</kbd>+<kbd>F10</kbd> (or right-click it) to read why it was
                   proposed and <b>accept</b> or <b>reject</b> it — nothing counts towards your
                   analysis until you accept it.</>}
             </p>
@@ -206,7 +207,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
         </>
       ) : (
         <>
-          <div className="ai-body nicescroll">
+          <AiBody busy={busy}>
             <p className="about-lede">
               The AI reads {pid ? <b>{pid}</b> : "one transcript"} whole and proposes which stretch of
               it belongs to which part of your study. It may use <b>only the labels you declare
@@ -214,13 +215,11 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
               section</b> for you to accept or reject.
             </p>
             {ready && (
-              <div className="ai-warn">
+              <p className="ai-sends">
                 <b>This sends all {lines.length} lines of “{pid}”
                 {markers.length > 0 && <> and its {markers.length} session event{markers.length === 1 ? "" : "s"}</>}
-                {" "}to OpenAI in one request.</b>{" "}
-                Interview transcripts are participant data — make sure this is allowed by your
-                consent form and ethics approval.
-              </div>
+                {" "}in one request.</b>
+              </p>
             )}
 
             {choose && (
@@ -343,8 +342,14 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                   <span>redacted <b>{redactions}</b></span>
                   <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
                   <span>≈ <b>${estCost.toFixed(4)}</b></span>
-                    <LangFact />
-                  </div>
+                  <LangFact />
+                </div>
+                {/* the declared labels, and the settled sections listed under
+                    ALREADY DECIDED — both go plain (see renderSections) */}
+                <TravelsAsWritten fields={[{ what: "section label", plural: "section labels", values: [
+                  ...vocab.axes.flatMap((a) => a.values.map((v) => `${a.dim}: ${v}`)),
+                  ...settled.filter((x) => x.status !== "candidate").map((x) => `${x.dim}: ${x.value}`),
+                ] }]} />
               </>
             ) : (
               <p className="about-lede" style={{ marginTop: 10 }}>
@@ -356,18 +361,10 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
             )}
 
             {err && <div className="ai-err" role="alert">{err}</div>}
-          </div>
+          </AiBody>
 
-          <div className="imp-actions">
-            {ready && (
-              <button className="btn primary" onClick={run} disabled={busy}>
-                {busy ? "Reading the whole transcript…" : "Send 1 request to OpenAI"}
-              </button>
-            )}
-            <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-              {busy ? "Stop" : "Cancel — send nothing"}
-            </button>
-          </div>
+          <SendFooter busy={busy} requests={1} busyLabel="Reading the whole transcript…" hideSend={!ready}
+            onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
         </>
       )}
     </AiModal>

@@ -16,7 +16,7 @@ import { renderSummaryPayload, estimateSummaryTokens, summarize } from "../ai/su
 import { useSummaryData } from "../useSummaryData";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 import { openSummary } from "./SummaryView";
 
 /** The most estimated input tokens one summary may send. A summary reads the
@@ -92,14 +92,15 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const tooBig = inTok > MAX_TOK;
   const ready = !!pid && (evSel.length > 0 || exSel.length > 0);
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
       setErr(m); announce(m, { assertive: true }); return;
     }
     setBusy(true); setErr(null);
-    announce(`Drafting a session summary for ${pid}…`);
+    announce(`Summarize session: drafting a summary of ${pid}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     try {
@@ -124,11 +125,11 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Summary draft failed: ${msg}`, { assertive: true });
+      announce(`Summarize session failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const use = () => {
     useStore.getState().setSummary(pid, draft!.text);
@@ -138,7 +139,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   };
 
   return (
-    <AiModal title={pid ? <>Summarise session “{pid}”</> : <>Summarise a session</>} busy={busy} onClose={onClose}>
+    <AiModal title={pid ? <>Summarize session “{pid}”</> : <>Summarize session</>} busy={busy} onClose={onClose}>
       {draft ? (
         <>
           <div className="ai-body nicescroll">
@@ -166,7 +167,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
         </>
       ) : (
         <>
-          <div className="ai-body nicescroll">
+          <AiBody busy={busy}>
             <p className="about-lede">
               {/* the shortest of the five ledes on purpose: this modal's warning is the
                   one that has to share a 700px window with a six-line intro */}
@@ -174,22 +175,21 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               happened, what was expressed, what was observed, and highlights — from the
               event log and the excerpts you coded. You review it before it is saved.
             </p>
-            {/* above the controls, not below them: at a normal window size this box
-                scrolled out of the scrolling body while Send stayed visible and
-                enabled -- backwards for the one sentence naming participant data */}
+            {/* what leaves, stated before the controls that change it. The consent
+                sentence itself is in the pinned footer (SendFooter): up here it
+                scrolled out of view while Send stayed visible and enabled. */}
             {ready && (
-              <div className="ai-warn">
+              <p className="ai-sends">
                 <b>This sends {evSel.length ? `${evSel.length} session event${evSel.length === 1 ? "" : "s"}` : ""}
                 {evSel.length && exSel.length ? " and " : ""}
                 {exSel.length ? `${exSel.length} coded excerpt${exSel.length === 1 ? "" : "s"}` : ""} of
-                “{pid}” to OpenAI.</b> Excerpts and notes are participant data — make sure
-                this is allowed by your consent form and ethics approval.
-              </div>
+                “{pid}”.</b>
+              </p>
             )}
             {choose && (
               <>
                 <div className="ai-sec">Transcript <span className="ai-sec-hint">the summary covers this session</span></div>
-                <div className="ai-tlist" role="radiogroup" aria-label="Transcript to summarise">
+                <div className="ai-tlist" role="radiogroup" aria-label="Transcript to summarize">
                   {choices.map((c) => (
                     <label key={c.pid} className={"ai-trow" + (picked === c.pid ? " on" : "")}>
                       <input type="radio" name="sum-pid" checked={picked === c.pid}
@@ -226,7 +226,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               <p className="about-lede" style={{ marginTop: 10 }}>
                 {!pid
                   ? "Pick a transcript above and the payload, the token count and the price appear here."
-                  : "Nothing to summarise — this session has no events or accepted codings ticked. Load an events CSV, accept some codings, or tick a source above."}
+                  : "Nothing to summarize — this session has no events or accepted codings ticked. Load an events CSV, accept some codings, or tick a source above."}
               </p>
             ) : (
               <>
@@ -246,8 +246,12 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                   <span>redacted <b>{redactions}</b></span>
                   <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
                   <span>≈ <b>${estCost.toFixed(4)}</b></span>
-                    <LangFact />
-                  </div>
+                  <LangFact />
+                </div>
+                <TravelsAsWritten fields={[
+                  { what: "code name", plural: "code names", values: exSel.map((x) => x.code) },
+                  { what: "section label", plural: "section labels", values: sections.map((x) => `${x.dim}: ${x.value}`) },
+                ]} />
                 {overwriting && (
                   <div className="settings-note" style={{ marginTop: 6 }}>
                     <b>{pid}</b> already has a summary. Nothing is replaced until you use the draft.
@@ -255,7 +259,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                 )}
               </>
             )}
-          </div>
+          </AiBody>
 
           {err && <div className="ai-err">{err}</div>}
 
@@ -268,20 +272,14 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             <>
             {tooBig && (
               <div className="ai-warn" role="alert">
-                <b>This is too much to summarise in one request</b> (about {Math.round(inTok / 1000)}k
+                <b>This is too much to summarize in one request</b> (about {Math.round(inTok / 1000)}k
                 tokens; the limit is {Math.round(MAX_TOK / 1000)}k). A summary reads everything at
                 once, so there is no window to fall back to — untick events or codes above, or
-                summarise one transcript at a time.
+                summarize one transcript at a time.
               </div>
             )}
-            <div className="imp-actions">
-              <button className="btn primary" onClick={run} disabled={busy || tooBig}>
-                {busy ? "Drafting…" : "Send 1 request to OpenAI"}
-              </button>
-              <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                {busy ? "Stop" : "Cancel — send nothing"}
-              </button>
-            </div>
+            <SendFooter busy={busy} requests={1} busyLabel="Drafting…" onSend={run} disabled={tooBig}
+              onStop={() => { abort.current?.abort(); onClose(); }} />
             </>
           )}
         </>

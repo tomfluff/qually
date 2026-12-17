@@ -19,6 +19,20 @@ export function SettingsButton() {
   // open: once another one opens they would be applied to it
   useEffect(() => onProjectSwap(() => setOpen(false)), []);
   const [tab, setTab] = useState<"Appearance"|"Reading"|"Media"|"Coding"|"Speakers"|"AI">("Appearance");
+  // An AI gate with no key set opens Settings here, on top of itself, and gets
+  // focus back when it closes (useDialogFocus returns it to the gate's button).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      // Settings lives in the toolbar, which zen hides with display:none — and
+      // its dialog with it, so a gate asking for the key would open nothing.
+      if (useStore.getState().ui.zen) useStore.getState().setZen(false);
+      setTab((e as CustomEvent<"AI">).detail ?? "AI"); setOpen(true);
+      // asked for because the key is missing: start where it is typed
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".set-modal .aikey")?.focus());
+    };
+    window.addEventListener("qually:settings", onOpen);
+    return () => window.removeEventListener("qually:settings", onOpen);
+  }, []);
   const [dragSpeed, setDragSpeed] = useState<number | null>(null); // scroll slider mid-drag value (%)
   const [dragVol, setDragVol] = useState<number | null>(null);     // volume slider mid-drag value (%)
   const commitVol = () => {
@@ -99,7 +113,7 @@ export function SettingsButton() {
         <Icon name="settings" size={16} /> <span className="blabel">Settings</span>
       </button>
       {open && (
-        <div className="about-backdrop" onMouseDown={() => setOpen(false)}>
+        <div className="about-backdrop set-backdrop" onMouseDown={() => setOpen(false)}>
           <div className="about set-modal" ref={dialogRef} role="dialog" aria-modal="true"
             aria-labelledby="settings-title" onMouseDown={(e) => e.stopPropagation()}>
             <div className="about-head">

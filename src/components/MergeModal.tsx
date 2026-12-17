@@ -15,7 +15,7 @@ import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 
 export function MergeModal({ onProposals, onClose }: {
   onProposals: (p: MergeProposal[]) => void;
@@ -51,14 +51,15 @@ export function MergeModal({ onProposals, onClose }: {
   const preview = renderMergePayload(codes, red);
   const enough = codes.length >= 2;
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
       setErr(m); announce(m, { assertive: true }); return;
     }
     setBusy(true); setErr(null);
-    announce(`Looking for near-duplicate codes across ${codes.length} codes…`);
+    announce(`Find duplicates: checking ${codes.length} codes…`);
     earcon.aiStart();
     abort.current = new AbortController();
     try {
@@ -85,14 +86,14 @@ export function MergeModal({ onProposals, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Merge check failed: ${msg}`, { assertive: true });
+      announce(`Find duplicates failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
-    <AiModal title="Merge duplicate codes" busy={busy} onClose={onClose}>
+    <AiModal title="Find duplicates" busy={busy} onClose={onClose}>
 
         {done ? (
           <>
@@ -109,20 +110,19 @@ export function MergeModal({ onProposals, onClose }: {
           </>
         ) : (
           <>
-            <div className="ai-body nicescroll">
+            <AiBody busy={busy}>
               <p className="about-lede">
                 Proposes pairs that look like one concept under two labels. You accept
                 each merge yourself.
               </p>
-              {/* above the controls, not below them: at a normal window size this box
-                  scrolled out of the scrolling body while Send stayed visible and
-                  enabled -- backwards for the one sentence naming participant data */}
+              {/* what leaves, stated before the controls that change it. The consent
+                  sentence itself is in the pinned footer (SendFooter): up here it
+                  scrolled out of view while Send stayed visible and enabled. */}
               {enough && (
-                <div className="ai-warn">
+                <p className="ai-sends">
                   <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
-                  and up to {MERGE_EXEMPLARS} excerpts each — to OpenAI.</b> Excerpts are participant
-                  data; make sure this is allowed by your consent form and ethics approval.
-                </div>
+                  and up to {MERGE_EXEMPLARS} excerpts each.</b>
+                </p>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} />
               {!enough ? (
@@ -147,6 +147,7 @@ export function MergeModal({ onProposals, onClose }: {
                     <span>≈ <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
+                  <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: codes.map((c) => c.name) }]} />
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
                       <b>Terra</b> usually judges code overlap better than Luna. Pick it above.
@@ -154,21 +155,15 @@ export function MergeModal({ onProposals, onClose }: {
                   )}
                 </>
               )}
-            </div>
+            </AiBody>
 
             {err && <div className="ai-err">{err}</div>}
 
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <div className="imp-actions">
-                <button className="btn primary" onClick={run} disabled={busy}>
-                  {busy ? "Checking…" : "Send 1 request to OpenAI"}
-                </button>
-                <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                  {busy ? "Stop" : "Cancel — send nothing"}
-                </button>
-              </div>
+              <SendFooter busy={busy} requests={1} busyLabel="Checking…"
+                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
             )}
           </>
         )}

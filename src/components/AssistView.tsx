@@ -380,7 +380,7 @@ export function AssistView() {
               title={allPids.length
                 ? "Pick a transcript and let the AI mark instances under the lenses you tick (sends those lines to OpenAI after your approval)"
                 : "Import a transcript first"}>
-              <Icon name="sparkle" size={15} /> AI observation scan
+              <Icon name="sparkle" size={15} /> Scan for observations
             </button>
             <div className="aByLabel" id="obsByLabel">Group by</div>
             <div className="segmented aSuggestBy" role="group" aria-labelledby="obsByLabel">
@@ -428,8 +428,8 @@ export function AssistView() {
                       {/* an em dash, not 0: the row is a launcher too, and "0 observations"
                           reads as a result where "never scanned" is the actual state */}
                       <span className="cnt">{n || "—"}</span>
-                      <button className="rowRun" aria-label={`AI observation scan for ${p}`}
-                        title={`AI observation scan for ${p}`}
+                      <button className="rowRun" aria-label={`Scan ${p} for observations, with OpenAI`}
+                        title={`Scan ${p} for observations`}
                         onClick={(e) => { e.stopPropagation(); setScanFor(p); }}>
                         <Icon name="sparkle" size={14} />
                       </button>
@@ -550,10 +550,10 @@ export function AssistView() {
               title={allPids.length
                 ? "Pick a transcript and let the AI draft its session summary from the events and coded excerpts (sends them to OpenAI after your approval)"
                 : "Import a transcript first"}>
-              <Icon name="sparkle" size={15} /> AI transcript summary
+              <Icon name="sparkle" size={15} /> Summarize session
             </button>
             {allPids.length === 0 ? (
-              <div className="bSideNote">No transcripts yet. Import one to summarise its session.</div>
+              <div className="bSideNote">No transcripts yet. Import one to summarize its session.</div>
             ) : allPids.map((p) => {
               const ev = markers.filter((m) => m.pid === p).length;
               const seg = segments.filter((s) => s.pid === p && s.status === "accepted").length;
@@ -567,8 +567,8 @@ export function AssistView() {
                   }}>
                   <span className="nName">{p}</span>
                   <span className="cnt">{ev + seg || "—"}</span>
-                  <button className="rowRun" aria-label={`AI transcript summary for ${p}`}
-                    title={`AI transcript summary for ${p}`}
+                  <button className="rowRun" aria-label={`Summarize session ${p}, with OpenAI`}
+                    title={`Summarize session ${p}`}
                     onClick={(e) => { e.stopPropagation(); setSumFor(p); }}>
                     <Icon name="sparkle" size={14} />
                   </button>
@@ -586,14 +586,14 @@ export function AssistView() {
               title={hasCodes
                 ? "Pick a transcript and let the AI propose where your codes apply (sends it to OpenAI after your approval)"
                 : "Add a code first — suggestions apply your existing codes"}>
-              <Icon name="sparkle" size={15} /> AI code suggestion
+              <Icon name="sparkle" size={15} /> Suggest codes
             </button>
             {/* The other axis. Suggest reads ONE transcript against the whole
                 codebook; this reads chosen codes — or something not in the book
                 at all — across as many transcripts as you pick. */}
             <button className="btn groundBtn" onClick={() => setFindOpen(true)}
               title="Search transcripts for a code, or for something you describe (asks before sending to OpenAI)">
-              <Icon name="search" size={15} /> Find across transcripts
+              <Icon name="search" size={15} /> Find passages
             </button>
             <ClearSuggestions pid={suggestBy === "transcript" ? liveSuggestSel : null} />
             {/* two equal halves rather than the pill pair that sized to its own
@@ -612,7 +612,7 @@ export function AssistView() {
               <div className="bSideNote">
                 {suggestBy === "transcript"
                   ? "No transcripts yet. Import one to send it for suggestions."
-                  : "No candidates yet. Run AI code suggestion on a transcript; they land here and striped in the text."}
+                  : "No candidates yet. Run Suggest codes on a transcript; they land here and striped in the text."}
               </div>
             ) : (
               <>
@@ -637,8 +637,8 @@ export function AssistView() {
                         reads as a result where "never run" is the actual state */}
                     <span className="cnt">{g.n || "—"}</span>
                     {suggestBy === "transcript" && (
-                      <button className="rowRun" aria-label={`AI code suggestion for ${g.key}`}
-                        title={hasCodes ? `AI code suggestion for ${g.key}` : "Add a code first — suggestions apply your existing codes"}
+                      <button className="rowRun" aria-label={`Suggest codes for ${g.key}, with OpenAI`}
+                        title={hasCodes ? `Suggest codes for ${g.key}` : "Add a code first — suggestions apply your existing codes"}
                         disabled={!hasCodes}
                         onClick={(e) => { e.stopPropagation(); setSuggestFor(g.key); }}>
                         <Icon name="sparkle" size={14} />
@@ -672,7 +672,7 @@ export function AssistView() {
             />
           ) : (
             <div className="empty">
-              Nothing to review yet. Run an <b>AI observation scan</b> on a transcript — the button
+              Nothing to review yet. Run <b>Scan for observations</b> on a transcript — the button
               on the left, or the sparkle on any transcript row — and its marks show up here.
               It points, you decide what becomes a code.
             </div>
@@ -964,7 +964,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   if (!candidates.length) {
     return (
       <div className="empty">
-        No candidate codings here. Run <b>AI code suggestion</b> on a transcript — the button on the
+        No candidate codings here. Run <b>Suggest codes</b> on a transcript — the button on the
         left, or the sparkle on any transcript row — and the AI's proposals (existing codes applied
         to line ranges) show up here to accept or reject.
       </div>
@@ -1025,7 +1025,7 @@ function SummaryList({ pids, summaries, onGenerate }: {
   pids: string[]; summaries: Record<string, string>; onGenerate: (pid: string) => void;
 }) {
   if (!pids.length) {
-    return <div className="empty">No transcripts loaded yet — import one and its session can be summarised here.</div>;
+    return <div className="empty">No transcripts loaded yet — import one and its session can be summarized here.</div>;
   }
   return (
     <div className="mList">
@@ -1180,7 +1180,7 @@ function SectionsSide({ onRun }: { onRun: (pid: string) => void }) {
           in every state, a row's sparkle just opens it on that transcript. */}
       <button className="btn groundBtn" onClick={() => onRun("")}
         title="Pick a transcript and let the AI propose its sections (sends it to OpenAI after your approval)">
-        <Icon name="sparkle" size={15} /> AI section marking
+        <Icon name="sparkle" size={15} /> Find sections
       </button>
       <ClearSections />
       {pids.length === 0 ? (
@@ -1194,8 +1194,8 @@ function SectionsSide({ onRun }: { onRun: (pid: string) => void }) {
           {/* an em dash, not 0: the row is a launcher too, and "0 waiting" reads
               as a result where "never run" is the actual state */}
           <span className="cnt">{n(p, "candidate") || "—"}</span>
-          <button className="rowRun" aria-label={`AI section marking for ${p}`}
-            title={`AI section marking for ${p}${n(p) ? ` · ${n(p)} section${n(p) === 1 ? "" : "s"} already marked` : ""}`}
+          <button className="rowRun" aria-label={`Find sections in ${p}, with OpenAI`}
+            title={`Find sections in ${p}${n(p) ? ` · ${n(p)} section${n(p) === 1 ? "" : "s"} already marked` : ""}`}
             onClick={() => onRun(p)}>
             <Icon name="sparkle" size={14} />
           </button>
@@ -1265,7 +1265,7 @@ function SectionList({ onRun }: { onRun: (pid: string) => void }) {
   if (!cands.length) {
     return (
       <div className="empty">
-        No sections waiting. Run <b>AI section marking</b> on a transcript — the button on the left,
+        No sections waiting. Run <b>Find sections</b> on a transcript — the button on the left,
         or the sparkle on any transcript row — and its proposals show up here, and striped in the
         transcript, to accept or reject. It may only use labels you declared yourself.
       </div>
@@ -1384,7 +1384,7 @@ function ContextSide({ onRun }: { onRun: (pid: string) => void }) {
     <>
       <button className="btn groundBtn" onClick={() => onRun("")}
         title="Pick a transcript and let the AI propose which condition each “it” and “the first one” means (sends it to OpenAI after your approval)">
-        <Icon name="sparkle" size={15} /> AI contextualize
+        <Icon name="sparkle" size={15} /> Contextualize
       </button>
       {pids.length === 0 ? (
         <div className="bSideNote">No transcripts yet. Import one and its references can be resolved.</div>
@@ -1394,8 +1394,8 @@ function ContextSide({ onRun }: { onRun: (pid: string) => void }) {
             <em className="nWhen">{last(p) ? `read ${last(p)}` : "not read yet"}</em>
           </span>
           <span className="cnt" title={n(p) ? `${n(p)} awaiting review` : "nothing awaiting review"}>{n(p) || "—"}</span>
-          <button className="rowRun" aria-label={`AI contextualize ${p}`}
-            title={`AI contextualize ${p}${last(p) ? ` · last read ${last(p)}` : " · not read yet"}`} onClick={() => onRun(p)}>
+          <button className="rowRun" aria-label={`Contextualize ${p}, with OpenAI`}
+            title={`Contextualize ${p}${last(p) ? ` · last read ${last(p)}` : " · not read yet"}`} onClick={() => onRun(p)}>
             <Icon name="sparkle" size={14} />
           </button>
         </div>
@@ -1437,7 +1437,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
   if (!pending.length) {
     return (
       <div className="empty">
-        No substitutions waiting. Run <b>AI contextualize</b> on a transcript — the button on
+        No substitutions waiting. Run <b>Contextualize</b> on a transcript — the button on
         the left, or the sparkle on any transcript row — and its proposals show up here, and
         marked in the transcript, to write in or dismiss. It may only write terms you named
         yourself, in [brackets].

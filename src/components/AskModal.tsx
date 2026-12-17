@@ -14,7 +14,7 @@ import { askQuestion, renderAskPayload, estimateAskTokens } from "../ai/ask";
 import { buildCorpus, type AskScope } from "../askCorpus";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 
 // Beyond this the payload is too big to answer well, whatever the context window
 // allows: past it the ask is really "read my study", and the honest move is to
@@ -123,18 +123,16 @@ export function AskModal({ question, scope, onAsked, onClose }: {
 
   return (
     <AiModal title="Ask your coded material" busy={busy} onClose={onClose}>
-      <div className="ai-body nicescroll">
+      <AiBody busy={busy}>
         <p className="about-lede">
           Answers from your codes, excerpts and events — not from the transcripts.
           Every point carries the refs it rests on.
         </p>
-        <div className="ai-warn">
+        <p className="ai-sends">
           <b>This sends {items} item{items === 1 ? "" : "s"} — {corpus.excerpts.length} coded
           excerpt{corpus.excerpts.length === 1 ? "" : "s"}, {corpus.events.length} event
-          {corpus.events.length === 1 ? "" : "s"} and your question — to OpenAI.</b> Excerpts
-          and notes are participant data; make sure this is allowed by your consent form and
-          ethics approval.
-        </div>
+          {corpus.events.length === 1 ? "" : "s"} and your question.</b>
+        </p>
         {tooBig && (
           <p className="ai-err" style={{ marginTop: 8 }}>
             That's {inTok.toLocaleString()} tokens — more than one question can be answered
@@ -162,21 +160,21 @@ export function AskModal({ question, scope, onAsked, onClose }: {
           <span>redacted <b>{redactions}</b></span>
           <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
           <span>≈ <b>${estCost.toFixed(4)}</b></span>
-                    <LangFact />
-                  </div>
-      </div>
+          <LangFact />
+        </div>
+        <TravelsAsWritten fields={[
+          { what: "code name", plural: "code names",
+            values: [...corpus.codes.map((c) => c.name), ...corpus.excerpts.flatMap((x) => x.codes)] },
+          { what: "section label", plural: "section labels",
+            values: corpus.sections.map((x) => `${x.dim}: ${x.value}`) },
+        ]} />
+      </AiBody>
 
       {err && <div className="ai-err">{err}</div>}
 
-      <div className="imp-actions">
-        <button className="btn primary" onClick={run} disabled={busy || !items || tooBig}
-          title={items ? undefined : "Nothing in scope to answer from"}>
-          {busy ? "Asking…" : "Send 1 request to OpenAI"}
-        </button>
-        <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-          {busy ? "Stop" : "Cancel — send nothing"}
-        </button>
-      </div>
+      <SendFooter busy={busy} requests={1} busyLabel="Asking…" onSend={run}
+        disabled={!items || tooBig} title={items ? undefined : "Nothing in scope to answer from"}
+        onStop={() => { abort.current?.abort(); onClose(); }} />
     </AiModal>
   );
 }

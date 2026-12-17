@@ -39,7 +39,7 @@ import { findChunksOf, estimateFindTokens, renderFindChunk, findChunk } from "..
 import { lineSize, WINDOW_PACK, codedLines } from "../ai/pack";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
 
@@ -326,7 +326,8 @@ export function FindModal({ initialCodes = [], onClose }: {
   const ready = chosen.length > 0 && requests > 0
     && (mode === "codes" ? picked.length > 0 : named && !clash);
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
@@ -408,7 +409,7 @@ export function FindModal({ initialCodes = [], onClose }: {
       }
       setDone({ added, skipped, unusable, cost });
       earcon.aiDone();
-      announce(`Search complete: ${added} candidate coding${added === 1 ? "" : "s"} added.`);
+      announce(`Find passages complete: ${added} candidate coding${added === 1 ? "" : "s"} added.`);
     } catch (e) {
       // Only the request in flight: the earlier ones logged themselves on
       // success and the later ones never left, so logging the whole run here
@@ -422,14 +423,14 @@ export function FindModal({ initialCodes = [], onClose }: {
       if ((e as Error).name === "AbortError") return;
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg); earcon.error();
-      announce(`Search failed: ${msg}`, { assertive: true });
+      announce(`Find passages failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
-    <AiModal title="Find passages across transcripts" busy={busy} onClose={onClose}>
+    <AiModal title="Find passages" busy={busy} onClose={onClose}>
       {done ? (
         <>
           <div className="ai-body">
@@ -461,13 +462,12 @@ export function FindModal({ initialCodes = [], onClose }: {
         </>
       ) : (
         <>
-          <div className="ai-body nicescroll">
+          <AiBody busy={busy}>
             {sentLines > 0 && (
-              <div className="ai-warn">
+              <p className="ai-sends">
                 <b>This sends {sentLines.toLocaleString()} lines from {chosen.length} transcript
-                {chosen.length === 1 ? "" : "s"} to OpenAI.</b> Interview transcripts are participant
-                data — make sure this is allowed by your consent form and ethics approval.
-              </div>
+                {chosen.length === 1 ? "" : "s"}.</b>
+              </p>
             )}
 
             {/* role=group with aria-pressed, not a radiogroup: role="radio"
@@ -674,9 +674,16 @@ export function FindModal({ initialCodes = [], onClose }: {
                   <span>≈ <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
+                {/* codes mode sends the codebook (names plain, see renderCodebook;
+                    its examples come only from the transcripts and speakers picked
+                    here, see bookFor); the question mode's name and description are
+                    redacted */}
+                {mode === "codes" && (
+                  <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: codes.map((c) => c.name) }]} />
+                )}
               </>
             )}
-          </div>
+          </AiBody>
 
           {oversize.length > 0 && (
             <div className="ai-warn" role="alert">
@@ -690,22 +697,16 @@ export function FindModal({ initialCodes = [], onClose }: {
 
           {err && <div className="ai-err">{err}</div>}
 
-          <div className="imp-actions">
-            <button className="btn primary" onClick={run} disabled={busy || !ready}>
-              {busy ? `Searching… ${progress}/${requests}`
-                : ready ? `Send ${requests} request${requests === 1 ? "" : "s"} to OpenAI`
-                  : mode === "codes" && !picked.length ? "Pick at least one code"
-                    : mode === "question" && !named ? "Name it and describe it"
-                      : !chosen.length ? "Pick at least one transcript"
-                        : scope === "coded" && !sentLines ? "No coded excerpts in these transcripts"
-                          /* transcripts ARE picked; every speaker in them is
-                             context-only, so nothing in them can be a hit */
-                          : "Set at least one speaker to searched"}
-            </button>
-            <button ref={stopRef} className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-              {busy ? "Stop" : "Cancel — send nothing"}
-            </button>
-          </div>
+          <SendFooter busy={busy} requests={requests} busyLabel={`Searching… ${progress}/${requests}`}
+            onSend={run} disabled={!ready} stopRef={stopRef}
+            blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
+              : mode === "question" && !named ? "Name it and describe it"
+                : !chosen.length ? "Pick at least one transcript"
+                  : scope === "coded" && !sentLines ? "No coded excerpts in these transcripts"
+                    /* transcripts ARE picked; every speaker in them is
+                       context-only, so nothing in them can be a hit */
+                    : "Set at least one speaker to searched"}
+            onStop={() => { abort.current?.abort(); onClose(); }} />
         </>
       )}
     </AiModal>

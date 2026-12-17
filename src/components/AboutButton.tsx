@@ -113,11 +113,12 @@ export function AboutButton() {
                     dislikes, desires, workarounds, tensions, quotable phrasing.{" "}<b>Suggest codes</b>{" "}
                     proposes codings drawn only from your existing codebook. <b>Find sections</b> marks the
                     shape of the session against a study brief you write, using the labels you declare and
-                    no others. <b>Summarise</b> drafts a session summary for you to edit and own.</li>
+                    no others. <b>Summarize</b> drafts a session summary for you to edit and own.</li>
                   <li><b>On the codebook</b> — from the <b>Code map</b> or the Assist panels.{" "}
-                    <b>Merge duplicates</b> and <b>Consolidate</b> find codes doing the same work,
-                    <b>Find similar</b> looks for the same idea under different words,
-                    <b>Group into areas</b> sorts the map, <b>Draft definitions</b> writes a definition from
+                    <b>Find duplicates</b> and <b>Consolidate</b> find codes doing the same work,{" "}
+                    <b>Find similar codes</b> looks for the same idea under different words,{" "}
+                    <b>Group into themes</b> and <b>Sort into areas</b> arrange the map,{" "}
+                    <b>Draft definitions</b> drafts a definition, for you to accept, from
                     a code's own excerpts, and <b>Ground codes</b> quotes the passage that earned each one.
                     These are the runs that may propose a <i>new name</i> for a merged or renamed code —
                     the codings and sections above never invent a label.</li>

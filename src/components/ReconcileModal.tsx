@@ -17,7 +17,7 @@ import { viewTranscripts } from "../lineText";
 import { reconcileCodes, reconcileFocus, estimateReconcileTokens, estimateFocusTokens, renderFocusPayload, mergeFocusResults, DEFAULT_ASKS, type ReconcilePlan, type ReconcileAsks } from "../ai/reconcile";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 
 type ReconcileScope = number | "all" | { focus: string[] };
 /** how much evidence each code carries into the request (see exN below) */
@@ -96,14 +96,15 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
     : renderMergePayload(codes, red);
   const enough = focusMode ? codes.length >= 1 && contextCodes.length >= 1 : codes.length >= 4;
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
       setErr(m); announce(m, { assertive: true }); return;
     }
     setBusy(true); setErr(null);
-    announce(`Reconciling ${codes.length} codes…`);
+    announce(`Consolidate: reading ${codes.length + contextCodes.length} codes…`);
     earcon.aiStart();
     abort.current = new AbortController();
     try {
@@ -161,14 +162,14 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Reconciliation failed: ${msg}`, { assertive: true });
+      announce(`Consolidate failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
-    <AiModal title="Consolidate the codebook" busy={busy} onClose={onClose}>
+    <AiModal title="Consolidate" busy={busy} onClose={onClose}>
         {done ? (
           <>
             <div className="ai-body">
@@ -191,25 +192,23 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
           </>
         ) : (
           <>
-            <div className="ai-body nicescroll">
+            <AiBody busy={busy}>
               <p className="about-lede">
                 Second-cycle consolidation: the AI reads each code's definition and excerpts and
                 proposes only what you tick below. On a well-coded book most codes come back
                 untouched; every proposal waits on the map for your verdict.
               </p>
               {enough && (
-                <div className="ai-warn">
+                <p className="ai-sends">
                   {focusMode ? (
-                    <><b>This sends the WHOLE codebook — {codes.length} focus code{codes.length === 1 ? "" : "s"} with
+                    <b>This sends the WHOLE codebook — {codes.length} focus code{codes.length === 1 ? "" : "s"} with
                     up to {exN} excerpts each, plus {contextCodes.length} context codes with definitions and 2 excerpts
-                    each — to OpenAI.</b> Excerpts are participant data; make sure this is allowed by your
-                    consent form and ethics approval.</>
+                    each.</b>
                   ) : (
-                    <><b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
-                    and up to {exN} excerpts each — to OpenAI.</b> Excerpts are participant
-                    data; make sure this is allowed by your consent form and ethics approval.</>
+                    <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
+                    and up to {exN} excerpts each.</b>
                   )}
-                </div>
+                </p>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} />
               <div className="recDials">
@@ -259,7 +258,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                 <p className="about-lede" style={{ marginTop: 10 }}>
                   {focusMode
                     ? "None of the selected codes are still in the codebook (or there are no other codes to review them against). Close this and select codes on the map."
-                    : "Reconciling needs at least four codes with coded segments in scope. Code a bit more (or widen the scope), then come back."}
+                    : "Consolidate needs at least four codes with coded segments in scope. Code a bit more (or widen the scope), then come back."}
                 </p>
               ) : (
                 <>
@@ -278,22 +277,18 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                     <span>≈ <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
+                  <TravelsAsWritten fields={[{ what: "code name", plural: "code names",
+                    values: [...codes.map((c) => c.name), ...contextCodes.map((c) => c.name)] }]} />
                 </>
               )}
-            </div>
+            </AiBody>
             {err && <div className="ai-err">{err}</div>}
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <div className="imp-actions">
-                <button className="btn primary" onClick={run} disabled={busy || !askable}
-                  title={askable ? undefined : "Tick at least one thing the AI may propose"}>
-                  {busy ? "Reconciling…" : askable ? "Send 1 request to OpenAI" : "Nothing to ask for"}
-                </button>
-                <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                  {busy ? "Stop" : "Cancel — send nothing"}
-                </button>
-              </div>
+              <SendFooter busy={busy} requests={1} busyLabel="Consolidating…" onSend={run}
+                disabled={!askable} blockedLabel="Nothing to ask for" title={askable ? undefined : "Tick at least one thing the AI may propose"}
+                onStop={() => { abort.current?.abort(); onClose(); }} />
             )}
           </>
         )}

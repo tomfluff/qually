@@ -70,8 +70,9 @@ export function AiMarkPopover({ pid, line, span, x, y, onClose, onCycle }: {
           <button className="btn primary"
             onClick={() => {
               const done = applyFix(pid, line, span.quote, span.fix!, lang);
+              // the verb the button said: a substitution is written in, not fixed
               announce(done
-                ? `Fixed: “${span.quote}” is now “${span.fix}”`
+                ? `${spanLens(span) === "transcription" ? "Fixed" : "Written in"}: “${span.quote}” is now “${span.fix}”`
                 : `Could not apply: “${span.quote}” is no longer in this line`);
               onClose();
             }}>{spanLens(span) === "transcription" ? "Apply fix" : "Write in"}: “{span.fix}”</button>

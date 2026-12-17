@@ -12,6 +12,8 @@
    floor, but they hold their proportions if this panel is ever sized off 1rem again. The
    px version clipped "dark" to "dar", pushed the sliders past the right edge, and cut the
    number readout off the panel whose entire job is setting that number. */
+/* above an AI gate: a gate with no key opens Settings over itself */
+.set-backdrop { z-index:96; }
 .about.set-modal { width:min(37.5em, 100%); height:min(35em, 84vh); }
 .set-modal .about-head h2 { flex:1; }
 

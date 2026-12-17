@@ -42,7 +42,10 @@ is required.
   area under `src/styles/` and imported in cascade order by `src/index.css`.
 - `src/ai/` contains the optional OpenAI request, redaction, estimation, and reply
   sanitization paths. AI is off by default and is the only feature that needs a
-  network.
+  network. Every consent gate is assembled from `components/AiModal.tsx`
+  (`AiModal`, `AiBody`, `SendFooter`, `TravelsAsWritten`, `useRunGuard`); a new
+  AI action uses those rather than its own footer, lock or consent wording
+  (AI-ASSIST.md, "The gate, shared").
 - `src/video/`, `src/markers.ts`, `src/stretches.ts`, and the map modules contain
   the media, session-event, section, and code-map domains.
 - Tests are colocated under `src/`; pure helpers deliberately exported for tests

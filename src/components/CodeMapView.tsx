@@ -33,6 +33,7 @@ import { CodeCounts } from "./CodeCounts";
 import { Icon, countIconSize } from "./Icon";
 import { ReconcileModal } from "./ReconcileModal";
 import { GroupModal } from "./GroupModal";
+import { MapAiConfirmFacts, MapSendButton } from "./AiModal";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
@@ -789,7 +790,7 @@ const SimilarNode = memo(function SimilarNode({ data }: NodeProps<SimilarNodeT>)
         <button className="btn mapSimAi" disabled={data.ai === "busy"} onClick={() => simEvent("ai")}>
           <span className="mapSimAiAct">
             <Icon name="sparkle" size={16} />
-            {data.ai === "busy" ? "Reading the codebook…" : "Find semantic matches"}
+            {data.ai === "busy" ? "Reading the codebook…" : "Find similar codes"}
           </span>
           {data.ai !== "busy" && (
             <span className="mapSimAiCost">≈{data.inTok.toLocaleString()} tokens · ≈${data.costEst.toFixed(4)}</span>
@@ -3205,13 +3206,11 @@ function MapInner() {
               Where {n === 1 ? "does this code" : "do these codes"} belong? Sends {n} code{n === 1 ? "" : "s"} with
               {n === 1 ? " its" : " their"} excerpts <b>plus your other {context.length} codes</b> as possible homes —
               <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b> to OpenAI ({model.id}).
-              Excerpts are participant data.
+              <MapAiConfirmFacts names={[...focus, ...context].map((c) => c.name)} />
             </div>
             <div className="mapCardActions">
-              <button className="btn primary" autoFocus disabled={focusBusy}
-                onClick={() => { const c = confirmFocus.codes; setConfirmFocus(null); void runFocus(c); }}>
-                {focusBusy ? "Asking…" : "Send"}
-              </button>
+              <MapSendButton busy={focusBusy}
+                onSend={() => { const c = confirmFocus.codes; setConfirmFocus(null); void runFocus(c); }} />
               <button className="btn" onClick={() => setConfirmFocus(null)}>Cancel</button>
             </div>
           </div>
@@ -3233,13 +3232,11 @@ function MapInner() {
               Name this area? The grouping stays yours — the AI writes only the label.
               Sends {n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts —
               <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b> to OpenAI ({model.id}).
-              Excerpts are participant data.
+              <MapAiConfirmFacts names={codes.map((c) => c.name)} />
             </div>
             <div className="mapCardActions">
-              <button className="btn primary" autoFocus disabled={areaBusy}
-                onClick={() => { const c = confirmArea.codes; setConfirmArea(null); void runNameArea(c); }}>
-                {areaBusy ? "Asking…" : "Send"}
-              </button>
+              <MapSendButton busy={areaBusy}
+                onSend={() => { const c = confirmArea.codes; setConfirmArea(null); void runNameArea(c); }} />
               <button className="btn" onClick={() => setConfirmArea(null)}>Cancel</button>
             </div>
           </div>
@@ -3438,15 +3435,14 @@ function MapInner() {
               {confirmAi.ask === "against" ? "Argue against this merge" : "Describe with AI"} — sends
               {" "}<b>{inputs.length} codes with their excerpts · ≈{inTok.toLocaleString()} tokens
               · ≈${cost.toFixed(4)}</b> to OpenAI ({model.id}).
-              Excerpts are participant data.
+              <MapAiConfirmFacts names={inputs.map((c) => c.name)} />
             </div>
             <div className="mapCardActions">
-              <button className="btn primary" autoFocus
-                onClick={() => {
-                  const { ci, ask } = confirmAi;
-                  setConfirmAi(null);
-                  void (ask === "against" ? runAgainst(ci) : runGlimpse(ci));
-                }}>Send</button>
+              <MapSendButton onSend={() => {
+                const { ci, ask } = confirmAi;
+                setConfirmAi(null);
+                void (ask === "against" ? runAgainst(ci) : runGlimpse(ci));
+              }} />
               <button className="btn" onClick={() => setConfirmAi(null)}>Cancel</button>
             </div>
           </div>

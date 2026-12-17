@@ -75,6 +75,14 @@ most valuable thing anyone could do for this project:
 - A polite live region announces the things the eye gets for free: a code applied
   ("Coded lines 8 to 10 as workarounds"), undo/redo, segment status changes and
   deletions, import results, search-match position, AI-scan completion.
+- An AI consent gate locks every control while its run is in flight (a disabled
+  `fieldset`), so focus that the disabled Send drops lands on Stop, the one control
+  left. Stopping clears the run's progress line from the live region and announces
+  "Stopped. Nothing more will be sent." With no key set, the gate's primary button
+  says so before anything is sent and opens Settings → AI over the gate; Escape there
+  closes Settings only. A redaction term found in a code name or label is named in
+  visible text, not marked by colour. Settings' default-model buttons carry
+  `aria-pressed`, like the gate's picker.
 - Every modal is a labelled `role="dialog"` with `aria-modal`, a focus trap, and focus
   restoration to the opener. Popovers (segment editor, code menu, AI mark, color picker,
   settings) are labelled dialogs too, and `Esc` always closes and hands focus back

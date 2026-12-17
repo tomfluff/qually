@@ -19,7 +19,7 @@ import { SUBST_LENS, hashLine, spanLens } from "../ai/flag";
 import { isEvidence } from "../stretches";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 import { localDay } from "../format";
 
 type Voice = "rewrite" | "context" | "exclude";
@@ -143,7 +143,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
   const ready = !!pid && lines.length > 0 && rewritable > 0 && terms.length > 0 && !tooBig;
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
@@ -151,7 +152,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
     }
     if (!ready) return;
     setBusy(true); setErr(null);
-    announce(`Reading ${pid} for substitutions…`);
+    announce(`Contextualize: reading ${pid}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     try {
@@ -184,11 +185,11 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Contextualize run failed: ${msg}`, { assertive: true });
+      announce(`Contextualize failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <AiModal title={pid ? <>Contextualize “{pid}”</> : <>Contextualize</>} busy={busy} onClose={onClose}>
@@ -200,7 +201,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                 ? <>No substitutions proposed. Either every reference was already clear, or the
                   model could not tell which condition was meant.</>
                 : <><b>{done.added} substitution{done.added === 1 ? "" : "s"}</b> proposed, marked in
-                  the transcript. Click a mark to read the evidence and <b>write it in</b>, or take a
+                  the transcript. Select a marked line and press <kbd>M</kbd> (or click the mark) to read
+                  the evidence and <b>write it in</b>, or take a
                   whole transcript at once from the <b>Assist</b> tab — nothing changes a line until
                   you do.</>}
               {done.unusable > 0 && <> {done.unusable} unusable answer{done.unusable === 1 ? "" : "s"} discarded.</>}
@@ -211,7 +213,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
         </>
       ) : (
         <>
-          <div className="ai-body nicescroll">
+          <AiBody busy={busy}>
             <p className="about-lede">
               The AI reads {pid ? <b>{pid}</b> : "one transcript"} whole and proposes where “the first
               one”, “the second system” or a bare “it” should read as a condition's name — written{" "}
@@ -219,13 +221,11 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
               the terms you write below, and every proposal waits for you to write it in.
             </p>
             {ready && (
-              <div className="ai-warn">
+              <p className="ai-sends">
                 <b>This sends {lines.length} line{lines.length === 1 ? "" : "s"} of “{pid}”
                 {markers.length > 0 && <> and its {markers.length} session event{markers.length === 1 ? "" : "s"}</>}
-                {" "}to OpenAI in one request.</b>{" "}
-                Interview transcripts are participant data — make sure this is allowed by your
-                consent form and ethics approval.
-              </div>
+                {" "}in one request.</b>
+              </p>
             )}
 
             {choose && (
@@ -340,6 +340,10 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                   <span>≈ <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
+                <TravelsAsWritten fields={[
+                  { what: "[term]", plural: "[terms]", values: terms },
+                  { what: "section label", plural: "section labels", values: sections.map((x) => `${x.dim}: ${x.value}`) },
+                ]} />
               </>
             ) : (
               <p className="about-lede" style={{ marginTop: 10 }}>
@@ -352,18 +356,10 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
             )}
 
             {err && <div className="ai-err" role="alert">{err}</div>}
-          </div>
+          </AiBody>
 
-          <div className="imp-actions">
-            {ready && (
-              <button className="btn primary" onClick={run} disabled={busy}>
-                {busy ? "Reading the whole transcript…" : "Send 1 request to OpenAI"}
-              </button>
-            )}
-            <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-              {busy ? "Stop" : "Cancel — send nothing"}
-            </button>
-          </div>
+          <SendFooter busy={busy} requests={1} busyLabel="Reading the whole transcript…" hideSend={!ready}
+            onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
         </>
       )}
     </AiModal>

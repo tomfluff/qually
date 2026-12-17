@@ -14,7 +14,7 @@ import { segExcerpt } from "../contract/excerpt";
 import { chunksOfItems, renderGroundChunk, estimateGroundTokens, groundChunk, groundHash, type GroundItem } from "../ai/ground";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
 
@@ -114,14 +114,15 @@ export function GroundModal({ initial, onClose }: {
   const pids = useMemo(() => [...new Set(todo.map((it) =>
     segments.find((s) => s.sid === it.sid)?.pid ?? ""))].filter(Boolean), [todo, segments]);
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
       setErr(m); announce(m, { assertive: true }); return;
     }
     setBusy(true); setErr(null);
-    announce(`Grounding ${todo.length} coded segment${todo.length === 1 ? "" : "s"} with AI…`);
+    announce(`Ground codes: ${todo.length} coded segment${todo.length === 1 ? "" : "s"} in ${chunks.length} request${chunks.length === 1 ? "" : "s"}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     setTotal(chunks.length);
@@ -151,7 +152,7 @@ export function GroundModal({ initial, onClose }: {
       }
       setDone({ grounded, empty, cost });
       earcon.aiDone();
-      announce(`Grounding complete: ${grounded} segment${grounded === 1 ? "" : "s"} grounded.`);
+      announce(`Ground codes complete: ${grounded} segment${grounded === 1 ? "" : "s"} grounded.`);
     } catch (e) {
       // The request was dispatched, so the data left whether or not an answer
       // came back — the provenance log says so (see logAiIncomplete). Only the
@@ -167,14 +168,14 @@ export function GroundModal({ initial, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Grounding failed: ${msg}`, { assertive: true });
+      announce(`Ground codes failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
-    <AiModal title="Ground assigned codes" busy={busy} onClose={onClose}>
+    <AiModal title="Ground codes" busy={busy} onClose={onClose}>
         {done ? (
           <>
             <div className="ai-body">
@@ -191,20 +192,19 @@ export function GroundModal({ initial, onClose }: {
           </>
         ) : (
           <>
-            <div className="ai-body nicescroll">
+            <AiBody busy={busy}>
               <p className="about-lede">
                 Quotes the passage that earned each code — the evidence for <b>your</b>{" "}
                 coding. It proposes nothing.
               </p>
-              {/* above the controls, not below them: at a normal window size this box
-                  scrolled out of the scrolling body while Send stayed visible and
-                  enabled -- backwards for the one sentence naming participant data */}
+              {/* what leaves, stated before the controls that change it. The consent
+                  sentence itself is in the pinned footer (SendFooter): up here it
+                  scrolled out of view while Send stayed visible and enabled. */}
               {todo.length > 0 && (
-                <div className="ai-warn">
+                <p className="ai-sends">
                   <b>This sends {todo.length} coded excerpt{todo.length === 1 ? "" : "s"} from{" "}
-                  {pids.join(", ")} to OpenAI.</b> Interview transcripts are participant data —
-                  make sure this is allowed by your consent form and ethics approval.
-                </div>
+                  {pids.join(", ")}.</b>
+                </p>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} />
               {rows.length > 0 && (
@@ -280,6 +280,7 @@ export function GroundModal({ initial, onClose }: {
                     <span>≈ <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
+                  <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: todo.map((t) => t.code) }]} />
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
                       <b>Terra</b> (Settings → AI) usually reads coded excerpts better than Luna.
@@ -287,21 +288,15 @@ export function GroundModal({ initial, onClose }: {
                   )}
                 </>
               )}
-            </div>
+            </AiBody>
 
             {err && <div className="ai-err">{err}</div>}
 
             {todo.length === 0 ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <div className="imp-actions">
-                <button className="btn primary" onClick={run} disabled={busy}>
-                  {busy ? `Grounding… ${progress}/${total}` : `Send ${chunks.length} request${chunks.length === 1 ? "" : "s"} to OpenAI`}
-                </button>
-                <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                  {busy ? "Stop" : "Cancel — send nothing"}
-                </button>
-              </div>
+              <SendFooter busy={busy} requests={chunks.length} busyLabel={`Grounding… ${progress}/${total}`}
+                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
             )}
           </>
         )}

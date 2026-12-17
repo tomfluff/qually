@@ -3,8 +3,12 @@
 // Shared shell for the AI consent modals (scan / ground / merge / suggest). Each
 // modal keeps its own eligible-set, payload, and run loop; this owns the chrome
 // they all repeated: the backdrop, the focus-trapped dialog, and the head.
-import { useEffect, useId, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { MODELS } from "../ai/openai";
+import { getKey, onKeyChange } from "../ai/key";
+import { termsInPlain, travelSummary, type TravelField } from "../ai/travels";
+import { announce, cancelAnnouncements } from "../announce";
+import { guarded } from "../runGuard";
 import { useStore } from "../state/store";
 import { useDialogFocus } from "../useDialogFocus";
 import { Icon } from "./Icon";
@@ -25,10 +29,25 @@ export function AiModal({ title, busy, onClose, children }: {
   // out on .about-backdrop, so these have to carry their own. Not while a run is
   // in flight — a stray Esc must not dismiss something being paid for.
   useEffect(() => {
-    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) { e.stopPropagation(); onClose(); } };
+    const onEsc = (e: KeyboardEvent) => {
+      // Settings opened from this gate ("Add your OpenAI key to send") sits on
+      // top of it: its Escape closes Settings, not the gate underneath as well.
+      if (e.key !== "Escape" || busy || document.querySelector(".set-modal")) return;
+      e.stopPropagation(); onClose();
+    };
     document.addEventListener("keydown", onEsc, true);
     return () => document.removeEventListener("keydown", onEsc, true);
   }, [busy, onClose]);
+  // Closed while a run was in flight is Stop: every gate's Stop aborts and
+  // closes. Its progress line ("Suggesting codes… 2/3") stayed in the live
+  // region after the dialog was gone, so drop it and say what happened instead.
+  const busyRef = useRef(busy);
+  useEffect(() => { busyRef.current = busy; }, [busy]);
+  useEffect(() => () => {
+    if (!busyRef.current) return;
+    cancelAnnouncements();
+    announce("Stopped. Nothing more will be sent.");
+  }, []);
   return (
     <div className="about-backdrop" onMouseDown={() => !busy && onClose()}>
       {/* ai-check: a fixed-head / scrolling-body / pinned-footer layout so the
@@ -94,5 +113,114 @@ export function ModelPicker({ modelId, onPick, disabled }: {
         ))}
       </div>
     </>
+  );
+}
+
+/** Whether an OpenAI key is set, kept current while a gate is open. */
+export function useHasKey(): boolean {
+  return useSyncExternalStore(onKeyChange, () => !!getKey(), () => false);
+}
+
+/** Opens Settings on its AI section, on top of whatever is open. */
+export const openAiSettings = () =>
+  window.dispatchEvent(new CustomEvent("qually:settings", { detail: "AI" }));
+
+/** The synchronous one-run-at-a-time guard for a gate's run function. */
+export function useRunGuard() {
+  const live = useRef(false);
+  return useCallback(<A extends unknown[]>(fn: (...a: A) => Promise<void> | void) => guarded(live, fn), []);
+}
+
+/** A gate's scrolling body. A fieldset so that `disabled` locks every control
+    in it at once while a run is in flight — the model, the ticks, the briefs,
+    the filters. Gates locked these one by one, and seven of thirteen missed the
+    model picker: a click mid-run moved the highlight and the price while the
+    request went on being answered by the model it was sent to. */
+export function AiBody({ busy, children }: { busy: boolean; children: ReactNode }) {
+  // the fieldset sits INSIDE the scrolling div: as the flex item itself it would
+  // not shrink below its content, and the body ran out under the pinned footer
+  return (
+    <div className="ai-body nicescroll">
+      <fieldset className="ai-lock" disabled={busy}>{children}</fieldset>
+    </div>
+  );
+}
+
+/** The one consent sentence, the same in every gate. */
+export const CONSENT = "This goes to OpenAI. Transcripts are participant data: send them only if your consent form and ethics approval allow it.";
+
+/** What this run sends without redaction, and where else its material comes
+    from. Warns, without blocking, when a redaction term hides in those fields. */
+export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; sources?: ReactNode }) {
+  const terms = useStore((s) => s.ai.redactTerms);
+  const summary = travelSummary(fields);
+  if (!summary && !sources) return null;
+  const hits = termsInPlain(fields, terms);
+  return (
+    <div className="ai-travels">
+      {summary && <p><b>Travels as written:</b> {summary}, so the AI can name them back exactly.</p>}
+      {sources && <p>{sources}</p>}
+      {hits.length > 0 && (
+        <p className="ai-travels-warn">
+          <b>{hits.length === 1 ? "One of your redaction terms appears" : `${hits.length} of your redaction terms appear`}
+          {" "}where redaction does not reach:</b>{" "}
+          {hits.map((h, i) => (
+            <span key={`${h.value}|${h.term}`}>{i > 0 && "; "}“{h.term}” in the {h.what} “{h.value}”</span>
+          ))}. Rename {hits.length === 1 ? "it" : "them"}, or send {hits.length === 1 ? "it" : "them"} as written.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The pinned footer every gate shares: the consent sentence, then Send and
+    Cancel / Stop. With no key set, Send reads "Add your OpenAI key to send" and
+    opens Settings → AI — the missing key used to surface only after Send. The
+    same button element in both states, so closing Settings hands focus back to
+    it and it is Send by then. */
+export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend }: {
+  busy: boolean; requests: number; busyLabel: string; onSend: () => void; onStop: () => void;
+  disabled?: boolean; blockedLabel?: string; title?: string; stopRef?: Ref<HTMLButtonElement>; hideSend?: boolean;
+}) {
+  const hasKey = useHasKey();
+  const send = `Send ${requests} request${requests === 1 ? "" : "s"} to OpenAI`;
+  return (
+    <>
+      {!hideSend && <p className="ai-consent">{CONSENT}</p>}
+      <div className="imp-actions">
+        {!hideSend && (
+          <button className="btn primary" disabled={busy || (hasKey && disabled)}
+            title={hasKey ? title : "Settings → AI"}
+            onClick={hasKey ? onSend : openAiSettings}>
+            {busy ? busyLabel : !hasKey ? "Add your OpenAI key to send" : disabled && blockedLabel ? blockedLabel : send}
+          </button>
+        )}
+        <button ref={stopRef} className="btn" onClick={onStop}>
+          {busy ? "Stop" : "Cancel — send nothing"}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The map's one-line confirms: the same truths as a gate's footer, in the
+    compact form a popover over the map can carry — what goes plain, the one
+    consent sentence, and a Send that asks for the key first. */
+export function MapAiConfirmFacts({ names }: { names: string[] }) {
+  return (
+    <>
+      <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: names }]} />
+      <p className="ai-consent mapAiConsent">{CONSENT}</p>
+    </>
+  );
+}
+
+export function MapSendButton({ busy, onSend }: { busy?: boolean; onSend: () => void }) {
+  const hasKey = useHasKey();
+  return (
+    <button className="btn primary" autoFocus disabled={busy}
+      onClick={hasKey ? onSend : openAiSettings}>
+      {busy ? "Asking…" : hasKey ? "Send to OpenAI" : "Add your OpenAI key to send"}
+    </button>
   );
 }

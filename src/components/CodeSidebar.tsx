@@ -65,7 +65,7 @@ export function CodeSidebar() {
         <CodeCombobox placeholder="+ New code" />
         <button className="btn aibtn aiMenuBtn" ref={aiBtnRef}
           aria-haspopup="menu" aria-expanded={aiMenu}
-          title="AI for this transcript" aria-label="AI for this transcript"
+          title="AI for this transcript (sends to OpenAI after you approve)" aria-label="AI for this transcript, sends to OpenAI after you approve"
           onClick={() => setAiMenu((v) => !v)}>
           <Icon name="sparkle" size={15} /> <Icon name={aiMenu ? "chevron-up" : "chevron-down"} size={12} />
         </button>
@@ -73,22 +73,22 @@ export function CodeSidebar() {
           <div className="ctxmenu aiMenu" ref={aiMenuRef} role="menu" aria-label="AI for this transcript"
             onKeyDown={aiArrows} style={{ fontSize: sidebarFontSize }}>
             <button role="menuitem" onClick={() => { setAiOpen(true); setAiMenu(false); }}>
-              <Icon name="sparkle" size={sidebarFontSize} /> AI observation scan
+              <Icon name="sparkle" size={sidebarFontSize} /> Scan for observations…
             </button>
             <button role="menuitem" disabled={!hasCodes}
               title={hasCodes ? undefined : "Add a code first — suggestions apply your existing codes"}
               onClick={() => { if (hasCodes) { setSuggestOpen(true); setAiMenu(false); } }}>
-              <Icon name="sparkle" size={sidebarFontSize} /> AI code suggestion
+              <Icon name="sparkle" size={sidebarFontSize} /> Suggest codes…
             </button>
             {/* not gated on the codebook: sections are the shape of the SESSION,
                 which a researcher may well want marked up before they code a
                 line. What it IS gated on is the brief, and that lives in the
                 gate — where the labels can be written on the spot. */}
             <button role="menuitem" onClick={() => { setSectionsOpen(true); setAiMenu(false); }}>
-              <Icon name="sparkle" size={sidebarFontSize} /> AI section marking
+              <Icon name="sparkle" size={sidebarFontSize} /> Find sections…
             </button>
             <button role="menuitem" onClick={() => { setContextOpen(true); setAiMenu(false); }}>
-              <Icon name="sparkle" size={sidebarFontSize} /> AI contextualize
+              <Icon name="sparkle" size={sidebarFontSize} /> Contextualize…
             </button>
           </div>
         )}

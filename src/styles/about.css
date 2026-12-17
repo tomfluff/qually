@@ -82,7 +82,19 @@
 .about.ai-check { width:min(42.5em, 100%); }
 .ai-check .about-head { flex-shrink:0; }
 .ai-check .ai-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding-right:6px; }
+/* the gate body's contents sit in a <fieldset> (AiBody) so a run can disable
+   them whole; drop the UA's border, padding and min-inline-size:min-content,
+   which would let a wide payload line push the dialog wider than the screen */
+.ai-lock { border:0; margin:0; padding:0; min-inline-size:0; }
 .ai-check .imp-actions { flex-shrink:0; margin-top:12px; }
+/* A short viewport — 200% zoom on a laptop is 360px tall — left the pinned
+   footer (consent, Send, Cancel) with room for one line of body: the payload a
+   researcher is consenting to could not be read. There the whole dialog
+   scrolls instead, footer included, so it ends up at the bottom of the read. */
+@media (max-height: 34em) {
+  .about.ai-check { overflow-y:auto; }
+  .ai-check .ai-body { flex:none; overflow:visible; }
+}
 .imp-warn { background:color-mix(in srgb, #e0a020 14%, var(--bg)); border:1px solid #e0a020;
   border-radius:8px; padding:10px 12px; margin:6px 0 2px; line-height:1.5; }
 .imp-stats { background:var(--panel); border:1px solid var(--line); border-radius:8px;
@@ -240,6 +252,16 @@
 .ai-warn { background:color-mix(in srgb, #e0a020 14%, var(--bg)); border:1px solid #e0a020;
   border-radius:8px; padding:10px 12px; margin:6px 0 12px; line-height:1.5;
   font-size:1.15em; }
+/* what a run sends, as a fact; the consent itself is one sentence in the footer */
+.ai-sends { margin:6px 0 12px; line-height:1.5; }
+/* the consent sentence sits in the pinned footer, so it can never scroll out of
+   view while Send stays visible; it outranks the body text around it */
+.ai-consent { flex-shrink:0; margin:12px 0 0; padding:8px 12px; border-radius:8px; line-height:1.5;
+  background:color-mix(in srgb, #e0a020 14%, var(--bg)); border:1px solid #e0a020; }
+.ai-travels { margin-top:10px; line-height:1.5; font-size:.92em; }
+.ai-travels p { margin:4px 0; }
+.ai-travels-warn { padding:6px 10px; border-radius:6px; border:1px solid #e0a020;
+  background:color-mix(in srgb, #e0a020 10%, var(--bg)); }
 .ai-payload { border:1px solid var(--line); border-radius:8px; overflow:hidden; }
 .ai-payload-head { display:flex; align-items:center; justify-content:space-between;
   padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--line); }

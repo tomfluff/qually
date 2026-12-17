@@ -18,7 +18,7 @@ import { announce } from "../announce";
 import { earcon } from "../earcons";
 import { sortCodes, type SortBy } from "../codeStats";
 import { CodePickBar, CodePickRow } from "./CodePicker";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 
 export function DescribeModal({ initial, onClose }: {
   // What the caller had in view: the codes picked in the Definitions sidebar,
@@ -117,7 +117,8 @@ export function DescribeModal({ initial, onClose }: {
   const preview = useMemo(() => renderDescribePayload(sent, red), [sent, red]);
   const enough = sent.length >= 1;
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
@@ -156,11 +157,11 @@ export function DescribeModal({ initial, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Describe run failed: ${msg}`, { assertive: true });
+      announce(`Draft definitions failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <AiModal title="Draft definitions" busy={busy} onClose={onClose}>
@@ -191,7 +192,7 @@ export function DescribeModal({ initial, onClose }: {
         </>
       ) : (
         <>
-          <div className="ai-body nicescroll">
+          <AiBody busy={busy}>
             <p className="about-lede">
               Drafts each definition from the excerpts you coded with it. Drafts go straight
               into the codebook, marked AI until you edit them — one <kbd>Ctrl</kbd>+<kbd>Z</kbd>{" "}
@@ -252,26 +253,21 @@ export function DescribeModal({ initial, onClose }: {
                   <span>redacted <b>{redactions}</b></span>
                   <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
                   <span>≈ <b>${estCost.toFixed(4)}</b></span>
-                    <LangFact />
-                  </div>
+                  <LangFact />
+                </div>
+                <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: sent.map((c) => c.name) }]} />
               </>
             )}
-          </div>
+          </AiBody>
 
           {err && <div className="ai-err">{err}</div>}
 
           {codes.length === 0 ? (
             <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
           ) : (
-            <div className="imp-actions">
-              <button className="btn primary" onClick={run} disabled={busy || !enough}
-                title={enough ? undefined : "Tick at least one code"}>
-                {busy ? "Drafting…" : "Send 1 request to OpenAI"}
-              </button>
-              <button ref={stopRef} className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                {busy ? "Stop" : "Cancel — send nothing"}
-              </button>
-            </div>
+            <SendFooter busy={busy} requests={1} busyLabel="Drafting…" onSend={run}
+              disabled={!enough} blockedLabel="Tick at least one code" stopRef={stopRef}
+              onStop={() => { abort.current?.abort(); onClose(); }} />
           )}
         </>
       )}

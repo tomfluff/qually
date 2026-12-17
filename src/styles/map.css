@@ -470,3 +470,7 @@
 .findHit > .mapChip, .findHit > .mapIsland, .findHit > .mapHalo {
   box-shadow:0 0 0 var(--map-ring, 4px) var(--find-ring);
   background:color-mix(in srgb, var(--find-ring) 16%, var(--panel)); }
+/* the consent sentence and "travels as written" inside a map confirm: the same
+   words as a gate's footer, at popover size */
+.mapAiConfirmText .ai-travels { font-size:1em; margin-top:6px; }
+.mapAiConsent { margin:6px 0 0; padding:5px 8px; font-size:1em; }

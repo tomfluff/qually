@@ -8,7 +8,7 @@ import { redactor } from "../ai/redact";
 import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, hashLine, isRepair } from "../ai/flag";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, useRunGuard } from "./AiModal";
 import { localDay } from "../format";
 
 // The consent gate. Choose what to look for (lenses) and whose speech to scan
@@ -133,7 +133,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   const estCost = costOf(model, inTok, estimateTokens(" ".repeat(todo.length * 25 * Math.max(1, lenses.length))));
   const preview = chunks.length ? renderChunk(chunks[0].slice(0, 6), red) : "";
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
@@ -141,7 +142,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
     }
     if (!lenses.length || !chunks.length) return;
     setSentTodo(todo); setBusy(true); setErr(null);
-    announce(`Scanning “${pid}” with AI, ${chunks.length} chunk${chunks.length === 1 ? "" : "s"}…`);
+    announce(`Scanning ${pid} for observations in ${chunks.length} request${chunks.length === 1 ? "" : "s"}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     setTotal(chunks.length);
@@ -179,8 +180,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       setDone({ errors, notices, unusable, cost });
       earcon.aiDone();
       announce(errors + notices === 0
-        ? "AI scan complete. Nothing marked."
-        : `AI scan complete: ${errors} possible transcription error${errors === 1 ? "" : "s"}, ${notices} observation${notices === 1 ? "" : "s"}.`);
+        ? "Scan for observations complete. Nothing marked."
+        : `Scan for observations complete: ${errors} possible transcription error${errors === 1 ? "" : "s"}, ${notices} observation${notices === 1 ? "" : "s"}.`);
     } catch (e) {
       // The request was dispatched, so the data left whether or not an answer
       // came back — the provenance log says so (see logAiIncomplete). Only the
@@ -196,11 +197,11 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`AI scan failed: ${msg}`, { assertive: true });
+      announce(`Scan for observations failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const doneMsg = () => {
     if (!done) return null;
@@ -213,13 +214,13 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       return <>Nothing marked. That's a fine result — the scans only mark what's clearly there.{unusable}</>;
     return <>
       {done.errors > 0 && <>Flagged <b>{done.errors} possible transcription error{done.errors === 1 ? "" : "s"}</b> (amber, dotted) — double-click a line to fix it against the audio. </>}
-      {done.notices > 0 && <>Marked <b>{done.notices} observation{done.notices === 1 ? "" : "s"}</b> for your review — hover for the lens, Alt-click to dismiss, or hide them all with the eye button to read blind. Go over them together in the <b>Assist</b> tab.</>}
+      {done.notices > 0 && <>Marked <b>{done.notices} observation{done.notices === 1 ? "" : "s"}</b> for your review — select a marked line and press <kbd>M</kbd> to read and dismiss it (or hover it, and Alt-click to dismiss), or hide them all with the eye button to read blind. Go over them together in the <b>Assist</b> tab.</>}
       {unusable}
     </>;
   };
 
   return (
-    <AiModal title={pid ? <>Scan “{pid}” with AI</> : <>AI observation scan</>} busy={busy} onClose={onClose}>
+    <AiModal title={pid ? <>Scan for observations in “{pid}”</> : <>Scan for observations</>} busy={busy} onClose={onClose}>
         {done ? (
           <>
             <div className="ai-body">
@@ -230,15 +231,14 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
           </>
         ) : (
           <>
-            <div className="ai-body nicescroll">
-              {/* above the controls, not below them: at a normal window size this box
-                  scrolled out of the scrolling body while Send stayed visible and
-                  enabled -- backwards for the one sentence naming participant data */}
+            <AiBody busy={busy}>
+              {/* what leaves, stated before the controls that change it. The consent
+                  sentence itself is in the pinned footer (SendFooter): up here it
+                  scrolled out of view while Send stayed visible and enabled. */}
               {todo.length > 0 && (
-                <div className="ai-warn">
-                  <b>This sends {todo.length} {scoped ? "selected " : ""}line{todo.length === 1 ? "" : "s"} of “{pid}” to OpenAI.</b> Interview
-                  transcripts are participant data — make sure this is allowed by your consent form and ethics approval.
-                </div>
+                <p className="ai-sends">
+                  <b>This sends {todo.length} {scoped ? "selected " : ""}line{todo.length === 1 ? "" : "s"} of “{pid}”.</b>
+                </p>
               )}
 
               {choose && (
@@ -336,7 +336,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                   )}
                 </>
               )}
-            </div>
+            </AiBody>
 
             {/* Pinned above the footer, outside the scrolling body — a run error
                 (e.g. no API key) must be visible right where the Send button is,
@@ -349,14 +349,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                 <button className="btn" onClick={onClose}>Close</button>
               </div>
             ) : (
-              <div className="imp-actions">
-                <button className="btn primary" onClick={run} disabled={busy}>
-                  {busy ? `Scanning… ${progress}/${total}` : `Send ${chunks.length} request${chunks.length === 1 ? "" : "s"} to OpenAI`}
-                </button>
-                <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                  {busy ? "Stop" : "Cancel — send nothing"}
-                </button>
-              </div>
+              <SendFooter busy={busy} requests={chunks.length} busyLabel={`Scanning… ${progress}/${total}`}
+                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
             )}
           </>
         )}

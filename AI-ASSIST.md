@@ -52,6 +52,45 @@ Build order: **F1 → F2 → F3** (as originally listed).
   measured and rejected: 1.4x on its own against packing's 8x, and it costs the
   exemplars that anchor a code's meaning.
 
+## The gate, shared (2026-12-18, wave 1 of the unification)
+
+Every consent gate is built from the same pieces in `components/AiModal.tsx`, so
+what it promises is said once:
+
+- **One consent sentence** in the pinned footer, the same in all thirteen gates and
+  the map's confirms: "This goes to OpenAI. Transcripts are participant data: send
+  them only if your consent form and ethics approval allow it." Each gate keeps a
+  plain statement of what it sends ("This sends 23 lines of P01…") above its
+  controls; the consent itself can no longer scroll out of view while Send stays
+  visible (`SendFooter`).
+- **Travels as written** (`TravelsAsWritten`, `ai/travels.ts`): code names, section
+  labels and a contextualize brief's [terms] go out unredacted on purpose, so the
+  model can name them back. The gate now says which of them this run sends, says
+  where other material comes from (Suggest's codebook examples come from every
+  transcript, with every speaker, whatever is picked in the gate), and warns when
+  one of the researcher's redaction terms appears inside them — matched with the
+  redactor's own rule, so the warning and redaction agree. It warns; it does not
+  block.
+- **The key is checked before Send.** With no key set, the primary button reads
+  "Add your OpenAI key to send" and opens Settings → AI on top of the gate
+  (`openAiSettings`, a `qually:settings` event); `onKeyChange` turns it back into
+  Send as soon as a key is saved, and focus returns to the same button. The check
+  inside each run stays as a last resort.
+- **Everything is locked while a run is in flight.** The gate body is a
+  `<fieldset disabled>` (`AiBody`), so the model, ticks, briefs, filters and pickers
+  cannot change mid-run — seven gates had left the model picker live. Every run
+  function goes through `useRunGuard`, a ref set before the first await, so a
+  double click or a second Ctrl+Enter cannot start a second paid run.
+- **Stopping clears the progress line.** Closing a gate while busy (every Stop does)
+  cancels the queued polite announcement and says "Stopped. Nothing more will be
+  sent." instead of leaving "Suggesting codes…" in the live region.
+- **Stable names.** The gate title, progress line and error prefix use one name per
+  feature: Scan for observations, Suggest codes, Find passages, Find sections,
+  Contextualize, Summarize session, Ask, Ground codes, Draft definitions, Find
+  duplicates, Consolidate, Group into themes, Sort into areas, Find similar codes.
+  Launchers may say more ("Find more of this…") but open the gate of that name.
+  The log's task ids (`suggest`, `group`, …) are data and did not change.
+
 ## Where runs start (Assist tab)
 
 Observations and Suggest both group by **transcript** or by their own axis (lens /
@@ -102,7 +141,7 @@ undoable `mergeCode`. Honesty copy (README + Settings → AI) updated to
 ## F3 — Suggest codes from the researcher's own codebook (third) — SHIPPED
 
 Two launch surfaces, one modal: a transcript's code sidebar (scope locked to that
-transcript) and the Assist tab's Suggest panel — its "AI code suggestion…" button
+transcript) and the Assist tab's Suggest panel — its "Suggest codes" button
 (nothing preselected) or the sparkle on any transcript row (that one preselected).
 ai/suggest.ts chunks ONE transcript into token-budgeted windows (see pack.ts;
 was a flat 40 lines), each sent with the codebook (name + def + up to 2
@@ -521,7 +560,7 @@ as an empty transcript.
 
 ### Where it opens
 
-The Assist tab's Suggest panel (beside *AI code suggestion*, which reads the
+The Assist tab's Suggest panel (beside *Suggest codes*, which reads the
 other axis), **Find more of this…** in any code's own menu, which preselects
 that code, and **Find more excerpts…** in the Codebook's AI menu, which
 preselects the codes ticked there — set-aside ones included. The menu route goes through `FindHost`, which captures the opener
@@ -603,7 +642,7 @@ it on the next save **[review]**.
 
 ### Surfaces
 
-Sidebar AI menu → *AI contextualize* (scope locked); Assist → *Contextualize*
+Sidebar AI menu → *Contextualize…* (scope locked); Assist → *Contextualize*
 panel (button + per-row sparkle, `choose`), worklist grouped by transcript with
 **Write in** / **Dismiss** / **Open** per mark and **Write in all** per
 transcript. Logged as `task: "contextualize"`.

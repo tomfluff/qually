@@ -13,7 +13,7 @@ import { estimateSimilarTokens, findSimilarWithAi, similarPayload, type Semantic
 import type { MergeCodeInput } from "../ai/dedupe";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 
 export function SimilarModal({ focus, book, onMatches, onClose }: {
   focus: MergeCodeInput;
@@ -39,7 +39,8 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
 
-  const run = async () => {
+  const once = useRunGuard();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const msg = "No API key set. Add one in Settings → AI.";
@@ -47,7 +48,7 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
     }
     if (!ready) return;
     setBusy(true); setErr(null);
-    announce(`Finding semantic matches for ${focus.name}…`);
+    announce(`Find similar codes: ${focus.name}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     const call = {
@@ -75,14 +76,14 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Find similar failed: ${msg}`, { assertive: true });
+      announce(`Find similar codes failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
-    <AiModal title={<>Find semantic matches for “{focus.name}”</>} busy={busy} onClose={onClose}>
+    <AiModal title={<>Find similar codes to “{focus.name}”</>} busy={busy} onClose={onClose}>
       {done ? (
         <>
           <div className="ai-body">
@@ -98,17 +99,16 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
         </>
       ) : (
         <>
-          <div className="ai-body nicescroll">
+          <AiBody busy={busy}>
             <p className="about-lede">
               The offline pass already caught overlapping names. This one looks for the same
               idea under different words. Nothing is merged, renamed or regrouped.
             </p>
             {ready && (
-              <div className="ai-warn">
+              <p className="ai-sends">
                 <b>This sends {book.length + 1} code name{book.length === 0 ? "" : "s"}, {definitions} definition{definitions === 1 ? "" : "s"},
-                and {focus.excerpts.length} focus-code excerpt{focus.excerpts.length === 1 ? "" : "s"} to OpenAI in one request.</b>{" "}
-                Excerpts are participant data; make sure this is allowed by your consent form and ethics approval.
-              </div>
+                and {focus.excerpts.length} focus-code excerpt{focus.excerpts.length === 1 ? "" : "s"} in one request.</b>
+              </p>
             )}
             <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
             {!ready ? (
@@ -131,23 +131,19 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
                   <span>redacted <b>{payload.redactions}</b></span>
                   <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
                   <span>≈ <b>${estCost.toFixed(4)}</b></span>
-                    <LangFact />
-                  </div>
+                  <LangFact />
+                </div>
+                <TravelsAsWritten fields={[{ what: "code name", plural: "code names",
+                  values: [focus.name, ...book.map((c) => c.name)] }]} />
               </>
             )}
-          </div>
+          </AiBody>
           {err && <div className="ai-err">{err}</div>}
           {!ready ? (
             <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
           ) : (
-            <div className="imp-actions">
-              <button className="btn primary" onClick={run} disabled={busy}>
-                {busy ? "Finding matches…" : "Send 1 request to OpenAI"}
-              </button>
-              <button className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                {busy ? "Stop" : "Cancel — send nothing"}
-              </button>
-            </div>
+            <SendFooter busy={busy} requests={1} busyLabel="Finding matches…"
+              onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
           )}
         </>
       )}

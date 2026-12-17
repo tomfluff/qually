@@ -18,7 +18,7 @@ import { chunksOf, renderSuggestChunk, estimateSuggestTokens, suggestChunk, over
   SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
 import { announce } from "../announce";
 import { earcon } from "../earcons";
-import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
 import { localDay } from "../format";
@@ -96,19 +96,26 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
 
   // the codebook as the model sees it: name + def + up to N exemplar excerpts (from
   // this study's accepted segments), which anchor what each code actually means
-  const book = useMemo<SuggestCode[]>(() => {
+  // `from`: the transcripts each code's examples were taken from. They ride
+  // every request whatever the scope, speakers or transcript picked below, so the
+  // gate has to say where they come from (Travels as written).
+  const { book, from } = useMemo(() => {
+    const from = new Map<string, Set<string>>();
     // a set-aside code is not offered to the model either — it would come
     // back as candidate codings for a code you took out of the analysis
-    return liveCodes(codebook).map((name) => {
+    const book: SuggestCode[] = liveCodes(codebook).map((name) => {
       const excerpts: string[] = [];
+      const pids = new Set<string>();
       for (const s of segments) {
         if (excerpts.length >= SUGGEST_EXEMPLARS) break;
         if (s.status !== "accepted" || s.code !== name || !transcripts[s.pid]) continue;
         const ex = segExcerpt(s, linesOf(transcripts, lang, s.pid)).excerpt;
-        if (ex) excerpts.push(ex);
+        if (ex) { excerpts.push(ex); pids.add(s.pid); }
       }
+      from.set(name, pids);
       return { name, def: codebook[name]?.def ?? "", excerpts };
     });
+    return { book, from };
   }, [codebook, segments, transcripts, lang]);
 
   // Which of them the model may propose. Defaults to ALL, so the run is what it
@@ -197,14 +204,16 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
   const preview = chunks.length ? renderSuggestChunk(chunks[0].slice(0, 8), chosen, red, context) : "";
   const ready = chosen.length > 0 && lines.length > 0;
 
-  const run = async () => {
+  const once = useRunGuard();
+  const exampleFrom = [...new Set(chosen.flatMap((c) => [...(from.get(c.name) ?? [])]))].sort();
+  const run = once(async () => {
     const key = getKey();
     if (!key) {
       const m = "No API key set. Add one in Settings → AI.";
       setErr(m); announce(m, { assertive: true }); return;
     }
     setBusy(true); setErr(null);
-    announce(`Suggesting codes for ${pid} across ${chunks.length} window${chunks.length === 1 ? "" : "s"}…`);
+    announce(`Suggesting codes for ${pid} in ${chunks.length} request${chunks.length === 1 ? "" : "s"}…`);
     earcon.aiStart();
     abort.current = new AbortController();
     setTotal(chunks.length);
@@ -287,11 +296,11 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
       const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
       setErr(msg);
       earcon.error();
-      announce(`Suggestion run failed: ${msg}`, { assertive: true });
+      announce(`Suggest codes failed: ${msg}`, { assertive: true });
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <AiModal title={pid ? <>Suggest codes for “{pid}”</> : <>Suggest codes</>} busy={busy} onClose={onClose}>
@@ -323,21 +332,20 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
           </>
         ) : (
           <>
-            <div className="ai-body nicescroll">
+            <AiBody busy={busy}>
               <p className="about-lede">
                 The AI reads {pid ? <b>{pid}</b> : "one transcript"} against your codebook and
                 proposes where each existing code might apply. They arrive as <b>candidate
                 codings</b> for you to accept or reject — it never invents a code.
               </p>
-              {/* above the controls, not below them: at a normal window size this box
-                  scrolled out of the scrolling body while Send stayed visible and
-                  enabled -- backwards for the one sentence naming participant data */}
+              {/* what leaves, stated before the controls that change it. The consent
+                  sentence itself is in the pinned footer (SendFooter): up here it
+                  scrolled out of view while Send stayed visible and enabled. */}
               {ready && (
-                <div className="ai-warn">
+                <p className="ai-sends">
                   <b>This sends {lines.length} {scoped ? "selected " : ""}line{lines.length === 1 ? "" : "s"} of “{pid}” plus your{" "}
-                  {chosen.length}-code codebook (once per window) to OpenAI.</b> Interview transcripts
-                  are participant data — make sure this is allowed by your consent form and ethics approval.
-                </div>
+                  {chosen.length}-code codebook (with every request).</b>
+                </p>
               )}
               {choose && (
                 <>
@@ -434,7 +442,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                       // the latter sends you looking in the wrong place
                       : chosen.length === 0
                         ? "No codes ticked — tick at least one above."
-                        : "This transcript has no lines to scan."}
+                        : "This transcript has no lines to read."}
                 </p>
               ) : (
                 <>
@@ -454,12 +462,17 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   <div className="ai-facts">
                     <span>lines <b>{lines.length}</b></span>
                     <span>codes <b>{chosen.length}</b></span>
-                    <span>windows <b>{chunks.length}</b></span>
+                    <span>requests <b>{chunks.length}</b></span>
                     <span>redacted <b>{redactions}</b></span>
                     <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
                     <span>≈ <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
+                  <TravelsAsWritten
+                    fields={[{ what: "code name", plural: "code names", values: chosen.map((c) => c.name) }]}
+                    sources={exampleFrom.length > 0 && <>The codebook's example excerpts come from{" "}
+                      {exampleFrom.map((p, i) => <span key={p}>{i > 0 && (i === exampleFrom.length - 1 ? " and " : ", ")}<b>{p}</b></span>)},
+                      {" "}with every speaker included; the speaker and line choices here don't apply to them.</>} />
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
                       The cheapest run. <b>Terra</b> usually codes better than Luna. Pick it above.
@@ -467,7 +480,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   )}
                 </>
               )}
-            </div>
+            </AiBody>
 
             {err && <div className="ai-err">{err}</div>}
 
@@ -477,14 +490,8 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                 <button className="btn" onClick={onClose}>Close</button>
               </div>
             ) : (
-              <div className="imp-actions">
-                <button className="btn primary" onClick={run} disabled={busy}>
-                  {busy ? `Suggesting… ${progress}/${total}` : `Send ${chunks.length} request${chunks.length === 1 ? "" : "s"} to OpenAI`}
-                </button>
-                <button ref={stopRef} className="btn" onClick={() => { abort.current?.abort(); onClose(); }}>
-                  {busy ? "Stop" : "Cancel — send nothing"}
-                </button>
-              </div>
+              <SendFooter busy={busy} requests={chunks.length} busyLabel={`Suggesting… ${progress}/${total}`}
+                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} stopRef={stopRef} />
             )}
           </>
         )}
