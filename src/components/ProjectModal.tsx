@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { UNTITLED, hasProjectWork, useStore } from "../state/store";
 import { openAsNewProject, projectsAvailable } from "../state/projects";
 import { statsOf } from "../project";
+import { aiBusy } from "../ai/openai";
 import { announce } from "../announce";
 import { useDialogFocus } from "../useDialogFocus";
 import { Icon } from "./Icon";
@@ -34,7 +35,17 @@ export function ProjectModal() {
   const label = p.projectName?.trim() || "the project";
   const open = async () => {
     if (opening) return;
-    if (!asNew) { useStore.getState().openProject(p); announce(`Opened ${label}.`); return; }
+    if (!asNew) {
+      // the same refusal every other project move makes (projects.ts notBusy):
+      // an AI answer lands in whichever project is open when it arrives
+      if (aiBusy()) {
+        const msg = "Couldn't open it: an AI request is still running — let it finish, or stop it, first.";
+        setErr(msg);
+        announce(msg, { assertive: true });
+        return;
+      }
+      useStore.getState().openProject(p); announce(`Opened ${label}.`); return;
+    }
     setOpening(true);
     try {
       // false: cancelled while the current project was still saving

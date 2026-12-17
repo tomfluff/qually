@@ -9,6 +9,7 @@ import { callJson, estimateTokens, type Usage } from "./openai";
 import { restore, type Redaction } from "./redact";
 import { styleSuffix } from "./style";
 import { renderMergePayload, type MergeCodeInput } from "./dedupe";
+import { norm } from "../contract/segments";
 
 export interface ClusterGroup { name: string; codes: string[]; rationale?: string }
 
@@ -91,7 +92,9 @@ export async function clusterCodes(opts: {
 // The trust boundary, testable without the network: only codes we actually sent
 // count, a code lands in at most one group (first mention wins), groups that end
 // up with fewer than 2 real codes drop, and redaction placeholders are restored
-// in the human-facing name and rationale.
+// in the human-facing name and rationale. Names come out unique (norm-wise):
+// the map keys an area's node by its name, so a second "Usability" would
+// silently draw over the first.
 export function sanitizeClusterReply(
   codes: MergeCodeInput[],
   reply: ClusterGroup[],
@@ -99,6 +102,7 @@ export function sanitizeClusterReply(
 ): ClusterGroup[] {
   const known = new Set(codes.map((c) => c.name));
   const taken = new Set<string>();
+  const names = new Set<string>();
   const out: ClusterGroup[] = [];
   for (const g of reply) {
     const members = (g.codes ?? [])
@@ -106,8 +110,12 @@ export function sanitizeClusterReply(
       .filter((c) => known.has(c) && !taken.has(c));
     if (members.length < 2) continue;
     members.forEach((c) => taken.add(c));
+    const base = restore(r, (g.name ?? "").trim()) || `Group ${out.length + 1}`;
+    let name = base;
+    for (let i = 2; names.has(norm(name)); i++) name = `${base} (${i})`;
+    names.add(norm(name));
     out.push({
-      name: restore(r, (g.name ?? "").trim()) || `Group ${out.length + 1}`,
+      name,
       codes: members,
       rationale: restore(r, (g.rationale ?? "").trim()),
     });

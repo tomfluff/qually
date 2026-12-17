@@ -82,14 +82,21 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
       : left.length > right.length ? [b, a] : [a, b];
     st.mergeCode(from, into, "Could not write a sentence that separates them", source ?? "you", model);
     // the capsule may have been renamed on the map, and the card above says
-    // what the merged code will be called — so it is called that
-    const named = newName && newName !== into && !Object.hasOwn(st.codebook, newName) ? newName : null;
+    // what the merged code will be called — so it is called that. A name
+    // another code already holds folds the merged code into that one, exactly
+    // as accepting the capsule on the map would (applyCluster): skipping the
+    // rename instead left the third code apart from a merge that named it.
+    const named = newName && newName !== into ? newName : null;
     // part of the SAME gesture as the merge above — mergeCode pushed the one
-    // undo entry, so the rename rides it instead of pushing a second
+    // undo entry, so the rename (or its collision merge) rides it instead of
+    // pushing a second
     if (named) useStore.getState().renameCode(into, named, "The name this merge was proposed under", source ?? "you", model, false);
+    const kept = named
+      ? Object.keys(useStore.getState().codebook).find((k) => norm(k) === norm(named)) ?? named
+      : into;
     earcon.join();
     onDecided?.("merged");
-    setDone(`Merged into “${named ?? into}”, with “could not write a sentence that separates them” as the reason.`);
+    setDone(`Merged into “${kept}”, with “could not write a sentence that separates them” as the reason.`);
   };
 
   const column = (code: string, rows: { pid: string; excerpt: string; speaker: string }[]) => (

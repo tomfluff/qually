@@ -1010,6 +1010,9 @@ function MapInner() {
   // the modal, optionally pre-scoped to one island (island context menu)
   const [aiOpen, setAiOpen] = useState<
     false | { scope: number | "all" | { focus: string[] }; selected?: string[] }>(false);
+  // the capsules its run landed, so "Review on the map" can take you to them:
+  // a fresh proposal can land anywhere, often outside the visible area
+  const landedHalos = useRef<string[]>([]);
   const [themeAiOpen, setThemeAiOpen] = useState(false);
   const [confirmRelayout, setConfirmRelayout] = useState<{ left: number; y: number } | null>(null);
   const [layoutMenu, setLayoutMenu] = useState<{ left: number; y: number } | null>(null);
@@ -1834,7 +1837,8 @@ function MapInner() {
   // plan strip verdicts (renames and rejects only — merges are halos). One
   // earcon per GESTURE: "Accept all" silences the per-item marks and plays a
   // single confirmation, else N simultaneous envelopes stack into clipping.
-  const applyAction = (a: CodeAction, sound = true) => {
+  // `undoable` false: the caller pushed ONE entry for the batch (acceptAll)
+  const applyAction = (a: CodeAction, sound = true, undoable = true) => {
     const st = useStore.getState();
     // the change FIRST — renameCode/rejectCode push the gesture's ONE undo
     // entry, with the plan row still in the snapshot, so Ctrl+Z brings the
@@ -1842,12 +1846,29 @@ function MapInner() {
     // silently (setState, not setCodePlan — no second undo entry). A rename
     // rewrote the remaining entries to the new name, so drop both spellings;
     // dropAction keys by code, which survives the object churn.
-    if (a.action === "rename") st.renameCode(a.code, a.newName!, a.rationale, a.source, a.model);
-    else if (a.action === "remove") st.rejectCode(a.code, a.rationale, a.source, a.model);
+    if (a.action === "rename") st.renameCode(a.code, a.newName!, a.rationale, a.source, a.model, undoable);
+    else if (a.action === "remove") st.rejectCode(a.code, a.rationale, a.source, a.model, undoable);
     useStore.setState({
       codePlan: dropAction(dropAction(useStore.getState().codePlan, a.code), a.newName ?? a.code),
     });
     if (sound) (a.action === "remove" ? earcon.reject : earcon.accept)();
+  };
+  // AI bulk actions warn, not block: "Accept all" over rows that reject a
+  // code's accepted excerpts first names them and asks all / all except those
+  // / cancel. Held against the plan it was asked about, so a plan that has
+  // changed since never shows a stale question.
+  const [confirmAll, setConfirmAll] = useState<CodeAction[] | null>(null);
+  // the confirm's buttons unmount under the keyboard: hand focus back to the
+  // "Accept all" that asked (gone too if the plan emptied — then nothing to keep)
+  const acceptAllRef = useRef<HTMLButtonElement>(null);
+  const closeConfirmAll = () => { setConfirmAll(null); requestAnimationFrame(() => acceptAllRef.current?.focus()); };
+  const acceptAll = (rows: CodeAction[]) => {
+    setConfirmAll(null);
+    if (!rows.length) return;
+    // ONE history entry for the gesture, taken with every row still on the plan
+    useStore.getState().pushUndo();
+    rows.forEach((a) => applyAction(a, false, false));
+    earcon.accept();
   };
   const skipAction = (a: CodeAction) => {
     setPlan((ps) => dropAction(ps, a.code));
@@ -1891,6 +1912,9 @@ function MapInner() {
     // index held across that gap names whatever proposal slid into its place
     // if a merge or a dismissal reordered the list in between
     const cid = st.codeClusters[ci]?.cid;
+    // and the membership that was SENT, for the same reason: a code dropped
+    // into the capsule mid-flight was never described, and must read stale
+    const sent = inputs.map((x) => x.name);
     // the glimpse streams into the card — open it so the loading pulse shows
     setOpenCards((old) => new Set(old).add(ci));
     setGenCi(ci);
@@ -1904,7 +1928,7 @@ function MapInner() {
       // proposal that was settled mid-flight has nowhere honest to land
       if (cid !== undefined && s2.codeClusters.some((c) => c.cid === cid))
         s2.setCodeClusters(s2.codeClusters.map((c) =>
-          (c.cid === cid ? { ...c, desc: glimpse, descCodes: [...c.codes] } : c)));
+          (c.cid === cid ? { ...c, desc: glimpse, descCodes: sent } : c)));
       s2.logAiCall({
         at: new Date().toISOString(), ...call,
         inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
@@ -1937,8 +1961,10 @@ function MapInner() {
       model: st.ai.model, task: "against", pid: "(codebook)",
       lines: inputs.length, redactions: countRed(inputs, red),
     };
-    // same id-not-index discipline as the glimpse: see runGlimpse
+    // same id-not-index discipline as the glimpse, and the same sent
+    // membership: see runGlimpse
     const cid = st.codeClusters[ci]?.cid;
+    const sent = inputs.map((x) => x.name);
     setOpenCards((old) => new Set(old).add(ci));
     setGenCi(ci);
     earcon.aiStart();
@@ -1949,7 +1975,7 @@ function MapInner() {
       const s2 = useStore.getState();
       if (cid !== undefined && s2.codeClusters.some((c) => c.cid === cid))
         s2.setCodeClusters(s2.codeClusters.map((c) =>
-          (c.cid === cid ? { ...c, against, againstWeak: weak, againstCodes: [...c.codes] } : c)));
+          (c.cid === cid ? { ...c, against, againstWeak: weak, againstCodes: sent } : c)));
       s2.logAiCall({
         at: new Date().toISOString(), ...call,
         inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
@@ -3014,8 +3040,9 @@ function MapInner() {
                   <b>Revision plan</b> <span className="mapPlanCount">{plan.length}</span>
                   {!planMin && <>
                     <span className="mapPlanKey">✎ rename · ⊘ reject · merge groups show as halos</span>
-                    <button className="btn" title="Apply every remaining proposal"
-                      onClick={() => { [...plan].forEach((a) => applyAction(a, false)); earcon.accept(); }}>Accept all</button>
+                    <button ref={acceptAllRef} className="btn" title="Apply every remaining proposal"
+                      onClick={() => (plan.some((a) => a.action === "remove")
+                        ? setConfirmAll(plan) : acceptAll([...plan]))}>Accept all</button>
                     <button className="btn" onClick={() => setPlan([])}
                       title="Discard every remaining proposal">Clear</button>
                   </>}
@@ -3026,6 +3053,25 @@ function MapInner() {
                     {planMin ? "▸" : "▾"}
                   </button>
                 </div>
+                {!planMin && confirmAll === plan && (() => {
+                  const risky = plan.filter((a) => a.action === "remove");
+                  return (
+                    <div className="mapAiConfirm" role="alertdialog" aria-label="Confirm accept all"
+                      aria-describedby="plan-all-text"
+                      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closeConfirmAll(); } }}>
+                      <div className="mapAiConfirmText" id="plan-all-text">
+                        <b>{risky.length}</b> of these reject{risky.length === 1 ? "s" : ""} a code's
+                        accepted excerpts: {risky.map((a) => `“${a.code}”`).join(", ")}.
+                      </div>
+                      <div className="mapCardActions">
+                        <button className="btn" onClick={() => { acceptAll([...plan]); closeConfirmAll(); }}>Accept all</button>
+                        <button className="btn primary" autoFocus
+                          onClick={() => { acceptAll(plan.filter((a) => a.action !== "remove")); closeConfirmAll(); }}>All except those</button>
+                        <button className="btn" onClick={closeConfirmAll}>Cancel</button>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {!planMin && <div className="mapPlanList nicescroll">
                   {plan.map((a, i) => (
                     <div key={`${a.code}:${i}`} className="mapPlanRow" title={a.rationale}>
@@ -3097,10 +3143,17 @@ function MapInner() {
       )}
       {aiOpen && (
         <ReconcileModal groups={codeGroups} initialScope={aiOpen.scope} selected={aiOpen.selected}
-          onClose={() => setAiOpen(false)}
+          onClose={() => {
+            setAiOpen(false);
+            const ids = landedHalos.current;
+            landedHalos.current = [];
+            if (ids.length) showNodes(ids, "reconcile");
+          }}
           onPlan={(p: ReconcilePlan, scope, meta) => {
             const st = useStore.getState();
             const model = meta?.model;
+            // new by id: a scoped run carries surviving pending capsules through
+            const had = new Set(st.codeClusters.map((c) => c.cid));
             if (scope === "all") {
               st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
             } else if (typeof scope === "object") {
@@ -3116,6 +3169,8 @@ function MapInner() {
                 [...st.codePlan.filter((a) => !subset.has(a.code)), ...p.actions],
                 false, "ai", model);
             }
+            landedHalos.current = useStore.getState().codeClusters
+              .filter((c) => !had.has(c.cid)).map((c) => `halo:${c.cid}`);
           }} />
       )}
       {confirmFocus && (() => {

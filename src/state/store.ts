@@ -692,7 +692,9 @@ export interface State {
   setStatus: (sid: number, status: string) => void;
   // reconciliation's "remove": every accepted segment of the code is rejected in
   // one undoable step — the data stays in the file, the code goes quiet
-  rejectCode: (code: string, why?: string, source?: DecisionSource, model?: string) => void;
+  rejectCode: (code: string, why?: string, source?: DecisionSource, model?: string,
+    /** false when the caller batches this under its own pushUndo (the revision plan's Accept all) */
+    undoable?: boolean) => void;
   setNotes: (sid: number, notes: string) => void;
   setColor: (code: string, color: string) => void;
   // recolour every code so co-occurring codes differ; keepManual pins the
@@ -710,7 +712,9 @@ export interface State {
     undoable?: boolean) => void;
   normalizeCodeCase: (style: "lower" | "capital") => string;
   deleteCode: (code: string, why?: string) => void;
-  mergeCode: (from: string, into: string, why?: string, source?: DecisionSource, model?: string) => void;
+  mergeCode: (from: string, into: string, why?: string, source?: DecisionSource, model?: string,
+    /** false when the caller batches this under its own pushUndo (renameCode's collision path) */
+    undoable?: boolean) => void;
   /** set a code aside (or bring it back) without touching its excerpts */
   setParked: (code: string, parked: boolean, why?: string) => void;
   /** the tail queue's verdict that changes nothing: I read this code and it stands */
@@ -2539,8 +2543,8 @@ export const useStore = create<State>()(
         else if (status === "rejected") earcon.reject();
         announce(`Segment ${status}`);
       },
-      rejectCode: (code, why, source, model) => {
-        get().pushUndo();
+      rejectCode: (code, why, source, model, undoable = true) => {
+        if (undoable) get().pushUndo();
         let n = 0;
         set({ segments: get().segments.map((x) =>
           norm(x.code) === norm(code) && x.status === "accepted" ? (n++, { ...x, status: "rejected" }) : x) });
@@ -2727,12 +2731,24 @@ export const useStore = create<State>()(
         // to a model that never saw it.
         const from = <T extends { source?: DecisionSource; model?: string }>(x: T): T =>
           source && !x.source ? { ...x, source, ...(model ? { model } : {}) } : x;
+        // The answer lands in the codebook as it is NOW, not as it was sent:
+        // a code renamed or deleted while the request ran is a member of
+        // nothing, and an action naming it would act on nothing (or on a
+        // later code that reuses the name). A rename onto a name another code
+        // already holds goes too: the run may never have seen that code
+        // (island scope), and renameCode would quietly make it a merge.
+        const cb = get().codebook;
+        const live = (k?: string) => !!k && Object.hasOwn(cb, k);
+        const taken = (code: string, name?: string) =>
+          !!name && Object.keys(cb).some((k) => k !== code && norm(k) === norm(name));
         set({
           // the sanitizer already enforced a valid member survivor; keep that
           // deliberate direction, fall back to evidence only when it broke
-          codeClusters: stampCids(clusters.filter((c) => c.codes.length >= 2)
-            .map((c) => from({ ...c, survivor: bestSurvivor(get(), c.codes, c.survivor) }))),
-          codePlan: actions.map(from),
+          // (normalizeClusters does both, after dropping members that are gone)
+          codeClusters: stampCids(normalizeClusters(get(), clusters).map(from)),
+          codePlan: actions.filter((a) => live(a.code)
+            && (a.action !== "merge" || live(a.into))
+            && (a.action !== "rename" || !taken(a.code, a.newName))).map(from),
           ...(resetLayout ? {
             mapPositions: { ...get().mapPositions, reconcile: {} },
             mapIslandPos: { ...get().mapIslandPos, reconcile: {} },
@@ -3011,7 +3027,9 @@ export const useStore = create<State>()(
         const existing = Object.keys(s.codebook).find((c) => norm(c) === norm(name) && c !== code);
         // rename into existing -> merge, and the ledger row says merge, because
         // that is what happened to the data
-        if (existing) { get().mergeCode(code, existing, why, source, model); return; }
+        // (still under the caller's undo entry when it batches: tell-apart's
+        // merge-then-rename is one gesture, collision or not)
+        if (existing) { get().mergeCode(code, existing, why, source, model, undoable); return; }
         if (undoable) get().pushUndo();
         renameInto(get, set, code, name);
         set({ hotbarCache: hotbarCodes(get()) });
@@ -3090,9 +3108,9 @@ export const useStore = create<State>()(
         get().logDecision({ kind: "delete", codes: [code], source: "you",
           why: why || `Deleted the code and its ${lost} coding${lost === 1 ? "" : "s"}`, moved: lost });
       },
-      mergeCode: (from, into, why, source, model) => {
+      mergeCode: (from, into, why, source, model, undoable = true) => {
         if (norm(from) === norm(into)) return;
-        get().pushUndo();
+        if (undoable) get().pushUndo();
         const moved = countCode(get(), from);
         // segment dedup inside includes proposedBy + status: two coders at the
         // same span, or an accepted vs a candidate, are distinct data — not
