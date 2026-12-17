@@ -188,10 +188,57 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   per-transcript runs.
 - **Transcription errors are listed in Assist → Observations**, in their own lens
   group (and under their transcript), with **Apply fix** (the mark popover's own
-  `applyFix`, shown only when the scan gave a fix), **Open** and **Dismiss**. They
+  `applyFix`, shown only when the scan gave a fix), **Reject** and **Open**. They
   are never "coded"; the count line names them apart, and the Assist menu's badge
   counts the panel's own list (`notices.ts`), so it no longer counts marks a line
   edit retired. Substitutions stay in Contextualize.
+
+## Review and record (2026-12-18, wave 4: D2, D3, D8)
+
+- **Reject everywhere (D2).** Every "not this one" is **Reject**: Observations,
+  transcription errors and substitutions (Dismiss before), Find duplicates (Skip
+  before), Consolidate's merge cards (Skip) and revision-plan rows (✗). Each Reject
+  is one undo step and writes a Decisions row, and is remembered so the same
+  proposal does not come back:
+  - **marks** (`rejectMark`): kept on the line's flag record (`LineFlags.rejected`:
+    lens and quote, plus the replacement for a substitution), so neither a scan
+    under an added lens nor Contextualize's deliberate re-read brings it back. It is
+    keyed to the line's text hash, so an edited line forgets it. The undo entry is
+    the line's own (`kind: "line"`) and carries the ledger state, so Ctrl+Z marks
+    the `reject-mark` row reversed. Contextualize counts refused ones as already
+    decided on its receipt.
+  - **merge pairs**: the `dismiss` row is the memory (`refusedPairs`, which the
+    wording sweep already used). Find duplicates drops a refused pair (counted as
+    already decided), and Consolidate drops a refused member from its clusters
+    and merge actions (`applyReconcilePlan`). A rename makes the memory stale.
+- **Merge proposals are study data (D3).** `mergeProposals` in the store, the
+  undo snapshot and the project file (`parseProject` validates them); a reload
+  keeps the review. A run's proposals join those waiting (a fresh answer replaces
+  the same pair); a rename carries them, a merge or delete drops them. Find
+  duplicates has Undo this run.
+- **Provenance.** Each proposal row shows "AI · model · date" (`Provenance.tsx`):
+  marks (the model and time of the scan or re-read, stored on the flag record),
+  substitutions, merge proposals and Consolidate's merge cards. Actions read
+  {primary verb}, Reject, Open, and each carries its item in its name.
+- **Bulk through one confirm (D8, `BulkConfirm.tsx`).** It keeps the feature's verb
+  ("Write in all 3 in P01?"), spells each flagged item out in words, puts the safer
+  choice first (the other N, then all, then Cancel), reads the items live so its
+  counts are current, and the result is announced ("10 accepted; 1 left to review
+  one by one"). One Ctrl+Z takes back what was applied. It appears only when
+  something is flagged:
+  - Contextualize **Write in all**: a quote wider than a short reference;
+  - Suggest codes, **Accept all N** per transcript (new; `acceptCandidates`): a
+    span that takes in speech by a speaker who reads as the interviewer
+    (`guessQuiet`);
+  - Definitions, **Accept all N** (new; `acceptDefDrafts`, a Decisions row each):
+    a draft that replaces a definition you wrote, or one that changed since.
+  - Sections' Accept all has no flags and applies directly, as before.
+  - The revision plan's **Accept all** now takes the renames only ("Accept all 3
+    renames"); a row that rejects a code's excerpts is decided one at a time. The
+    old inline confirm (which did not re-check its counts, bug 8) is gone.
+- **The run readout** now also heads Find duplicates (with what is waiting),
+  Group into themes / Sort into areas, Consolidate (with what is pending) and the
+  Summarize picker (`RunReadoutLine.tsx`).
 
 ## Where runs start (Assist tab)
 
@@ -746,7 +793,7 @@ it on the next save **[review]**.
 
 Sidebar AI menu → *Contextualize…* (scope locked); Assist → *Contextualize*
 panel (button + per-row sparkle, `choose`), worklist grouped by transcript with
-**Write in** / **Dismiss** / **Open** per mark and **Write in all** per
+**Write in** / **Reject** / **Open** per mark and **Write in all** per
 transcript. Logged as `task: "contextualize"`.
 
 ### Deliberately not built
@@ -757,9 +804,8 @@ transcript. Logged as `task: "contextualize"`.
   `applyFix` has always had for a repair on a line with other marks. Raised in
   review; left as is, since a term is rarely a word the participant said.
 
-- **Rejection memory.** A dismissed substitution is forgotten; a re-run over the
-  same lines proposes it again. Sections and codings remember rejections, and
-  this should too once a re-run is observed to be a real workflow.
+- (Rejection memory for substitutions was built in wave 4: see "Review and
+  record".)
 - Windowing (bounded by the cap instead), and any replacement the researcher
   did not name — the vocabulary is the brief's brackets, nothing else.
 

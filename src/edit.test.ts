@@ -76,22 +76,30 @@ test("scan cache accumulates lenses and keeps other lenses' spans on re-scan", (
   expect(useStore.getState().aiFlags["P01:2"]).toMatchObject({ lenses: ["transcription", "emotion"], spans: [] });
 });
 
-test("dismissing a notice removes the span but keeps the line marked as scanned", () => {
+test("rejecting a mark removes the span but keeps the line marked as scanned", () => {
   const st = useStore.getState();
-  st.dismissNotice("P01", 1, "emotion", "losing");
+  st.rejectMark("P01", 1, "emotion", "losing");
   const f = useStore.getState().aiFlags["P01:1"];
   expect(f.spans.map((s) => s.lens)).toEqual(["transcription"]); // emotion span gone
   expect(f.lenses).toContain("emotion");                          // no re-fetch of the same mark
+});
+
+test("a rejected mark stays rejected through a deliberate re-read (D2)", () => {
+  const st = useStore.getState();
+  st.addFlags("P01", { 1: [{ quote: "losing", reason: "frustration", lens: "emotion" }] },
+    st.transcripts.P01.lines, ["emotion"], { rescan: true });
+  expect(useStore.getState().aiFlags["P01:1"].spans.some((s) => s.quote === "losing")).toBe(false);
 });
 
 test("applyFix repairs the line and keeps the OTHER marks alive", () => {
   const st = useStore.getState();
   const lines = st.transcripts.P01.lines;
   // the line is already scanned under both lenses (above), so only a
-  // deliberate re-read replaces its marks: a plain one keeps the dismissal
+  // deliberate re-read replaces its marks; "losing" stays rejected (above),
+  // so the emotion mark here quotes other words
   st.addFlags("P01", { 1: [
     { quote: "ticket marks", reason: "misheard", lens: "transcription", fix: "tick marks" },
-    { quote: "losing", reason: "frustration", lens: "emotion" },
+    { quote: "kept losing", reason: "frustration", lens: "emotion" },
   ] }, lines, ["transcription", "emotion"], { rescan: true });
   st.applyFix("P01", 1, "ticket marks", "tick marks");
   const l = useStore.getState().transcripts.P01.lines[0];

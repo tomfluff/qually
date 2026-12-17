@@ -156,10 +156,18 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
       // every sent, rewritable line is recorded as read at its current text,
       // so an earlier run's leftovers on those lines are replaced, not stacked
       // (a re-read on purpose: the brief may have changed since the last one)
-      useStore.getState().addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
-        { rescan: true });
-      const added = Object.values(flags).reduce((n, f) => n + f.length, 0);
-      return { got: { landed: added, unusable: dropped }, usage };
+      // D2: a substitution you rejected on this text is not proposed again
+      const st = useStore.getState();
+      const refused = Object.entries(flags).reduce((n, [id, fs]) => {
+        const rec = st.aiFlags[`${pid}:${id}`];
+        const line = lines.find((l) => l.id === +id);
+        if (!rec?.rejected || !line || rec.hash !== hashLine(line.text)) return n;
+        return n + fs.filter((f) => rec.rejected!.some((r) => r.lens === SUBST_LENS && r.quote === f.quote && r.fix === f.fix)).length;
+      }, 0);
+      st.addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
+        { rescan: true, model: model.id });
+      const added = Object.values(flags).reduce((n, f) => n + f.length, 0) - refused;
+      return { got: { landed: added, unusable: dropped, skipped: refused }, usage };
     },
   };
   const review = () => {
@@ -172,7 +180,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
   return (
     <AiModal title={pid ? <>Contextualize “{pid}”</> : <>Contextualize</>} busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
-        <RunReceipt unusableWhy="a quote not found once in its line, or a term not in your brief" name="Contextualize" noun={noun} {...runner.receipt(spec)}
+        <RunReceipt decided="substitutions you had rejected on these lines" unusableWhy="a quote not found once in its line, or a term not in your brief" name="Contextualize" noun={noun} {...runner.receipt(spec)}
           where={<>marked in {pid}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
             you write it in</>}
           reviewLabel="Review in Assist → Contextualize" onReview={review} onClose={onClose}>

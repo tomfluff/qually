@@ -45,7 +45,7 @@ valuable next step.
   `Ctrl+Z`/`Ctrl+Shift+Z`, `Ctrl+F`, `PageUp`/`PageDown`/`Home`/`End`, `Esc` to back out,
   `Enter` to play the loaded media from the selected line, `Space` to play/pause it and
   `[`/`]` to change its speed (all three stand down while typing), `M` to open the selected
-  line's AI mark (apply its suggested fix when one is offered, or dismiss it; pressing
+  line's AI mark (apply its suggested fix when one is offered, or reject it; pressing
   again cycles the line's marks), `Shift+F10` (or the Menu key) to open the selected
   lines' dialog — mark them as a section, add an event after them, or accept/reject an
   AI-proposed section overlapping them.
@@ -104,12 +104,18 @@ most valuable thing anyone could do for this project:
     goes to the opener's **owner**: the nearest `data-focus-owner` container, which
     names what should take it (the AI menu's button in the transcript sidebar and the
     Codebook, the selected node or the canvas on the map, the panel heading in Assist).
-  - A verdict in an Assist list (Accept, Reject, Merge, Skip, Dismiss, Apply fix, a
+  - A verdict in an Assist list (Accept, Reject, Merge, Write in, Apply fix, a
     draft definition's verdict, deleting an Ask answer) moves focus to the next item's
     first action, else the previous one, else the panel heading (`refocusNeighbour`),
-    and the verdict is announced once. In Observations each action's name carries its
-    item ("Apply fix: “tick marks” at P01:23", "Dismiss: “…” at P01:23"), so a list
-    of buttons read alone still says which row each one acts on.
+    and the verdict is announced once. Each action's name carries its item ("Apply
+    fix: “tick marks” at P01:23", "Reject: “…” at P01:23", "Accept: small text at
+    P01:3"), in every Assist list and the revision plan, so a list of buttons read
+    alone still says which row each one acts on. The negative is always Reject.
+  - A bulk accept (Write in all, Accept all) that has flagged items opens one
+    confirm (`BulkConfirm`) with focus on its heading, the flagged items in words
+    (not only struck through), and the safer choice first. After it, focus goes to
+    the next group's button or the first row left; the revision plan, when it
+    closes, hands focus to the map's view menu.
   - The map's inline AI asks put focus back on the node they were about when their
     confirm closes, and on the card or note their answer lands in, unless you have
     already moved on.
@@ -181,7 +187,7 @@ Listed plainly, worst first. These are real; do not read the README as claiming 
    because a verdict reachable only through an aria-hidden overlay would be reachable only
    by mouse. `Alt`-click dismissal of an AI
    mark left this list: `M` now opens the selected line's mark popover, which carries
-   the dismiss (and apply-fix) buttons.
+   the Reject (and apply-fix) buttons.
 3. **Lane bars and the close-call badge do not scale with the transcript font size.** Set the
    text to 48px and the code lanes stay where they were, unless you separately raise the
    lane-width setting.

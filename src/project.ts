@@ -112,6 +112,9 @@ export interface Project {
     desc?: string; descCodes?: string[];
     against?: string; againstWeak?: boolean; againstCodes?: string[];
   }[];
+  // Find duplicates' waiting pairs (D3) — optional: absent in older files
+  mergeProposals?: { from: string; into: string; rationale: string; tier: "duplicate" | "overlap";
+    model?: string; flipped?: boolean; at?: string }[];
   // answers to questions asked of the coded material, each with the scope and
   // model it came from — optional: absent in files written before Ask existed
   answers?: Answer[];
@@ -487,6 +490,17 @@ export function parseProject(text: string): Project {
           !!c && typeof c.survivor === "string" && Array.isArray(c.codes)
           && c.codes.every((x: unknown) => typeof x === "string") && c.codes.length >= 2)
       : [],
+    mergeProposals: (Array.isArray(p.mergeProposals) ? p.mergeProposals : [])
+      .filter((m: unknown): m is NonNullable<Project["mergeProposals"]>[number] => {
+        const x = m as Record<string, unknown> | null;
+        return !!x && typeof x.from === "string" && typeof x.into === "string" && x.from !== x.into
+          && typeof x.rationale === "string";
+      })
+      .map((x) => ({ from: x.from, into: x.into, rationale: x.rationale,
+        tier: x.tier === "duplicate" ? "duplicate" as const : "overlap" as const,
+        ...(typeof x.model === "string" ? { model: x.model } : {}),
+        ...(x.flipped === true ? { flipped: true } : {}),
+        ...(typeof x.at === "string" ? { at: x.at } : {}) })),
     // hand-editable like everything else here: openProject maps over these and
     // derives nextAid from them, so a malformed entry would crash the load or
     // poison the counter

@@ -18,6 +18,7 @@ import { reconcileCodes, reconcileFocus, estimateReconcileTokens, estimateFocusT
 import { progressLine } from "../ai/run";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
+import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec } from "./useAiRun";
 
 type ReconcileScope = number | "all" | { focus: string[] };
@@ -37,6 +38,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   const lang = useStore((s) => s.ui.lang);
   const codebook = useStore((s) => s.codebook);
   const ai = useStore((s) => s.ai);
+  const pendingN = useStore((s) => s.codeClusters.length + s.codePlan.length);
   const runner = useAiRun();
   const { state: runState, busy } = runner;
   // what this run produced, for the receipt's notes beyond the count
@@ -176,6 +178,8 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                   )}
                 </p>
               )}
+              <RunReadoutLine name="Consolidate" task="reconcile">
+                {pendingN > 0 && <> · {pendingN} proposal{pendingN === 1 ? "" : "s"} pending on the map</>}</RunReadoutLine>
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               <div className="recDials">
                 {/* What this run may propose. Three permissions, ticked like

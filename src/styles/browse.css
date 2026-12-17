@@ -178,6 +178,7 @@ button.bCtxChip:hover { color:var(--fg); border-color:var(--muted); }
 .nWhy { color:var(--muted); font-size:.85em; margin-top:2px; }
 .nFoot { display:flex; align-items:center; gap:9px; margin-top:6px; }
 .nRef { font-size:.75em; color:var(--muted); font-variant-numeric:tabular-nums; }
+.nProv { display:block; font-size:.75em; color:var(--muted); margin-top:4px; }
 .nCoded { font-size:.7em; color:var(--ok-ink); border:1px solid currentColor;
   border-radius:999px; padding:1px 8px;
   background:color-mix(in srgb, #3fa860 10%, transparent); }

@@ -92,7 +92,7 @@ test("a flag mutation after undo invalidates the redo branch (no resurrected mar
   useStore.getState().undo();
   expect(useStore.getState().redoStack.length).toBeGreaterThan(0);
   // dismissing a mark mutates aiFlags — a stale line-entry redo would bring it back
-  useStore.getState().dismissNotice("P01", 1, "transcription", "ticket marks");
+  useStore.getState().rejectMark("P01", 1, "transcription", "ticket marks");
   expect(useStore.getState().redoStack).toHaveLength(0);
   useStore.getState().redo(); // no-op
   expect(useStore.getState().aiFlags["P01:1"].spans).toEqual([]);
@@ -152,4 +152,22 @@ test("a coding that dedups to nothing does not eat a pending redo", () => {
 
   useStore.getState().redo();
   expect(useStore.getState().segments).toHaveLength(both);
+});
+
+test("Reject on a mark is one undo step: Ctrl+Z brings it back and marks its Decisions row", () => {
+  const st = useStore.getState();
+  st.addFlags("P01", { 2: [{ quote: "zoomed", reason: "a workaround", lens: "process" }] },
+    st.transcripts.P01.lines, ["process"], { model: "gpt-5.6-luna" });
+  const rows = useStore.getState().ledger.length;
+  useStore.getState().rejectMark("P01", 2, "process", "zoomed");
+  expect(useStore.getState().aiFlags["P01:2"].spans).toEqual([]);
+  expect(useStore.getState().ledger).toHaveLength(rows + 1);
+  expect(useStore.getState().ledger[rows]).toMatchObject({ kind: "reject-mark", source: "ai", model: "gpt-5.6-luna", pid: "P01" });
+  useStore.getState().undo();
+  expect(useStore.getState().aiFlags["P01:2"].spans.map((s) => s.quote)).toEqual(["zoomed"]);
+  expect(useStore.getState().aiFlags["P01:2"].rejected ?? []).toEqual([]);
+  expect(useStore.getState().ledger[rows].undone).toBe(true);
+  useStore.getState().redo();
+  expect(useStore.getState().aiFlags["P01:2"].spans).toEqual([]);
+  expect(useStore.getState().ledger[rows].undone).toBe(false);
 });

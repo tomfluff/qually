@@ -18,7 +18,8 @@ import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine } from "../ai/run";
+import { progressLine, runReadout } from "../ai/run";
+import { localDay } from "../format";
 import { openSummary } from "./SummaryView";
 import { refocusSoon } from "../useDialogFocus";
 
@@ -41,6 +42,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const markers = useStore((s) => s.markers);
   const segments = useStore((s) => s.segments);
   const summaries = useStore((s) => s.summaries);
+  const aiLog = useStore((s) => s.aiLog);
   const ai = useStore((s) => s.ai);
   const [picked, setPicked] = useState(initial ?? "");
   const pid = picked;
@@ -79,8 +81,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
       ev: markers.filter((m) => m.pid === p).length,
       seg: segments.filter((s) => s.pid === p && s.status === "accepted").length,
       has: !!summaries[p]?.trim(),
+      readout: runReadout(aiLog.filter((c) => c.task === "summary" && c.pid === p), localDay),
     }));
-  }, [choose, tabs, transcripts, markers, segments, summaries]);
+  }, [choose, tabs, transcripts, markers, segments, summaries, aiLog]);
 
   // Like SECTIONS_TOKEN_CAP and AskModal's MAX_TOK: callJson has no context
   // preflight, so without a ceiling an oversized study becomes a failed request
@@ -220,7 +223,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                         onChange={() => setPicked(c.pid)} disabled={busy} />
                       <span className="tName">{c.pid}</span>
                       <em>{c.ev} event{c.ev === 1 ? "" : "s"} · {c.seg} coding{c.seg === 1 ? "" : "s"}
-                        {c.has ? " · has a summary" : ""}</em>
+                        {` · ${c.readout}`}{c.has ? " · has a summary" : ""}</em>
                     </label>
                   ))}
                 </div>

@@ -16,6 +16,7 @@ import { clusterCodes, estimateClusterTokens, type ClusterGroup } from "../ai/cl
 import { progressLine } from "../ai/run";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
+import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec } from "./useAiRun";
 
 export function GroupModal({ transient = false, onGroups, onReconcileInstead, onClose }: {
@@ -149,6 +150,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                   and up to {MERGE_EXEMPLARS} excerpts each.</b>
                 </p>
               )}
+              <RunReadoutLine name="Group into themes and Sort into areas" task="group" />
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>

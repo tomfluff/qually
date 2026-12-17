@@ -149,7 +149,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       // and landing its other marks now would let the retry bring back any of
       // them the researcher dismissed in between. Its marks come with the retry.
       const landed = c.filter((l) => !droppedIds.has(l.id));
-      useStore.getState().addFlags(pid, flags, landed, lenses);
+      useStore.getState().addFlags(pid, flags, landed, lenses, { model: model.id });
       let errors = 0, notices = 0;
       for (const l of landed) for (const sp of flags[l.id] ?? []) sp.lens === "transcription" ? errors++ : notices++;
       setCounts((x) => ({ errors: x.errors + errors, notices: x.notices + notices }));

@@ -7,6 +7,7 @@ import { useDialogFocus } from "../useDialogFocus";
 import { useDismiss, useClampToViewport } from "../usePopover";
 import { announce } from "../announce";
 import { Icon } from "./Icon";
+import { Provenance } from "./Provenance";
 
 // Clicking an AI mark opens this instead of a pinned tooltip: the tooltip is
 // pointer-events:none by design, and this needs buttons (apply fix, dismiss)
@@ -17,8 +18,9 @@ export function AiMarkPopover({ pid, line, span, x, y, onClose, onCycle }: {
   onCycle?: () => void; // M pressed inside the popover: advance to the line's next mark
 }) {
   const sidebarFontSize = useStore((s) => s.ui.sidebarFontSize);
-  const dismissNotice = useStore((s) => s.dismissNotice);
+  const rejectMark = useStore((s) => s.rejectMark);
   const applyFix = useStore((s) => s.applyFix);
+  const rec = useStore((s) => s.aiFlags[`${pid}:${line}`]);
   // the repair follows the reading, so the mark and the text it corrects are
   // always the same text — see applyFix
   const lang = useStore((s) => s.ui.lang);
@@ -53,15 +55,16 @@ export function AiMarkPopover({ pid, line, span, x, y, onClose, onCycle }: {
         <span className="swatch" style={{ background: lens?.color ?? "#999" }} aria-hidden="true" />
         <strong>{lens?.label ?? spanLens(span)}</strong>
         <button className="btn iconclose" onClick={() => {
-          dismissNotice(pid, line, spanLens(span), span.quote);
-          announce("Mark dismissed");
+          rejectMark(pid, line, spanLens(span), span.quote);
+          announce("Mark rejected. Ctrl+Z takes it back.");
           onClose();
-        }} data-tip="Dismiss this mark (it won't return on re-scan)"
-          aria-label="Dismiss this observation"><Icon name="trash" size={16} /></button>
+        }} data-tip="Reject this mark (it won't return on a re-scan; Ctrl+Z takes it back)"
+          aria-label={`Reject: “${span.quote}” on line ${line}`}><Icon name="trash" size={16} /></button>
         <button className="btn iconclose" onClick={onClose} data-tip="close" aria-label="Close"><Icon name="x" size={16} /></button>
       </div>
       <div className="aipop-quote">“{span.quote}”</div>
       <div className="aipop-reason">{span.reason}</div>
+      <Provenance model={rec?.model} at={rec?.at} />
       {canFix && (
         <div className="row">
           {/* The announcement follows what actually happened: a mark whose quote

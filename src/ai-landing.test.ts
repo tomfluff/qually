@@ -55,7 +55,7 @@ test("adding a lens to a scan does not bring back a dismissed mark", () => {
   const line = S().transcripts.P01.lines[0];
   const mark = { quote: "ugh", reason: "frustration", lens: "emotion" };
   S().addFlags("P01", { [line.id]: [mark] }, [line], ["emotion"]);
-  S().dismissNotice("P01", line.id, "emotion", "ugh");
+  S().rejectMark("P01", line.id, "emotion", "ugh");
   // the same line rescanned under emotion AND evaluation; the model repeats itself
   S().addFlags("P01", { [line.id]: [mark, { quote: "hate the legend", reason: "dislike", lens: "evaluation" }] },
     [line], ["emotion", "evaluation"]);

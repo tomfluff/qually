@@ -50,7 +50,9 @@ is required.
   `RunReceipt` (AI-ASSIST.md, "A run, and how it ends"); `ai/run.ts` holds the
   pure parts and their tests. A run applied as a whole (grounding, groups, areas, a
   used summary) records itself with `logRunDecision` (AI-ASSIST.md, "What is
-  recorded").
+  recorded"). A proposal row shows `Provenance` and offers {verb}, Reject, Open;
+  a bulk accept with flagged items goes through `BulkConfirm` (AI-ASSIST.md,
+  "Review and record").
 - `src/video/`, `src/markers.ts`, `src/stretches.ts`, and the map modules contain
   the media, session-event, section, and code-map domains.
 - Tests are colocated under `src/`; pure helpers deliberately exported for tests

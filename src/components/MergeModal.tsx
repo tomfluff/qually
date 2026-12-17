@@ -4,29 +4,29 @@
 // as the scan/ground modals: see exactly what leaves the device before sending.
 // Scope: every code that has at least one accepted segment, with up to
 // MERGE_EXEMPLARS sample excerpts each. Proposes pairs; applies nothing.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { dedupeCodes, renderMergePayload, estimateMergeTokens, MERGE_EXEMPLARS,
-  type MergeCodeInput, type MergeProposal } from "../ai/dedupe";
+  type MergeCodeInput } from "../ai/dedupe";
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { progressLine } from "../ai/run";
+import { pairKey, refusedPairs } from "../sweep";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
+import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec } from "./useAiRun";
 
-export function MergeModal({ onProposals, onClose }: {
-  onProposals: (p: MergeProposal[]) => void;
-  onClose: () => void;
-}) {
+export function MergeModal({ onClose }: { onClose: () => void }) {
   const segments = useStore((s) => s.segments);
   const transcripts = useStore((s) => s.transcripts);
   const lang = useStore((s) => s.ui.lang);
   const codebook = useStore((s) => s.codebook);
   const ai = useStore((s) => s.ai);
+  const waitingN = useStore((s) => s.mergeProposals.length);
   const runner = useAiRun();
   const { state: runState, busy } = runner;
 
@@ -59,10 +59,21 @@ export function MergeModal({ onProposals, onClose }: {
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { proposals, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
-      // an empty answer keeps the proposals still waiting
-      if (proposals.length) onProposals(proposals.map((x) => ({ ...x, model: model.id })));
-      return { got: { landed: proposals.length }, usage };
+      // D3: a pair you rejected here or in Consolidate is not proposed again
+      const refused = refusedPairs(useStore.getState().ledger);
+      const fresh = proposals.filter((x) => !refused.has(pairKey(x.from, x.into)));
+      landedAt.current = -1;
+      if (fresh.length) {
+        useStore.getState().setMergeProposals(fresh.map((x) => ({ ...x, model: model.id })));
+        landedAt.current = useStore.getState().undoStack.length;
+      }
+      return { got: { landed: fresh.length, skipped: proposals.length - fresh.length }, usage };
     },
+  };
+  const landedAt = useRef(-1);
+  const undoRun = () => {
+    if (useStore.getState().undoStack.length === landedAt.current) useStore.getState().undo();
+    onClose();
   };
   // the proposals are already in the list behind this dialog: Review is
   // closing it, with focus on the first of them
@@ -76,8 +87,9 @@ export function MergeModal({ onProposals, onClose }: {
 
         {runState.phase === "ended" ? (
           <RunReceipt name="Find duplicates" noun={noun} {...runner.receipt(spec)}
-            where={<>waiting in <b>Assist → Merge duplicates</b>. Nothing has changed yet: you accept or skip each one</>}
-            onReview={review} onClose={onClose} />
+            where={<>waiting in <b>Assist → Merge duplicates</b>. Nothing has changed yet: you merge or reject each one</>}
+            decided="pairs you had rejected before, here or in Consolidate"
+            onReview={review} onUndo={undoRun} onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>
@@ -94,6 +106,8 @@ export function MergeModal({ onProposals, onClose }: {
                   and up to {MERGE_EXEMPLARS} excerpts each.</b>
                 </p>
               )}
+              <RunReadoutLine name="Find duplicates" task="merge">
+                {waitingN > 0 && <> · {waitingN} proposed merge{waitingN === 1 ? "" : "s"} waiting</>}</RunReadoutLine>
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>

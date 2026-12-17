@@ -27,6 +27,7 @@ const KIND_LABEL: Record<Decision["kind"], string> = {
   // a run applied as a whole: no verdict per item, so the label names the act
   ground: "grounded", group: "grouped into themes", areas: "sorted into areas",
   summary: "used drafted summary",
+  "reject-mark": "rejected mark",
 };
 export const decisionKindLabel = (d: Decision) => KIND_LABEL[d.kind] ?? d.kind;
 export const decisionRowKey = (d: Decision) => `${d.at}:${d.kind}`;

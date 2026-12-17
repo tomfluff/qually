@@ -40,6 +40,7 @@ import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { type MergeCodeInput } from "../ai/dedupe";
 import { announce } from "../announce";
+import { Provenance } from "./Provenance";
 import { onProjectSwap } from "../sessionReset";
 import { relaxBoxes } from "../mapRelax";
 import { earcon } from "../earcons";
@@ -668,6 +669,7 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   return (
     <div className="mapCardNode nodrag nowheel">
       <div className="mapCardRat">{c.rationale}</div>
+      {c.source === "ai" && <Provenance model={c.model} />}
       {/* offline counter-evidence: two codes deliberately laid on the same
           moments are usually two lenses, not one idea typed twice */}
       {data.co !== undefined && data.co >= 2 && (
@@ -709,7 +711,8 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
             Tell them apart…
           </button>
         )}
-        <button className="btn" onClick={skip} title="Discard this proposal (codes stay as they are)">Skip</button>
+        <button className="btn" onClick={skip}
+          title="Reject this merge: the codes stay as they are, and neither Consolidate nor Find duplicates proposes it again">Reject</button>
       </div>
     </div>
   );
@@ -1888,30 +1891,34 @@ function MapInner() {
     });
     if (sound) (a.action === "remove" ? earcon.reject : earcon.accept)();
   };
-  // AI bulk actions warn, not block: "Accept all" over rows that reject a
-  // code's accepted excerpts first names them and asks all / all except those
-  // / cancel. Held against the plan it was asked about, so a plan that has
-  // changed since never shows a stale question.
-  const [confirmAll, setConfirmAll] = useState<CodeAction[] | null>(null);
-  // the confirm's buttons unmount under the keyboard: hand focus back to the
-  // "Accept all" that asked (gone too if the plan emptied — then nothing to keep)
+  // D8: "Accept all" takes the renames only — a row that rejects a code's
+  // accepted excerpts is always decided one at a time, so the old confirm
+  // that asked about those rows (bug 8: it never re-checked) is gone
   const acceptAllRef = useRef<HTMLButtonElement>(null);
-  const closeConfirmAll = () => { setConfirmAll(null); requestAnimationFrame(() => acceptAllRef.current?.focus()); };
   const acceptAll = (rows: CodeAction[]) => {
-    setConfirmAll(null);
     if (!rows.length) return;
     // ONE history entry for the gesture, taken with every row still on the plan
     useStore.getState().pushUndo();
     rows.forEach((a) => applyAction(a, false, false));
     earcon.accept();
+    const left = useStore.getState().codePlan.length;
+    announce(`${rows.length} rename${rows.length === 1 ? "" : "s"} applied` + (left ? `; ${left} left to decide one by one` : ""));
+    keepPlanFocus();
   };
+  // a verdict unmounts its row (or the whole plan, with the last one): keep
+  // the keyboard in the plan, and when it closes, on the map's view menu
+  const keepPlanFocus = () => requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    (acceptAllRef.current ?? document.querySelector<HTMLElement>(".mapPlanRow button, .mapPlanHead button")
+      ?? document.querySelector<HTMLElement>('[aria-label="Choose map view"]'))?.focus();
+  });
   const skipAction = (a: CodeAction) => {
     setPlan((ps) => dropAction(ps, a.code));
     // the noes are part of the record too (see dismissCluster)
     useStore.getState().logDecision({
       kind: "dismiss", codes: [a.code], source: a.source ?? "you",
       ...(a.model ? { model: a.model } : {}),
-      why: a.rationale || `A proposed ${a.action}, turned down`,
+      why: a.rationale || `A proposed ${a.action}, rejected`,
     });
     earcon.skip();
   };
@@ -3102,9 +3109,15 @@ function MapInner() {
                   <b>Revision plan</b> <span className="mapPlanCount">{plan.length}</span>
                   {!planMin && <>
                     <span className="mapPlanKey">✎ rename · ⊘ reject · merge groups show as halos</span>
-                    <button ref={acceptAllRef} className="btn" title="Apply every remaining proposal"
-                      onClick={() => (plan.some((a) => a.action === "remove")
-                        ? setConfirmAll(plan) : acceptAll([...plan]))}>Accept all</button>
+                    {/* D8: bulk covers renames only; a row that rejects a code's
+                        excerpts is always taken one at a time */}
+                    {plan.some((a) => a.action === "rename") && (
+                      <button ref={acceptAllRef} className="btn"
+                        title="Apply every remaining rename; rows that reject excerpts stay to decide one by one"
+                        onClick={() => acceptAll(plan.filter((a) => a.action === "rename"))}>
+                        {plan.filter((a) => a.action === "rename").length === 1 ? "Accept the rename"
+                          : `Accept all ${plan.filter((a) => a.action === "rename").length} renames`}</button>
+                    )}
                     <button className="btn" onClick={() => setPlan([])}
                       title="Discard every remaining proposal">Clear</button>
                   </>}
@@ -3115,25 +3128,6 @@ function MapInner() {
                     {planMin ? "▸" : "▾"}
                   </button>
                 </div>
-                {!planMin && confirmAll === plan && (() => {
-                  const risky = plan.filter((a) => a.action === "remove");
-                  return (
-                    <div className="mapAiConfirm" role="alertdialog" aria-label="Confirm accept all"
-                      aria-describedby="plan-all-text"
-                      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closeConfirmAll(); } }}>
-                      <div className="mapAiConfirmText" id="plan-all-text">
-                        <b>{risky.length}</b> of these reject{risky.length === 1 ? "s" : ""} a code's
-                        accepted excerpts: {risky.map((a) => `“${a.code}”`).join(", ")}.
-                      </div>
-                      <div className="mapCardActions">
-                        <button className="btn" onClick={() => { acceptAll([...plan]); closeConfirmAll(); }}>Accept all</button>
-                        <button className="btn primary" autoFocus
-                          onClick={() => { acceptAll(plan.filter((a) => a.action !== "remove")); closeConfirmAll(); }}>All except those</button>
-                        <button className="btn" onClick={closeConfirmAll}>Cancel</button>
-                      </div>
-                    </div>
-                  );
-                })()}
                 {!planMin && <div className="mapPlanList nicescroll">
                   {plan.map((a, i) => (
                     <div key={`${a.code}:${i}`} className="mapPlanRow" title={a.rationale}>
@@ -3142,8 +3136,12 @@ function MapInner() {
                         {a.action === "rename" ? <><b>{a.code}</b> → {a.newName}</>
                           : <>reject <b>{a.code}</b>'s excerpts</>}
                       </span>
-                      <button className="btn ok" onClick={() => applyAction(a)} title={"Apply — " + a.rationale}>✓</button>
-                      <button className="btn" onClick={() => skipAction(a)} title="Skip this proposal">✗</button>
+                      <button className="btn ok" onClick={() => { applyAction(a); keepPlanFocus(); }} title={"Apply — " + a.rationale}
+                        aria-label={a.action === "rename" ? `Rename “${a.code}” to “${a.newName}”` : `Reject “${a.code}”'s excerpts`}>
+                        {a.action === "rename" ? "Rename" : "Apply"}</button>
+                      <button className="btn" onClick={() => { skipAction(a); keepPlanFocus(); }}
+                        title="Reject this proposal: nothing changes, and it is recorded"
+                        aria-label={`Reject: ${a.action === "rename" ? `rename “${a.code}” to “${a.newName}”` : `reject “${a.code}”'s excerpts`}`}>Reject</button>
                     </div>
                   ))}
                 </div>}

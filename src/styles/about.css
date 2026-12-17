@@ -118,7 +118,9 @@
 .imp-actions { display:flex; flex-direction:column; gap:6px; margin-top:14px; }
 /* the rows "Write in all" asks about: what each term would replace, struck
    through (a line, not a colour), scrolling inside the dialog when long */
-.writeinList { margin:8px 0 0; padding-left:1.2em; line-height:1.55; max-height:40vh; overflow:auto; }
+.writeinList { margin:8px 0 0; padding-left:1.2em; line-height:1.55; max-height:40vh; overflow:auto; flex-shrink:0; }
+/* the flagged items are the point of the confirm: at 200% they keep their height and the dialog scrolls */
+.about.bulk { overflow-y:auto; }
 .writeinList del { text-decoration-thickness:2px; }
 /* a disabled primary must not still read as the filled call to action ("Pick a
    transcript", "Suggesting…"): drop the accent fill, keep AA-legible ink */

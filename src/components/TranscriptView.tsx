@@ -90,7 +90,7 @@ function renderFlagged(text: string, spans: Flag[], lineId: number): ReactNode {
             if (!e.altKey) return; // plain click opens the popover (delegated); alt-click stays the dismiss shortcut
             e.stopPropagation();
             const st = useStore.getState();
-            st.dismissNotice(st.active, lineId, spanLens(h.span), h.span.quote);
+            st.rejectMark(st.active, lineId, spanLens(h.span), h.span.quote);
           }}><SubText text={text.slice(h.at, h.at + h.len)} from={h.at} spans={subs} /></span>);
     last = h.at + h.len;
   });
