@@ -9,6 +9,7 @@ import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, hashLine
 import { announce } from "../announce";
 import { earcon } from "../earcons";
 import { AiModal, LangFact, ModelPicker } from "./AiModal";
+import { localDay } from "../format";
 
 // The consent gate. Choose what to look for (lenses) and whose speech to scan
 // (speakers — no naming convention assumed), then see the ACTUAL redacted lines
@@ -77,7 +78,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
         if (!f || f.hash !== hashLine(l.text)) continue; // stale marks aren't shown, don't count them
         obs += f.spans.filter((sp) => !isRepair(sp)).length;
       }
-      return { pid: p, n: transcripts[p].lines.length, at: last?.at.slice(0, 10) ?? null, obs };
+      return { pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null, obs };
     });
   }, [choose, tabs, transcripts, lang, aiLog, aiFlags]);
 
@@ -108,13 +109,18 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
 
   // Send only lines that need it: right speaker, and not already scanned under
   // every requested lens at their current text (edits invalidate by hash).
-  const todo = useMemo(() => lines.filter((l) => {
+  const liveTodo = useMemo(() => lines.filter((l) => {
     if (excluded.has(l.speaker.trim())) return false;
     const f = aiFlags[`${pid}:${l.id}`];
     if (!f || f.hash !== hashLine(l.text)) return true;
     const scanned = f.lenses ?? ["transcription"];
     return !lenses.every((x) => scanned.includes(x));
   }), [lines, excluded, aiFlags, pid, lenses]);
+  // While a run is in flight the gate shows the run as it was consented to. Each
+  // chunk that lands writes aiFlags, and a recount then read "This sends 912
+  // lines" at chunk 1 of 12 while the preview slid ahead to lines not yet sent.
+  const [sentTodo, setSentTodo] = useState<typeof liveTodo | null>(null);
+  const todo = busy && sentTodo ? sentTodo : liveTodo;
 
   const chunks = useMemo(() => chunksOf(todo, red), [todo, red]);
   const inTok = useMemo(
@@ -132,7 +138,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       const m = "No API key set. Add one in Settings → AI.";
       setErr(m); announce(m, { assertive: true }); return;
     }
-    setBusy(true); setErr(null);
+    setSentTodo(todo); setBusy(true); setErr(null);
     announce(`Scanning “${pid}” with AI, ${chunks.length} chunk${chunks.length === 1 ? "" : "s"}…`);
     earcon.aiStart();
     abort.current = new AbortController();

@@ -547,6 +547,21 @@ const IslandNode = memo(function IslandNode({ id, data }: NodeProps<IslandNodeT>
     </div>
   );
 });
+// The least camera move that brings `el` fully into the canvas. Its floor is the
+// selection bar's top wherever the bar shows above it: the bar floats over the
+// canvas, and a panel panned flush to the canvas edge sat its own buttons under
+// "1 selected · Copy names". Top-left wins when `el` is larger than the canvas:
+// the header names the question and the list starts there.
+function intoView(el: Element, canvas: HTMLElement, pad = 12): { dx: number; dy: number } {
+  const r = el.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+  const bar = canvas.querySelector<HTMLElement>(".mapSelPanel");
+  const b = bar && bar.style.visibility !== "hidden" ? bar.getBoundingClientRect() : null;
+  const floor = b && r.left < b.right && r.right > b.left ? Math.min(c.bottom, b.top) : c.bottom;
+  return {
+    dx: Math.min(0, c.right - pad - r.right) - Math.min(0, r.left - (c.left + pad)),
+    dy: Math.min(0, floor - pad - r.bottom) - Math.min(0, r.top - (c.top + pad)),
+  };
+}
 // A halo: the capsule field that IS the merge proposal. Containment is
 // membership; the caption above names the merged code and is the halo's drag
 // handle and right-click target.
@@ -1068,6 +1083,7 @@ function MapInner() {
   const topicsStale = topicFp !== codebookFp;
   const [topicAiOpen, setTopicAiOpen] = useState(false);
   const [openCards, setOpenCards] = useState<Set<number>>(remembered.openCards);
+  const cardOpened = useRef<number | null>(null); // the card just unfolded, to pan to
   useEffect(() => { remembered.openCards = openCards; }, [openCards]);
   const [genCi, setGenCi] = useState<number | null>(null);
   // one cost gate, two questions: describing the group and arguing against it
@@ -1095,7 +1111,9 @@ function MapInner() {
   useEffect(() => {
     const onToggle = (e: Event) => setOpenCards((old) => {
       const ci = (e as CustomEvent<number>).detail;
-      const n = new Set(old); n.has(ci) ? n.delete(ci) : n.add(ci); return n;
+      const n = new Set(old);
+      if (n.has(ci)) n.delete(ci); else { n.add(ci); cardOpened.current = ci; }
+      return n;
     });
     window.addEventListener("qually:togglecard", onToggle);
     return () => window.removeEventListener("qually:togglecard", onToggle);
@@ -2231,34 +2249,6 @@ function MapInner() {
     }
   }, [focusInputs]);
 
-  // The results node lives in world space, so a code near the bottom of the
-  // screen puts its panel below the fold. Pan by the smallest amount that
-  // brings it fully into view — once, on open, never fighting the researcher
-  // afterwards. React Flow renders the node a frame or two after the state
-  // changes, so this waits for it rather than measuring thin air.
-  useEffect(() => {
-    if (!similar) return;
-    let tries = 0, frame = 0;
-    const tick = () => {
-      const el = document.querySelector(".react-flow__node-similar");
-      const canvas = document.querySelector(".mapCanvas");
-      if (!el || !canvas) {
-        if (tries++ < 12) frame = requestAnimationFrame(tick);
-        return;
-      }
-      const r = el.getBoundingClientRect(), c = canvas.getBoundingClientRect();
-      const pad = 14;
-      const dx = Math.min(0, c.right - pad - r.right) - Math.min(0, r.left - c.left - pad);
-      const dy = Math.min(0, c.bottom - pad - r.bottom) - Math.min(0, r.top - c.top - pad);
-      if (dx || dy) {
-        const vp = getViewport();
-        void setViewport({ ...vp, x: vp.x + dx, y: vp.y + dy }, { duration: 220 });
-      }
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [similar, getViewport, setViewport]);
-
   // Take me to what the run produced. Halos only exist in the Reconcile view,
   // islands only in Themes, so switch there first and then wait for React Flow
   // to render the nodes before framing them.
@@ -2366,13 +2356,7 @@ function MapInner() {
       const canvas = canvasRef.current;
       const el = canvas?.querySelector(".mapSimNode");
       if (!canvas || !el) { if (tries++ < 12) frame = requestAnimationFrame(settle); return; }
-      const r = el.getBoundingClientRect();
-      const c = canvas.getBoundingClientRect();
-      const pad = 12;
-      // top-left wins when the panel is larger than the canvas: the header
-      // names the question and the list starts there
-      const dx = Math.min(0, c.right - pad - r.right) - Math.min(0, r.left - (c.left + pad));
-      const dy = Math.min(0, c.bottom - pad - r.bottom) - Math.min(0, r.top - (c.top + pad));
+      const { dx, dy } = intoView(el, canvas);
       if (!dx && !dy) return;
       const vp = getViewport();
       void setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, { duration: 240 });
@@ -2381,6 +2365,25 @@ function MapInner() {
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [similar?.source, similar?.ai, getViewport, setViewport]);
+  // An unfolded card hangs below its halo, so the same applies to it: its
+  // verdict buttons are at its foot. Once, as it opens.
+  useEffect(() => {
+    const ci = cardOpened.current;
+    cardOpened.current = null;
+    if (ci === null) return;
+    let frame = 0, tries = 0;
+    const settle = () => {
+      const canvas = canvasRef.current;
+      const el = canvas?.querySelector(`.react-flow__node[data-id="card:${ci}"]`);
+      if (!canvas || !el) { if (tries++ < 12) frame = requestAnimationFrame(settle); return; }
+      const { dx, dy } = intoView(el, canvas);
+      if (!dx && !dy) return;
+      const vp = getViewport();
+      void setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, { duration: 240 });
+    };
+    frame = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(frame);
+  }, [openCards, getViewport, setViewport]);
 
   // Adjust to zoom: measure what is on screen — every top-level thing plus the
   // caption floating above it, at THIS zoom — then nudge only the boxes that
@@ -2663,6 +2666,11 @@ function MapInner() {
     // the definition branch is a reading surface: its id is no code, so the
     // chip menu would act on garbage — and right-click there means "Copy"
     if (n.type === "defcard") return;
+    // Only chips are codes. Any other node fell through to the chip branch with
+    // its node id taken for a code name: Shift+F10 on a merge card's button
+    // offered "Open card:0 in Codebook". The card speaks for its group, so it
+    // opens the halo's menu; the rest have none of their own.
+    if (n.type !== "chip" && n.type !== "island" && n.type !== "halo" && n.type !== "card") return;
     e.preventDefault();
     if (n.type === "island") {
       const d = n.data as IslandData;
@@ -2677,8 +2685,10 @@ function MapInner() {
       setMenu({ x: e.clientX, y: e.clientY, sel: [], island: { gi: d.gi, name: d.name } });
       return;
     }
-    if (n.type === "halo") {
-      const d = n.data as HaloData;
+    if (n.type === "halo" || n.type === "card") {
+      const h = n.type === "card" ? getNodes().find((x) => x.id === n.parentId) : n;
+      if (h?.type !== "halo") return;
+      const d = h.data as HaloData;
       setMenu({ x: e.clientX, y: e.clientY, sel: [], halo: { ci: d.ci, name: d.name } });
       return;
     }
@@ -2688,7 +2698,7 @@ function MapInner() {
       rfSetNodes((ns) => ns.map((x) => ({ ...x, selected: x.type === "chip" && x.id === n.id })));
     }
     setMenu({ x: e.clientX, y: e.clientY, sel });
-  }, [selectionAt, rfSetNodes, codebook]);
+  }, [selectionAt, rfSetNodes, codebook, getNodes]);
   const onPaneContextMenu = useCallback((e: React.MouseEvent | MouseEvent) => e.preventDefault(), []);
   // the shared code menu, opened FROM the map menu — see the row that sets it
   const [codeActions, setCodeActions] = useState<{ code: string; x: number; y: number } | null>(null);

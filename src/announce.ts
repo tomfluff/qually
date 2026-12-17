@@ -6,6 +6,7 @@
 // time. Pass { assertive: true } for errors/alerts that must interrupt whatever
 // the reader is currently saying instead of queueing behind it.
 const regions: Record<"polite" | "assertive", HTMLElement | null> = { polite: null, assertive: null };
+let alertTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function announce(msg: string, opts?: { assertive?: boolean }): void {
   if (typeof document === "undefined") return;
@@ -21,5 +22,17 @@ export function announce(msg: string, opts?: { assertive?: boolean }): void {
   }
   region.textContent = "";
   const el = region;
-  requestAnimationFrame(() => { el.textContent = msg; });
+  if (kind === "assertive") clearTimeout(alertTimer);
+  requestAnimationFrame(() => {
+    el.textContent = msg;
+    // A polite message is soon replaced by the next one; an alert sat in the DOM
+    // until the next ALERT, so "AI scan failed" was still there, found by a reader
+    // browsing the page, through later runs that went fine. Spoken by now: clear it.
+    // Timed from the frame that WRITES it: a hidden tab runs no frames, and a
+    // timer started earlier fired on an empty region before the alert landed.
+    if (kind === "assertive") {
+      clearTimeout(alertTimer);
+      alertTimer = setTimeout(() => { el.textContent = ""; }, 10_000);
+    }
+  });
 }
