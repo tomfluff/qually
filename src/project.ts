@@ -211,13 +211,20 @@ const nextFree = (taken: Set<number>, from: number) => {
   while (taken.has(n) || !Number.isSafeInteger(n)) n = Number.isSafeInteger(n) ? n + 1 : 1;
   return n;
 };
+/** How far past a transcript's last line id a segment may end and still load
+    (shared with importSegments). */
+export const SPAN_SLACK = 9999;
+
 const int = (v: unknown) => {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
   return Number.isSafeInteger(n) ? n : null;
 };
 
-function cleanSegments(v: unknown, note?: (s: string) => void): Segment[] {
+function cleanSegments(v: unknown, transcripts: Project["transcripts"], note?: (s: string) => void): Segment[] {
   if (!Array.isArray(v)) return [];
+  // the transcript's largest id; openProject sorts the lines later, so not the last row's
+  const lastId = new Map(Object.entries(transcripts).map(([pid, t]) =>
+    [pid, t.lines.reduce((last, l) => Math.max(last, l.id), 0)]));
   const out: Segment[] = [];
   const sids = new Set<number>();
   let maxSid = 0;
@@ -228,13 +235,15 @@ function cleanSegments(v: unknown, note?: (s: string) => void): Segment[] {
     const start = int(x.start), end = int(x.end), sid = int(x.sid);
     // no span and no id is not a coding anyone can act on or undo
     if (start === null || end === null || sid === null) { dropped++; continue; }
-    // the SAME contract importSegments and remapSegment hold: a negative start
-    // exports a segment_ref the importer cannot parse, and a span of billions
-    // makes remapSegment enumerate every integer in it and hang. Accepting a
-    // row here that those two refuse is how a file loads and then breaks later.
-    if (Math.min(start, end) < 0 || Math.abs(end - start) > 9999) { dropped++; continue; }
+    // a negative start exports a segment_ref the importer cannot parse. A WIDE
+    // span is fine: line ids may be timestamps, and remapSegment walks only the
+    // ids that exist. What is refused is an end far past the transcript's last
+    // line — a corrupt span, not a gap — with the old 9999 allowance for a
+    // transcript that was trimmed after it was coded.
+    if (Math.min(start, end) < 0) { dropped++; continue; }
     const pid = text(x.pid);
     if (!pid) { dropped++; continue; }
+    if (Math.max(start, end) > (lastId.get(pid) ?? Infinity) + SPAN_SLACK) { dropped++; continue; }
     // Two rows sharing a sid is the same corruption class as the NaN one:
     // deleteSegment would remove both, setStatus flip both, and every grounding
     // collide on one key. Renumber rather than drop — the second row is still
@@ -303,6 +312,14 @@ function cleanTabs(v: unknown, transcripts: unknown): string[] {
     typeof t === "string" && known.has(t) && !seen.has(t) && !!seen.add(t));
 }
 
+// A bad pin list can already be on disk from a project opened before
+// this check. Boot needs the same repair before it builds the digit shortcuts.
+export function cleanHotbar(h: Project["hotbar"] | undefined): Project["hotbar"] {
+  return (h?.mode === "auto" || h?.mode === "pinned")
+    && Array.isArray(h.pinned) && h.pinned.every((c) => typeof c === "string")
+    ? h : { mode: "auto", pinned: [] };
+}
+
 // Refuse rather than corrupt: a file from a newer QuAlly may carry state this build
 // doesn't understand, and half-loading it would silently lose work.
 export function parseProject(text: string): Project {
@@ -325,12 +342,13 @@ export function parseProject(text: string): Project {
   // disk is untouched until they do, which is exactly why they have to be told
   // before they get that far.
   const warnings: string[] = [];
+  const transcripts = cleanTranscripts(p.transcripts);
   // tolerate fields added after v1 being absent
   return {
     warnings,
     format: FORMAT, version: p.version, savedAt: p.savedAt ?? "",
-    transcripts: cleanTranscripts(p.transcripts),
-    segments: cleanSegments(p.segments, (m) => warnings.push(m)),
+    transcripts,
+    segments: cleanSegments(p.segments, transcripts, (m) => warnings.push(m)),
     codebook: cleanCodebook(p.codebook),
     // rows, not values: exportCSV now unions their KEYS into the header, so a
     // null or a string here is a TypeError inside the export rather than an odd
@@ -355,7 +373,7 @@ export function parseProject(text: string): Project {
     active: typeof p.active === "string"
       && (VIEWS.has(p.active) || (!!p.transcripts && p.active in p.transcripts))
       ? p.active : "browse",
-    hotbar: p.hotbar ?? { mode: "auto", pinned: [] },
+    hotbar: cleanHotbar(p.hotbar),
     video: p.video ?? {},
     ai: p.ai ?? { model: "gpt-5.6-luna", redactTerms: [], lenses: ["transcription"] },
     aiFlags: p.aiFlags ?? {},

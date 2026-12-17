@@ -14,10 +14,10 @@ export function codeStats(
   segments: Segment[],
   transcripts: Record<string, unknown>,
 ): Record<string, CodeStat> {
-  const pidSets: Record<string, Set<string>> = {};
-  const out: Record<string, CodeStat> = {};
+  const pidSets: Record<string, Set<string>> = Object.create(null);
+  const out: Record<string, CodeStat> = Object.create(null);
   for (const s of segments) {
-    if (s.status !== "accepted" || !transcripts[s.pid]) continue;
+    if (s.status !== "accepted" || !Object.hasOwn(transcripts, s.pid)) continue;
     (out[s.code] ??= { segs: 0, pids: 0 }).segs++;
     (pidSets[s.code] ??= new Set()).add(s.pid);
   }

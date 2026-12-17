@@ -124,10 +124,10 @@ export function recolorPlan(
   graph: Map<string, Set<string>>,
   locked: Record<string, string> = {},
 ): Record<string, string> {
-  const out: Record<string, string> = {};
+  const out: Record<string, string> = Object.create(null);
   const deg = (c: string) => graph.get(c)?.size ?? 0;
-  for (const c of codes) if (locked[c]) out[c] = locked[c];
-  const free = codes.filter((c) => !locked[c])
+  for (const c of codes) if (Object.hasOwn(locked, c)) out[c] = locked[c];
+  const free = codes.filter((c) => !Object.hasOwn(locked, c))
     .sort((a, b) => deg(b) - deg(a) || (a < b ? -1 : a > b ? 1 : 0));
 
   const usage = new Map<string, number>();

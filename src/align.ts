@@ -88,14 +88,17 @@ export function alignLines(oldLines: Line[], newLines: Line[]): Alignment {
 // A segment survives if any of its lines survives: clamp to the outermost lines
 // of its range that still exist. Returns null when the whole range is gone.
 export function remapSegment(seg: { start: number; end: number }, map: Map<number, number>): { start: number; end: number } | null {
-  let start: number | null = null, end = 0;
-  for (let id = seg.start; id <= seg.end; id++) {
-    const n = map.get(id);
-    if (n === undefined) continue;
-    if (start === null) start = n;
-    end = n;
+  if (seg.end < seg.start) return null;
+  if (map.has(seg.start) && map.has(seg.end)) return { start: map.get(seg.start)!, end: map.get(seg.end)! };
+  // Ids can be timestamps, and alignment adds the anchors before filling
+  // the gaps. Take the outermost old ids regardless of insertion order.
+  let first = Infinity, last = -Infinity;
+  for (const id of map.keys()) {
+    if (id < seg.start || id > seg.end) continue;
+    first = Math.min(first, id);
+    last = Math.max(last, id);
   }
-  return start === null ? null : { start, end };
+  return first === Infinity ? null : { start: map.get(first)!, end: map.get(last)! };
 }
 
 export interface ImportPreview {

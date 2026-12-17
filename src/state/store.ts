@@ -12,7 +12,7 @@ import { previewImport, remapSegment, type ImportPreview } from "../align";
 import { DEFAULT_MODEL } from "../ai/openai";
 import { hashLine, spanLens, isRepair, applySpanFixes, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
-import { FORMAT, VERSION, parseProject, type Project } from "../project";
+import { FORMAT, VERSION, SPAN_SLACK, cleanHotbar, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
 import { isMarkerRows, markerIdent, markerKey, markerRows, parseMarkers, type Marker } from "../markers";
@@ -778,6 +778,8 @@ interface Snap {
   mapPositions: StageLayout; mapIslandPos: StageLayout; stretches: Stretch[];
   ledgerLen: number; ledgerUndone?: boolean[];
   sel: { pid: string | null; anchor: number | null; head: number | null; lines: number[] };
+  /** creation order; absent on entries made before notes were tracked */
+  seq?: number;
 }
 interface LineSnap { kind: "line"; pid: string; id: number; line: Line; flags: LineFlags | null }
 // A gesture that rewrote SEVERAL lines at once (find-and-replace across a
@@ -786,8 +788,14 @@ interface LineSnap { kind: "line"; pid: string; id: number; line: Line; flags: L
 // serve here, because it deliberately does not carry transcripts.
 interface LinesSnap { kind: "lines"; pid: string; entries: LineSnap[] }
 type UndoEntry = Snap | LineSnap | LinesSnap;
+// Every snapshot gets the next number; setNotes records, per sid, the number of
+// the newest snapshot at the time of typing (see restore). Session-only, like
+// the history itself.
+let snapSeq = 0;
+const typedAt = new Map<number, number>();
 function snapshot(s: State): Snap {
   return {
+    seq: ++snapSeq,
     segments: s.segments, codebook: s.codebook, hotbar: s.hotbar, active: s.active,
     markers: s.markers,
     // grounding rides with the segments it belongs to: deleting a segment drops
@@ -898,7 +906,7 @@ export function stampCids(clusters: CodeCluster[], opts: { fromFile?: boolean } 
 
 export function normalizeClusters(s: State, clusters: CodeCluster[]): CodeCluster[] {
   return clusters
-    .map((c) => ({ ...c, codes: c.codes.filter((k) => !!s.codebook[k]) }))
+    .map((c) => ({ ...c, codes: c.codes.filter((k) => Object.hasOwn(s.codebook, k)) }))
     .filter((c) => c.codes.length >= 2)
     .map((c) => ({ ...c, survivor: bestSurvivor(s, c.codes, c.survivor) }));
 }
@@ -922,21 +930,24 @@ const dropKey = <T,>(rec: Record<string, T>, k: string): Record<string, T> =>
 function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: string, into: string) {
   if (norm(from) === norm(into)) return;
   const s = get();
-  if (!s.codebook[from] || !s.codebook[into]) return;
-  const seen = new Set<string>();
-  const merged = s.segments
-    .map((x) => norm(x.code) === norm(from) ? { ...x, code: into } : x)
-    .filter((x) => {
-      const key = `${x.pid}|${x.start}|${x.end}|${norm(x.code)}|${x.proposedBy}|${x.status}`;
-      if (seen.has(key)) return false;
-      seen.add(key); return true;
-    });
+  if (!Object.hasOwn(s.codebook, from) || !Object.hasOwn(s.codebook, into)) return;
+  const merged = new Map<string, Segment>();
+  for (const seg of s.segments) {
+    const x = norm(seg.code) === norm(from) ? { ...seg, code: into } : seg;
+    const key = [x.pid, x.start, x.end, norm(x.code), x.proposedBy, x.status].join("\u0000");
+    const kept = merged.get(key);
+    if (!kept) merged.set(key, x);
+    // The coding collapsed, but both notes still belong to the excerpt. A
+    // previous merge may already have carried this whole note across.
+    else if (x.notes?.trim() && !`\n${kept.notes ?? ""}\n`.includes(`\n${x.notes}\n`))
+      merged.set(key, { ...kept, notes: kept.notes ? kept.notes + "\n" + x.notes : x.notes });
+  }
   const cb = { ...s.codebook }; delete cb[from];
   if (!cb[into].def && s.codebook[from].def)
     cb[into] = { ...cb[into], def: s.codebook[from].def, defAi: s.codebook[from].defAi };
   set({
     codebook: cb,
-    segments: merged,
+    segments: [...merged.values()],
     hotbar: { ...s.hotbar, pinned: s.hotbar.pinned.filter((c) => c !== from) },
     codeAreas: s.codeAreas.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== from) }))
       .filter((g) => g.codes.length > 0),
@@ -958,7 +969,7 @@ function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: str
 // renamed survivor fell off its area shelf and lost its hand position.
 function renameInto(get: () => State, set: (p: Partial<State>) => void, code: string, name: string) {
   const s = get();
-  const cb: State["codebook"] = {};
+  const cb: State["codebook"] = Object.create(null);
   for (const k of Object.keys(s.codebook)) cb[k === code ? name : k] = s.codebook[k];
   set({
     codebook: cb,
@@ -986,7 +997,17 @@ function renameInto(get: () => State, set: (p: Partial<State>) => void, code: st
 
 function restore(get: () => State, set: (p: Partial<State>) => void, o: Snap) {
   const cur = get();
-  const next = { ...cur, segments: o.segments, codebook: o.codebook, hotbar: o.hotbar };
+  // Typing a note pushes no undo entry, so a note typed AFTER this snapshot was
+  // taken is outside the history and must survive the undo. A note written BY
+  // an undoable action (a merge joining two notes, an accepted import update)
+  // is inside it: the snapshot's note wins there. typedAt says which.
+  const notes = new Map(cur.segments.map((x) => [x.sid, x.notes]));
+  const segments = o.segments.map((x) => {
+    const live = notes.get(x.sid);
+    const typedAfter = o.seq !== undefined && (typedAt.get(x.sid) ?? -1) >= o.seq;
+    return live === undefined || live === x.notes || !typedAfter ? x : { ...x, notes: live };
+  });
+  const next = { ...cur, segments, codebook: o.codebook, hotbar: o.hotbar };
   let sel: Selection = o.sel
     ? { pid: o.sel.pid, anchor: o.sel.anchor, head: o.sel.head, lines: new Set<number>(o.sel.lines) }
     : cur.selection; // a snapshot from before selections were tracked
@@ -1006,7 +1027,7 @@ function restore(get: () => State, set: (p: Partial<State>) => void, o: Snap) {
   if (isTranscriptView(active)) saved[active] = sel;            // and what we restore, EMPTY OR NOT
 
   set({
-    segments: o.segments, codebook: o.codebook, hotbar: o.hotbar,
+    segments, codebook: o.codebook, hotbar: o.hotbar,
     // a snapshot from before events existed carries none — keep what's on screen
     // rather than wiping the transcript's markers on an old undo entry
     markers: o.markers ?? cur.markers,
@@ -1083,7 +1104,7 @@ function hotbarCodes(s: State): string[] {
   // a pinned parked code stays pinned (unparking must not cost you the pin) but
   // never reaches the hotbar, or a digit key would apply a code you set aside
   if (s.hotbar.mode === "pinned") return s.hotbar.pinned.filter((c) => !s.codebook[c]?.parked).slice(0, 9);
-  const count: Record<string, number> = {};
+  const count: Record<string, number> = Object.create(null);
   s.segments.filter((x) => x.status === "accepted").forEach((x) => { count[x.code] = (count[x.code] || 0) + 1; });
   return liveCodes(s.codebook).sort((a, b) => (count[b] || 0) - (count[a] || 0)).slice(0, 9);
 }
@@ -1235,11 +1256,11 @@ export const useStore = create<State>()(
               // Translation work counts as work. A corrected translation says so
               // in `enOrig`; a translation WRITTEN where the file had none says
               // nothing on the line, so it is found by asking the incoming file
-              // — a line that has English here and none arriving is about to
+              // — a line whose English changes or disappears is about to
               // lose it, and undo does not cover transcripts.
               const incomingEn = new Map(lines.map((l) => [l.id, l.en?.trim() ?? ""]));
               const losesTranslation = old?.lines.some((l) =>
-                l.enOrig !== undefined || (l.en?.trim() && !incomingEn.get(l.id))) ?? false;
+                l.enOrig !== undefined || (l.en?.trim() && incomingEn.get(l.id) !== l.en.trim())) ?? false;
               if (old && (segs.length || s.stretches.some((x) => x.pid === pid)
                 || s.answers.some((a) => a.points.some((pt) => pt.refs.some((r) => r.startsWith(`${pid}:`))))
                 || old.lines.some((l) => l.orig !== undefined) || losesTranslation)) {
@@ -2517,7 +2538,10 @@ export const useStore = create<State>()(
           moved: n, now: 0 });
         announce(`${n} excerpt${n === 1 ? "" : "s"} of ${code} rejected`);
       },
-      setNotes: (sid, notes) => set({ segments: get().segments.map((x) => x.sid === sid ? { ...x, notes } : x), redoStack: [] }),
+      setNotes: (sid, notes) => {
+        typedAt.set(sid, snapSeq);
+        set({ segments: get().segments.map((x) => x.sid === sid ? { ...x, notes } : x), redoStack: [] });
+      },
       // per keystroke, like notes. Summaries aren't in the undo snapshot, so no
       // redo invalidation is needed — undo/redo never touch them.
       setSummary: (pid, text) => set({ summaries: { ...get().summaries, [pid]: text } }),
@@ -2936,7 +2960,7 @@ export const useStore = create<State>()(
       // restores identical text just eats a slot on the stack.
       setDef: (code, def, ai) => {
         const cur = get().codebook[code];
-        if (!cur || (cur.def === def && !!cur.defAi === (!!def && ai === true))) return;
+        if (!Object.hasOwn(get().codebook, code) || (cur.def === def && !!cur.defAi === (!!def && ai === true))) return;
         get().pushUndo();
         set({
           codebook: { ...get().codebook, [code]: { ...cur, def, defAi: !!def && ai === true } },
@@ -2952,7 +2976,7 @@ export const useStore = create<State>()(
         for (const d of drafts) {
           const cur = next[d.code];
           const def = d.def.trim();
-          if (!cur || !def) continue;
+          if (!Object.hasOwn(next, d.code) || !def) continue;
           // A draft that comes back identical to what is already stored is not
           // authorship by anyone: keep the provenance it had, or a definition
           // the researcher wrote gets relabelled as the model's work (the model
@@ -2998,7 +3022,7 @@ export const useStore = create<State>()(
         const ren = new Map<string, string>();
         for (const k of Object.keys(s.codebook)) {
           const next = tf(k);
-          if (next !== k && !(next in s.codebook)) ren.set(k, next);
+          if (next !== k && !Object.hasOwn(s.codebook, next)) ren.set(k, next);
         }
         if (!ren.size) {
           const msg = "Code names already match that style";
@@ -3006,7 +3030,7 @@ export const useStore = create<State>()(
         }
         get().pushUndo();
         const r = (n: string) => ren.get(n) ?? n;
-        const cb: State["codebook"] = {};
+        const cb: State["codebook"] = Object.create(null);
         for (const k of Object.keys(s.codebook)) cb[r(k)] = s.codebook[k];
         set({
           codebook: cb,
@@ -3030,7 +3054,7 @@ export const useStore = create<State>()(
       },
       deleteCode: (code, why) => {
         const s = get();
-        if (!s.codebook[code]) return;
+        if (!Object.hasOwn(s.codebook, code)) return;
         get().pushUndo();
         const lost = s.segments.filter((x) => norm(x.code) === norm(code)).length;
         const cb = { ...s.codebook }; delete cb[code];
@@ -3074,7 +3098,7 @@ export const useStore = create<State>()(
       setParked: (code, parked, why) => {
         const s = get();
         const cur = s.codebook[code];
-        if (!cur || !!cur.parked === parked) return;
+        if (!Object.hasOwn(s.codebook, code) || !!cur.parked === parked) return;
         get().pushUndo();
         set({ codebook: { ...s.codebook, [code]: { ...cur, parked: parked || undefined } } });
         set({ hotbarCache: hotbarCodes(get()) });
@@ -3090,7 +3114,7 @@ export const useStore = create<State>()(
       // makes a second pass through the tail skip it — but there is nothing to
       // reverse, so undo leaves these alone (see INERT_DECISIONS).
       noteVerdict: (code, why) => {
-        if (!get().codebook[code]) return;
+        if (!Object.hasOwn(get().codebook, code)) return;
         get().logDecision({ kind: "keep", codes: [code], source: "you",
           why: why || "Read its excerpts; the code stands as it is" });
         announce(`${code} kept`);
@@ -3102,7 +3126,7 @@ export const useStore = create<State>()(
       defineBoth: (a, b, def, source, model) => {
         const s = get();
         const text = def.trim();
-        if (!text || !s.codebook[a] || !s.codebook[b] || a === b) return;
+        if (!text || !Object.hasOwn(s.codebook, a) || !Object.hasOwn(s.codebook, b) || a === b) return;
         get().pushUndo();
         set({ codebook: { ...s.codebook,
           [a]: { ...s.codebook[a], def: text, defAi: false },
@@ -3323,6 +3347,7 @@ function migrateState(s: State) {
       t.lines = [...t.lines].sort((a, b) => a.id - b.id);
   s.markers ??= [];
   s.nextMid = s.markers.reduce((m, x) => Math.max(m, x.mid), 0) + 1;
+  s.hotbar = cleanHotbar(s.hotbar);
   s.hotbarCache = hotbarCodes(s as State);
   // fields added after a persisted state was written (persist merges shallowly)
   s.ai.lenses ??= ["transcription"];
@@ -3435,14 +3460,15 @@ function ensureCode(get: Get, set: Set_, code: string): string {
 // Returns a message naming the offending rows (header = row 1), or null when clean.
 function badLineIds(rows: Record<string, string>[]): string | null {
   const bad: number[] = [], dup: number[] = [];
-  const seen = new Set<string>();
+  // by VALUE, not spelling: "1" and "01" are both line 1 once stored
+  const seen = new Set<number>();
   rows.forEach((r, i) => {
     const id = (r.line_id || "").trim();
     // safe-integer too, not just digits: past 2^53 distinct ids collapse onto
     // the same number once `+r.line_id` rounds them, silently merging lines
     if (!/^\d+$/.test(id) || !Number.isSafeInteger(+id)) bad.push(i + 2);
-    else if (seen.has(id)) dup.push(i + 2);
-    else seen.add(id);
+    else if (seen.has(+id)) dup.push(i + 2);
+    else seen.add(+id);
   });
   const list = (ns: number[]) => ns.slice(0, 5).join(", ") + (ns.length > 5 ? ", …" : "");
   if (bad.length) return `has a blank, non-numeric or out-of-range line_id on row${bad.length > 1 ? "s" : ""} ${list(bad)}`;
@@ -3572,7 +3598,7 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
   // a minute. The Maps below carry the same dedup rules in O(1) per row.
   const s0 = get();
   const segments = [...s0.segments];
-  const codebook = { ...s0.codebook };
+  const codebook: State["codebook"] = Object.assign(Object.create(null), s0.codebook);
   const extSegRows = [...s0.extSegRows];
   const pendingSegUpdates = [...s0.pendingSegUpdates];
   let nextSid = s0.nextSid;
@@ -3586,18 +3612,20 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
   // first-wins, like the old .find(): with pre-existing duplicate logical
   // segments, a consent row must target the same (earliest) sid it used to
   const bySeg = new Map<string, Segment>();
+  const bySegExact = new Map<string, Segment>();
   for (const x of segments) {
     const k = segKey(x.pid, x.start, x.end, x.code, x.proposedBy);
     if (!bySeg.has(k)) bySeg.set(k, x);
+    const exact = [k, x.status].join("\u0000");
+    if (!bySegExact.has(exact)) bySegExact.set(exact, x);
   }
   // Exact identity, status included. A span can carry the same code from the
   // same coder both accepted and rejected — addSegment and mergeInto both keep
   // the pair on purpose, because the disagreement IS the data — and without
   // this the second row of that pair hit the first one's key and proposed
   // FLIPPING it, so the pair could never survive the round trip
-  // DATA-FORMAT.md calls lossless.
-  const bySegExact = new Set(segments.map((x) =>
-    [segKey(x.pid, x.start, x.end, x.code, x.proposedBy), x.status].join("\u0000")));
+  // DATA-FORMAT.md calls lossless. It is matched FIRST, so a row whose only
+  // change is its notes reaches the consent path below on the right sid.
   // ...and whether the FILE is carrying more than one verdict for a logical row.
   // Where it is, the rows are a pair to be completed, not a verdict change to
   // be consented to; where it is not, the existing consent flow is right.
@@ -3630,39 +3658,45 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
     const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(r.segment_ref || "");
     if (!m) continue;
     const pid = m[1], start = +m[2], end = +(m[3] || m[2]);
-    // a corrupt/hand-edited ref like p1:1-999999999 would hang remapSegment on the
-    // next re-import (it walks every line in the range); no real segment spans 10k
-    if (end < start || end - start > 9999) continue;
-    if (!s0.transcripts[pid]) {
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) continue;
+    if (!Object.hasOwn(s0.transcripts, pid)) {
       // parked, not imported — the transcript isn't here (yet)
       if (!extSeen.has(extKey(r))) { extSeen.add(extKey(r)); extSegRows.push(r); }
       continue;
     }
+    // a corrupt/hand-edited ref like p1:1-999999999 ends far past the last line.
+    // The WIDTH of a span is no test: line ids may be timestamps (project.ts SPAN_SLACK)
+    const lines = s0.transcripts[pid].lines;
+    if (end > (lines.length ? lines[lines.length - 1].id : 0) + SPAN_SLACK) continue;
     const canon = ensure(r.code);
     // an imported row with no coder is NOT yours — mark it "(default)", never your name
     const coder = (r.proposed_by || "").trim() || "(default)";
     const status = r.status || "accepted", notes = r.notes || "";
-    // already held, verdict and all: nothing to do, and nothing to consent to
-    if (bySegExact.has([segKey(pid, start, end, canon, coder), status].join("\u0000"))) continue;
+    const key = segKey(pid, start, end, canon, coder);
+    const exact = [key, status].join("\u0000");
     const pairInFile = (fileVerdicts.get(
       [r.segment_ref || "", norm(r.code || ""), (r.proposed_by || "").trim()].join("\u0000"))?.size ?? 0) > 1;
-    const existing = pairInFile ? undefined : bySeg.get(segKey(pid, start, end, canon, coder));
+    const existing = bySegExact.get(exact) ?? (pairInFile ? undefined : bySeg.get(key));
     if (existing) {
       // a re-imported row that only changed status/notes must not vanish into
       // the dedup — but it would OVERWRITE in-app review work, so it's parked
       // for consent (SegUpdateModal) instead of applied silently
-      if ((existing.status !== status || existing.notes !== notes) && !pendingSids.has(existing.sid)) {
+      // An EMPTY incoming note is no instruction to erase one: a file with no
+      // notes column, or exported before the note was typed, says nothing about it
+      const keepNotes = notes || existing.notes;
+      if ((existing.status !== status || existing.notes !== keepNotes) && !pendingSids.has(existing.sid)) {
         pendingSids.add(existing.sid);
         pendingSegUpdates.push({
           sid: existing.sid, ref: formatSegRef(pid, start, end), code: canon,
           from: { status: existing.status, notes: existing.notes },
-          to: { status, notes },
+          to: { status, notes: keepNotes },
         });
       }
     } else {
       const seg = { sid: nextSid++, pid, start, end, code: canon, notes, proposedBy: coder, status };
       segments.push(seg);
-      bySeg.set(segKey(pid, start, end, canon, coder), seg);
+      bySeg.set(key, seg);
+      bySegExact.set(exact, seg);
     }
   }
 

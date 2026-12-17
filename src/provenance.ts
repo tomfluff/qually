@@ -15,12 +15,20 @@
 // point of the number is that it is visible, not that it is small.
 import { AI_PROPOSED_BY_PREFIX, type AiCall, type Decision, type Segment } from "./state/store";
 import type { Stretch } from "./stretches";
+import { norm } from "./contract/segments";
 
 type Origin = "untouched" | "you" | "ai";
 
 /** current code name -> how it got that way. Only names still in the book. */
 export function codeOrigins(ledger: Decision[], codes: string[]): Map<string, Origin> {
-  const state = new Map<string, Origin>();
+  // keyed by norm(): a case sweep (normalizeCodeCase) renames codes without a
+  // ledger row, and norm-equal names never coexist in the codebook, so the
+  // history of "New" is the history of "new"
+  const st = new Map<string, Origin>();
+  const state = {
+    get: (n: string) => st.get(norm(n)), has: (n: string) => st.has(norm(n)),
+    set: (n: string, o: Origin) => { st.set(norm(n), o); }, delete: (n: string) => { st.delete(norm(n)); },
+  };
   for (const d of ledger) {
     if (d.undone) continue;
     const mark = (name: string, o: Origin) => {
@@ -35,7 +43,7 @@ export function codeOrigins(ledger: Decision[], codes: string[]): Map<string, Or
       // rename's provenance, so an accepted proposal cannot be renamed away
       if (before && state.get(before) === "ai") state.set(now, "ai");
       else if (before && state.has(before)) state.set(now, state.get(before)!);
-      if (before) state.delete(before);
+      if (before && norm(before) !== norm(now)) state.delete(before);
       mark(now, o);
     } else if (d.kind === "merge") {
       // survivor first, then EVERY folded member — a multi-member capsule
@@ -68,7 +76,8 @@ export function originCounts(ledger: Decision[], codes: string[]): OriginCounts 
 export function historyOf(ledger: Decision[], code: string): Decision[] {
   // walk BACKWARDS through the names this code has had, so a renamed code still
   // shows what happened to it under its old name
-  const names = new Set([code]);
+  // by norm(), like codeOrigins: a case sweep renames without a ledger row
+  const names = new Set([norm(code)]);
   const rows: Decision[] = [];
   for (let i = ledger.length - 1; i >= 0; i--) {
     const d = ledger[i];
@@ -76,11 +85,11 @@ export function historyOf(ledger: Decision[], code: string): Decision[] {
     // They are not code identities, even when a code happens to have the same
     // dimension:value spelling.
     if (d.kind === "accept-section" || d.kind === "reject-section" || d.kind === "discard-section") continue;
-    if (!d.codes.some((c) => names.has(c))) continue;
+    if (!d.codes.some((c) => names.has(norm(c)))) continue;
     rows.unshift(d);
-    if ((d.kind === "rename" || d.kind === "merge") && names.has(d.codes[0])) {
+    if ((d.kind === "rename" || d.kind === "merge") && names.has(norm(d.codes[0]))) {
       // a merge may have folded SEVERAL names in — follow all of them
-      for (const c of d.codes.slice(1)) names.add(c);
+      for (const c of d.codes.slice(1)) names.add(norm(c));
     }
   }
   return rows;

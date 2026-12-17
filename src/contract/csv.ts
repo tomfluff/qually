@@ -39,7 +39,7 @@ export function toCSV(rows: Record<string, unknown>[], fields: string[]): string
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   return (
-    [fields.join(",")]
+    [fields.map(q).join(",")]
       .concat(rows.map((r) => {
         const line = fields.map((f) => q(r[f])).join(",");
         return line === "" ? '""' : line; // a single-column empty row must survive parse
