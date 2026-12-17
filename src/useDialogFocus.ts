@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, type RefObject } from "react";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
@@ -16,8 +16,9 @@ const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), texta
 // popover's notes field vs Ctrl+C-copies-the-segment). Tab still enters the
 // controls as the first stop.
 export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
-  opts?: { initialFocus?: "first" | "container" }
+  opts?: { initialFocus?: "first" | "container"; returnFocus?: RefObject<HTMLElement | null> }
 ) {
+  const returnFocus = opts?.returnFocus;
   const initial = opts?.initialFocus ?? "first";
   return useCallback((el: T | null) => {
     if (!el) return;
@@ -28,7 +29,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
     // element attached. Same reason the opener isn't taken from inside — that
     // node dies with the dialog, and focus()ing it on close lands on <body>.
     const inside = !!active && el.contains(active);
-    const opener = inside ? null : active;
+    const opener = returnFocus?.current ?? (inside ? null : active);
     const focusables = () => [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
     if (!inside) (initial === "container" ? el : focusables()[0] ?? el).focus();
     const onKey = (e: KeyboardEvent) => {
@@ -71,5 +72,5 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
       el.removeEventListener("focusout", onOut);
       opener?.focus?.();
     };
-  }, [initial]);
+  }, [initial, returnFocus]);
 }

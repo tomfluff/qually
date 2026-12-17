@@ -6,6 +6,7 @@ import { zipTextFiles } from "../zip";
 import { saveBlob } from "../download";
 import { Icon } from "./Icon";
 import { isRepair } from "../ai/flag";
+import { useDialogFocus } from "../useDialogFocus";
 import { onProjectSwap } from "../sessionReset";
 
 // CSVs get a UTF-8 BOM: without it Excel decodes as the ANSI code page
@@ -31,6 +32,10 @@ export function ExportMenu() {
   const [nameGate, setNameGate] = useState<((base: string) => void) | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  // The menu item is gone by the time the input takes focus. Export
+  // is the one part of the opener still there when either prompt closes.
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialogRef = useDialogFocus({ returnFocus: trigger });
   const tabs = useStore((s) => s.tabs);
   const hasDefault = useStore((s) => s.segments.some((x) => !x.proposedBy.trim() || x.proposedBy === "(default)"));
   // one row per CORRECTION, not per line: a line whose transcription and
@@ -197,7 +202,7 @@ it round-trips everything, including corrections and AI observations.
 
   return (
     <div className="settings-wrap" ref={ref}>
-      <button className="btn iconlabel" aria-expanded={open} aria-haspopup="true"
+      <button ref={trigger} className="btn iconlabel" aria-expanded={open} aria-haspopup="true"
         onClick={() => setOpen((o) => !o)} title="Export">
         <Icon name="download" size={16} /> Export
         <Icon name="chevron-down" size={13} />
@@ -228,7 +233,7 @@ it round-trips everything, including corrections and AI observations.
       )}
       {nameGate && (
         <div className="about-backdrop" onMouseDown={() => setNameGate(null)}>
-          <div className="about imp" role="dialog" aria-modal="true"
+          <div className="about imp" ref={dialogRef} role="dialog" aria-modal="true"
             aria-labelledby="namegate-title" onMouseDown={(e) => e.stopPropagation()}>
             <div className="about-head">
               <h2 id="namegate-title">Name this project</h2>
@@ -256,7 +261,7 @@ it round-trips everything, including corrections and AI observations.
       )}
       {gate && (
         <div className="about-backdrop" onMouseDown={() => setGate(null)}>
-          <div className="about imp" role="dialog" aria-modal="true"
+          <div className="about imp" ref={dialogRef} role="dialog" aria-modal="true"
             aria-labelledby="signgate-title" onMouseDown={(e) => e.stopPropagation()}>
             <div className="about-head">
               <h2 id="signgate-title">Some codes aren't signed</h2>

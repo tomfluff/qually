@@ -60,7 +60,7 @@ export const decisionCodesAreAFold = (d: Decision) => d.kind === "merge" || d.ki
 
 export const decisionCodeCanLink = (d: Decision, codebook: Record<string, unknown>, code: string) =>
   !(d.kind === "accept-section" || d.kind === "reject-section" || d.kind === "discard-section")
-  && code in codebook;
+  && Object.hasOwn(codebook, code);
 
 /** the left rail: how the book got to be the way it is, in three numbers.
     No filters: the ledger is a record, and a record shows every row — what a

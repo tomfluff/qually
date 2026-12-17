@@ -45,7 +45,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   const exN = EXCERPTS_PER_CODE;
   const [scope, setScope] = useState<ReconcileScope>(initialScope);
   // only codes that still exist can be asked about
-  const picked = useMemo(() => selected.filter((c) => c in codebook), [selected, codebook]);
+  const picked = useMemo(() => selected.filter((c) => Object.hasOwn(codebook, c)), [selected, codebook]);
   // what this run may propose — ticked like the observation scan's lenses
   const [asks, setAsks] = useState<ReconcileAsks>(DEFAULT_ASKS);
   const askable = asks.merge || asks.rename || asks.remove;
@@ -64,7 +64,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   // one input per in-scope code — name + def + up to exN excerpts. Focus mode:
   // focus codes carry the full evidence dial (zero-evidence ones included),
   // the REST of the codebook rides as context with 2 excerpts each.
-  const focusSet = useMemo(() => (focusMode ? new Set((scope as { focus: string[] }).focus.filter((c) => c in codebook)) : null),
+  const focusSet = useMemo(() => (focusMode ? new Set((scope as { focus: string[] }).focus.filter((c) => Object.hasOwn(codebook, c))) : null),
     [focusMode, scope, codebook]);
   const codes = useMemo<MergeCodeInput[]>(() => {
     if (focusMode) return gather(focusSet, exN, true);

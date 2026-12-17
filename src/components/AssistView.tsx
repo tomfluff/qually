@@ -185,14 +185,14 @@ export function AssistView() {
   ), [defScope, defGroups, defOpen]);
   // a selected code that has since been merged or deleted must not filter the
   // list down to nothing
-  const liveSel = defSel.filter((c) => codebook[c] && defVisible.includes(c));
+  const liveSel = defSel.filter((c) => Object.hasOwn(codebook, c) && defVisible.includes(c));
   // A row that is mid-edit stays on the list whatever the filters say. Its
   // editor holds unsaved text in local state, so narrowing the list — picking
   // another code in the sidebar, changing the scope — used to unmount it and
   // take everything typed with it, silently and with nothing written.
   const shownDefCodes = (() => {
     const base = liveSel.length ? defVisible.filter((c) => liveSel.includes(c)) : defVisible;
-    return editingDef && codebook[editingDef] && !base.includes(editingDef)
+    return editingDef && Object.hasOwn(codebook, editingDef) && !base.includes(editingDef)
       ? [...base, editingDef] : base;
   })();
 
@@ -266,7 +266,7 @@ export function AssistView() {
     new Set(segments.filter((s) => s.status === "accepted").map((s) => s.code)).size, [segments]);
   // a proposal is live only while BOTH its codes still exist (accepting one merge
   // can dissolve a code another proposal named — drop those rather than merge into a ghost)
-  const liveProposals = proposals.filter((p) => codebook[p.from] && codebook[p.into]);
+  const liveProposals = proposals.filter((p) => Object.hasOwn(codebook, p.from) && Object.hasOwn(codebook, p.into));
 
   // candidate codings (F3) for the Suggest panel — only loaded transcripts (an
   // excerpt needs its lines). Grouped either by transcript or by code for navigation.

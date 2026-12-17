@@ -1230,7 +1230,7 @@ function MapInner() {
       [c, chipW(fs, c, stats[c]?.segs ?? 0, stats[c]?.pids ?? 0, marked.has(c))]));
     const pack = (list: string[], targetW: number, dimsOf?: (c: string) => { w: number; h: number }) => {
       let x = 0, y = 0, maxW = 0, rowH = 0;
-      const pos: Record<string, { x: number; y: number }> = {};
+      const pos: Record<string, { x: number; y: number }> = Object.create(null);
       for (const c of list) {
         const { w, h } = dimsOf ? dimsOf(c) : { w: widths.get(c)!, h: ch };
         // rows are as tall as their tallest member — definitions vary in length
@@ -1249,7 +1249,7 @@ function MapInner() {
     // on the MAP, not merely in the codebook: a code you set aside has no chip,
     // so a cluster or island still listing it would pack against a width that
     // does not exist and lay the whole row out on NaN
-    const inBook = (c: string) => c in codebook && !codebook[c].parked;
+    const inBook = (c: string) => Object.hasOwn(codebook, c) && !codebook[c].parked;
     // "Find similar" hangs off the chip you asked about, so it pans and zooms
     // with the map. It is placed LAST, after positions are known, and never
     // participates in packing — asking a question must not move the map.
@@ -1284,7 +1284,7 @@ function MapInner() {
     const chipNode = (c: string, position: { x: number; y: number }, parentId?: string, cover?: string): ChipNodeT => ({
       id: c,
       type: "chip" as const,
-      position: parentId ? position : hand[c] ?? position,
+      position: !parentId && Object.hasOwn(hand, c) ? hand[c] : position,
       ...(parentId ? { parentId } : {}),
       width: widths.get(c)!, height: ch,
       selected: remembered.selected.has(c),
@@ -1297,8 +1297,8 @@ function MapInner() {
     // "drop out and it stays put" and "drop onto Unassigned and it tidies in"
     // two visibly different things instead of one ambiguous state.
     const splitLoose = (list: string[]) => ({
-      free: list.filter((c) => hand[c]),
-      packed: list.filter((c) => !hand[c]),
+      free: list.filter((c) => Object.hasOwn(hand, c)),
+      packed: list.filter((c) => !Object.hasOwn(hand, c)),
     });
 
     // Piles of codes rendered as islands — shared by the derived bucket views
@@ -2063,7 +2063,7 @@ function MapInner() {
   // dismissed, so an empty answer looked like nothing happened
   const focusInputs = useCallback((codes: string[]) => {
     const st = useStore.getState();
-    const focusSet = new Set(codes.filter((c) => c in st.codebook));
+    const focusSet = new Set(codes.filter((c) => Object.hasOwn(st.codebook, c)));
     const byCode = new Map<string, string[]>();
     for (const seg of st.segments) {
       if (seg.status !== "accepted" || !st.transcripts[seg.pid]) continue;
@@ -2410,7 +2410,7 @@ function MapInner() {
     const chipIds = new Set(nodes.filter((n) => n.type === "chip").map((n) => n.id));
     const settled = relaxBoxes(boxes, { pad, horizontalBias: 3, anchored: chipIds });
     const relaxed = relaxBoxes(settled, { pad, horizontalBias: 3, anchored: groupIds });
-    const chips: Record<string, { x: number; y: number }> = {};
+    const chips: Record<string, { x: number; y: number }> = Object.create(null);
     const islands: Record<string, { x: number; y: number }> = {};
     let moved = 0;
     nodes.forEach((n, i) => {
@@ -2579,7 +2579,7 @@ function MapInner() {
     const movedIds = new Set(moved.map((x) => x.id));
     const carried = moved.filter((x) => !(x.parentId && movedIds.has(x.parentId)));
 
-    const chips: Record<string, { x: number; y: number }> = {};
+    const chips: Record<string, { x: number; y: number }> = Object.create(null);
     const islands: Record<string, { x: number; y: number }> = {};
     const tidy: string[] = [];
     const reconcile: { code: string; ci: number | null }[] = [];
@@ -2670,7 +2670,7 @@ function MapInner() {
       // acting through codeGroups[gi] would open an unrelated saved theme. Its
       // member list becomes a plain selection menu instead.
       if (d.pile) {
-        const list = (d.list ?? []).filter((c) => c in codebook);
+        const list = (d.list ?? []).filter((c) => Object.hasOwn(codebook, c));
         if (list.length) setMenu({ x: e.clientX, y: e.clientY, sel: list });
         return;
       }
@@ -2897,7 +2897,7 @@ function MapInner() {
             onClick={() => {
               // the selection IS the scope when there is one: you picked those
               // codes for a reason, and the modal still offers the whole book
-              const sel = [...remembered.selected].filter((c) => c in codebook);
+              const sel = [...remembered.selected].filter((c) => Object.hasOwn(codebook, c));
               setAiOpen({ scope: sel.length ? { focus: sel } : "all", selected: sel });
             }}
             title="The same question asked of a model: merge groups and per-code revisions, for your review">
@@ -3374,7 +3374,7 @@ function MapInner() {
       {menu && menu.halo && (
         <div ref={menuRef} className="ctxmenu mapMenu" onKeyDown={menuArrows} style={{ left: menu.x, top: menu.y, fontSize: sidebarFontSize }} role="menu">
           <button role="menuitem" onClick={() => {
-            const list = clusters[menu.halo!.ci]?.codes.filter((c) => c in codebook) ?? [];
+            const list = clusters[menu.halo!.ci]?.codes.filter((c) => Object.hasOwn(codebook, c)) ?? [];
             openInCodebook(list); setMenu(null);
           }}>
             Open these codes in Codebook
@@ -3401,7 +3401,7 @@ function MapInner() {
           <button role="menuitem" onClick={() => {
             const list = menu.island!.gi === -1
               ? codes.filter((c) => !codeGroups.some((g) => g.codes.includes(c)))
-              : codeGroups[menu.island!.gi]?.codes.filter((c) => c in codebook) ?? [];
+              : codeGroups[menu.island!.gi]?.codes.filter((c) => Object.hasOwn(codebook, c)) ?? [];
             openInCodebook(list); setMenu(null);
           }}>
             Open all grouped codes in Codebook

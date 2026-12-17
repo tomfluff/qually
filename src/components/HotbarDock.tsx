@@ -34,7 +34,7 @@ export function HotbarDock() {
 
   // no early return on an empty codebook: before the first code exists the dock
   // still shows the "0" palette tile (the way to CREATE that first code) + refresh
-  const tiles = codes.filter((c) => codebook[c]).slice(0, 9);
+  const tiles = codes.filter((c) => Object.hasOwn(codebook, c)).slice(0, 9);
 
   const apply = (code: string) => { if (hasSel) applyCode(code); };
 

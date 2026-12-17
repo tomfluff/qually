@@ -55,7 +55,7 @@ export function CodeCombobox({ autoFocus, placeholder = "+ new code", onClose, o
   }, [hl]);
 
   const counts = useMemo(() => {
-    const m: Record<string, number> = {};
+    const m: Record<string, number> = Object.create(null);
     segments.filter((s) => s.status === "accepted").forEach((s) => { m[s.code] = (m[s.code] || 0) + 1; });
     return m;
   }, [segments]);

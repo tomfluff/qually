@@ -452,7 +452,7 @@ export function FindModal({ initialCodes = [], onClose }: {
             <button ref={doneRef} className="btn primary" onClick={onClose}>Done</button>
             {/* naming before seeing evidence is the cost of this mode; undoing
                 that has to be one gesture from here, not a hunt in the codebook */}
-            {done.added === 0 && mode === "question" && !!useStore.getState().codebook[name.trim()] && (
+            {done.added === 0 && mode === "question" && Object.hasOwn(useStore.getState().codebook, name.trim()) && (
               <button className="btn" onClick={() => { useStore.getState().deleteCode(name.trim()); onClose(); }}>
                 Delete “{name.trim()}”
               </button>

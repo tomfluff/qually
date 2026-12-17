@@ -24,7 +24,7 @@ export function openDefine(code: string) { openFn?.(code); }
 export function DefineHost() {
   const [code, setCode] = useState<string | null>(null);
   const fs = useStore((s) => s.ui.fontSize);
-  const entry = useStore((s) => (code === null ? undefined : s.codebook[code]));
+  const entry = useStore((s) => (code === null || !Object.hasOwn(s.codebook, code) ? undefined : s.codebook[code]));
   // Whatever was focused when the menu item was chosen — captured here rather
   // than left to the dialog, because by the time the dialog element attaches
   // the editor inside it has already taken focus, and the row that opened it is
@@ -112,7 +112,7 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
   // one out from under it.
   onEditing?: (on: boolean) => void;
 }) {
-  const entry = useStore((s) => s.codebook[code]);
+  const entry = useStore((s) => Object.hasOwn(s.codebook, code) ? s.codebook[code] : undefined);
   const setDef = useStore((s) => s.setDef);
   const [editing, setEditing] = useState(autoEdit);
   const [open, setOpen] = useState(false);
