@@ -18,6 +18,8 @@ export interface Notice {
   /** a transcription error's replacement; absent when the model was unsure,
       and on scans made before the field existed */
   fix?: string;
+  /** the mark's provenance */
+  model?: string; at?: string;
 }
 
 /** Every live mark across `pids`, in pid + line order, hashed against the
@@ -42,7 +44,8 @@ export function collectNotices(
         const cover = repair ? undefined
           : segments.find((sg) => sg.pid === pid && sg.status !== "rejected" && sg.start <= l.id && l.id <= sg.end);
         out.push({ pid, id: l.id, speaker: l.speaker, text: l.text, quote: sp.quote, reason: sp.reason, lens,
-          codedAs: cover?.code ?? null, ...(repair && sp.fix ? { fix: sp.fix } : {}) });
+          codedAs: cover?.code ?? null, ...(repair && sp.fix ? { fix: sp.fix } : {}),
+          ...(sp.model ? { model: sp.model } : {}), ...(sp.at ? { at: sp.at } : {}) });
       }
     }
   }

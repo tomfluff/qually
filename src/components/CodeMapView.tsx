@@ -659,7 +659,11 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   const c = cluster;
   const st = () => useStore.getState();
   const canAccept = c.codes.length >= 2;
-  const skip = () => { st().dismissCluster(data.ci); earcon.skip(); };
+  const name = c.newName ?? c.survivor;
+  const skip = () => {
+    st().dismissCluster(data.ci); earcon.skip();
+    announce(`Rejected merging into “${name}”. Neither Consolidate nor Find duplicates will propose it again.`);
+  };
   // the glimpse described a membership; if the group changed since, say so
   // rather than silently presenting an outdated description
   const stale = !!c.desc && !!c.descCodes &&
@@ -699,7 +703,8 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
       )}
       <div className="mapCardActions">
         <button className="btn primary" disabled={!canAccept}
-          onClick={() => { st().applyCluster(data.ci); earcon.accept(); }}
+          onClick={() => { st().applyCluster(data.ci); earcon.accept(); announce(`Merged ${c.codes.length} codes into “${name}”. Ctrl+Z takes it back.`); }}
+          aria-label={`Accept merge: ${c.codes.length} codes into “${name}”`}
           title={canAccept ? `Merge ${c.codes.length} codes into ${c.newName ?? c.survivor} — one undo step` : "A merge needs at least 2 members"}>
           Accept merge
         </button>
@@ -711,7 +716,7 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
             Tell them apart…
           </button>
         )}
-        <button className="btn" onClick={skip}
+        <button className="btn" onClick={skip} aria-label={`Reject: merge ${c.codes.length} codes into “${name}”`}
           title="Reject this merge: the codes stay as they are, and neither Consolidate nor Find duplicates proposes it again">Reject</button>
       </div>
     </div>
@@ -1906,12 +1911,24 @@ function MapInner() {
     keepPlanFocus();
   };
   // a verdict unmounts its row (or the whole plan, with the last one): keep
-  // the keyboard in the plan, and when it closes, on the map's view menu
-  const keepPlanFocus = () => requestAnimationFrame(() => {
-    if (document.activeElement && document.activeElement !== document.body) return;
-    (acceptAllRef.current ?? document.querySelector<HTMLElement>(".mapPlanRow button, .mapPlanHead button")
-      ?? document.querySelector<HTMLElement>('[aria-label="Choose map view"]'))?.focus();
-  });
+  // the keyboard in the plan. One row's verdict goes to the row now in its
+  // place (the same action when it has one), never to the bulk button, where a
+  // second Enter would apply every rename; when the plan closes, the map's
+  // view menu. Rows are keyed by index, so the neighbour is found after render.
+  const keepPlanFocus = (from?: HTMLElement) => {
+    const row = from?.closest(".mapPlanRow");
+    const i = row ? [...document.querySelectorAll(".mapPlanRow")].indexOf(row) : -1;
+    const label = from?.textContent;
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const rows = [...document.querySelectorAll<HTMLElement>(".mapPlanRow")];
+      const near = i >= 0 ? rows[i] ?? rows[i - 1] : undefined;
+      const btns = [...(near?.querySelectorAll<HTMLElement>("button") ?? [])];
+      (btns.find((b) => b.textContent === label) ?? btns[0]
+        ?? acceptAllRef.current ?? document.querySelector<HTMLElement>(".mapPlanRow button, .mapPlanHead button")
+        ?? document.querySelector<HTMLElement>('[aria-label="Choose map view"]'))?.focus();
+    });
+  };
   const skipAction = (a: CodeAction) => {
     setPlan((ps) => dropAction(ps, a.code));
     // the noes are part of the record too (see dismissCluster)
@@ -3136,10 +3153,15 @@ function MapInner() {
                         {a.action === "rename" ? <><b>{a.code}</b> → {a.newName}</>
                           : <>reject <b>{a.code}</b>'s excerpts</>}
                       </span>
-                      <button className="btn ok" onClick={() => { applyAction(a); keepPlanFocus(); }} title={"Apply — " + a.rationale}
+                      <button className="btn ok" onClick={(ev) => {
+                        keepPlanFocus(ev.currentTarget); applyAction(a);
+                        announce(a.action === "rename" ? `Renamed “${a.code}” to “${a.newName}”` : `Rejected “${a.code}”'s excerpts`);
+                      }} title={"Apply — " + a.rationale}
                         aria-label={a.action === "rename" ? `Rename “${a.code}” to “${a.newName}”` : `Reject “${a.code}”'s excerpts`}>
                         {a.action === "rename" ? "Rename" : "Apply"}</button>
-                      <button className="btn" onClick={() => { skipAction(a); keepPlanFocus(); }}
+                      <button className="btn" onClick={(ev) => {
+                        keepPlanFocus(ev.currentTarget); skipAction(a); announce("Proposal rejected. Nothing changed; it is recorded.");
+                      }}
                         title="Reject this proposal: nothing changes, and it is recorded"
                         aria-label={`Reject: ${a.action === "rename" ? `rename “${a.code}” to “${a.newName}”` : `reject “${a.code}”'s excerpts`}`}>Reject</button>
                     </div>
@@ -3214,23 +3236,25 @@ function MapInner() {
             const model = meta?.model;
             // new by id: a scoped run carries surviving pending capsules through
             const had = new Set(st.codeClusters.map((c) => c.cid));
+            let skipped: number;
             if (scope === "all") {
-              st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
+              skipped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
             } else if (typeof scope === "object") {
               // focus run: the modal already merged into the pending state
               // (replace-intersecting incl. fresh context targets)
-              st.applyReconcilePlan(p.clusters, p.actions, false, "ai", model);
+              skipped = st.applyReconcilePlan(p.clusters, p.actions, false, "ai", model);
             } else {
               // island-scoped refinement merges into the pending state: pending
               // clusters intersecting the subset are replaced (doc rule)
               const subset = new Set<string>(codeGroups[scope]?.codes ?? []);
-              st.applyReconcilePlan(
+              skipped = st.applyReconcilePlan(
                 mergeScopedClusters(st.codeClusters, subset, p.clusters),
                 [...st.codePlan.filter((a) => !subset.has(a.code)), ...p.actions],
                 false, "ai", model);
             }
             landedHalos.current = useStore.getState().codeClusters
               .filter((c) => !had.has(c.cid)).map((c) => `halo:${c.cid}`);
+            return skipped;
           }} />
       )}
       {confirmFocus && (() => {

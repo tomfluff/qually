@@ -20,7 +20,6 @@ export function AiMarkPopover({ pid, line, span, x, y, onClose, onCycle }: {
   const sidebarFontSize = useStore((s) => s.ui.sidebarFontSize);
   const rejectMark = useStore((s) => s.rejectMark);
   const applyFix = useStore((s) => s.applyFix);
-  const rec = useStore((s) => s.aiFlags[`${pid}:${line}`]);
   // the repair follows the reading, so the mark and the text it corrects are
   // always the same text — see applyFix
   const lang = useStore((s) => s.ui.lang);
@@ -64,7 +63,7 @@ export function AiMarkPopover({ pid, line, span, x, y, onClose, onCycle }: {
       </div>
       <div className="aipop-quote">“{span.quote}”</div>
       <div className="aipop-reason">{span.reason}</div>
-      <Provenance model={rec?.model} at={rec?.at} />
+      <Provenance model={span.model} at={span.at} />
       {canFix && (
         <div className="row">
           {/* The announcement follows what actually happened: a mark whose quote

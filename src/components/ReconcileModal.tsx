@@ -30,7 +30,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   /** codes selected on the map when this opened — the scope choice is about these */
   selected?: string[];
   onPlan: (plan: ReconcilePlan, scope: ReconcileScope,
-    meta?: { replaced: number; unreviewed: string[]; model?: string }) => void;
+    meta?: { replaced: number; unreviewed: string[]; model?: string }) => number | void;
   onClose: () => void;
 }) {
   const segments = useStore((s) => s.segments);
@@ -137,9 +137,10 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       // them a week later can still name it. A whole-codebook run that came
       // back empty keeps what is pending (and where you placed it) rather than
       // clearing it: "Nothing landed" must stay true
-      if (meta || nC + nA > 0) onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id });
+      // D3: proposals that touched a pair you had rejected, as the store dropped them
+      const skipped = (meta || nC + nA > 0) ? onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id }) || 0 : 0;
       setDone({ clusters: nC, actions: nA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
-      return { got: { landed: nC + nA }, usage };
+      return { got: { landed: Math.max(0, nC + nA - skipped), skipped }, usage };
     },
   };
 
@@ -150,6 +151,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
             where={<>waiting on the map{done ? <> ({done.clusters} merge cluster{done.clusters === 1 ? "" : "s"},{" "}
               {done.actions} rename/reject{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
               changed yet, and “remove” only rejects a code's excerpts — the data stays in the file</>}
+            decided="proposals naming a pair you had rejected, here or in Find duplicates (any such member was left out)"
             onReview={onClose} onClose={onClose}>
             {done?.replaced != null && done.replaced > 0 && (
               <div className="settings-note">Replaced {done.replaced} pending proposal{done.replaced === 1 ? "" : "s"} that touched the reviewed codes.</div>

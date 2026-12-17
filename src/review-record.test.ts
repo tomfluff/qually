@@ -23,7 +23,7 @@ const reset = () => {
       { sid: 4, pid: "P01", start: 1, end: 2, code: "small text", notes: "", proposedBy: "AI: Luna", status: "candidate" },
     ],
     codebook: book(["small text", "tiny text", "zooming"]),
-    tabs: ["P01"], active: "P01", ledger: [], stretches: [], aiGrounds: {}, aiLog: [],
+    tabs: ["P01"], active: "P01", ledger: [], stretches: [], aiGrounds: {}, aiLog: [], aiFlags: {},
     codePlan: [], codeClusters: [], mergeProposals: [], undoStack: [], redoStack: [],
   });
 };
@@ -91,5 +91,66 @@ describe("bulk accepts (D8)", () => {
     useStore.getState().undo();
     expect(useStore.getState().codebook["small text"].def).toBe("");
     expect(useStore.getState().ledger.every((d) => d.undone)).toBe(true);
+  });
+});
+
+describe("wave 4 review fixes", () => {
+  beforeEach(reset);
+  const lines = () => useStore.getState().transcripts.P01.lines;
+
+  it("a refused pair leaves only what this run proposed; a carried capsule stays", () => {
+    const st = useStore.getState();
+    st.setMergeProposals([{ from: "tiny text", into: "small text", rationale: "", tier: "duplicate" }]);
+    st.rejectMergeProposal(pairKey("tiny text", "small text"));
+    // a capsule made by hand after the rejection (it has a cid by now)
+    useStore.getState().setCodeClusters([{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "mine" }]);
+    const carried = useStore.getState().codeClusters;
+    const skipped = useStore.getState().applyReconcilePlan(carried, [], false, "ai", "m");
+    expect(skipped).toBe(0);
+    expect(useStore.getState().codeClusters.map((c) => c.rationale)).toEqual(["mine"]);
+  });
+
+  it("no two refused codes are merged through a third survivor", () => {
+    const st = useStore.getState();
+    st.setMergeProposals([{ from: "tiny text", into: "small text", rationale: "", tier: "duplicate" }]);
+    st.rejectMergeProposal(pairKey("tiny text", "small text"));
+    useStore.getState().applyReconcilePlan([{ survivor: "zooming", codes: ["zooming", "small text", "tiny text"], rationale: "" }], [], true, "ai", "m");
+    expect(useStore.getState().codeClusters.map((c) => c.codes)).toEqual([["zooming", "small text"]]);
+  });
+
+  it("rejecting a Find duplicates pair trims the same pair from a pending capsule", () => {
+    useStore.getState().setCodeClusters([{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "" }]);
+    useStore.getState().setMergeProposals([{ from: "tiny text", into: "small text", rationale: "", tier: "duplicate" }]);
+    useStore.getState().rejectMergeProposal(pairKey("tiny text", "small text"));
+    expect(useStore.getState().codeClusters).toEqual([]);
+  });
+
+  it("each mark keeps the model that proposed it, and its Reject row names that model", () => {
+    const st = useStore.getState();
+    st.addFlags("P01", { 2: [{ quote: "tiny", reason: "r", lens: "emotion" }] }, lines(), ["emotion"], { model: "m1" });
+    st.addFlags("P01", { 2: [{ quote: "labels", reason: "r", lens: "process" }] }, lines(), ["process"], { model: "m2" });
+    const spans = useStore.getState().aiFlags["P01:2"].spans;
+    expect(spans.map((s) => s.model)).toEqual(["m1", "m2"]);
+    useStore.getState().rejectMark("P01", 2, "emotion", "tiny");
+    expect(useStore.getState().ledger.at(-1)).toMatchObject({ kind: "reject-mark", model: "m1" });
+  });
+
+  it("Ctrl+Z on a Reject puts back that mark only, keeps later marks, and stays in Assist", () => {
+    useStore.setState({ active: "assist" });
+    const st = useStore.getState();
+    st.addFlags("P01", { 2: [{ quote: "tiny", reason: "r", lens: "emotion" }] }, lines(), ["emotion"]);
+    useStore.getState().rejectMark("P01", 2, "emotion", "tiny");
+    useStore.getState().addFlags("P01", { 2: [{ quote: "labels", reason: "r", lens: "process" }] }, lines(), ["process"]);
+    useStore.getState().undo();
+    const rec = useStore.getState().aiFlags["P01:2"];
+    expect(rec.spans.map((s) => s.quote).sort()).toEqual(["labels", "tiny"]);
+    expect(rec.lenses).toEqual(["emotion", "process"]);
+    expect(rec.rejected ?? []).toEqual([]);
+    expect(useStore.getState().active).toBe("assist");
+    expect(useStore.getState().ledger.at(-1)!.undone).toBe(true);
+    // and redo rejects it again
+    useStore.getState().redo();
+    expect(useStore.getState().aiFlags["P01:2"].spans.map((s) => s.quote)).toEqual(["labels"]);
+    expect(useStore.getState().ledger.at(-1)!.undone).toBeFalsy();
   });
 });

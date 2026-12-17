@@ -37,7 +37,7 @@ export function BulkConfirm({ verb, where, total, flags, lede, onAll, onExcept, 
         aria-labelledby="bulk-title" aria-describedby="bulk-lede" onMouseDown={(e) => e.stopPropagation()}>
         <div className="about-head">
           <h2 id="bulk-title" tabIndex={-1}>{verb} all {total} in {where}?</h2>
-          <button className="btn iconbtn" onClick={onCancel} title="Cancel (Esc)" aria-label="Cancel">
+          <button className="btn iconbtn" onClick={onCancel} title="Close: nothing is applied (Esc)" aria-label="Close">
             <Icon name="x" size={16} />
           </button>
         </div>

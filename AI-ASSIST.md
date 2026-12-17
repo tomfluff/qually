@@ -203,21 +203,29 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   - **marks** (`rejectMark`): kept on the line's flag record (`LineFlags.rejected`:
     lens and quote, plus the replacement for a substitution), so neither a scan
     under an added lens nor Contextualize's deliberate re-read brings it back. It is
-    keyed to the line's text hash, so an edited line forgets it. The undo entry is
-    the line's own (`kind: "line"`) and carries the ledger state, so Ctrl+Z marks
-    the `reject-mark` row reversed. Contextualize counts refused ones as already
-    decided on its receipt.
+    keyed to the line's text hash, so an edited line (a typed edit, Apply fix,
+    Write in) forgets it. The undo entry is the line's own (`kind: "line"`) with
+    a `mark`: Ctrl+Z puts back that one mark against the record as it is now (a
+    scan that landed marks on the line since keeps them), marks the `reject-mark`
+    row reversed, and stays where you are (Assist does not jump to the
+    transcript). Contextualize counts refused ones as already decided on its
+    receipt.
   - **merge pairs**: the `dismiss` row is the memory (`refusedPairs`, which the
     wording sweep already used). Find duplicates drops a refused pair (counted as
-    already decided), and Consolidate drops a refused member from its clusters
-    and merge actions (`applyReconcilePlan`). A rename makes the memory stale.
+    already decided). Consolidate keeps no two refused codes in one of the
+    clusters it proposes, and drops refused merge actions (`applyReconcilePlan`,
+    which returns what it dropped for the receipt); capsules already on the map
+    or made by hand are left alone. Rejecting a pair in one finder trims it from
+    what the other has waiting, in the same undo step. A rename makes the memory
+    stale.
 - **Merge proposals are study data (D3).** `mergeProposals` in the store, the
   undo snapshot and the project file (`parseProject` validates them); a reload
   keeps the review. A run's proposals join those waiting (a fresh answer replaces
   the same pair); a rename carries them, a merge or delete drops them. Find
   duplicates has Undo this run.
 - **Provenance.** Each proposal row shows "AI · model · date" (`Provenance.tsx`):
-  marks (the model and time of the scan or re-read, stored on the flag record),
+  marks (the model and time of the scan or re-read, stored on each mark, since
+  two runs can mark one line),
   substitutions, merge proposals and Consolidate's merge cards. Actions read
   {primary verb}, Reject, Open, and each carries its item in its name.
 - **Bulk through one confirm (D8, `BulkConfirm.tsx`).** It keeps the feature's verb

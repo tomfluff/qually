@@ -24,7 +24,7 @@ import { FindModal } from "./FindModal";
 import { SectionsModal } from "./SectionsModal";
 import { ContextualizeModal } from "./ContextualizeModal";
 import { suspicious } from "../ai/contextualize";
-import { refocusNeighbour } from "../useDialogFocus";
+import { focusGroupRow, refocusNeighbour } from "../useDialogFocus";
 import { stretchColorOf, isEvidence } from "../stretches";
 import { AiCheckModal } from "./AiCheckModal";
 import { SummarizeModal } from "./SummarizeModal";
@@ -1136,12 +1136,17 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   const bulkFlags = askAll ? inGroup(askAll.pid).flatMap((s) => {
     const who = quietIn(s);
     return who ? [{ key: String(s.sid), where: `${s.pid}:${s.start}${s.end !== s.start ? `-${s.end}` : ""}`,
-      change: <>Codes “{excerptFor(s)?.excerpt.slice(0, 120)}” as <b>{s.code}</b></>,
+      change: (() => {
+        const ex = excerptFor(s)?.excerpt ?? "";
+        return ex ? <>Codes “{ex.length > 120 ? ex.slice(0, 120) + "…" : ex}” as <b>{s.code}</b></>
+          : <>Codes these lines as <b>{s.code}</b></>;
+      })(),
       why: `the span takes in ${who}'s speech.` }] : [];
   }) : [];
   const acceptAll = (pid: string, from: HTMLElement, except?: Set<string>) => {
-    // the next transcript's Accept all, or its first row when this group stays
-    refocusNeighbour(from, except ? ".nInst" : ".bGroup", except ? ".nActs button" : ".nGrp button, .nActs button");
+    // the next transcript's Accept all, or the first row left when this group stays
+    if (except) focusGroupRow(from);
+    else refocusNeighbour(from, ".bGroup", ".nGrp button, .nActs button");
     const sids = inGroup(pid).filter((s) => !except?.has(String(s.sid))).map((s) => s.sid);
     const n = useStore.getState().acceptCandidates(sids);
     const left = useStore.getState().segments.filter((x) => x.pid === pid && x.status === "candidate").length;
@@ -1244,7 +1249,6 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
   setOnlyUncoded: (v: boolean) => void;
 }) {
   const jumpTo = useStore((s) => s.jumpTo);
-  const aiFlags = useStore((s) => s.aiFlags);
   const lang = useStore((s) => s.ui.lang);
   const [coding, setCoding] = useState<string | null>(null); // "pid:id:quote" of the open combobox
   // a transcription error is never "coded": it stays in the list until it is
@@ -1302,7 +1306,7 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
                 <div className="nLine">{lineWithQuote(n.text, n.quote, c)}</div>
                 <div className="nWhy">{n.reason}</div>
                 {n.fix !== undefined && <div className="nWhy">“{n.quote}” → <b>{n.fix}</b></div>}
-                <Provenance model={aiFlags[`${n.pid}:${n.id}`]?.model} at={aiFlags[`${n.pid}:${n.id}`]?.at} />
+                <Provenance model={n.model} at={n.at} />
                 {coding === key ? (
                   <div className="nCode">
                     <CodeCombobox autoFocus placeholder="Code this line…"
@@ -1630,7 +1634,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
   const refocus = (from: HTMLElement) => refocusNeighbour(from, ".nInst", ".nActs button");
   const c = lensOf(SUBST_LENS)?.color;
   const writeAll = (pid: string, from: HTMLElement, skip?: typeof suspicious) => {
-    refocus(from);
+    if (skip) focusGroupRow(from); else refocus(from);
     const n = useStore.getState().applyFixes(pid, SUBST_LENS, lang, skip);
     // counted AFTER the write, from what is actually pending: a line whose write
     // would have dropped a skipped mark is left whole (see applyFixes), so its
@@ -1648,7 +1652,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
         flags={askRows.map(({ id, text, span }) => ({
           key: `${id}\u0000${span.quote}`, where: `${ask.pid}:${id}`, why: "replaces more than a short reference.",
           change: <>Removes the words “{span.quote}”. Writes “{span.fix}”. The line would read:
-            “{text.replace(span.quote, span.fix!)}”</>,
+            “{text.replace(span.quote, () => span.fix!)}”</>,
         }))}
         total={pending.filter((x) => x.pid === ask.pid).length}
         onAll={() => { setAsk(null); writeAll(ask.pid, ask.btn); }}
@@ -1677,7 +1681,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
                 <span className="nRef">{span.reason}</span>
               </div>
               <div className="nLine"><b>{speaker}</b> {text}</div>
-              <Provenance model={aiFlags[`${pid}:${id}`]?.model} at={aiFlags[`${pid}:${id}`]?.at} />
+              <Provenance model={span.model} at={span.at} />
               <div className="nFoot">
                 <span className="nRef">{pid}:{id}</span>
                 <span className="nActs">

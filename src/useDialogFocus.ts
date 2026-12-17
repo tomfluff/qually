@@ -190,3 +190,16 @@ export function refocusNeighbour(from: HTMLElement, row: string, acts: string,
     (target?.isConnected ? target : document.querySelector<HTMLElement>(fallback))?.focus();
   });
 }
+
+/** After a bulk verdict that leaves some of its group (the flagged items),
+    focus the group's first remaining row action: not its bulk button, where a
+    second Enter would be a second bulk verdict. Else the list's fallback. */
+export function focusGroupRow(from: HTMLElement, group = ".bGroup", acts = ".nActs button",
+  fallback = ".mList button, .groundBtn") {
+  const grp = from.closest(group);
+  requestAnimationFrame(() => {
+    if (!focusLost()) return;
+    ((grp?.isConnected ? grp.querySelector<HTMLElement>(acts) : null)
+      ?? document.querySelector<HTMLElement>(fallback))?.focus();
+  });
+}

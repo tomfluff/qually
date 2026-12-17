@@ -326,9 +326,7 @@ export interface LineFlags { hash: string; lenses?: string[]; spans: Flag[];
   /** marks the researcher rejected on this text (D2): a re-scan or a re-read
       does not bring them back. Keyed to `hash` like the spans, so an edited
       line forgets them and may be proposed again. */
-  rejected?: { lens: string; quote: string; fix?: string }[];
-  /** who proposed the spans, and when (shown as "AI · Luna · date") */
-  model?: string; at?: string }
+  rejected?: { lens: string; quote: string; fix?: string }[] }
 // Every call, appended. Exportable as the appendix that lets a reviewer audit what
 // the model was actually used for.
 export interface AiCall {
@@ -757,7 +755,7 @@ export interface State {
   // Themes-stage drop: position + island membership, ONE entry. gi -1 = no island.
   // a reconcile run landing: clusters + actions + fresh layout, ONE entry
   applyReconcilePlan: (clusters: CodeCluster[], actions: CodePlanAction[], resetLayout: boolean,
-    source?: DecisionSource, model?: string) => void;
+    source?: DecisionSource, model?: string) => number;
   // a Themes grouping run landing: islands + fresh layout, ONE entry
   applyThemeGroups: (groups: CodeGroup[]) => void;
   // wipe every hand-placed position: the packer lays the stage out fresh (one entry)
@@ -894,7 +892,10 @@ interface Snap {
 }
 interface LineSnap { kind: "line"; pid: string; id: number; line: Line; flags: LineFlags | null;
   /** only on a verdict's entry (rejectMark), whose Decisions row Ctrl+Z must mark */
-  ledgerLen?: number; ledgerUndone?: boolean[] }
+  ledgerLen?: number; ledgerUndone?: boolean[];
+  /** a Reject's entry: restoring it puts this one mark back (`back`) or
+      rejects it again (the redo), leaving the rest of the record as it is now */
+  mark?: { span: Flag; rec: { lens: string; quote: string; fix?: string }; back: boolean } }
 // A gesture that rewrote SEVERAL lines at once (find-and-replace across a
 // transcript) is ONE thing the researcher did, so it is one thing to undo.
 // Same payload as a line entry, a list of them — the full snapshot cannot
@@ -947,12 +948,13 @@ function restoreLine(get: () => State, set: (p: Partial<State>) => void,
   // skipped the text but wrote the flags would persist an orphan aiFlags record
   // keyed to a transcript that's gone
   if (!t || !t.lines.some((l) => l.id === o.id)) return;
+  const lo = o as Partial<LineSnap>;
+  if (lo.mark) { restoreMark(get, set, o.pid, o.id, lo.mark, lo); return; }
   set({ transcripts: { ...get().transcripts, [o.pid]: { lines: t.lines.map((l) => l.id === o.id ? o.line : l) } } });
   const flags = { ...get().aiFlags };
   const key = `${o.pid}:${o.id}`;
   if (o.flags) flags[key] = o.flags; else delete flags[key];
   set({ aiFlags: flags });
-  const lo = o as Partial<LineSnap>;
   if (lo.ledgerLen !== undefined) set({ ledger: ledgerAt(get().ledger, lo.ledgerLen, lo.ledgerUndone) });
   // a line entry doesn't snapshot `active` the way full snapshots do — navigate
   // to the edited transcript so the undo is never a silent off-screen change.
@@ -964,6 +966,24 @@ function restoreLine(get: () => State, set: (p: Partial<State>) => void,
   if (get().tabs.includes(o.pid)) set({ active: o.pid });
   else get().openTab(o.pid);
 }
+// A Reject undone or redone. Only the one mark moves, against the record as it
+// is now; the text never changed, so there is nowhere to navigate to (the
+// verdict may have been given in Assist, which must stay on screen).
+function restoreMark(get: () => State, set: (p: Partial<State>) => void, pid: string, id: number,
+  m: NonNullable<LineSnap["mark"]>, lo: Partial<LineSnap>) {
+  const key = `${pid}:${id}`;
+  const cur = get().aiFlags[key];
+  if (cur) {
+    const same = (r: { lens: string; quote: string }) => r.lens === m.rec.lens && r.quote === m.rec.quote;
+    const isSpan = (x: Flag) => (x.lens ?? "transcription") === m.rec.lens && x.quote === m.rec.quote;
+    const rejected = m.back ? (cur.rejected ?? []).filter((r) => !same(r)) : [...(cur.rejected ?? []).filter((r) => !same(r)), m.rec];
+    const spans = m.back ? [...cur.spans.filter((x) => !isSpan(x)), m.span] : cur.spans.filter((x) => !isSpan(x));
+    const { rejected: _drop, ...rest } = cur;
+    void _drop;
+    set({ aiFlags: { ...get().aiFlags, [key]: { ...rest, spans, ...(rejected.length ? { rejected } : {}) } } });
+  }
+  if (lo.ledgerLen !== undefined) set({ ledger: ledgerAt(get().ledger, lo.ledgerLen, lo.ledgerUndone) });
+}
 // The two halves of a history step, for all three entry kinds: what the CURRENT
 // state would have to be restored to (the entry that goes on the other stack),
 // and putting an entry's state back.
@@ -971,7 +991,8 @@ function inverse(s: State, o: UndoEntry): UndoEntry {
   if (o.kind === "line") {
     const back = lineEntry(s, o.pid, o.id) ?? o;
     return o.ledgerLen === undefined ? back
-      : { ...back, ledgerLen: s.ledger.length, ledgerUndone: s.ledger.map((d) => !!d.undone) };
+      : { ...back, ledgerLen: s.ledger.length, ledgerUndone: s.ledger.map((d) => !!d.undone),
+        ...(o.mark ? { mark: { ...o.mark, back: !o.mark.back } } : {}) };
   }
   if (o.kind === "lines") {
     return { kind: "lines", pid: o.pid, entries: o.entries.map((e) => lineEntry(s, e.pid, e.id) ?? e) };
@@ -2055,15 +2076,14 @@ export const useStore = create<State>()(
           const rejected = prev?.rejected ?? [];
           const refused = (s: Flag) => rejected.some((r) => r.lens === lensOf(s) && r.quote === s.quote
             && (r.fix === undefined || r.fix === s.fix));
-          const fresh = (flags[l.id] ?? []).filter((s) => (!had.includes(lensOf(s)) || redo.includes(lensOf(s))) && !refused(s));
+          const at = new Date().toISOString();
+          const fresh = (flags[l.id] ?? []).filter((s) => (!had.includes(lensOf(s)) || redo.includes(lensOf(s))) && !refused(s))
+            .map((s) => (opts.model ? { ...s, model: opts.model, at } : s));
           next[key] = {
             hash,
             lenses: [...new Set([...had, ...redo])],
             spans: [...kept, ...fresh],
             ...(rejected.length ? { rejected } : {}),
-            // provenance of the newest spans on the line
-            ...(fresh.length && opts.model ? { model: opts.model, at: new Date().toISOString() }
-              : prev?.model ? { model: prev.model, ...(prev.at ? { at: prev.at } : {}) } : {}),
           };
         }
         set({ aiFlags: next, redoStack: [] }); // line-entry redo snapshots hold flags — invalidate
@@ -2096,14 +2116,18 @@ export const useStore = create<State>()(
         const span = cur?.spans.find((x) => (x.lens ?? "transcription") === lens && x.quote === quote);
         const entry = lineEntry(s, pid, id);
         if (!cur || !span || !entry) return;
-        const stack = [...s.undoStack, { ...entry, ledgerLen: s.ledger.length, ledgerUndone: s.ledger.map((d) => !!d.undone) }];
+        const rec = { lens, quote, ...(lens === SUBST_LENS && span.fix !== undefined ? { fix: span.fix } : {}) };
+        // the entry puts back this ONE mark, not the line's whole record: a scan
+        // landing marks on the line after this must survive the Ctrl+Z
+        const stack = [...s.undoStack, { ...entry, ledgerLen: s.ledger.length,
+          ledgerUndone: s.ledger.map((d) => !!d.undone), mark: { span, rec, back: true } }];
         if (stack.length > UNDO_CAP) stack.shift();
         // redoStack cleared too: redoing an older line edit would restore the flag
         // snapshot from before this rejection — the rejected mark would come back
-        set({ undoStack: stack, redoStack: [], aiFlags: { ...s.aiFlags, [key]: { ...cur,
+        set({ undoStack: stack, redoStack: [], selRun: false, aiFlags: { ...s.aiFlags, [key]: { ...cur,
           spans: cur.spans.filter((x) => x !== span),
-          rejected: [...(cur.rejected ?? []), { lens, quote, ...(lens === SUBST_LENS && span.fix !== undefined ? { fix: span.fix } : {}) }] } } });
-        get().logDecision({ kind: "reject-mark", codes: [], source: "ai", ...(cur.model ? { model: cur.model } : {}), pid,
+          rejected: [...(cur.rejected ?? []), rec] } } });
+        get().logDecision({ kind: "reject-mark", codes: [], source: "ai", ...(span.model ? { model: span.model } : {}), pid,
           why: `Rejected ${lens === SUBST_LENS ? "the substitution" : lens === "transcription" ? "the transcription fix" : "the observation"} “${quote}”${span.fix ? ` → “${span.fix}”` : ""} at ${pid}:${id}` });
       },
       // One-click transcription repair from a mark's popover. Rides editLine (so
@@ -2129,7 +2153,9 @@ export const useStore = create<State>()(
         get().editLine(pid, id, text, field);
         if (!cur) return true; // the line was repaired; there was simply no mark to retire
         const spans = kept.filter((sp) => !(isRepair(sp) && sp.quote === quote));
-        set({ aiFlags: { ...get().aiFlags, [key]: { ...cur, hash: hashLine(text), spans } } });
+        // new text: what was rejected on the old text is forgotten (D2)
+        const { rejected: _r, ...same } = cur; void _r;
+        set({ aiFlags: { ...get().aiFlags, [key]: { ...same, hash: hashLine(text), spans } } });
         return true;
       },
       // The same write applyFix makes, over every fix of one lens on one
@@ -2160,7 +2186,8 @@ export const useStore = create<State>()(
             return l;
           n++;
           entries.push(lineEntry(s, pid, l.id)!);
-          flags[key] = { ...cur, hash: hashLine(text), spans };
+          const { rejected: _r, ...kept } = cur; void _r;
+          flags[key] = { ...kept, hash: hashLine(text), spans };
           const origKey = field === "en" ? "enOrig" : "orig";
           const orig = l[origKey] ?? before;
           const { [origKey]: _drop, ...rest } = l;
@@ -2934,12 +2961,26 @@ export const useStore = create<State>()(
         const live = (k?: string) => !!k && Object.hasOwn(cb, k);
         const taken = (code: string, name?: string) =>
           !!name && Object.keys(cb).some((k) => k !== code && norm(k) === norm(name));
-        // D3: a pair turned down in either finder is not proposed again — the
-        // member whose pair with the survivor was refused leaves the cluster
+        // D3: a pair turned down in either finder is not proposed again. Only
+        // what this run proposed: a capsule carried through a scoped rerun
+        // (it has a cid) or one made by hand stays as it is. A member leaves a
+        // fresh cluster when its pair with ANY member kept so far was refused,
+        // so no two refused codes end up merged together.
         const refused = refusedPairs(get().ledger);
-        clusters = clusters.map((c) => ({ ...c,
-          codes: c.codes.filter((m) => m === c.survivor || !refused.has(pairKey(m, c.survivor))) }));
-        actions = actions.filter((a) => a.action !== "merge" || !a.into || !refused.has(pairKey(a.code, a.into)));
+        let dropped = 0;
+        clusters = clusters.map((c) => {
+          if (c.cid !== undefined || !refused.size) return c;
+          const kept = [c.survivor];
+          for (const m of c.codes) if (m !== c.survivor && !kept.some((k) => refused.has(pairKey(m, k)))) kept.push(m);
+          // counted only when nothing is left to merge; a trimmed one still lands
+          if (kept.length < 2) dropped++;
+          return kept.length < c.codes.length ? { ...c, codes: c.codes.filter((m) => kept.includes(m)) } : c;
+        });
+        const had = new Set(get().codePlan.map((a) => JSON.stringify([a.code, a.action, a.into ?? ""])));
+        const n0 = actions.length;
+        actions = actions.filter((a) => a.action !== "merge" || !a.into
+          || had.has(JSON.stringify([a.code, a.action, a.into])) || !refused.has(pairKey(a.code, a.into)));
+        dropped += n0 - actions.length;
         set({
           // the sanitizer already enforced a valid member survivor; keep that
           // deliberate direction, fall back to evidence only when it broke
@@ -2953,6 +2994,7 @@ export const useStore = create<State>()(
             mapIslandPos: { ...get().mapIslandPos, reconcile: {} },
           } : {}),
         });
+        return dropped;
       },
       // a completed Reconcile drop: position + membership change, ONE entry.
       // targetCi === null leaves whatever cluster the code was in (outside is
@@ -3110,6 +3152,9 @@ export const useStore = create<State>()(
           ...(c.model ? { model: c.model } : {}),
           why: c.rationale || "No reason recorded",
         });
+        // D3: the same pair waiting in Find duplicates is refused now too
+        const refused = refusedPairs(get().ledger);
+        set({ mergeProposals: get().mergeProposals.filter((p) => !refused.has(pairKey(p.from, p.into))) });
       },
       setMergeProposals: (ps) => {
         get().pushUndo();
@@ -3130,7 +3175,14 @@ export const useStore = create<State>()(
         const p = get().mergeProposals.find((x) => pairKey(x.from, x.into) === key);
         if (!p) return;
         get().pushUndo();
-        set({ mergeProposals: get().mergeProposals.filter((x) => x !== p) });
+        // D3: a capsule on the map holding both codes loses the one that is not
+        // its survivor (and goes, with fewer than two left), in the same step
+        const clusters = get().codeClusters.map((c) => {
+          if (!c.codes.includes(p.from) || !c.codes.includes(p.into)) return c;
+          const out = c.survivor === p.from ? p.into : p.from;
+          return { ...c, codes: c.codes.filter((m) => m !== out) };
+        }).filter((c) => c.codes.length >= 2);
+        set({ mergeProposals: get().mergeProposals.filter((x) => x !== p), codeClusters: clusters });
         // the row is the memory: refusedPairs reads it, so neither Find
         // duplicates nor Consolidate proposes the pair again until it is undone
         get().logDecision({

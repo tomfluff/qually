@@ -32,7 +32,10 @@ export function hashLine(text: string): string {
 // fix: transcription errors only — the exact replacement text, so the mark's
 // popover can offer a one-click repair. Absent on other lenses and on scans
 // made before the field existed (those get no Apply button until re-scanned).
-export interface Flag { quote: string; reason: string; lens: string; fix?: string }
+export interface Flag { quote: string; reason: string; lens: string; fix?: string;
+  /** who proposed this mark, and when ("AI · Luna · date"): per mark, since
+      two runs by two models can mark the same line */
+  model?: string; at?: string }
 
 // Where a mark lying wholly inside a written span [from, to) of `was` sits in
 // its replacement `fix`, or -1. Only words the replacement carries through at
