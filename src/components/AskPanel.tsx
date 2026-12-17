@@ -106,7 +106,9 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
           {answers.map((a) => (
             <div key={a.aid} className="askAns">
               <div className="askQ">
-                <span className="askQText">{a.question}</span>
+                {/* focusable from code only: "Read the answer" on Ask's receipt lands
+                    here, on the question, not on Delete beside it */}
+                <span className="askQText" tabIndex={-1}>{a.question}</span>
                 <DeleteAnswer onConfirm={(from) => {
                   // the card unmounts under the keyboard: move on to the next
                   // answer (or the one before, or the panel heading), and say so

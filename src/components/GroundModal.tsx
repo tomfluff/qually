@@ -5,16 +5,18 @@
 // Scope: every ACCEPTED segment of every loaded transcript that doesn't already
 // hold a valid grounding (hash — recode/resize/edit invalidates).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { linesOf, useStore } from "../state/store";
+import { linesOf, useStore, logRunDecision } from "../state/store";
 import { hasTranslation } from "../lineText";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
-import { chunksOfItems, renderGroundChunk, estimateGroundTokens, groundChunk, groundHash, type GroundItem } from "../ai/ground";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { chunksOfItems, renderGroundChunk, estimateGroundTokens, groundChunk, groundHash, type GroundItem, type GroundRec } from "../ai/ground";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
+import { progressLine, runReadout } from "../ai/run";
+import { localDay } from "../format";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
 
@@ -28,19 +30,16 @@ export function GroundModal({ initial, onClose }: {
   const codebook = useStore((s) => s.codebook);
   const aiGrounds = useStore((s) => s.aiGrounds);
   const ai = useStore((s) => s.ai);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ grounded: number; empty: number; cost: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-  // The denominator has to be FROZEN when the run starts. `chunks` is derived
-  // from `todo`, which subscribes to the store the run itself writes to, so it
-  // shrinks between requests while `progress` counts the run closure's own
-  // snapshot: the button, and a screen reader reading it on focus, could say
-  // "8/4". A count that goes backwards mid-run is worse than no count.
-  const [total, setTotal] = useState(0);
-
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
+  // The plan is FROZEN when the run starts. `chunks` derives from `todo`,
+  // which subscribes to the store the run itself writes to, so it shrinks
+  // between requests: request i of a Try again must be the i the run planned.
+  const plan = useRef<GroundItem[][]>([]);
+  // each record this run replaced, as it was (null: there was none), for
+  // Undo this run
+  const before = useRef<Record<number, GroundRec | null>>({});
+  const [counts, setCounts] = useState({ grounded: 0, empty: 0 });
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   // per-run model override — starts at the Settings default, changes THIS run only
@@ -83,6 +82,8 @@ export function GroundModal({ initial, onClose }: {
     })
     .filter((it) => !!it.excerpt),
   [segments, transcripts, lang, codebook, checked]);
+  const aiLog = useStore((s) => s.aiLog);
+  const groundLog = useMemo(() => aiLog.filter((c) => c.task === "ground"), [aiLog]);
   const alreadyGrounded = useMemo(
     () => eligible.filter((it) => aiGrounds[it.sid]?.hash === groundHash(it.code, it.excerpt)).length,
     [eligible, aiGrounds]);
@@ -114,82 +115,64 @@ export function GroundModal({ initial, onClose }: {
   const pids = useMemo(() => [...new Set(todo.map((it) =>
     segments.find((s) => s.sid === it.sid)?.pid ?? ""))].filter(Boolean), [todo, segments]);
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    setBusy(true); setErr(null);
-    announce(`Ground codes: ${todo.length} coded segment${todo.length === 1 ? "" : "s"} in ${chunks.length} request${chunks.length === 1 ? "" : "s"}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    setTotal(chunks.length);
+  const noun: [string, string] = ["grounded segment", "grounded segments"];
+  const redOf = (c: GroundItem[]) => c.reduce((n, it) => n + red.count(it.excerpt) + red.count(it.def), 0);
+  const spec: RunSpec = {
+    requests: chunks.length,
+    // what was approved: the codes, the model, re-ground, redaction. Not the
+    // chunks — those shrink as the run lands (see plan)
+    fingerprint: () => JSON.stringify([model.id, checked ? [...checked].sort() : null, reground, ai.redactTerms]),
+    onAttempt: (kind) => {
+      if (kind === "start") { plan.current = chunks; before.current = {}; setCounts({ grounded: 0, empty: 0 }); }
+    },
+    call: (i) => ({ model: model.id, task: "ground", pid: pids.join("+"), lines: plan.current[i].length, redactions: redOf(plan.current[i]) }),
+    send: async (i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const { recs, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
+      if (signal.aborted) return { got: {}, usage };
+      const st = useStore.getState();
+      for (const sid of Object.keys(recs)) if (!(sid in before.current)) before.current[+sid] = st.aiGrounds[+sid] ?? null;
+      st.addGrounds(recs);
+      let grounded = 0, empty = 0;
+      for (const r of Object.values(recs)) r.quotes.length ? grounded++ : empty++;
+      setCounts((c) => ({ grounded: c.grounded + grounded, empty: c.empty + empty }));
+      // a segment with no single span standing out is a finding, not a failure
+      return { got: { landed: grounded }, usage };
+    },
+  };
+  // One Decisions row per run, written once it ends with something applied
+  // (a stopped run keeps what landed, so it is recorded too). Grounding is no
+  // undo step: the row is marked when Undo this run takes it back.
+  const logged = useRef(-1);
+  useEffect(() => {
+    if (runState.phase !== "ended") { logged.current = -1; return; }
+    if (logged.current >= 0 || !runState.tally.landed) return;
     const st = useStore.getState();
-    let grounded = 0, empty = 0, cost = 0;
-    // hoisted out of the loop so the catch can name the one chunk in flight
-    let i = 0;
-    try {
-      for (; i < chunks.length; i++) {
-        // Stop landing between chunks: the next fetch would reject as an
-        // AbortError without dispatching, and the catch would then disclose
-        // items that never left. Nothing more is sent, so nothing more is logged.
-        if (abort.current.signal.aborted) return;
-        const { recs, usage } = await groundChunk({
-          key, model: model.id, items: chunks[i], redaction: red, signal: abort.current.signal,
-        });
-        st.addGrounds(recs);
-        st.logAiCall({
-          at: new Date().toISOString(), model: model.id, task: "ground", pid: pids.join("+"),
-          lines: chunks[i].length, redactions: chunks[i].reduce((n, it) => n + red.count(it.excerpt) + red.count(it.def), 0),
-          inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-        });
-        for (const r of Object.values(recs)) r.quotes.length ? grounded++ : empty++;
-        cost += usage.costUsd;
-        setProgress(i + 1);
-      }
-      setDone({ grounded, empty, cost });
-      earcon.aiDone();
-      announce(`Ground codes complete: ${grounded} segment${grounded === 1 ? "" : "s"} grounded.`);
-    } catch (e) {
-      // The request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete). Only the
-      // chunk in flight: the earlier chunks logged themselves on success, and
-      // the later ones never left, so logging the whole run here would count
-      // the first twice and disclose the second falsely.
-      const c = chunks[i];
-      if (c) useStore.getState().logAiIncomplete(e, {
-        model: model.id, task: "ground", pid: pids.join("+"),
-        lines: c.length, redactions: c.reduce((n, it) => n + red.count(it.excerpt) + red.count(it.def), 0),
-      });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Ground codes failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+    const sids = Object.keys(before.current).map(Number).filter((sid) => st.aiGrounds[sid]?.quotes.length);
+    const codes = [...new Set(st.segments.filter((s) => sids.includes(s.sid)).map((s) => s.code))];
+    logRunDecision("ground", { codes, moved: runState.tally.landed, model: model.id });
+    logged.current = useStore.getState().ledger.length - 1;
+  }, [runState.phase, runState.tally.landed, model.id]);
+  const undoRun = () => {
+    useStore.getState().restoreGrounds(before.current);
+    if (logged.current >= 0) useStore.getState().markDecisionUndone(logged.current);
+    onClose();
+  };
 
   return (
     <AiModal title="Ground codes" busy={busy} onClose={onClose}>
-        {done ? (
-          <>
-            <div className="ai-body">
-              <p className="about-lede">
-                {done.grounded === 0
-                  ? <>No spans stood out — the model only marks what clearly carries a code.</>
-                  : <>Marked the grounding words in <b>{done.grounded} segment{done.grounded === 1 ? "" : "s"}</b>
-                    {done.empty > 0 && <> ({done.empty} had no single span standing out)</>} — they're
-                    emphasised in the excerpts here and in each segment's popover.</>}
-              </p>
-              <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-            </div>
-            <div className="imp-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
-          </>
+        {runState.phase === "ended" ? (
+          <RunReceipt name="Ground codes" noun={noun} {...runner.receipt(spec)}
+            where={<>with their grounding words marked, in the excerpts here and in each segment's popover</>}
+            onUndo={undoRun} onClose={onClose}>
+            {counts.empty > 0 && (
+              <p className="about-lede">{counts.empty} segment{counts.empty === 1 ? " had" : "s had"} no single span standing out.</p>
+            )}
+            {runState.tally.landed === 0 && runState.end?.kind === "done" && (
+              <p className="about-lede">The model only marks what clearly carries a code.</p>
+            )}
+          </RunReceipt>
         ) : (
           <>
             <AiBody busy={busy}>
@@ -205,6 +188,11 @@ export function GroundModal({ initial, onClose }: {
                   <b>This sends {todo.length} coded excerpt{todo.length === 1 ? "" : "s"} from{" "}
                   {pids.join(", ")}.</b>
                 </p>
+              )}
+              {/* the shared readout: last attempt and how it ended, then coverage */}
+              {eligible.length > 0 && (
+                <p className="ai-readout">Ground codes: {runReadout(groundLog, localDay)} · {alreadyGrounded} of{" "}
+                  {eligible.length} coded excerpt{eligible.length === 1 ? "" : "s"} grounded</p>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} />
               {rows.length > 0 && (
@@ -290,13 +278,13 @@ export function GroundModal({ initial, onClose }: {
               )}
             </AiBody>
 
-            {err && <div className="ai-err">{err}</div>}
 
             {todo.length === 0 ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <SendFooter busy={busy} requests={chunks.length} busyLabel={`Grounding… ${progress}/${total}`}
-                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
+              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} busyLabel="Grounding…"
+                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+                onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}

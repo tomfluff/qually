@@ -581,7 +581,8 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 .dvKind { flex:none; min-width:5.5em; font-size:.82em; letter-spacing:.02em; color:var(--muted);
   border:1px solid var(--line); border-radius:999px; padding:1px 8px; text-align:center; }
 .dvKind.merge, .dvKind.rename,
-.dvKind.accept-coding, .dvKind.accept-section, .dvKind.accept-definition { color:var(--fg-dim); }
+.dvKind.accept-coding, .dvKind.accept-section, .dvKind.accept-definition,
+.dvKind.ground, .dvKind.group, .dvKind.areas, .dvKind.summary { color:var(--fg-dim); }
 .dvKind.reject-coding, .dvKind.reject-section, .dvKind.reject-definition,
 .dvKind.discard-coding, .dvKind.discard-section { color:var(--warn); }
 .dvBody { min-width:0; display:flex; flex-direction:column; gap:4px; }

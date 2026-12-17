@@ -4,7 +4,7 @@
 // silence; the first receipt draft then said "the rest was not sent" while one
 // request was still on the wire. These pin what each request is called.
 import { describe, expect, it } from "vitest";
-import { progressLine, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
+import { progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
 
 const N: [string, string] = ["candidate coding", "candidate codings"];
 
@@ -56,5 +56,18 @@ describe("run receipts", () => {
     // a Try again resends 3 after 1 and 2 are done: it is still request 3
     expect(progressLine(["done", "done", "inflight"], 4, noun)).toBe("Request 3 of 3 · 4 candidate codings so far");
     expect(progressLine(["inflight"], 0, noun)).toBe("Waiting for the answer…");
+  });
+  it("never reads a stopped run as run, and says when one last finished", () => {
+    const day = (iso: string) => iso.slice(0, 10);
+    expect(runReadout([], day)).toBe("not run yet");
+    expect(runReadout([{ at: "2026-12-10" }], day)).toBe("last run 2026-12-10");
+    expect(runReadout([{ at: "2026-12-10" }, { at: "2026-12-18", outcome: "aborted", runId: "r2" }], day))
+      .toBe("last run 2026-12-18, stopped · last finished 2026-12-10");
+    // request 1 done, request 2 failed: the run did not finish
+    expect(runReadout([{ at: "2026-12-18T01", runId: "r" }, { at: "2026-12-18T02", outcome: "failed", runId: "r" }], day))
+      .toBe("last run 2026-12-18, failed · never finished");
+    // ...and its Try again completed it
+    expect(runReadout([{ at: "2026-12-18T01", runId: "r" }, { at: "2026-12-18T02", outcome: "failed", runId: "r" },
+      { at: "2026-12-18T03", runId: "r" }], day)).toBe("last run 2026-12-18");
   });
 });

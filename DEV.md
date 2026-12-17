@@ -48,7 +48,9 @@ is required.
   (AI-ASSIST.md, "The gate, shared"). Its run goes through `useAiRun` (request
   plan, run id, logging, project hold, Stop and Try again) and ends in
   `RunReceipt` (AI-ASSIST.md, "A run, and how it ends"); `ai/run.ts` holds the
-  pure parts and their tests.
+  pure parts and their tests. A run applied as a whole (grounding, groups, areas, a
+  used summary) records itself with `logRunDecision` (AI-ASSIST.md, "What is
+  recorded").
 - `src/video/`, `src/markers.ts`, `src/stretches.ts`, and the map modules contain
   the media, session-event, section, and code-map domains.
 - Tests are colocated under `src/`; pure helpers deliberately exported for tests

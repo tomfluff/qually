@@ -108,7 +108,8 @@ export function AboutButton() {
                 </p>
                 <ul>
                   <li><b>On one transcript</b> — from its code sidebar or the <b>Assist</b> tab.{" "}
-                    <b>Scan</b> flags likely mis-transcriptions (amber, dotted — double-click to fix) and,
+                    <b>Scan</b> flags likely mis-transcriptions (amber, dotted — double-click to fix, or
+                    work through them in Assist → Observations) and,
                     per lens you tick, marks observations for review: emotional expressions, likes and
                     dislikes, desires, workarounds, tensions, quotable phrasing.{" "}<b>Suggest codes</b>{" "}
                     proposes codings drawn only from your existing codebook. <b>Find sections</b> marks the

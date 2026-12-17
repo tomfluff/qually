@@ -4,16 +4,17 @@
 // pass stays local; this second look sends the focus code's evidence and the
 // working codebook's definitions, so it carries the same disclosure contract
 // as every other off-device AI action.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { AiError, costOf, estimateTokens, modelOf } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { estimateSimilarTokens, findSimilarWithAi, similarPayload, type SemanticMatch } from "../ai/similar";
 import type { MergeCodeInput } from "../ai/dedupe";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { progressLine } from "../ai/run";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
 
 export function SimilarModal({ focus, book, onMatches, onClose }: {
   focus: MergeCodeInput;
@@ -31,72 +32,36 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
   const definitions = Number(!!focus.def) + book.filter((c) => !!c.def).length;
   const ready = book.length > 0;
 
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ found: number; cost: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  const doneRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => () => abort.current?.abort(), []);
-  useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
-
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const msg = "No API key set. Add one in Settings → AI.";
-      setErr(msg); announce(msg, { assertive: true }); return;
-    }
-    if (!ready) return;
-    setBusy(true); setErr(null);
-    announce(`Find similar codes: ${focus.name}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    const call = {
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
+  const noun: [string, string] = ["semantic match", "semantic matches"];
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([model.id, focus, book, ai.redactTerms]),
+    call: () => ({
       model: model.id, task: "similar", pid: `(similar to: ${focus.name})`,
       lines: book.length + 1, redactions: payload.redactions,
-    };
-    try {
-      const { matches, usage } = await findSimilarWithAi({
-        key, model: model.id, focus, book, redaction: red, signal: abort.current.signal,
-      });
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), ...call,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
+    }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const { matches, usage } = await findSimilarWithAi({ key, model: model.id, focus, book, redaction: red, signal });
+      if (signal.aborted) return { got: {}, usage };
       onMatches(matches, usage.costUsd);
-      setDone({ found: matches.length, cost: usage.costUsd });
-      earcon.aiDone();
-      announce(`${matches.length} semantic match${matches.length === 1 ? "" : "es"} for ${focus.name}`);
-    } catch (e) {
-      // The request was dispatched, so a failed or stopped run belongs in the
-      // same provenance record as a completed one.
-      useStore.getState().logAiIncomplete(e, call);
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Find similar codes failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      return { got: { landed: matches.length }, usage };
+    },
+  };
 
   return (
     <AiModal title={<>Find similar codes to “{focus.name}”</>} busy={busy} onClose={onClose}>
-      {done ? (
-        <>
-          <div className="ai-body">
-            <p className="about-lede">
-              {done.found === 0
-                ? <>No semantic relatives stood out. This code may be doing its own work.</>
-                : <><b>{done.found} semantic match{done.found === 1 ? "" : "es"}</b> added to the
-                  map panel for you to review. Nothing was merged or regrouped.</>}
-            </p>
-            <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-          </div>
-          <div className="imp-actions"><button ref={doneRef} className="btn primary" onClick={onClose}>Show matches</button></div>
-        </>
+      {runState.phase === "ended" ? (
+        <RunReceipt name="Find similar codes" noun={noun} {...runner.receipt(spec)}
+          where={<>in the map panel beside “{focus.name}”, for you to review. Nothing was merged or regrouped</>}
+          onReview={onClose} onClose={onClose}>
+          {runState.end?.kind === "done" && runState.tally.landed === 0 && (
+            <p className="about-lede">This code may be doing its own work.</p>
+          )}
+        </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
@@ -138,12 +103,12 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
               </>
             )}
           </AiBody>
-          {err && <div className="ai-err">{err}</div>}
           {!ready ? (
             <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
           ) : (
             <SendFooter busy={busy} requests={1} busyLabel="Finding matches…"
-              onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
+              status={progressLine(runState.statuses, runState.tally.landed, noun)}
+              onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
           )}
         </>
       )}

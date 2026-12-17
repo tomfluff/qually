@@ -264,6 +264,7 @@
 /* the run's one progress line; empty (and no height) when nothing is out */
 .ai-status { flex-shrink:0; margin:8px 0 0; color:var(--muted); }
 .ai-status:empty { margin:0; }
+.ai-readout { margin:-4px 0 12px; color:var(--muted); font-size:.92em; }
 /* the receipt: how a run ended, in the gate it ran from */
 /* room above the heading for its focus ring, which the scrolling body clips */
 .ai-receipt { padding-top:6px; }

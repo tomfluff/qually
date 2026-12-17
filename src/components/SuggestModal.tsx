@@ -16,7 +16,7 @@ import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { chunksOf, renderSuggestChunk, estimateSuggestTokens, suggestChunk, overlapsExisting,
   SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
-import { progressLine } from "../ai/run";
+import { progressLine, runReadout } from "../ai/run";
 import { reviewRun } from "../reviewRun";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
@@ -161,12 +161,14 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
   // decides the pick — its size, whether a run already happened, and what it yielded.
   const choices = useMemo(() => {
     if (!choose) return [];
+    const findRuns = new Set(aiLog.flatMap((c) => (c.task === "find" && c.runId ? [c.runId] : [])));
     const pids = [...tabs, ...Object.keys(transcripts).filter((p) => !tabs.includes(p))];
     return pids.filter((p) => transcripts[p]).map((p) => {
-      const last = aiLog.filter((c) => c.task === "suggest" && c.pid === p).at(-1);
+      const runs = aiLog.filter((c) => c.task === "suggest" && c.pid === p);
+      const waiting = segments.filter((s) => s.pid === p && s.status === "candidate");
       return {
-        pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null,
-        cands: segments.filter((s) => s.pid === p && s.status === "candidate").length,
+        pid: p, n: transcripts[p].lines.length, readout: runReadout(runs, localDay),
+        cands: waiting.length, fromFind: waiting.filter((s) => s.runId && findRuns.has(s.runId)).length,
       };
     });
   }, [choose, tabs, transcripts, aiLog, segments]);
@@ -222,7 +224,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
         signal,
       });
       // an answer that lands after Stop is ignored: the receipt says so
-      if (signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
+      if (signal.aborted) return { got: {}, usage };
       const by = AI_PROPOSED_BY_PREFIX + model.name;
       let landed = 0, skipped = 0;
       for (const p of proposals) {
@@ -298,8 +300,8 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                           onChange={() => pickPid(c.pid)} disabled={busy} />
                         <span className="tName">{c.pid}</span>
                         <em>{c.n} lines
-                          {c.at ? ` · run ${c.at}` : " · not run yet"}
-                          {c.cands > 0 ? ` · ${c.cands} candidate${c.cands === 1 ? "" : "s"}` : ""}</em>
+                          {` · ${c.readout}`}
+                          {c.cands > 0 ? ` · ${c.cands} waiting${c.fromFind ? ` (${c.fromFind} from Find)` : ""}` : ""}</em>
                       </label>
                     ))}
                   </div>

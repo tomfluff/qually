@@ -14,7 +14,7 @@ import { viewTranscripts } from "../lineText";
 import { earcon } from "../earcons";
 import { Resizer } from "./Resizer";
 import { CodeCombobox } from "./CodeCombobox";
-import { LENSES, hashLine, spanLens, lensOf, isRepair, SUBST_LENS, type Flag } from "../ai/flag";
+import { LENSES, hashLine, spanLens, lensOf, SUBST_LENS, type Flag } from "../ai/flag";
 import { MergeModal } from "./MergeModal";
 import { DescribeModal } from "./DescribeModal";
 import { AskModal } from "./AskModal";
@@ -39,14 +39,7 @@ import { DecisionsList, DecisionsSide } from "./DecisionsPanel";
 import { TailQueue, TailSide, type TailLimit } from "./TailQueue";
 import { localDay } from "../format";
 import { clearReviewRun, useReviewRun } from "../reviewRun";
-
-// One AI observation, resolved against the current text (a stale hash means the line
-// was edited since the scan — those don't appear) and against your segments (an
-// instance is "coded" once any non-rejected segment covers its line).
-interface Notice {
-  pid: string; id: number; speaker: string; text: string;
-  quote: string; reason: string; lens: string; codedAs: string | null;
-}
+import { collectNotices, type Notice } from "../notices";
 
 // working state survives leaving the tab (the view unmounts on tab change) via
 // this module-level cache. proposals are AI output held in memory only — never
@@ -351,28 +344,12 @@ export function AssistView() {
   // every live observation across all LOADED transcripts (not just open tabs — a
   // closed tab's marks are still project data, the same rule the export follows),
   // in tab + line order
-  const notices = useMemo(() => {
-    const out: Notice[] = [];
-    for (const pid of allPids) {
-      if (!transcripts[pid]) continue;
-      // the reading language, like the transcript: a mark is hashed against the
-      // text it was made on, so asking in the other reading showed an empty
-      // panel for marks that were on screen a tab away
-      for (const l of linesOf(transcripts, lang, pid)) {
-        const f = aiFlags[`${pid}:${l.id}`];
-        if (!f || !f.spans.length || f.hash !== hashLine(l.text)) continue;
-        for (const sp of f.spans) {
-          if (isRepair(sp)) continue; // errors and substitutions live in the line editor, not here
-          const cover = segments.find((sg) => sg.pid === pid && sg.status !== "rejected" && sg.start <= l.id && l.id <= sg.end);
-          out.push({ pid, id: l.id, speaker: l.speaker, text: l.text, quote: sp.quote, reason: sp.reason, lens: spanLens(sp), codedAs: cover?.code ?? null });
-        }
-      }
-    }
-    return out;
-  }, [aiFlags, allPids, transcripts, lang, segments]);
+  // Transcription errors are listed too, with a repair's actions: a mark alone
+  // in the text was the only way to find one, line by line.
+  const notices = useMemo(() => collectNotices(allPids, transcripts, aiFlags, segments, lang),
+    [aiFlags, allPids, transcripts, lang, segments]);
   const hasNotices = notices.length > 0;
 
-  const observeLenses = LENSES.filter((l) => l.id !== "transcription");
   const lensStats = (id: string) => {
     const of = notices.filter((n) => n.lens === id);
     return { n: of.length, pids: new Set(of.map((x) => x.pid)).size };
@@ -383,7 +360,7 @@ export function AssistView() {
   // across lenses" both reachable.
   // same liveness guard as the Suggest panel: closing a transcript takes its row
   // away, and a selection pointing at it would empty the pane with no row lit
-  const obsKeys = obsBy === "lens" ? observeLenses.map((l) => l.id) : allPids;
+  const obsKeys = obsBy === "lens" ? LENSES.map((l) => l.id) : allPids;
   const liveObsSel = obsSel !== null && obsKeys.includes(obsSel) ? obsSel : null;
   const shownNotices = liveObsSel == null ? notices
     : notices.filter((n) => (obsBy === "lens" ? n.lens : n.pid) === liveObsSel);
@@ -437,7 +414,7 @@ export function AssistView() {
                   <span className="nName">All</span>
                   <span className="cnt">{notices.length}</span>
                 </div>
-                {obsBy === "lens" ? observeLenses.map((l) => {
+                {obsBy === "lens" ? LENSES.map((l) => {
                   const st = lensStats(l.id);
                   return (
                     <div key={l.id} className={"nLens" + (liveObsSel === l.id ? " sel" : "") + (st.n === 0 ? " none" : "")}
@@ -1077,6 +1054,9 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
 }) {
   const setStatus = useStore((s) => s.setStatus);
   const jumpTo = useStore((s) => s.jumpTo);
+  // Find's candidates wait in this same list; each says it came from Find
+  const aiLog = useStore((st) => st.aiLog);
+  const findRuns = useMemo(() => new Set(aiLog.flatMap((c) => (c.task === "find" && c.runId ? [c.runId] : []))), [aiLog]);
   if (!candidates.length) {
     return (
       <div className="empty">
@@ -1099,7 +1079,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
       <div key={s.sid} className="nInst" style={{ "--lens-c": codebook[s.code]?.color ?? "#888" } as CSSProperties}>
         <div className="mPair" style={{ marginBottom: 4 }}>
           <span className="mCode"><span className="mSw" style={{ background: codebook[s.code]?.color || "#999" }} />{s.code}</span>
-          <span className="nRef">{s.proposedBy}</span>
+          <span className="nRef">{s.runId && findRuns.has(s.runId) ? `Find · ${s.proposedBy}` : s.proposedBy}</span>
         </div>
         <div className="nLine">{ex?.excerpt || "(excerpt unavailable)"}</div>
         <div className="nFoot">
@@ -1198,9 +1178,14 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
   setOnlyUncoded: (v: boolean) => void;
 }) {
   const jumpTo = useStore((s) => s.jumpTo);
+  const lang = useStore((s) => s.ui.lang);
   const [coding, setCoding] = useState<string | null>(null); // "pid:id:quote" of the open combobox
+  // a transcription error is never "coded": it stays in the list until it is
+  // fixed or dismissed, and is counted apart so the two numbers add up to the list
+  const repair = (n: Notice) => n.lens === "transcription";
   const shown = onlyUncoded ? notices.filter((n) => !n.codedAs) : notices;
-  const uncoded = notices.filter((n) => !n.codedAs).length;
+  const errors = notices.filter(repair).length;
+  const uncoded = notices.filter((n) => !n.codedAs && !repair(n)).length;
 
   const codeInstance = (n: Notice, code: string) => {
     const st = useStore.getState();
@@ -1212,7 +1197,7 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
   // group headers: transcripts in tab order, lenses in the order the scan lists them
   const groups = (groupBy === "transcript"
     ? pidOrder
-    : LENSES.filter((l) => l.id !== "transcription").map((l) => l.id)
+    : LENSES.map((l) => l.id)
   ).filter((k) => shown.some((n) => (groupBy === "transcript" ? n.pid : n.lens) === k));
 
   return (
@@ -1224,7 +1209,8 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
           <button className={"seg" + (!onlyUncoded ? " on" : "")} aria-pressed={!onlyUncoded}
             onClick={() => setOnlyUncoded(false)}>All</button>
         </div>
-        <span className="nCount">{notices.length} instance{notices.length === 1 ? "" : "s"} · {uncoded} uncoded</span>
+        <span className="nCount">{notices.length} instance{notices.length === 1 ? "" : "s"} · {uncoded} uncoded
+          {errors > 0 && ` · ${errors} transcription error${errors === 1 ? "" : "s"}`}</span>
       </div>
       {shown.length === 0 && (
         <div className="empty">
@@ -1248,6 +1234,7 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
               <div key={key} className="nInst" style={{ "--lens-c": c } as CSSProperties}>
                 <div className="nLine">{lineWithQuote(n.text, n.quote, c)}</div>
                 <div className="nWhy">{n.reason}</div>
+                {n.fix !== undefined && <div className="nWhy">“{n.quote}” → <b>{n.fix}</b></div>}
                 {coding === key ? (
                   <div className="nCode">
                     <CodeCombobox autoFocus placeholder="Code this line…"
@@ -1259,16 +1246,33 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
                       {groupBy === "transcript" && ` · ${lensOf(n.lens)?.label ?? n.lens}`}</span>
                     {n.codedAs && <span className="nCoded">coded · {n.codedAs}</span>}
                     <span className="nActs">
-                      {/* no sparkle: you pick the code, this spends nothing */}
-                      {!n.codedAs && <button className="nBtn pri" onClick={() => setCoding(key)}>Code</button>}
-                      <button className="nBtn" onClick={() => jumpTo(n.pid, n.id)}>Open</button>
-                      <button className="nBtn" title="Remove this observation (it won't be re-fetched)"
+                      {/* no sparkle: you pick the code, this spends nothing.
+                          A misheard word is repaired, not coded. The names
+                          carry the row: a list of identical "Dismiss" buttons
+                          says nothing to someone moving by buttons alone. */}
+                      {!n.codedAs && !repair(n) && <button className="nBtn pri"
+                        aria-label={`Code: “${n.quote}” at ${n.pid}:${n.id}`}
+                        onClick={() => setCoding(key)}>Code</button>}
+                      {n.fix !== undefined && <button className="nBtn pri"
+                        aria-label={`Apply fix: “${n.fix}” at ${n.pid}:${n.id}`}
+                        onClick={(e) => {
+                          refocusNeighbour(e.currentTarget, ".nInst", ".nActs button");
+                          // the mark popover's own action, and its words
+                          const done = useStore.getState().applyFix(n.pid, n.id, n.quote, n.fix!, lang);
+                          announce(done ? `Fixed: “${n.quote}” is now “${n.fix}”`
+                            : `Could not apply: “${n.quote}” is no longer in this line`);
+                        }}>Apply fix</button>}
+                      <button className="nBtn" aria-label={`Open ${n.pid}:${n.id}`}
+                        onClick={() => jumpTo(n.pid, n.id)}>Open</button>
+                      <button className="nBtn" aria-label={`Dismiss: “${n.quote}” at ${n.pid}:${n.id}`}
+                        title={repair(n) ? "Not an error (it won't be re-fetched)"
+                          : "Remove this observation (it won't be re-fetched)"}
                         onClick={(e) => {
                           // the row unmounts under the keyboard, and the store
                           // says nothing: move on, and say what happened
                           refocusNeighbour(e.currentTarget, ".nInst", ".nActs button");
                           useStore.getState().dismissNotice(n.pid, n.id, n.lens, n.quote);
-                          announce(`Observation at ${n.pid}:${n.id} dismissed`);
+                          announce(`${repair(n) ? "Transcription error" : "Observation"} at ${n.pid}:${n.id} dismissed`);
                         }}>Dismiss</button>
                     </span>
                   </div>

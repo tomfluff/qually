@@ -17,8 +17,10 @@ import { parseBrief, vocabSays, vocabRespelled, briefProse } from "../sections";
 import { proposeSections, estimateSectionsTokens, renderSections, eventRedactions,
   SECTIONS_TOKEN_CAP, SECTIONS_MAX, SECTION_OUT_TOKENS } from "../ai/sections";
 import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
+import { progressLine, runReadout } from "../ai/run";
 import { Icon } from "./Icon";
 import { localDay } from "../format";
 
@@ -68,16 +70,10 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
   // button would offer to DELETE the study default itself.
   const hasOwn = !!pid && pid in studyBrief;
 
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ added: number; cost: number } | null>(null);
-  // The dialog stays mounted across the run, so useDialogFocus does not fire
-  // again — and the button that had focus (Send) is replaced by Done, dropping
-  // the caret onto <body> OUTSIDE the focus trap. Hand it to Done instead.
-  const doneRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
+  // the undo depth right after the sections landed: Undo this run is that step
+  const landedAt = useRef(-1);
 
   const [modelId, setModelId] = useState(ai.model);
   const model = modelOf(modelId);
@@ -124,87 +120,65 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     if (!choose) return [];
     const pids = [...tabs, ...Object.keys(transcripts).filter((p) => !tabs.includes(p))];
     return pids.filter((p) => transcripts[p]).map((p) => {
-      const last = aiLog.filter((c) => c.task === "sections" && c.pid === p).at(-1);
+      const runs = aiLog.filter((c) => c.task === "sections" && c.pid === p);
       const cand = stretches.filter((s) => s.pid === p && s.status === "candidate").length;
       const marked = stretches.filter((s) => s.pid === p && (!s.status || s.status === "accepted")).length;
-      return { pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null, cand, marked };
+      return { pid: p, n: transcripts[p].lines.length, readout: runReadout(runs, localDay), cand, marked };
     });
   }, [choose, tabs, transcripts, aiLog, stretches]);
 
   const ready = !!pid && lines.length > 0 && declared > 0 && !tooBig;
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    if (!ready) return;
-    setBusy(true); setErr(null);
-    announce(`Find sections: reading ${pid}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    const by = AI_PROPOSED_BY_PREFIX + model.name;
-    try {
+  const noun: [string, string] = ["proposed section", "proposed sections"];
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([pid, model.id, brief, vocab, lines.map((l) => [l.id, l.speaker, l.text]),
+      markers, offset, ai.redactTerms]),
+    onAttempt: () => { landedAt.current = -1; },
+    // logged whether or not anything came back: a run that proposed nothing is
+    // a result — the session did not have the shape the brief expected — and
+    // the methods appendix should be able to say it was asked
+    call: () => ({ model: model.id, task: "sections", pid, lines: lines.length, redactions }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { sections, usage } = await proposeSections({
         key, model: model.id, lines, vocab, brief, redaction: red, markers, offset,
-        existing: useStore.getState().stretches, pid, signal: abort.current.signal,
+        existing: useStore.getState().stretches, pid, signal,
       });
-      const added = useStore.getState().landSections(pid, sections, by);
-      // logged whether or not anything came back: a run that proposed nothing is
-      // a result — the session did not have the shape the brief expected — and
-      // the methods appendix should be able to say it was asked
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), model: model.id, task: "sections", pid,
-        lines: lines.length, redactions,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
-      setDone({ added, cost: usage.costUsd });
-      earcon.aiDone();
-      announce(added
-        ? `${added} section${added === 1 ? "" : "s"} proposed for ${pid}. Review them in the transcript.`
-        : `No sections proposed for ${pid}.`);
-    } catch (e) {
-      // The request was already in flight, so the transcript HAS left the
-      // device whether or not an answer came back. A provenance log that
-      // records only the runs that succeeded is claiming to be complete while
-      // being wrong in the one direction that matters — so an aborted or failed
-      // run is logged too, with the usage the API never reported (zero) and the
-      // outcome that explains why.
-      useStore.getState().logAiIncomplete(e, {
-        model: model.id, task: "sections", pid, lines: lines.length, redactions,
-      });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Find sections failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      if (signal.aborted) return { got: {}, usage };
+      const added = useStore.getState().landSections(pid, sections, AI_PROPOSED_BY_PREFIX + model.name);
+      if (added) landedAt.current = useStore.getState().undoStack.length;
+      return { got: { landed: added }, usage };
+    },
+  };
+  const review = () => {
+    const st = useStore.getState();
+    st.setUi({ assistPanel: "sections" });
+    st.setActive("assist");
+    onClose();
+  };
+  const undoRun = () => {
+    if (useStore.getState().undoStack.length === landedAt.current) useStore.getState().undo();
+    onClose();
+  };
 
   return (
     <AiModal title={pid ? <>Find sections in “{pid}”</> : <>Find sections</>} busy={busy} onClose={onClose}>
-      {done ? (
-        <>
-          <div className="ai-body">
-            <p className="about-lede">
-              {done.added === 0
-                ? <>No sections proposed. The transcript may not have the shape the brief
-                  describes — or every section it found is already marked.</>
-                : <><b>{done.added} section{done.added === 1 ? "" : "s"}</b> proposed, striped in
-                  the transcript gutter. Select a line inside one and press{" "}
-                  <kbd>Shift</kbd>+<kbd>F10</kbd> (or right-click it) to read why it was
-                  proposed and <b>accept</b> or <b>reject</b> it — nothing counts towards your
-                  analysis until you accept it.</>}
-            </p>
-            <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-          </div>
-          <div className="imp-actions"><button ref={doneRef} className="btn primary" onClick={onClose}>Done</button></div>
-        </>
+      {runState.phase === "ended" ? (
+        <RunReceipt name="Find sections" noun={noun} {...runner.receipt(spec)}
+          where={<>striped in the gutter of {pid}, and listed in <b>Assist → Sections</b>. Nothing counts
+            towards your analysis until you accept it</>}
+          reviewLabel="Review in Assist → Sections" onReview={review} onUndo={undoRun} onClose={onClose}>
+          {runState.tally.landed > 0 && (
+            <p className="about-lede">In the transcript, select a line inside one and press <kbd>Shift</kbd>+<kbd>F10</kbd> (or
+              right-click it) to read why it was proposed and accept or reject it.</p>
+          )}
+          {runState.end?.kind === "done" && runState.tally.landed === 0 && !runState.tally.unusable && (
+            <p className="about-lede">The transcript may not have the shape the brief describes, or every section it
+              found is already marked.</p>
+          )}
+        </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
@@ -234,7 +208,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                       <em>{c.n} lines
                         {c.marked > 0 && <> · {c.marked} section{c.marked === 1 ? "" : "s"} marked</>}
                         {c.cand > 0 && <> · {c.cand} awaiting review</>}
-                        {c.at && <> · last read {c.at}</>}</em>
+                        {` · ${c.readout}`}</em>
                     </label>
                   ))}
                 </div>
@@ -360,11 +334,11 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
               </p>
             )}
 
-            {err && <div className="ai-err" role="alert">{err}</div>}
           </AiBody>
 
           <SendFooter busy={busy} requests={1} busyLabel="Reading the whole transcript…" hideSend={!ready}
-            onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
+            status={progressLine(runState.statuses, runState.tally.landed, noun)}
+            onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>
       )}
     </AiModal>

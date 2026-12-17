@@ -30,8 +30,8 @@ export interface RunSpec {
   /** request i as the AI log records it (the run id is added here) */
   call: (i: number) => Omit<InflightCall, "runId">;
   /** Send request i and land what it returned; say what landed. Check
-      `signal` before landing anything: an answer that arrives after Stop is
-      ignored, and the receipt says so. */
+      `signal` before landing anything, and if it is aborted return the usage
+      with nothing landed: the answer is logged with its cost, and ignored. */
   send: (i: number, ctx: { signal: AbortSignal; runId: string }) =>
     Promise<{ got: Partial<Omit<RunTally, "costUsd">>; usage: Usage }>;
 }
@@ -88,6 +88,14 @@ export function useAiRun() {
           costUsd: +usage.costUsd.toFixed(5),
         });
         clearInflight(mark); mark = "";
+        if (ctl.signal.aborted) {
+          // The answer came back as Stop was pressed. It is logged with what it
+          // cost (above), and ignored: send() landed nothing. The request stays
+          // "in flight" for the receipt, which says exactly that.
+          tally = addTally(tally, { costUsd: usage.costUsd });
+          i = -1;
+          throw Object.assign(new Error("stopped"), { name: "AbortError" });
+        }
         statuses[k] = "done";
         tally = addTally(tally, { ...got, costUsd: usage.costUsd });
         i = -1;

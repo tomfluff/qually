@@ -101,3 +101,28 @@ export function retryPlan(statuses: ReqStatus[], approved: string, now: string):
   const left = statuses.flatMap((s, i) => (s === "done" ? [] : [i]));
   return left.length ? left : null;
 }
+
+/** A transcript's runs of one feature, as the choose lists say them: the last
+    attempt with how it ended, and — when that one did not finish — the last
+    run that did. A stopped run never reads as "run". Rows are grouped into
+    runs by runId; a row from before run ids is a run of its own. */
+export function runReadout(rows: readonly { at: string; outcome?: string; runId?: string }[],
+  day: (iso: string) => string): string {
+  if (!rows.length) return "not run yet";
+  const runs = new Map<string, { at: string; ended: "done" | "stopped" | "failed" | "interrupted" }>();
+  rows.forEach((r, i) => {
+    const k = r.runId ?? `row${i}`;
+    const was = runs.get(k);
+    const ended = r.outcome === "aborted" ? "stopped" : r.outcome === "failed" ? "failed"
+      : r.outcome === "interrupted" ? "interrupted" : "done";
+    // a run that stopped or failed on any request did not finish; a later
+    // Try again under the same id that completes it, did
+    runs.set(k, { at: r.at, ended: !was || ended !== "done" ? ended
+      : was.ended === "done" ? "done" : (was.at <= r.at ? "done" : was.ended) });
+  });
+  const all = [...runs.values()].sort((a, b) => a.at.localeCompare(b.at));
+  const last = all.at(-1)!;
+  if (last.ended === "done") return `last run ${day(last.at)}`;
+  const done = all.filter((r) => r.ended === "done").at(-1);
+  return `last run ${day(last.at)}, ${last.ended}` + (done ? ` · last finished ${day(done.at)}` : " · never finished");
+}

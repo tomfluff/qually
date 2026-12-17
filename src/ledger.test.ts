@@ -110,10 +110,10 @@ describe("decision ledger", () => {
     useStore.getState().undo();
     const csv = useStore.getState().exportLedger();
     const [head, row] = csv.trim().split(/\r?\n/);
-    expect(head).toBe("at,kind,codes,why,source,model,count,excerpts_after,blind,undone");
+    expect(head).toBe("at,kind,codes,why,source,model,count,excerpts_after,blind,undone,transcript");
     expect(row).toContain("small text | tiny text");
     expect(row).toContain("Terra");
-    expect(row.endsWith("yes")).toBe(true);
+    expect(row.endsWith("yes,")).toBe(true);
   });
 
   it("travels in the project file", () => {

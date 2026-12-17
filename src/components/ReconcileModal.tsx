@@ -6,7 +6,7 @@
 // remove-as-reject), reviewed on the map. Scope: the whole codebook, or one
 // island for a cheaper local refinement. Evidence depth (excerpts per code) is
 // the researcher's dial — more excerpts, better judgments, more tokens.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useStore, liveCodes, type CodeGroup } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError, type Usage } from "../ai/openai";
@@ -15,9 +15,10 @@ import { renderMergePayload, type MergeCodeInput } from "../ai/dedupe";
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { reconcileCodes, reconcileFocus, estimateReconcileTokens, estimateFocusTokens, renderFocusPayload, mergeFocusResults, DEFAULT_ASKS, type ReconcilePlan, type ReconcileAsks } from "../ai/reconcile";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { progressLine } from "../ai/run";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
 
 type ReconcileScope = number | "all" | { focus: string[] };
 /** how much evidence each code carries into the request (see exN below) */
@@ -36,9 +37,10 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   const lang = useStore((s) => s.ui.lang);
   const codebook = useStore((s) => s.codebook);
   const ai = useStore((s) => s.ai);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ clusters: number; actions: number; cost: number; replaced?: number; unreviewed?: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
+  // what this run produced, for the receipt's notes beyond the count
+  const [done, setDone] = useState<{ clusters: number; actions: number; replaced?: number; unreviewed?: number } | null>(null);
   // Fixed, not a dial. It was a slider with a cost curve attached, which asked
   // the researcher to trade evidence for pennies on every run — eight excerpts
   // is enough to judge a code by and cheap enough not to think about.
@@ -49,8 +51,6 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   // what this run may propose — ticked like the observation scan's lenses
   const [asks, setAsks] = useState<ReconcileAsks>(DEFAULT_ASKS);
   const askable = asks.merge || asks.rename || asks.remove;
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -96,49 +96,37 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
     : renderMergePayload(codes, red);
   const enough = focusMode ? codes.length >= 1 && contextCodes.length >= 1 : codes.length >= 4;
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    setBusy(true); setErr(null);
-    announce(`Consolidate: reading ${codes.length + contextCodes.length} codes…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    try {
+  const logPid = focusMode ? `(focus: ${codes.length} codes)`
+    : scope === "all" ? "(codebook)" : `(island: ${groups[scope as number]?.name})`;
+  const noun: [string, string] = ["proposal", "proposals"];
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([model.id, codes, contextCodes, asks, scope, ai.redactTerms]),
+    call: () => ({ model: model.id, task: "reconcile", pid: logPid, lines: codes.length + contextCodes.length, redactions }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       let plan: ReconcilePlan; let usage: Usage;
       let fresh: { clusters: number; actions: number } | undefined;
       let meta: { replaced: number; unreviewed: string[]; model?: string } | undefined;
       if (focusMode) {
         const r = await reconcileFocus({
-          key, model: model.id, focus: codes, context: contextCodes,
-          redaction: red, asks, signal: abort.current.signal,
+          key, model: model.id, focus: codes, context: contextCodes, redaction: red, asks, signal,
         });
+        if (signal.aborted) return { got: {}, usage: r.usage };
         usage = r.usage;
         fresh = { clusters: r.plan.clusters.length, actions: r.plan.actions.length };
         const st = useStore.getState();
         // only the exactly-once-reviewed set may evict pending work — an
         // omitted code's pending proposal survives the model's oversight
-        const merged = mergeFocusResults(st.codeClusters, st.codePlan, r.plan,
-          new Set(r.reviewed));
+        const merged = mergeFocusResults(st.codeClusters, st.codePlan, r.plan, new Set(r.reviewed));
         meta = { replaced: merged.replaced, unreviewed: r.unreviewed, model: model.id };
         plan = { clusters: merged.clusters, actions: merged.actions };
       } else {
-        const r = await reconcileCodes({
-          key, model: model.id, codes, redaction: red, asks, signal: abort.current.signal,
-        });
+        const r = await reconcileCodes({ key, model: model.id, codes, redaction: red, asks, signal });
+        if (signal.aborted) return { got: {}, usage: r.usage };
         plan = r.plan; usage = r.usage;
       }
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), model: model.id, task: "reconcile",
-        pid: focusMode ? `(focus: ${codes.length} codes)`
-          : scope === "all" ? "(codebook)" : `(island: ${groups[scope as number]?.name})`,
-        lines: codes.length + contextCodes.length, redactions,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
       // the model that produced these rides along, so a decision made from
       // them a week later can still name it
       onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id });
@@ -146,50 +134,26 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       // pending work) still goes to the map via onPlan
       const nC = fresh ? fresh.clusters : plan.clusters.length;
       const nA = fresh ? fresh.actions : plan.actions.length;
-      setDone({ clusters: nC, actions: nA, cost: usage.costUsd, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
-      earcon.aiDone();
-      announce(`${nC} merge cluster${nC === 1 ? "" : "s"} and ${nA} action${nA === 1 ? "" : "s"} laid out on the map.`);
-    } catch (e) {
-      // the request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete)
-      useStore.getState().logAiIncomplete(e, {
-        model: model.id, task: "reconcile",
-        pid: focusMode ? `(focus: ${codes.length} codes)`
-          : scope === "all" ? "(codebook)" : `(island: ${groups[scope as number]?.name})`,
-        lines: codes.length + contextCodes.length, redactions,
-      });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Consolidate failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      setDone({ clusters: nC, actions: nA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
+      return { got: { landed: nC + nA }, usage };
+    },
+  };
 
   return (
     <AiModal title="Consolidate" busy={busy} onClose={onClose}>
-        {done ? (
-          <>
-            <div className="ai-body">
-              <p className="about-lede">
-                Proposed <b>{done.clusters} merge cluster{done.clusters === 1 ? "" : "s"}</b> and{" "}
-                <b>{done.actions} rename/reject{done.actions === 1 ? "" : "s"}</b> — each waits on the
-                map as a constellation or badge for your verdict (accept applies it, undoably; skip
-                discards it). Nothing has changed yet, and "remove" only rejects a code's excerpts —
-                the data stays in the file.
-              </p>
-              {done.replaced != null && done.replaced > 0 && (
-                <div className="settings-note">Replaced {done.replaced} pending proposal{done.replaced === 1 ? "" : "s"} that touched the reviewed codes.</div>
-              )}
-              {done.unreviewed != null && done.unreviewed > 0 && (
-                <div className="settings-note"><b>{done.unreviewed}</b> focus code{done.unreviewed === 1 ? "" : "s"} came back unreviewed — treat their absence as oversight, not a keep.</div>
-              )}
-              <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-            </div>
-            <div className="imp-actions"><button className="btn primary" onClick={onClose}>Review on the map</button></div>
-          </>
+        {runState.phase === "ended" ? (
+          <RunReceipt name="Consolidate" noun={noun} {...runner.receipt(spec)}
+            where={<>waiting on the map{done ? <> ({done.clusters} merge cluster{done.clusters === 1 ? "" : "s"},{" "}
+              {done.actions} rename/reject{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
+              changed yet, and “remove” only rejects a code's excerpts — the data stays in the file</>}
+            onReview={onClose} onClose={onClose}>
+            {done?.replaced != null && done.replaced > 0 && (
+              <div className="settings-note">Replaced {done.replaced} pending proposal{done.replaced === 1 ? "" : "s"} that touched the reviewed codes.</div>
+            )}
+            {done?.unreviewed != null && done.unreviewed > 0 && (
+              <div className="settings-note"><b>{done.unreviewed}</b> focus code{done.unreviewed === 1 ? "" : "s"} came back unreviewed — treat their absence as oversight, not a keep.</div>
+            )}
+          </RunReceipt>
         ) : (
           <>
             <AiBody busy={busy}>
@@ -210,7 +174,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                   )}
                 </p>
               )}
-              <ModelPicker modelId={modelId} onPick={setModelId} />
+              <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               <div className="recDials">
                 {/* What this run may propose. Three permissions, ticked like
                     the observation scan's lenses — the pair of bundles they
@@ -282,13 +246,13 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                 </>
               )}
             </AiBody>
-            {err && <div className="ai-err">{err}</div>}
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <SendFooter busy={busy} requests={1} busyLabel="Consolidating…" onSend={run}
+              <SendFooter busy={busy} requests={1} busyLabel="Consolidating…" onSend={() => { setDone(null); runner.start(spec); }}
+                status={progressLine(runState.statuses, runState.tally.landed, noun)}
                 disabled={!askable} blockedLabel="Nothing to ask for" title={askable ? undefined : "Tick at least one thing the AI may propose"}
-                onStop={() => { abort.current?.abort(); onClose(); }} />
+                onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}

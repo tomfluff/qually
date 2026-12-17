@@ -8,15 +8,17 @@
 // what's there — the modal says so when that's the case), Discard keeps the run
 // as a log entry and nothing else.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useStore } from "../state/store";
+import { useStore, logRunDecision } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { renderSummaryPayload, estimateSummaryTokens, summarize } from "../ai/summarize";
 import { useSummaryData } from "../useSummaryData";
 import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
+import { progressLine } from "../ai/run";
 import { openSummary } from "./SummaryView";
 import { refocusSoon } from "../useDialogFocus";
 
@@ -54,11 +56,16 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const evSel = incEvents ? events : NONE_EV;
   const exSel = incCodes ? excerpts : NONE_EX;
 
-  const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<{ text: string; cost: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
+  const [draft, setDraft] = useState<{ text: string } | null>(null);
+  // after "Use": what it replaced (null: there was none), so it can come back
+  const [saved, setSaved] = useState<{ prev: string | null; row: number } | null>(null);
+  const savedHead = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (saved) savedHead.current?.focus(); }, [saved]);
+  // the run ends in the draft, reviewed here: focus on its heading, never on Use
+  const draftHead = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (draft && runState.phase === "ended") draftHead.current?.focus(); }, [draft, runState.phase]);
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -93,60 +100,73 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const tooBig = inTok > MAX_TOK;
   const ready = !!pid && (evSel.length > 0 || exSel.length > 0);
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    setBusy(true); setErr(null);
-    announce(`Summarize session: drafting a summary of ${pid}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    try {
+  const noun: [string, string] = ["draft summary", "draft summaries"];
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([pid, model.id, evSel, exSel, context, sections, ai.redactTerms]),
+    onAttempt: () => setDraft(null),
+    call: () => ({ model: model.id, task: "summary", pid, lines: evSel.length + exSel.length, redactions }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { summary, usage } = await summarize({
-        key, model: model.id, events: evSel, excerpts: exSel, context, redaction: red,
-        sections, signal: abort.current.signal,
+        key, model: model.id, events: evSel, excerpts: exSel, context, redaction: red, sections, signal,
       });
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), model: model.id, task: "summary", pid,
-        lines: evSel.length + exSel.length, redactions,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
-      setDraft({ text: summary, cost: usage.costUsd });
-      earcon.aiDone();
-      announce("Summary draft ready — review it before it replaces anything.");
-    } catch (e) {
-      // the request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete)
-      useStore.getState().logAiIncomplete(e, { model: model.id, task: "summary", pid, lines: evSel.length + exSel.length, redactions });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Summarize session failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      if (signal.aborted) return { got: {}, usage };
+      setDraft({ text: summary });
+      return { got: { landed: summary.trim() ? 1 : 0 }, usage };
+    },
+  };
 
+  // Saved, and the gate stays: replacing a summary you wrote is the one AI
+  // result here that overwrites your own words, so the way back is offered
+  // where it happened, not left to Ctrl+Z (summaries are not undo steps)
   const use = () => {
+    const prev = useStore.getState().summaries[pid]?.trim() ? useStore.getState().summaries[pid] : null;
     useStore.getState().setSummary(pid, draft!.text);
-    announce(`Summary saved for ${pid}.`);
+    logRunDecision("summary", { codes: [], model: model.id, pid });
+    setSaved({ prev, row: useStore.getState().ledger.length - 1 });
+  };
+  const restore = () => {
+    if (!saved) return;
+    useStore.getState().setSummary(pid, saved.prev ?? "");
+    useStore.getState().markDecisionUndone(saved.row);
+    announce(`Your previous summary for ${pid} is back.`);
+    onClose();
+  };
+  const open = () => {
     onClose();
     openSummary(pid); // land where the text now lives, editable
     // and put the keyboard there too: opened from Assist, the opener went with
     // the view, and focus fell to the page
     refocusSoon(".sumText", ".sumFab");
   };
+  const cost = runState.tally.costUsd;
 
   return (
     <AiModal title={pid ? <>Summarize session “{pid}”</> : <>Summarize session</>} busy={busy} onClose={onClose}>
-      {draft ? (
+      {saved ? (
         <>
-          <div className="ai-body nicescroll">
+          <div className="ai-body nicescroll ai-receipt">
+            <h3 ref={savedHead} tabIndex={-1} className="ai-receipt-head">Saved</h3>
+            <p className="about-lede">
+              The summary for {pid} is saved in the Summary tab, where you can edit every word.
+              {saved.prev != null && <> It replaced the one you had; that one can come back until you close this.</>}
+            </p>
+          </div>
+          <div className="imp-actions">
+            <button className="btn primary" onClick={open}>Open in the Summary tab</button>
+            {saved.prev != null && <button className="btn" onClick={restore}>Restore my previous summary</button>}
+            <button className="btn" onClick={onClose}>Close</button>
+          </div>
+        </>
+      ) : runState.phase === "ended" && !(runState.end?.kind === "done" && draft) ? (
+        <RunReceipt name="Summarize session" noun={noun} {...runner.receipt(spec)}
+          where={<>ready</>} onClose={onClose} />
+      ) : runState.phase === "ended" && draft ? (
+        <>
+          <div className="ai-body nicescroll ai-receipt">
+            <h3 ref={draftHead} tabIndex={-1} className="ai-receipt-head">Draft ready</h3>
             <p className="about-lede">
               The draft below is not saved yet.{" "}
               {overwriting
@@ -160,7 +180,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               </div>
               <pre className="nicescroll sumDraft">{draft.text}</pre>
             </div>
-            <div className="imp-stats"><div>Cost: <b>${draft.cost.toFixed(4)}</b> · logged to the AI log</div></div>
+            <div className="imp-stats"><div>Cost: <b>${cost.toFixed(4)}</b> · every request is in the AI log</div></div>
           </div>
           <div className="imp-actions">
             <button className="btn primary" onClick={use}>
@@ -265,7 +285,6 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             )}
           </AiBody>
 
-          {err && <div className="ai-err">{err}</div>}
 
           {!ready ? (
             <div className="imp-actions">
@@ -282,8 +301,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                 summarize one transcript at a time.
               </div>
             )}
-            <SendFooter busy={busy} requests={1} busyLabel="Drafting…" onSend={run} disabled={tooBig}
-              onStop={() => { abort.current?.abort(); onClose(); }} />
+            <SendFooter busy={busy} requests={1} busyLabel="Drafting…" onSend={() => runner.start(spec)} disabled={tooBig}
+              status={progressLine(runState.statuses, runState.tally.landed, noun)}
+              onStop={busy ? runner.stop : onClose} />
             </>
           )}
         </>

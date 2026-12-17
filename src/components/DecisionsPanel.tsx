@@ -24,6 +24,9 @@ const KIND_LABEL: Record<Decision["kind"], string> = {
   // the codes column already names the code; the label has to say WHAT about
   // it was decided, or this row reads like an accepted coding
   "accept-definition": "accepted definition", "reject-definition": "rejected definition",
+  // a run applied as a whole: no verdict per item, so the label names the act
+  ground: "grounded", group: "grouped into themes", areas: "sorted into areas",
+  summary: "used drafted summary",
 };
 export const decisionKindLabel = (d: Decision) => KIND_LABEL[d.kind] ?? d.kind;
 export const decisionRowKey = (d: Decision) => `${d.at}:${d.kind}`;
@@ -52,6 +55,9 @@ export const decisionMovedLabel = (d: Decision) => {
       : "rejected";
     return `${n} section${n === 1 ? "" : "s"} ${disposition}`;
   }
+  if (d.kind === "ground") return `${n} coding${n === 1 ? "" : "s"} grounded`;
+  if (d.kind === "group") return `${n} group${n === 1 ? "" : "s"}`;
+  if (d.kind === "areas") return `${n} area${n === 1 ? "" : "s"}`;
   return `${n} excerpt${n === 1 ? "" : "s"} ${d.kind === "merge" ? "moved" : d.kind === "remove" ? "rejected" : "gone"}`;
 };
 
@@ -273,6 +279,9 @@ export function DecisionsList() {
                 {d.now !== undefined && (d.kind === "merge" || d.kind === "rename") && (
                   <span className="dvSize">{d.now} after</span>
                 )}
+                {/* a summary touches no code, so the transcript is the only
+                    thing that says which session it was */}
+                {d.pid && <span className="dvSize">transcript {d.pid}</span>}
                 <span className={"dvSrc " + d.source}>{SOURCE_LABEL[d.source] ?? d.source}</span>
                 {d.model && <span className="dvModel">{d.model}</span>}
                 <span className="dvWhen">{when(d.at)}</span>

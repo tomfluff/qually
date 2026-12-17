@@ -83,12 +83,13 @@ most valuable thing anyone could do for this project:
   closes Settings only. A redaction term found in a code name or label is named in
   visible text, not marked by colour. Settings' default-model buttons carry
   `aria-pressed`, like the gate's picker.
-- A run in Suggest codes or Find passages reports progress in one `role=status`
+- A run in any AI gate reports progress in one `role=status`
   line inside the dialog, and ends in a receipt in the same dialog: focus goes to
   its heading, which carries the outcome ("Done: 4 candidate codings", "Stopped: 2
   candidate codings kept"), never to Try again or Undo, which a stray Enter would
   press. A failure is `role=alert`. Review lands on the first result still waiting,
-  with a visible "Show all" to leave the run filter.
+  with a visible "Show all" to leave the run filter. Summarize's "Draft ready" and
+  "Saved" are headings that take focus the same way.
 - Every modal is a labelled `role="dialog"` with `aria-modal`, a focus trap, and focus
   restoration to the opener. Popovers (segment editor, code menu, AI mark, color picker,
   settings) are labelled dialogs too, and `Esc` always closes and hands focus back
@@ -103,10 +104,12 @@ most valuable thing anyone could do for this project:
     goes to the opener's **owner**: the nearest `data-focus-owner` container, which
     names what should take it (the AI menu's button in the transcript sidebar and the
     Codebook, the selected node or the canvas on the map, the panel heading in Assist).
-  - A verdict in an Assist list (Accept, Reject, Merge, Skip, Dismiss, a draft
-    definition's verdict, deleting an Ask answer) moves focus to the next item's first
-    action, else the previous one, else the panel heading (`refocusNeighbour`), and the
-    verdict is announced once.
+  - A verdict in an Assist list (Accept, Reject, Merge, Skip, Dismiss, Apply fix, a
+    draft definition's verdict, deleting an Ask answer) moves focus to the next item's
+    first action, else the previous one, else the panel heading (`refocusNeighbour`),
+    and the verdict is announced once. In Observations each action's name carries its
+    item ("Apply fix: “tick marks” at P01:23", "Dismiss: “…” at P01:23"), so a list
+    of buttons read alone still says which row each one acts on.
   - The map's inline AI asks put focus back on the node they were about when their
     confirm closes, and on the card or note their answer lands in, unless you have
     already moved on.

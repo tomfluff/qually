@@ -4,8 +4,8 @@
 // the merge/scan modals: see exactly what leaves the device before sending.
 // Scope: every code with at least one accepted segment (same payload as the
 // merge scan). Proposes a grouping; the map is where you reshape it.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useStore } from "../state/store";
+import { useMemo, useRef, useState } from "react";
+import { useStore, logRunDecision } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
@@ -13,9 +13,10 @@ import { MERGE_EXEMPLARS, renderMergePayload, type MergeCodeInput } from "../ai/
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { clusterCodes, estimateClusterTokens, type ClusterGroup } from "../ai/cluster";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { progressLine } from "../ai/run";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
 
 export function GroupModal({ transient = false, onGroups, onReconcileInstead, onClose }: {
   // transient: the result is the map's AREAS (Sort into areas), not theme
@@ -29,16 +30,24 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
   const transcripts = useStore((s) => s.transcripts);
   const lang = useStore((s) => s.ui.lang);
   const codebook = useStore((s) => s.codebook);
-  const hasGroups = useStore((s) => s.codeGroups.length > 0);
   // theming an uncleaned codebook bakes redundancy into the themes — warn,
   // never refuse (design decision)
   const pending = useStore((s) => s.codeClusters.length + s.codePlan.length);
   const ai = useStore((s) => s.ai);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ found: number; cost: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
+  // D9: what a run replaces that you made. Groups/areas are layout, not
+  // analysis, so they apply without a review step — which is why the gate asks
+  // before it overwrites hand work, rather than after.
+  const sets = useStore((s) => (transient ? s.codeAreas.length : s.codeGroups.length));
+  const placed = useStore((s) => (transient ? 0
+    : Object.keys(s.mapPositions.themes).length + Object.keys(s.mapIslandPos.themes).length));
+  const replaces = { sets, placed };
+  const [replaceOk, setReplaceOk] = useState(false);
+  const replacing = replaces.sets > 0 || replaces.placed > 0;
+  // the undo depth right after this run landed: Undo this run is offered only
+  // while the newest step is still the run's own
+  const landedAt = useRef(-1);
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -59,70 +68,50 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
   const preview = renderMergePayload(codes, red);
   const enough = codes.length >= 4;
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    setBusy(true); setErr(null);
-    announce(transient ? `Sort into areas: ${codes.length} codes…` : `Group into themes: ${codes.length} codes…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    try {
+  const name = transient ? "Sort into areas" : "Group into themes";
+  const noun: [string, string] = transient ? ["area", "areas"] : ["theme group", "theme groups"];
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms, transient]),
+    call: () => ({ model: model.id, task: "group", pid: "(codebook)", lines: codes.length, redactions }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { groups, usage } = await clusterCodes({
         key, model: model.id, codes, redaction: red,
         // the map's view wants a few broad shelves; theming wants usage groups
-        kind: transient ? "areas" : "usage",
-        signal: abort.current.signal,
+        kind: transient ? "areas" : "usage", signal,
       });
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), model: model.id, task: "group", pid: "(codebook)",
-        lines: codes.length, redactions,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
-      onGroups(groups);
-      setDone({ found: groups.length, cost: usage.costUsd });
-      earcon.aiDone();
-      announce(groups.length
-        ? `${groups.length} ${transient ? "area" : "theme group"}${groups.length === 1 ? "" : "s"} laid out on the map.`
-        : `No ${transient ? "areas" : "theme groups"} stood out.`);
-    } catch (e) {
-      // the request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete)
-      useStore.getState().logAiIncomplete(e, { model: model.id, task: "group", pid: "(codebook)", lines: codes.length, redactions });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`${transient ? "Sort into areas" : "Group into themes"} failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      if (signal.aborted) return { got: {}, usage };
+      // D9: an empty answer keeps the layout you have, rather than wiping it
+      const kept = groups.filter((g) => g.codes.length > 0);
+      if (kept.length) {
+        onGroups(kept);
+        landedAt.current = useStore.getState().undoStack.length;
+        // after the change and its undo step: Undo this run then marks the row
+        logRunDecision(transient ? "areas" : "group",
+          { codes: [...new Set(kept.flatMap((g) => g.codes))], moved: kept.length, model: model.id });
+      }
+      return { got: { landed: kept.length }, usage };
+    },
+  };
+  const undoRun = () => {
+    if (useStore.getState().undoStack.length === landedAt.current) useStore.getState().undo();
+    onClose();
+  };
 
   return (
     <AiModal title={transient ? "Sort into areas" : "Group into themes"} busy={busy} onClose={onClose}>
-        {done ? (
-          <>
-            <div className="ai-body">
-              <p className="about-lede">
-                {done.found === 0
-                  ? <>No {transient ? "areas" : "theme groups"} stood out — the codebook reads as distinct usages.</>
-                  : transient
-                    ? <>Arranged the map into <b>{done.found} area{done.found === 1 ? "" : "s"}</b> — shelves for
-                      finding codes worth regrouping. Select codes in one and act on them as usual.
-                      The areas are saved with the project; <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes them back.
-                      No code was renamed, merged or removed.</>
-                    : <>Laid out <b>{done.found} group{done.found === 1 ? "" : "s"}</b> as islands on the map —
-                      drag codes between them, rename or dissolve any of them. The codes themselves are untouched.</>}
-              </p>
-              <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-            </div>
-            <div className="imp-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
-          </>
+        {runState.phase === "ended" ? (
+          <RunReceipt name={name} noun={noun} {...runner.receipt(spec)} onClose={onClose}
+            onUndo={undoRun}
+            where={transient
+              ? <>laid out on the map: shelves for finding codes worth regrouping. No code was renamed, merged or removed</>
+              : <>laid out as islands on the map, for you to reshape. The codes themselves are untouched</>}>
+            {runState.end?.kind === "done" && runState.tally.landed === 0 && replacing && (
+              <p className="about-lede">Your {transient ? "areas" : "groups"} and layout are as they were.</p>
+            )}
+          </RunReceipt>
         ) : (
           <>
             <AiBody busy={busy}>
@@ -134,7 +123,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                   : <>groups of codes you use alike — near-synonyms, splinters, codes that mark the
                     same kind of moment. They land on the map as theme islands for you to reshape;
                     no code is renamed, merged, or removed.</>}
-                {!transient && hasGroups && <> <b>Your current groups are replaced.</b></>}
+
               </p>
               {pending > 0 && !transient && (
                 <div className="ai-warn">
@@ -144,13 +133,23 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                   <button className="btn" onClick={onReconcileInstead}>Go to Consolidate</button>
                 </div>
               )}
+              {enough && replacing && (
+                <label className="ai-spk ai-replace">
+                  <input type="checkbox" checked={replaceOk} disabled={busy} onChange={() => setReplaceOk((v) => !v)} />
+                  <span><b>Replace {replaces.sets > 0 && <>your {replaces.sets} {transient
+                    ? (replaces.sets === 1 ? "area" : "areas") : (replaces.sets === 1 ? "group" : "groups")}</>}
+                    {replaces.sets > 0 && replaces.placed > 0 && " and "}
+                    {replaces.placed > 0 && <>{replaces.placed} position{replaces.placed === 1 ? "" : "s"} you placed by hand</>}</b>
+                    {" "}<em>an empty answer keeps them; Undo this run, on the receipt, brings them back</em></span>
+                </label>
+              )}
               {enough && (
                 <p className="ai-sends">
                   <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
                   and up to {MERGE_EXEMPLARS} excerpts each.</b>
                 </p>
               )}
-              <ModelPicker modelId={modelId} onPick={setModelId} />
+              <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
                   Grouping needs at least four codes that have coded segments. Code a bit
@@ -177,12 +176,14 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                 </>
               )}
             </AiBody>
-            {err && <div className="ai-err">{err}</div>}
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
               <SendFooter busy={busy} requests={1} busyLabel="Grouping…"
-                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
+                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+                disabled={replacing && !replaceOk}
+                blockedLabel={`Tick “Replace…” to send`}
+                onSend={() => { landedAt.current = -1; runner.start(spec); }} onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}

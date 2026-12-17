@@ -369,7 +369,7 @@ export function FindModal({ initialCodes = [], onClose }: {
         rejected = r.rejected; usage = r.usage;
       }
       // an answer that lands after Stop is ignored: the receipt says so
-      if (signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
+      if (signal.aborted) return { got: {}, usage };
       const by = `AI · ${model.name}`;
       let landed = 0, skipped = 0;
       for (const p of props) {

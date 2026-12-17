@@ -8,7 +8,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { requestStory, spanWords, yieldOf } from "../ai/run";
 import type { RunState } from "./useAiRun";
 
-export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, children }: {
+export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, decided, reviewLabel, children }: {
   /** the feature's stable name, e.g. "Suggest codes" */
   name: string;
   state: RunState;
@@ -22,6 +22,10 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   retry?: { which: number[]; onRetry: () => void } | null;
   /** back to the gate, for a fresh approval: offered when Try again can't be */
   onBack?: (e: { currentTarget: HTMLElement }) => void;
+  /** what "already decided" means for this feature */
+  decided?: string;
+  /** the Review button's words, where "Review" alone says too little */
+  reviewLabel?: string;
   /** what request i covered ("P02"), from the run's spec */
   label?: (i: number) => string;
   onClose: () => void;
@@ -57,13 +61,12 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
             {y === "all-unusable" && <>The model answered, but {tally.unusable === 1 ? "its one answer was"
               : `all ${tally.unusable} answers were`} unusable: {tally.unusable === 1 ? "it" : "they"} named lines
               or codes that weren't sent. Nothing landed.</>}
-            {y === "all-decided" && <>Everything the model proposed was already decided — coded already, or
-              rejected there before. Nothing new landed.</>}
+            {y === "all-decided" && <>Everything the model proposed was already decided — {decided ?? "coded already, or rejected there before"}. Nothing new landed.</>}
             {y === "mixed-nothing" && <>Nothing usable: {answers(tally.unusable)} unusable, and the rest were
               already decided. Nothing landed.</>}
             {landed && tally.unusable > 0 && <> {answers(tally.unusable)} discarded as unusable — the model
               named a line or a code that was not in the request.</>}
-            {landed && tally.skipped > 0 && <> {tally.skipped} skipped as already decided.</>}
+            {landed && tally.skipped > 0 && <> {tally.skipped} skipped as already decided ({decided ?? "coded already, or rejected there before"}).</>}
           </p>
         ) : (
           <>
@@ -81,10 +84,11 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
         <div className="imp-stats"><div>Cost: <b>${tally.costUsd.toFixed(4)}</b> · every request is in the AI log</div></div>
       </div>
       <div className="imp-actions">
-        {landed && onReview && <button className="btn primary" onClick={onReview}>Review{end.kind === "done" ? "" : ` ${tally.landed}`}</button>}
+        {landed && onReview && <button className="btn primary" onClick={onReview}>{reviewLabel ?? `Review${end.kind === "done" ? "" : ` ${tally.landed}`}`}</button>}
         {retry && (
           <button className={"btn" + (landed && onReview ? "" : " primary")} onClick={retry.onRetry}>
-            Try again: send {retry.which.length === 1 ? "request" : "requests"} {spanWords(retry.which)}
+            {statuses.length === 1 ? "Try again"
+              : `Try again: send ${retry.which.length === 1 ? "request" : "requests"} ${spanWords(retry.which)}`}
           </button>
         )}
         {/* always beside Try again: the receipt hides the gate, so a run that

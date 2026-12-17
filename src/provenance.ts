@@ -249,9 +249,15 @@ export function methodsParagraph(
   if (fromWording) {
     bits.push(`${fromWording} of these began as an offline wording match computed on the researcher's machine.`);
   }
+  // Runs applied as a whole (grounding, theme groups, map areas, a summary)
+  // are neither codebook decisions nor verdicts on proposals: counted apart,
+  // and their presence makes "the model applied nothing" untrue as a whole.
+  const runs = live.filter((d) => d.source === "ai" && (d.kind === "ground" || d.kind === "group"
+    || d.kind === "areas" || d.kind === "summary"));
   if (fromAi) {
     bits.push(`${fromAi} began as a proposal from a large language model${models.length ? ` (${models.join(", ")})` : ""}, `
-      + `run against the researcher's own key; the model applied nothing and every proposal was accepted, edited or rejected by hand.`);
+      + `run against the researcher's own key; the model applied ${runs.length ? "none of these" : "nothing"} `
+      + `and every proposal was accepted, edited or rejected by hand.`);
   } else if (book.length) {
     bits.push("No language model proposed any of them.");
   }
@@ -277,6 +283,36 @@ export function methodsParagraph(
   };
   if (codings.accepted || codings.rejected) bits.push(standing("coding", codings));
   if (sections.accepted || sections.rejected) bits.push(standing("section", sections));
+  // Definition verdicts are history rows like the codebook's: each one is a
+  // draft the researcher read and answered, so they count from the ledger.
+  const defs = live.filter((d) => d.source === "ai"
+    && (d.kind === "accept-definition" || d.kind === "reject-definition"));
+  if (defs.length) {
+    // `edited` is the marker; rows written before it existed say so only in words
+    const edited = defs.filter((d) => d.kind === "accept-definition"
+      && (d.edited === true || (typeof d.why === "string" && d.why.startsWith("Edited the drafted definition")))).length;
+    const rejected = defs.filter((d) => d.kind === "reject-definition").length;
+    const asWritten = defs.length - edited - rejected;
+    const parts = [
+      asWritten && `${asWritten} accepted as written`,
+      edited && `${edited} edited before accepting`,
+      rejected && `${rejected} rejected`,
+    ].filter(Boolean);
+    bits.push(`The first author reviewed ${defs.length} definition${defs.length === 1 ? "" : "s"} `
+      + `drafted by a language model: ${parts.join(", ")}.`);
+  }
+  if (runs.length) {
+    const count = (k: Decision["kind"]) => runs.filter((d) => d.kind === k).length;
+    const grounded = runs.filter((d) => d.kind === "ground")
+      .reduce((sum, d) => sum + (d.moved === undefined ? 0 : num(d.moved)), 0);
+    const parts = [
+      count("ground") && `grounding on ${grounded} coding${grounded === 1 ? "" : "s"}`,
+      count("group") && `${count("group")} set${count("group") === 1 ? "" : "s"} of theme groups`,
+      count("areas") && `${count("areas")} set${count("areas") === 1 ? "" : "s"} of map areas`,
+      count("summary") && `${count("summary")} session ${count("summary") === 1 ? "summary" : "summaries"}`,
+    ].filter(Boolean);
+    bits.push(`The first author also used model output without a verdict on each item: ${parts.join(", ")}.`);
+  }
   if (codings.discarded) bits.push(`The decision ledger records the first author clearing ${codings.discarded} coding${codings.discarded === 1 ? "" : "s"} proposed by a language model without recording a verdict.`);
   if (sections.discarded) bits.push(`The decision ledger records the first author clearing ${sections.discarded} section${sections.discarded === 1 ? "" : "s"} proposed by a language model without recording a verdict.`);
   if (undone) bits.push(`A further ${undone} decision${undone === 1 ? " was" : "s were"} made and then reversed.`);

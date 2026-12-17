@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useEffect, useMemo, useRef, useState } from "react";
-import { linesOf, useStore } from "../state/store";
+import { useMemo, useRef, useState } from "react";
+import { linesOf, useStore, type Line } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, hashLine, isRepair } from "../ai/flag";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, useRunGuard } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
+import { progressLine, runReadout } from "../ai/run";
 import { localDay } from "../format";
 
 // The consent gate. Choose what to look for (lenses) and whose speech to scan
@@ -32,19 +33,11 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   const ai = useStore((s) => s.ai);
   const setAi = useStore((s) => s.setAi);
   const aiFlags = useStore((s) => s.aiFlags);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ errors: number; notices: number; unusable: number; cost: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
-  // The denominator has to be FROZEN when the run starts. `chunks` is derived
-  // from `todo`, which subscribes to the store the run itself writes to, so it
-  // shrinks between requests while `progress` counts the run closure's own
-  // snapshot: the button, and a screen reader reading it on focus, could say
-  // "8/4". A count that goes backwards mid-run is worse than no count.
-  const [total, setTotal] = useState(0);
-
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
+  // the plan as approved, frozen at Send (see sentTodo below)
+  const plan = useRef<Line[][]>([]);
+  const [counts, setCounts] = useState({ errors: 0, notices: 0 });
 
   const lenses = ai.lenses; // persisted: the ticked scans are remembered across runs
   const toggleLens = (id: string) =>
@@ -69,7 +62,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
     if (!choose) return [];
     const pids = [...tabs, ...Object.keys(transcripts).filter((p) => !tabs.includes(p))];
     return pids.filter((p) => transcripts[p]).map((p) => {
-      const last = aiLog.filter((c) => c.task.startsWith("scan") && c.pid === p).at(-1);
+      const runs = aiLog.filter((c) => c.task.startsWith("scan") && c.pid === p);
       let obs = 0;
       // asked in the reading language, like the transcript and the panel: a
       // count of 0 beside a transcript whose marks are on screen is a lie
@@ -78,7 +71,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
         if (!f || f.hash !== hashLine(l.text)) continue; // stale marks aren't shown, don't count them
         obs += f.spans.filter((sp) => !isRepair(sp)).length;
       }
-      return { pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null, obs };
+      return { pid: p, n: transcripts[p].lines.length, readout: runReadout(runs, localDay), obs };
     });
   }, [choose, tabs, transcripts, lang, aiLog, aiFlags]);
 
@@ -133,102 +126,62 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   const estCost = costOf(model, inTok, estimateTokens(" ".repeat(todo.length * 25 * Math.max(1, lenses.length))));
   const preview = chunks.length ? renderChunk(chunks[0].slice(0, 6), red) : "";
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    if (!lenses.length || !chunks.length) return;
-    setSentTodo(todo); setBusy(true); setErr(null);
-    announce(`Scanning ${pid} for observations in ${chunks.length} request${chunks.length === 1 ? "" : "s"}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    setTotal(chunks.length);
+  const task = `scan:${[...lenses].sort().join("+")}`;
+  const noun: [string, string] = ["mark", "marks"];
+  const lineRed = (c: Line[]) => c.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0);
+  const spec: RunSpec = {
+    requests: chunks.length,
+    // what was approved; not the chunks, which shrink as the run marks lines
+    fingerprint: () => JSON.stringify([pid, model.id, [...lenses].sort(), [...excluded].sort(),
+      scoped ? [...selIds!].sort() : null, ai.redactTerms]),
+    onAttempt: (kind) => {
+      if (kind === "start") { setSentTodo(todo); plan.current = chunks; setCounts({ errors: 0, notices: 0 }); }
+    },
+    call: (i) => ({ model: model.id, task, pid, lines: plan.current[i].length, redactions: lineRed(plan.current[i]) }),
+    send: async (i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const c = plan.current[i];
+      const { flags, dropped, droppedIds, usage } = await scanChunk({ key, model: model.id, lines: c, lenses, redaction: red, signal });
+      if (signal.aborted) return { got: {}, usage };
+      // A line with an answer the guard threw away is left as if never sent:
+      // recording it as scanned would make the next Scan refuse to retry it,
+      // and landing its other marks now would let the retry bring back any of
+      // them the researcher dismissed in between. Its marks come with the retry.
+      const landed = c.filter((l) => !droppedIds.has(l.id));
+      useStore.getState().addFlags(pid, flags, landed, lenses);
+      let errors = 0, notices = 0;
+      for (const l of landed) for (const sp of flags[l.id] ?? []) sp.lens === "transcription" ? errors++ : notices++;
+      setCounts((x) => ({ errors: x.errors + errors, notices: x.notices + notices }));
+      return { got: { landed: errors + notices, unusable: dropped }, usage };
+    },
+  };
+  const review = () => {
     const st = useStore.getState();
-    let errors = 0, notices = 0, unusable = 0, cost = 0;
-    // hoisted out of the loop so the catch can name the one chunk in flight
-    let i = 0;
-    try {
-      for (; i < chunks.length; i++) {
-        // Stop landing between chunks: the next fetch would reject as an
-        // AbortError without dispatching, and the catch would then disclose
-        // lines that never left. Nothing more is sent, so nothing more is logged.
-        if (abort.current.signal.aborted) return;
-        const { flags, dropped, droppedIds, usage } = await scanChunk({
-          key, model: model.id, lines: chunks[i], lenses, redaction: red, signal: abort.current.signal,
-        });
-        unusable += dropped;
-        // A line with an answer the guard threw away is left as if never sent:
-        // recording it as scanned would make the next Scan refuse to retry it,
-        // and landing its other marks now would let the retry bring back any of
-        // them the researcher dismissed in between. Its marks come with the retry.
-        const landed = chunks[i].filter((l) => !droppedIds.has(l.id));
-        st.addFlags(pid, flags, landed, lenses);
-        st.logAiCall({
-          at: new Date().toISOString(), model: model.id, task: `scan:${[...lenses].sort().join("+")}`, pid,
-          lines: chunks[i].length, redactions: chunks[i].reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0),
-          inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-        });
-        for (const l of landed)
-          for (const sp of flags[l.id] ?? []) sp.lens === "transcription" ? errors++ : notices++;
-        cost += usage.costUsd;
-        setProgress(i + 1);
-      }
-      setDone({ errors, notices, unusable, cost });
-      earcon.aiDone();
-      announce(errors + notices === 0
-        ? "Scan for observations complete. Nothing marked."
-        : `Scan for observations complete: ${errors} possible transcription error${errors === 1 ? "" : "s"}, ${notices} observation${notices === 1 ? "" : "s"}.`);
-    } catch (e) {
-      // The request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete). Only the
-      // chunk in flight: the earlier chunks logged themselves on success, and
-      // the later ones never left, so logging the whole run here would count
-      // the first twice and disclose the second falsely.
-      const c = chunks[i];
-      if (c) useStore.getState().logAiIncomplete(e, {
-        model: model.id, task: `scan:${[...lenses].sort().join("+")}`, pid,
-        lines: c.length, redactions: c.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0),
-      });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Scan for observations failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  const doneMsg = () => {
-    if (!done) return null;
-    // `unusable` matters most in exactly the case that used to look like a quiet
-    // transcript: the model answered, and the guard could not use a word of it.
-    const unusable = done.unusable > 0
-      ? <> {done.unusable} unusable answer{done.unusable === 1 ? "" : "s"} discarded.</>
-      : null;
-    if (done.errors + done.notices === 0)
-      return <>Nothing marked. That's a fine result — the scans only mark what's clearly there.{unusable}</>;
-    return <>
-      {done.errors > 0 && <>Flagged <b>{done.errors} possible transcription error{done.errors === 1 ? "" : "s"}</b> (amber, dotted) — double-click a line to fix it against the audio. </>}
-      {done.notices > 0 && <>Marked <b>{done.notices} observation{done.notices === 1 ? "" : "s"}</b> for your review — select a marked line and press <kbd>M</kbd> to read and dismiss it (or hover it, and Alt-click to dismiss), or hide them all with the eye button to read blind. Go over them together in the <b>Assist</b> tab.</>}
-      {unusable}
-    </>;
+    st.setUi({ assistPanel: "observations" });
+    st.setActive("assist");
+    onClose();
   };
 
   return (
     <AiModal title={pid ? <>Scan for observations in “{pid}”</> : <>Scan for observations</>} busy={busy} onClose={onClose}>
-        {done ? (
-          <>
-            <div className="ai-body">
-              <p className="about-lede">{doneMsg()}</p>
-              <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-            </div>
-            <div className="imp-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
-          </>
+        {runState.phase === "ended" ? (
+          <RunReceipt name="Scan for observations" noun={noun} {...runner.receipt(spec)}
+            where={<>in {pid}, and in <b>Assist → Observations</b></>}
+            reviewLabel="Review in Assist → Observations" onReview={review} onClose={onClose}>
+            {counts.errors > 0 && (
+              <p className="about-lede"><b>{counts.errors} possible transcription error{counts.errors === 1 ? "" : "s"}</b> (amber,
+                dotted): select the line and press <kbd>M</kbd> to read the fix, or double-click it to correct it against the audio.</p>
+            )}
+            {counts.notices > 0 && (
+              <p className="about-lede"><b>{counts.notices} observation{counts.notices === 1 ? "" : "s"}</b> for your review:
+                select a marked line and press <kbd>M</kbd> to read and dismiss it (or hover it, and Alt-click to
+                dismiss), or hide them all with the eye button to read blind.</p>
+            )}
+            {runState.end?.kind === "done" && runState.tally.landed === 0 && runState.tally.unusable === 0 && (
+              <p className="about-lede">That's a fine result: the scans only mark what's clearly there.</p>
+            )}
+          </RunReceipt>
         ) : (
           <>
             <AiBody busy={busy}>
@@ -253,7 +206,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                           onChange={() => pick(c.pid)} disabled={busy} />
                         <span className="tName">{c.pid}</span>
                         <em>{c.n} lines
-                          {c.at ? ` · scanned ${c.at}` : " · not scanned yet"}
+                          {` · ${c.readout}`}
                           {c.obs > 0 ? ` · ${c.obs} observation${c.obs === 1 ? "" : "s"}` : ""}</em>
                       </label>
                     ))}
@@ -341,7 +294,6 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
             {/* Pinned above the footer, outside the scrolling body — a run error
                 (e.g. no API key) must be visible right where the Send button is,
                 not parked at the bottom of a scrolled-away payload preview. */}
-            {err && <div className="ai-err">{err}</div>}
 
             {todo.length === 0 ? (
               <div className="imp-actions">
@@ -349,8 +301,9 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                 <button className="btn" onClick={onClose}>Close</button>
               </div>
             ) : (
-              <SendFooter busy={busy} requests={chunks.length} busyLabel={`Scanning… ${progress}/${total}`}
-                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
+              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} busyLabel="Scanning…"
+                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+                onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}

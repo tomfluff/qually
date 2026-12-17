@@ -364,11 +364,25 @@ type DecisionKind =
   | "accept-section" | "reject-section" | "discard-section"
   // a verdict on an AI-drafted definition (see DefDraft): accepting one WRITES
   // the definition, rejecting one is remembered on the code
-  | "accept-definition" | "reject-definition";
+  | "accept-definition" | "reject-definition"
+  // a run whose answer is applied as a whole, with no verdict per item: the
+  // row is the only record that the model's output is now in the project
+  // (see logRunDecision)
+  | RunDecisionKind;
+/** Runs applied straight away: grounding highlights, theme groups, map areas,
+    and a drafted session summary the researcher chose to use. */
+export type RunDecisionKind = "ground" | "group" | "areas" | "summary";
+const RUN_DECISION_KINDS = new Set<string>(["ground", "group", "areas", "summary"] satisfies RunDecisionKind[]);
 /** where the idea came from — NOT who performed it. Every decision is the researcher's. */
 export type DecisionSource = "you" | "wording" | "ai";
 /** decisions that record a judgement without changing anything (see restore) */
 const INERT_DECISIONS = new Set<DecisionKind>(["keep"]);
+// A summary is not in the undo snapshot (a paid artifact an unrelated Ctrl+Z
+// must not erase), so undo cannot have reversed it either: restore leaves the
+// row alone rather than flag a summary that is still in place as reversed.
+// Grounding is not in the snapshot either; each takes its own way back (the
+// run's receipt), which marks the row with markDecisionUndone.
+const OUTSIDE_UNDO = new Set<DecisionKind>(["summary", "ground"]);
 export interface Decision {
   at: string;              // ISO
   kind: DecisionKind;
@@ -377,6 +391,12 @@ export interface Decision {
   source: DecisionSource;
   model?: string;          // set when source is "ai"
   undone?: boolean;        // reversed by undo, kept for the record
+  /** the transcript a run row is about, when its codes cannot say (a summary
+      touches no code) */
+  pid?: string;
+  /** an accept-definition whose text the researcher changed first. Absent on
+      rows written before it existed; their `why` still says so in words. */
+  edited?: boolean;
   // the SIZE of what happened, counted when it happened. A merge of two
   // one-excerpt codes and a merge that folds 30 excerpts into a code are the
   // same row without these, and they are not the same decision — this is also
@@ -616,6 +636,10 @@ export interface State {
     rescan?: boolean;
   }) => void;
   addGrounds: (recs: Record<number, GroundRec>) => void;
+  /** put grounding records back as they were before a run: null = none */
+  restoreGrounds: (before: Record<number, GroundRec | null>) => void;
+  /** a run's own way back (Ground's or a summary's) took effect: its row stays, marked */
+  markDecisionUndone: (at: number) => void;
   dismissNotice: (pid: string, id: number, lens: string, quote: string) => void;
   /** Repairs the line that was READ: the scan quotes the text on screen, so a
       repair goes back to that same field — the translation under an English
@@ -1105,7 +1129,7 @@ function restore(get: () => State, set: (p: Partial<State>) => void, o: Snap) {
       ? cur.ledger.map((d, i) => {
           // "kept" and "to code more" changed no state — they are a record of
           // having LOOKED, and no undo of some other action reverses that
-          if (INERT_DECISIONS.has(d.kind)) return d;
+          if (INERT_DECISIONS.has(d.kind) || OUTSIDE_UNDO.has(d.kind)) return d;
           const undone = i >= o.ledgerLen
             ? true
             : o.ledgerUndone?.[i] ?? false;
@@ -1991,6 +2015,21 @@ export const useStore = create<State>()(
       },
       // grounding results merge in; a deleted segment's record goes with it (below)
       addGrounds: (recs) => set({ aiGrounds: { ...get().aiGrounds, ...recs } }),
+      // Ground's "Undo this run". Not through pushUndo: grounding never was
+      // an undo step (it is emphasis on your own coding, kept out of Ctrl+Z
+      // so an unrelated undo cannot erase a paid result) — this is the one
+      // deliberate way back, record by record.
+      restoreGrounds: (before) => {
+        const next = { ...get().aiGrounds };
+        for (const [sid, rec] of Object.entries(before)) {
+          if (rec) next[+sid] = rec; else delete next[+sid];
+        }
+        set({ aiGrounds: next });
+      },
+      markDecisionUndone: (at) => {
+        if (!get().ledger[at] || get().ledger[at].undone) return;
+        set({ ledger: get().ledger.map((x, i) => (i === at ? { ...x, undone: true } : x)) });
+      },
       // "I disagree with this mark": the span goes, but the line stays recorded as
       // scanned under that lens, so dismissing doesn't cause a re-fetch of the same mark.
       dismissNotice: (pid, id, lens, quote) => {
@@ -2094,8 +2133,10 @@ export const useStore = create<State>()(
           source: d.source, model: d.model ?? "",
           count: d.moved ?? "", excerpts_after: d.now ?? "",
           blind: d.blind ?? "", undone: d.undone ? "yes" : "",
+          // last, so a script that reads the older columns by position still works
+          transcript: d.pid ?? "",
         })),
-        ["at", "kind", "codes", "why", "source", "model", "count", "excerpts_after", "blind", "undone"]
+        ["at", "kind", "codes", "why", "source", "model", "count", "excerpts_after", "blind", "undone", "transcript"]
       ),
       // Sections had no CSV of their own until F7 gave the AI a way to propose
       // them — which also gave the bundle a way to be wrong: it calls itself
@@ -2118,8 +2159,11 @@ export const useStore = create<State>()(
       exportAiLog: () => toCSV(
         get().aiLog as unknown as Record<string, unknown>[],
         // outcome: blank for a run that completed, which is what every row
-        // written before the field existed was (see AiCall)
-        ["at", "model", "task", "pid", "lines", "redactions", "inTok", "outTok", "costUsd", "outcome", "runId"]
+        // written before the field existed was (see AiCall). The cache columns
+        // are blank, not 0, on rows written before they were recorded: "not
+        // known" and "nothing cached" are different claims about the bill.
+        ["at", "model", "task", "pid", "lines", "redactions", "inTok", "outTok", "cachedTok", "writeTok",
+          "costUsd", "outcome", "runId"]
       ),
 
       // The other half of the CSV interchange story: importCodebook has always
@@ -2359,7 +2403,13 @@ export const useStore = create<State>()(
               || d.kind === "accept-section" || d.kind === "reject-section" || d.kind === "discard-section"
               // the same reason: an AI-sourced verdict a v2 build would count
               // as a codebook consolidation
-              || d.kind === "accept-definition" || d.kind === "reject-definition")
+              || d.kind === "accept-definition" || d.kind === "reject-definition"
+              // Applied-run rows (logRunDecision) need v3 for that reason too,
+              // but no new version: every v3+ build counts codebook decisions
+              // from a fixed list of kinds, so it shows an unknown kind by its
+              // raw name, counts it nowhere, and keeps the row (pid included)
+              // on the next save. Nothing in it can be misread, only unlabelled.
+              || RUN_DECISION_KINDS.has(d.kind))
               ? 3
               : s.stretches.some((x) => x.status)
                 || Object.values(s.studyBrief).some((t) => t.trim()) ? 2 : 1,
@@ -3094,6 +3144,7 @@ export const useStore = create<State>()(
         const { defDraft: _gone, ...rest } = cur;
         set({ codebook: { ...get().codebook, [code]: { ...rest, def: text, defAi: ai } } });
         get().logDecision({ kind: "accept-definition", codes: [code], source: "ai", model: draft.model,
+          ...(ai ? {} : { edited: true }),
           why: ai ? "Accepted the drafted definition as written"
             : "Edited the drafted definition, then accepted it" });
         announce(`Definition for ${code} ${ai ? "accepted" : "edited and accepted"}`);
@@ -3458,6 +3509,27 @@ export function hasProjectWork(s: State): boolean {
   // an "Untitled project 3" given at creation is not something anyone wrote
   const blank = { ...s, ...blankProject(s), ...(isUntitled(s.projectName) ? { projectName: s.projectName } : {}) };
   return JSON.stringify(save(s)) !== JSON.stringify(save(blank));
+}
+
+const RUN_WHY: Record<RunDecisionKind, (n: number, s: string) => string> = {
+  ground: (n, s) => `Applied the model's grounding to ${n} coding${s}`,
+  group: (n, s) => `Replaced the theme groups with the ${n} group${s} the model proposed`,
+  areas: (n, s) => `Replaced the map areas with the ${n} area${s} the model proposed`,
+  summary: () => "Used the drafted session summary",
+};
+/** One Decisions row for a run whose answer was applied as a whole. Call it
+    AFTER the change is in the store (and after its pushUndo, where it has
+    one), so undoing that change marks this row reversed like any other. A
+    summary is the exception: it is outside the undo history, so its row is
+    never flagged by Ctrl+Z (see OUTSIDE_UNDO).
+    `codes`: the codes it touched (grounded, or placed in a group or area);
+    `moved`: codings grounded, or groups or areas made; omit for a summary. */
+export function logRunDecision(kind: RunDecisionKind,
+  { codes, moved, model, pid }: { codes: string[]; moved?: number; model: string; pid?: string }): void {
+  useStore.getState().logDecision({
+    kind, codes, source: "ai", model, why: RUN_WHY[kind](moved ?? 0, moved === 1 ? "" : "s"),
+    ...(moved !== undefined ? { moved } : {}), ...(pid ? { pid } : {}),
+  });
 }
 
 // Bring a persisted state written by any older build into today's shape.

@@ -10,6 +10,7 @@ import { AiCheckModal } from "./AiCheckModal";
 import { SuggestModal } from "./SuggestModal";
 import { SectionsModal } from "./SectionsModal";
 import { ContextualizeModal } from "./ContextualizeModal";
+import { SummarizeModal } from "./SummarizeModal";
 import { EventList } from "./EventList";
 import { openColorPicker } from "../colorPicker";
 import { useToggleMenu } from "../usePopover";
@@ -36,6 +37,7 @@ export function CodeSidebar() {
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const hasCodes = liveCodes(codebook).length > 0;
   const { open: aiMenu, setOpen: setAiMenu, btnRef: aiBtnRef, menuRef: aiMenuRef, arrows: aiArrows } = useToggleMenu();
 
@@ -91,6 +93,11 @@ export function CodeSidebar() {
             </button>
             <button role="menuitem" onClick={() => { setContextOpen(true); setAiMenu(false); }}>
               <Icon name="sparkle" size={sidebarFontSize} /> Contextualize…
+            </button>
+            {/* per-transcript like the rest, so it belongs in this menu too, not
+                only in the Summary tab and Assist */}
+            <button role="menuitem" onClick={() => { setSummaryOpen(true); setAiMenu(false); }}>
+              <Icon name="sparkle" size={sidebarFontSize} /> Summarize session…
             </button>
           </div>
         )}
@@ -163,6 +170,7 @@ export function CodeSidebar() {
       {suggestOpen && <SuggestModal pid={active} onClose={() => setSuggestOpen(false)} />}
       {sectionsOpen && <SectionsModal pid={active} onClose={() => setSectionsOpen(false)} />}
       {contextOpen && <ContextualizeModal pid={active} onClose={() => setContextOpen(false)} />}
+      {summaryOpen && <SummarizeModal pid={active} onClose={() => setSummaryOpen(false)} />}
     </div>
   );
 }

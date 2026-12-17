@@ -4,7 +4,7 @@
 // as the scan/ground modals: see exactly what leaves the device before sending.
 // Scope: every code that has at least one accepted segment, with up to
 // MERGE_EXEMPLARS sample excerpts each. Proposes pairs; applies nothing.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
@@ -13,9 +13,10 @@ import { dedupeCodes, renderMergePayload, estimateMergeTokens, MERGE_EXEMPLARS,
   type MergeCodeInput, type MergeProposal } from "../ai/dedupe";
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { progressLine } from "../ai/run";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
 
 export function MergeModal({ onProposals, onClose }: {
   onProposals: (p: MergeProposal[]) => void;
@@ -26,11 +27,8 @@ export function MergeModal({ onProposals, onClose }: {
   const lang = useStore((s) => s.ui.lang);
   const codebook = useStore((s) => s.codebook);
   const ai = useStore((s) => s.ai);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ found: number; cost: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -51,63 +49,34 @@ export function MergeModal({ onProposals, onClose }: {
   const preview = renderMergePayload(codes, red);
   const enough = codes.length >= 2;
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    setBusy(true); setErr(null);
-    announce(`Find duplicates: checking ${codes.length} codes…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    try {
-      const { proposals, usage } = await dedupeCodes({
-        key, model: model.id, codes, redaction: red, signal: abort.current.signal,
-      });
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), model: model.id, task: "merge", pid: "(codebook)",
-        lines: codes.length, redactions,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
+  const noun: [string, string] = ["proposed merge", "proposed merges"];
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms]),
+    call: () => ({ model: model.id, task: "merge", pid: "(codebook)", lines: codes.length, redactions }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const { proposals, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
+      if (signal.aborted) return { got: {}, usage };
       onProposals(proposals.map((x) => ({ ...x, model: model.id })));
-      setDone({ found: proposals.length, cost: usage.costUsd });
-      earcon.aiDone();
-      announce(proposals.length
-        ? `${proposals.length} possible duplicate${proposals.length === 1 ? "" : "s"} to review.`
-        : "No near-duplicate codes found.");
-    } catch (e) {
-      // the request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete)
-      useStore.getState().logAiIncomplete(e, { model: model.id, task: "merge", pid: "(codebook)", lines: codes.length, redactions });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Find duplicates failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      return { got: { landed: proposals.length }, usage };
+    },
+  };
+  // the proposals are already in the list behind this dialog: Review is
+  // closing it, with focus on the first of them
+  const review = () => {
+    onClose();
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".mProp .mActs button")?.focus());
+  };
 
   return (
     <AiModal title="Find duplicates" busy={busy} onClose={onClose}>
 
-        {done ? (
-          <>
-            <div className="ai-body">
-              <p className="about-lede">
-                {done.found === 0
-                  ? <>No near-duplicates stood out — the codebook reads as distinct codes.</>
-                  : <>Proposed <b>{done.found} merge{done.found === 1 ? "" : "s"}</b> for your review —
-                    accept or skip each one in the list. Nothing has changed yet.</>}
-              </p>
-              <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-            </div>
-            <div className="imp-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
-          </>
+        {runState.phase === "ended" ? (
+          <RunReceipt name="Find duplicates" noun={noun} {...runner.receipt(spec)}
+            where={<>waiting in <b>Assist → Merge duplicates</b>. Nothing has changed yet: you accept or skip each one</>}
+            onReview={review} onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>
@@ -124,7 +93,7 @@ export function MergeModal({ onProposals, onClose }: {
                   and up to {MERGE_EXEMPLARS} excerpts each.</b>
                 </p>
               )}
-              <ModelPicker modelId={modelId} onPick={setModelId} />
+              <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
                   Merge needs at least two codes that have coded segments. Code a bit
@@ -157,13 +126,12 @@ export function MergeModal({ onProposals, onClose }: {
               )}
             </AiBody>
 
-            {err && <div className="ai-err">{err}</div>}
-
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
               <SendFooter busy={busy} requests={1} busyLabel="Checking…"
-                onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
+                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+                onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}

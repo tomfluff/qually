@@ -92,10 +92,12 @@ what it promises is said once:
   Launchers may say more ("Find more of this…") but open the gate of that name.
   The log's task ids (`suggest`, `group`, …) are data and did not change.
 
-## A run, and how it ends (2026-12-18, wave 2: Suggest codes and Find passages)
+## A run, and how it ends (2026-12-18, waves 2 and 3: every gate)
 
-Suggest codes and Find passages run through `components/useAiRun.ts` and end in
-`components/RunReceipt.tsx`; the other gates follow in wave 3.
+Every gate's run goes through `components/useAiRun.ts` and ends in
+`components/RunReceipt.tsx` (wave 2: Suggest codes and Find passages; wave 3: Scan,
+Find sections, Contextualize, Summarize, Ask, Find duplicates, Group into themes,
+Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
 
 - **A run has an identity.** Each approval gets a `runId`, written on every AI log
   row it causes (and in the AI log CSV) and on every candidate coding it lands
@@ -125,11 +127,62 @@ Suggest codes and Find passages run through `components/useAiRun.ts` and end in
   own filter is untouched underneath; leaving the panel or the Assist tab, or
   switching project, drops the run filter (`reviewRun.ts`, session state).
 - **Undo this run** deletes the run's candidate codings as one undo step, with a
-  Decisions row like Clear candidates, and closes the gate.
+  Decisions row like Clear candidates, and closes the gate. Elsewhere it is the
+  run's own undo step (Find sections, Draft definitions, Group, Sort into areas),
+  offered only while nothing has been done since; Ground codes puts back each
+  segment's previous grounding (grounding is not an undo step) and marks its
+  Decisions row reversed.
+- **An answer that arrives as Stop is pressed** is logged with its cost and
+  ignored: the request stays "in flight" on the receipt.
+- **Summarize** ends in "Draft ready" (focus on that heading, never on Use).
+  After Use or Replace the gate stays, with "Saved": Replace offers "Restore my
+  previous summary" until the gate closes, which also marks the summary's
+  Decisions row reversed. Summaries are outside Ctrl+Z, so this is their way back.
+- **Ask** lands one answer, even one that finds nothing ("the note says so");
+  "Read the answer" puts focus on its question at the top of Assist → Ask.
+- **The run readout** in each per-transcript list (Suggest, Scan, Find sections,
+  Contextualize) and on the codebook gates (Ground, Draft definitions) says the
+  last attempt and how it ended, apart from the last run that finished
+  (`runReadout` in `ai/run.ts`: "last run 18 Dec, stopped · last finished 10 Dec"),
+  then coverage and what is waiting. A stopped or failed run never reads as "run".
+  Find's candidates wait in the Suggest list and say "Find · model"; the Suggest
+  choose list counts them apart ("5 waiting (2 from Find)").
 - **A reload mid-run** re-sends nothing. Each request is marked in localStorage
   before it leaves (`ai/inflight.ts`) and cleared once its row is written; a mark
   left at the next boot becomes an AI log row with outcome `interrupted`, counted
   with the unfinished requests.
+
+## What is recorded, and where it is listed (2026-12-18, wave 3)
+
+- **The AI log CSV carries the cache columns**, `cachedTok` and `writeTok`, after
+  `outTok`. Blank, not 0, on rows written before they were recorded.
+- **Runs applied as a whole leave a Decisions row**: grounding (`ground`: the codes
+  grounded, `moved` = codings grounded), theme groups replaced (`group`) and map areas
+  replaced (`areas`: the codes placed, `moved` = groups or areas), and a drafted
+  summary used (`summary`: no codes, `pid` names the transcript; the CSV's last
+  column, `transcript`). Source `ai`, with the model. A gate writes one with
+  `logRunDecision(kind, { codes, moved, model, pid })` after the change lands, so
+  undoing the change marks the row reversed. A summary and grounding are outside
+  the undo history, so Ctrl+Z never marks their rows reversed; their own way back
+  (Restore my previous summary, Ground's Undo this run) does, with
+  `markDecisionUndone`. These kinds need a v3 file (a v2 build
+  counts every AI row as a codebook proposal) and no new version: every v3+ build
+  counts from a fixed list of kinds and keeps an unknown kind as written.
+- **The methods paragraph** keeps them out of the codebook and coding counts, and
+  says them apart: "also used model output without a verdict on each item:
+  grounding on 12 codings, 1 set of theme groups…". With such a row present, "the
+  model applied nothing" becomes "applied none of these". Definition verdicts are
+  counted too: "reviewed N definitions drafted by a language model: A accepted as
+  written, E edited before accepting, R rejected" (an edited accept carries
+  `edited: true`; older rows are read from their reason).
+- **Summarize session…** is in the transcript sidebar's AI menu with the other
+  per-transcript runs.
+- **Transcription errors are listed in Assist → Observations**, in their own lens
+  group (and under their transcript), with **Apply fix** (the mark popover's own
+  `applyFix`, shown only when the scan gave a fix), **Open** and **Dismiss**. They
+  are never "coded"; the count line names them apart, and the Assist menu's badge
+  counts the panel's own list (`notices.ts`), so it no longer counts marks a line
+  edit retired. Substitutions stay in Contextualize.
 
 ## Where runs start (Assist tab)
 

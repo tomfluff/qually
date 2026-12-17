@@ -7,7 +7,7 @@
 // remembered brief with a per-transcript override — plus Find's three-state
 // speaker control, because "context only" is exactly what the interviewer's
 // lines are here: read to follow the exchange, never rewritten.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { guessQuiet, linesOf, useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, costOf, AiError } from "../ai/openai";
@@ -18,8 +18,10 @@ import { contextualize, estimateContextTokens, renderContext, briefTerms, proseR
 import { SUBST_LENS, hashLine, spanLens } from "../ai/flag";
 import { isEvidence } from "../stretches";
 import { announce } from "../announce";
-import { earcon } from "../earcons";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten, useRunGuard } from "./AiModal";
+import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
+import { progressLine, runReadout } from "../ai/run";
 import { localDay } from "../format";
 
 type Voice = "rewrite" | "context" | "exclude";
@@ -95,13 +97,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
   // nothing it is allowed to write, and the sanitizer would drop every reply
   const terms = useMemo(() => briefTerms(brief), [brief]);
 
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ added: number; unusable: number; cost: number } | null>(null);
-  const doneRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
 
   const [modelId, setModelId] = useState(ai.model);
   const model = modelOf(modelId);
@@ -130,87 +127,64 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
     if (!choose) return [];
     const pids = [...tabs, ...Object.keys(transcripts).filter((p) => !tabs.includes(p))];
     return pids.filter((p) => transcripts[p]).map((p) => {
-      const last = aiLog.filter((c) => c.task === "contextualize" && c.pid === p && !c.outcome).at(-1);
+      const runs = aiLog.filter((c) => c.task === "contextualize" && c.pid === p);
       let pending = 0;
       for (const l of linesOf(transcripts, lang, p)) {
         const f = aiFlags[`${p}:${l.id}`];
         if (!f || f.hash !== hashLine(l.text)) continue;
         pending += f.spans.filter((sp) => spanLens(sp) === SUBST_LENS).length;
       }
-      return { pid: p, n: transcripts[p].lines.length, at: last ? localDay(last.at) : null, pending };
+      return { pid: p, n: transcripts[p].lines.length, readout: runReadout(runs, localDay), pending };
     });
   }, [choose, tabs, transcripts, lang, aiLog, aiFlags]);
 
   const ready = !!pid && lines.length > 0 && rewritable > 0 && terms.length > 0 && !tooBig;
 
-  const once = useRunGuard();
-  const run = once(async () => {
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    if (!ready) return;
-    setBusy(true); setErr(null);
-    announce(`Contextualize: reading ${pid}…`);
-    earcon.aiStart();
-    abort.current = new AbortController();
-    try {
+  const noun: [string, string] = ["substitution", "substitutions"];
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([pid, model.id, brief, lines.map((l) => [l.id, l.speaker, l.text]),
+      [...context].sort(), sections, markers, offset, ai.redactTerms]),
+    call: () => ({ model: model.id, task: "contextualize", pid, lines: lines.length, redactions }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { flags, dropped, usage } = await contextualize({
-        key, model: model.id, lines, brief, redaction: red, context, sections, markers, offset,
-        signal: abort.current.signal,
+        key, model: model.id, lines, brief, redaction: red, context, sections, markers, offset, signal,
       });
+      if (signal.aborted) return { got: {}, usage };
       // every sent, rewritable line is recorded as read at its current text,
       // so an earlier run's leftovers on those lines are replaced, not stacked
       // (a re-read on purpose: the brief may have changed since the last one)
       useStore.getState().addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
         { rescan: true });
       const added = Object.values(flags).reduce((n, f) => n + f.length, 0);
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), model: model.id, task: "contextualize", pid,
-        lines: lines.length, redactions,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-        costUsd: +usage.costUsd.toFixed(5),
-      });
-      setDone({ added, unusable: dropped, cost: usage.costUsd });
-      earcon.aiDone();
-      announce(added
-        ? `${added} substitution${added === 1 ? "" : "s"} proposed for ${pid}. Review them in the transcript.`
-        : `No substitutions proposed for ${pid}.`);
-    } catch (e) {
-      useStore.getState().logAiIncomplete(e, {
-        model: model.id, task: "contextualize", pid, lines: lines.length, redactions,
-      });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Contextualize failed: ${msg}`, { assertive: true });
-    } finally {
-      setBusy(false);
-    }
-  });
+      return { got: { landed: added, unusable: dropped }, usage };
+    },
+  };
+  const review = () => {
+    const st = useStore.getState();
+    st.setUi({ assistPanel: "contextualize" });
+    st.setActive("assist");
+    onClose();
+  };
 
   return (
     <AiModal title={pid ? <>Contextualize “{pid}”</> : <>Contextualize</>} busy={busy} onClose={onClose}>
-      {done ? (
-        <>
-          <div className="ai-body">
-            <p className="about-lede">
-              {done.added === 0
-                ? <>No substitutions proposed. Either every reference was already clear, or the
-                  model could not tell which condition was meant.</>
-                : <><b>{done.added} substitution{done.added === 1 ? "" : "s"}</b> proposed, marked in
-                  the transcript. Select a marked line and press <kbd>M</kbd> (or click the mark) to read
-                  the evidence and <b>write it in</b>, or take a
-                  whole transcript at once from the <b>Assist</b> tab — nothing changes a line until
-                  you do.</>}
-              {done.unusable > 0 && <> {done.unusable} unusable answer{done.unusable === 1 ? "" : "s"} discarded.</>}
-            </p>
-            <div className="imp-stats"><div>Cost: <b>${done.cost.toFixed(4)}</b> · logged to the AI log</div></div>
-          </div>
-          <div className="imp-actions"><button ref={doneRef} className="btn primary" onClick={onClose}>Done</button></div>
-        </>
+      {runState.phase === "ended" ? (
+        <RunReceipt name="Contextualize" noun={noun} {...runner.receipt(spec)}
+          where={<>marked in {pid}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
+            you write it in</>}
+          reviewLabel="Review in Assist → Contextualize" onReview={review} onClose={onClose}>
+          {runState.tally.landed > 0 && (
+            <p className="about-lede">In the transcript, select a marked line and press <kbd>M</kbd> (or click the mark) to
+              read the evidence and write it in.</p>
+          )}
+          {runState.end?.kind === "done" && runState.tally.landed === 0 && !runState.tally.unusable && (
+            <p className="about-lede">Either every reference was already clear, or the model could not tell which
+              condition was meant.</p>
+          )}
+        </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
@@ -239,7 +213,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                       <span className="tName">{c.pid}</span>
                       <em>{c.n} lines
                         {c.pending > 0 && <> · {c.pending} awaiting review</>}
-                        {c.at && <> · last read {c.at}</>}</em>
+                        {` · ${c.readout}`}</em>
                     </label>
                   ))}
                 </div>
@@ -355,11 +329,11 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
               </p>
             )}
 
-            {err && <div className="ai-err" role="alert">{err}</div>}
           </AiBody>
 
           <SendFooter busy={busy} requests={1} busyLabel="Reading the whole transcript…" hideSend={!ready}
-            onSend={run} onStop={() => { abort.current?.abort(); onClose(); }} />
+            status={progressLine(runState.statuses, runState.tally.landed, noun)}
+            onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>
       )}
     </AiModal>

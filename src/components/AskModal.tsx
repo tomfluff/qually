@@ -5,16 +5,17 @@
 // is written straight into the project when it lands — it is a study artifact,
 // and the citation check has already thrown out anything the corpus didn't carry,
 // so there is nothing left for a review step to decide.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { askQuestion, renderAskPayload, estimateAskTokens } from "../ai/ask";
 import { buildCorpus, type AskScope } from "../askCorpus";
-import { announce } from "../announce";
-import { earcon } from "../earcons";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RunReceipt } from "./RunReceipt";
+import { useAiRun, type RunSpec } from "./useAiRun";
+import { progressLine } from "../ai/run";
 
 // Beyond this the payload is too big to answer well, whatever the context window
 // allows: past it the ask is really "read my study", and the honest move is to
@@ -30,14 +31,10 @@ export function AskModal({ question, scope, onAsked, onClose }: {
   onClose: () => void;
 }) {
   const ai = useStore((s) => s.ai);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  // `busy` is state, so it can't gate a second click landing in the same tick —
-  // and this click spends money. The ref is the real guard; `busy` is the label.
-  const inFlight = useRef(false);
-  const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; abort.current?.abort(); }, []);
+  // the re-entry guard, the Stop and the logging are the shared run's
+  // (useAiRun); a cancel that loses the race still logs what it cost
+  const runner = useAiRun();
+  const { state: runState, busy } = runner;
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -66,63 +63,50 @@ export function AskModal({ question, scope, onAsked, onClose }: {
   const items = corpus.excerpts.length + corpus.events.length;
   const tooBig = inTok > MAX_TOK;
 
-  const run = async () => {
-    if (inFlight.current) return;
-    const key = getKey();
-    if (!key) {
-      const m = "No API key set. Add one in Settings → AI.";
-      setErr(m); announce(m, { assertive: true }); return;
-    }
-    inFlight.current = true;
-    setBusy(true); setErr(null);
-    announce("Asking your coded material…");
-    earcon.aiStart();
-    const ctl = new AbortController();
-    abort.current = ctl;
-    try {
-      const { reply, usage } = await askQuestion({
-        key, model: model.id, question, corpus, redaction: red, signal: ctl.signal,
-      });
-      // Logged BEFORE the cancellation check: the request happened and the
-      // corpus left either way, and the provenance log records requests, not
-      // answers — a cancel that loses the race must not lose the log entry.
-      useStore.getState().logAiCall({
-        at: new Date().toISOString(), model: model.id, task: "ask", pid: "(corpus)",
-        lines: items, redactions,
-        inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
-          costUsd: +usage.costUsd.toFixed(5),
-      });
-      // Stop (or a close) can land while the reply is in transit or being parsed:
-      // an answer written after the researcher cancelled is one they never agreed
-      // to keep, and it would sit in the project as if they had.
-      if (ctl.signal.aborted || !alive.current) return;
+  // the answer is what lands, even one that finds nothing: it is kept, saying so
+  const noun: [string, string] = ["answer", "answers"];
+  const [points, setPoints] = useState(0);
+  const spec: RunSpec = {
+    requests: 1,
+    fingerprint: () => JSON.stringify([model.id, question, corpus, ai.redactTerms]),
+    call: () => ({ model: model.id, task: "ask", pid: "(corpus)", lines: items, redactions }),
+    send: async (_i, { signal }) => {
+      const key = getKey();
+      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const { reply, usage } = await askQuestion({ key, model: model.id, question, corpus, redaction: red, signal });
+      // an answer written after Stop is one the researcher never agreed to keep
+      if (signal.aborted) return { got: {}, usage };
       useStore.getState().addAnswer({
         question, points: reply.points, unsupported: reply.unsupported,
         scope, nEvents: corpus.events.length, model: model.id, costUsd: usage.costUsd,
       });
-      earcon.aiDone();
-      announce(reply.points.length
-        ? `${reply.points.length} point${reply.points.length === 1 ? "" : "s"}, grounded in your material.`
-        : "Nothing in the material in scope answers that.");
+      // the question has moved into the record: the box is free
       onAsked();
-      onClose();
-    } catch (e) {
-      // the request was dispatched, so the data left whether or not an answer
-      // came back — the provenance log says so (see logAiIncomplete)
-      useStore.getState().logAiIncomplete(e, { model: model.id, task: "ask", pid: "(corpus)", lines: items, redactions });
-      if ((e as Error).name === "AbortError") return;
-      const msg = e instanceof AiError ? e.message : `Unexpected error: ${(e as Error).message}`;
-      setErr(msg);
-      earcon.error();
-      announce(`Ask failed: ${msg}`, { assertive: true });
-    } finally {
-      inFlight.current = false;
-      if (alive.current) setBusy(false);
-    }
+      setPoints(reply.points.length);
+      return { got: { landed: 1 }, usage };
+    },
+  };
+  // the answer is a note at the top of the list behind this dialog: its
+  // question takes focus, after the dialog has handed focus back to its opener
+  const review = () => {
+    onClose();
+    requestAnimationFrame(() => requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(".askAns .askQText")?.focus()));
   };
 
   return (
     <AiModal title="Ask your coded material" busy={busy} onClose={onClose}>
+      {runState.phase === "ended" ? (
+        <RunReceipt name="Ask" noun={noun} {...runner.receipt(spec)}
+          where={<>kept as a note in <b>Assist → Ask</b></>}
+          reviewLabel="Read the answer" onReview={review} onClose={onClose}>
+          {runState.end?.kind === "done" && (
+            <p className="about-lede">{points
+              ? <>{points} point{points === 1 ? "" : "s"}, each with the refs it rests on.</>
+              : <>Nothing in the material in scope answers that, and the note says so.</>}</p>
+          )}
+        </RunReceipt>
+      ) : (<>
       <AiBody busy={busy}>
         <p className="about-lede">
           Answers from your codes, excerpts and events — not from the transcripts.
@@ -139,7 +123,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
             well from. Narrow the scope on the left (fewer transcripts, or fewer codes) and ask again.
           </p>
         )}
-        <ModelPicker modelId={modelId} onPick={setModelId} />
+        <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
         <div className="ai-sec">Your question</div>
         <div className="askQuoted">{question}</div>
         <div className="ai-payload">
@@ -170,11 +154,11 @@ export function AskModal({ question, scope, onAsked, onClose }: {
         ]} />
       </AiBody>
 
-      {err && <div className="ai-err">{err}</div>}
-
-      <SendFooter busy={busy} requests={1} busyLabel="Asking…" onSend={run}
+      <SendFooter busy={busy} requests={1} busyLabel="Asking…" onSend={() => runner.start(spec)}
+        status={progressLine(runState.statuses, runState.tally.landed, noun)}
         disabled={!items || tooBig} title={items ? undefined : "Nothing in scope to answer from"}
-        onStop={() => { abort.current?.abort(); onClose(); }} />
+        onStop={busy ? runner.stop : onClose} />
+      </>)}
     </AiModal>
   );
 }

@@ -399,10 +399,14 @@ export function parseProject(text: string): Project {
     aiGrounds: p.aiGrounds ?? {},
     aiLog: p.aiLog ?? [],
     // hand-editable like the rest of this file; a row with no kind or no code
-    // list would break the exporter, so it never gets loaded
+    // list would break the exporter, so it never gets loaded. A kind this build
+    // does not know is kept as written: it is shown by its raw name, counted
+    // nowhere, and must survive the next save for the build that wrote it.
     ledger: (Array.isArray(p.ledger) ? p.ledger : []).filter((d): d is Decision =>
       !!d && typeof d.at === "string" && typeof d.kind === "string"
-      && Array.isArray(d.codes) && d.codes.every((c: unknown) => typeof c === "string")),
+      && Array.isArray(d.codes) && d.codes.every((c: unknown) => typeof c === "string"))
+      // pid is rendered as text: an object there would throw inside render
+      .map(({ pid, ...d }) => (typeof pid === "string" ? { ...d, pid } : d)),
     // hand-editable file: a malformed marker or a non-string summary would
     // throw INSIDE render, and persist would then rehydrate the same value —
     // a permanent white screen. Filter here, once, instead.

@@ -7,7 +7,8 @@ import { SCROLL_BASE, wheelPixels } from "../scrollSpeed";
 import { useClampToViewport, useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
 import { MAP_VIEW_ITEMS, currentMapView, openMapView, type MapView } from "./CodeMapView";
 import { Icon } from "./Icon";
-import { isRepair, spanLens, hashLine, SUBST_LENS } from "../ai/flag";
+import { spanLens, hashLine, SUBST_LENS } from "../ai/flag";
+import { collectNotices } from "../notices";
 import { hasTranslation, untranslated } from "../lineText";
 import { codeStats } from "../codeStats";
 import { tailQueue, type TailLimit } from "./TailQueue";
@@ -521,7 +522,7 @@ const ASSIST_GROUPS = [
   {
     name: "While you code",
     items: [
-      { id: "observations", label: "Observations", hint: "AI observations to triage into codes" },
+      { id: "observations", label: "Observations", hint: "AI observations to code, and transcription errors to fix" },
       { id: "suggest", label: "Suggest codes", hint: "candidate codings from your codebook" },
       { id: "sections", label: "Sections", hint: "which stretch of a session belongs to which part of the study" },
       { id: "contextualize", label: "Contextualize", hint: "which condition “it” and “the first one” mean, written in [brackets]" },
@@ -563,8 +564,9 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
   const lang = useStore((s) => s.ui.lang);
   return useMemo(() => {
     const out: Partial<Record<AssistPanelId, string>> = {};
-    const notices = Object.values(aiFlags)
-      .reduce((n, f) => n + f.spans.filter((x) => !isRepair(x)).length, 0);
+    // the panel's own list, transcription errors included, so the number here
+    // is the number of rows you will find there
+    const notices = collectNotices(Object.keys(transcripts), transcripts, aiFlags, segments, lang).length;
     if (notices) out.observations = `${notices} to review`;
     const cand = segments.filter((x) => x.status === "candidate").length;
     if (cand) out.suggest = `${cand} candidate${cand === 1 ? "" : "s"}`;
