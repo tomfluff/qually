@@ -87,10 +87,12 @@ test("dismissing a notice removes the span but keeps the line marked as scanned"
 test("applyFix repairs the line and keeps the OTHER marks alive", () => {
   const st = useStore.getState();
   const lines = st.transcripts.P01.lines;
+  // the line is already scanned under both lenses (above), so only a
+  // deliberate re-read replaces its marks: a plain one keeps the dismissal
   st.addFlags("P01", { 1: [
     { quote: "ticket marks", reason: "misheard", lens: "transcription", fix: "tick marks" },
     { quote: "losing", reason: "frustration", lens: "emotion" },
-  ] }, lines, ["transcription", "emotion"]);
+  ] }, lines, ["transcription", "emotion"], { rescan: true });
   st.applyFix("P01", 1, "ticket marks", "tick marks");
   const l = useStore.getState().transcripts.P01.lines[0];
   expect(l.text).toBe("I kept losing the tick marks");
@@ -135,7 +137,7 @@ test("applyFix drops a span whose quote the repair broke (never orphaned)", () =
   st.addFlags("P01", { 1: [
     { quote: "tick marks", reason: "misheard", lens: "transcription", fix: "text marks" },
     { quote: "the tick", reason: "frustration", lens: "emotion" }, // straddles the fixed region
-  ] }, st.transcripts.P01.lines, ["transcription", "emotion"]);
+  ] }, st.transcripts.P01.lines, ["transcription", "emotion"], { rescan: true }); // already scanned: see above
   st.applyFix("P01", 1, "tick marks", "text marks");
   // the emotion quote can never render against the corrected text — it must be
   // dropped, not kept as an invisible span the line announcement still reads out

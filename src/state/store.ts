@@ -573,7 +573,10 @@ export interface State {
     lang?: Lang) => number;
   exportEdits: () => string;
   setAi: (patch: Partial<Ai>) => void;
-  addFlags: (pid: string, flags: Record<number, Flag[]>, lines: Line[], scanned: string[]) => void;
+  addFlags: (pid: string, flags: Record<number, Flag[]>, lines: Line[], scanned: string[], opts?: {
+    /** a deliberate re-read: the run's lenses replace what the line already held under them */
+    rescan?: boolean;
+  }) => void;
   addGrounds: (recs: Record<number, GroundRec>) => void;
   dismissNotice: (pid: string, id: number, lens: string, quote: string) => void;
   /** Repairs the line that was READ: the scan quotes the text on screen, so a
@@ -1912,19 +1915,27 @@ export const useStore = create<State>()(
       // with no record would look unscanned and be re-sent (and re-billed) next run.
       // A line re-scanned under new lenses keeps its spans from lenses NOT in this
       // scan (they weren't re-evaluated) and accumulates the scanned-lens set.
-      addFlags: (pid, flags, lines, scanned) => {
+      // A lens the line was ALREADY scanned under at this text keeps its old
+      // spans too, and the model's repeat of them is ignored: adding a lens to a
+      // scan re-sends the line, and taking the fresh answer for the old lens
+      // would bring back every mark the researcher dismissed under it. Only a
+      // deliberate re-read (`rescan`, Contextualize) replaces those.
+      addFlags: (pid, flags, lines, scanned, opts = {}) => {
         const next = { ...get().aiFlags };
+        const lensOf = (s: Flag) => s.lens ?? "transcription";
         for (const l of lines) {
           const key = `${pid}:${l.id}`;
           const hash = hashLine(l.text);
-          const prev = next[key];
-          const fresh = flags[l.id] ?? [];
-          if (prev && prev.hash === hash) {
-            const kept = prev.spans.filter((s) => !scanned.includes(s.lens ?? "transcription"));
-            next[key] = { hash, lenses: [...new Set([...(prev.lenses ?? ["transcription"]), ...scanned])], spans: [...kept, ...fresh] };
-          } else {
-            next[key] = { hash, lenses: scanned, spans: fresh };
-          }
+          const prev = next[key]?.hash === hash ? next[key] : undefined;
+          const had = prev ? prev.lenses ?? ["transcription"] : [];
+          const redo = opts.rescan ? scanned : scanned.filter((x) => !had.includes(x));
+          const kept = (prev?.spans ?? []).filter((s) => !redo.includes(lensOf(s)));
+          const fresh = (flags[l.id] ?? []).filter((s) => !had.includes(lensOf(s)) || redo.includes(lensOf(s)));
+          next[key] = {
+            hash,
+            lenses: [...new Set([...had, ...redo])],
+            spans: [...kept, ...fresh],
+          };
         }
         set({ aiFlags: next, redoStack: [] }); // line-entry redo snapshots hold flags — invalidate
       },

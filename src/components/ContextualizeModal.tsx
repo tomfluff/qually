@@ -161,7 +161,9 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
       });
       // every sent, rewritable line is recorded as read at its current text,
       // so an earlier run's leftovers on those lines are replaced, not stacked
-      useStore.getState().addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS]);
+      // (a re-read on purpose: the brief may have changed since the last one)
+      useStore.getState().addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
+        { rescan: true });
       const added = Object.values(flags).reduce((n, f) => n + f.length, 0);
       useStore.getState().logAiCall({
         at: new Date().toISOString(), model: model.id, task: "contextualize", pid,

@@ -109,7 +109,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
 
   // Send only lines that need it: right speaker, and not already scanned under
   // every requested lens at their current text (edits invalidate by hash).
-  const liveTodo = useMemo(() => lines.filter((l) => {
+  // No lens, nothing to send: the request would carry an empty lens list.
+  const liveTodo = useMemo(() => !lenses.length ? [] : lines.filter((l) => {
     if (excluded.has(l.speaker.trim())) return false;
     const f = aiFlags[`${pid}:${l.id}`];
     if (!f || f.hash !== hashLine(l.text)) return true;
@@ -138,6 +139,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       const m = "No API key set. Add one in Settings → AI.";
       setErr(m); announce(m, { assertive: true }); return;
     }
+    if (!lenses.length || !chunks.length) return;
     setSentTodo(todo); setBusy(true); setErr(null);
     announce(`Scanning “${pid}” with AI, ${chunks.length} chunk${chunks.length === 1 ? "" : "s"}…`);
     earcon.aiStart();
@@ -153,19 +155,24 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
         // AbortError without dispatching, and the catch would then disclose
         // lines that never left. Nothing more is sent, so nothing more is logged.
         if (abort.current.signal.aborted) return;
-        const { flags, dropped, usage } = await scanChunk({
+        const { flags, dropped, droppedIds, usage } = await scanChunk({
           key, model: model.id, lines: chunks[i], lenses, redaction: red, signal: abort.current.signal,
         });
         unusable += dropped;
-        st.addFlags(pid, flags, chunks[i], lenses);
+        // A line with an answer the guard threw away is left as if never sent:
+        // recording it as scanned would make the next Scan refuse to retry it,
+        // and landing its other marks now would let the retry bring back any of
+        // them the researcher dismissed in between. Its marks come with the retry.
+        const landed = chunks[i].filter((l) => !droppedIds.has(l.id));
+        st.addFlags(pid, flags, landed, lenses);
         st.logAiCall({
           at: new Date().toISOString(), model: model.id, task: `scan:${[...lenses].sort().join("+")}`, pid,
           lines: chunks[i].length, redactions: chunks[i].reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0),
           inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,
           costUsd: +usage.costUsd.toFixed(5),
         });
-        for (const spans of Object.values(flags))
-          for (const sp of spans) sp.lens === "transcription" ? errors++ : notices++;
+        for (const l of landed)
+          for (const sp of flags[l.id] ?? []) sp.lens === "transcription" ? errors++ : notices++;
         cost += usage.costUsd;
         setProgress(i + 1);
       }

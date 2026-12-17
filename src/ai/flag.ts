@@ -206,7 +206,7 @@ export const estimateChunkTokens = (lines: Line[], r: Redaction, lensIds: string
 
 export async function scanChunk(opts: {
   key: string; model: string; lines: Line[]; lenses: string[]; redaction: Redaction; signal?: AbortSignal;
-}): Promise<{ flags: Record<number, Flag[]>; dropped: number; usage: Usage }> {
+}): Promise<{ flags: Record<number, Flag[]>; dropped: number; droppedIds: Set<number>; usage: Usage }> {
   const { data, usage } = await callJson<{ flags: { line_id: number; lens: string; quote: string; note: string; fix?: string }[] }>({
     key: opts.key,
     model: opts.model,
@@ -224,18 +224,22 @@ export async function scanChunk(opts: {
   // reported "3 notices added" and looked like a quiet transcript rather than an
   // answer we could not use. Count them so the result can say so.
   let dropped = 0;
+  // the lines an unusable answer was about, so the caller can leave just those
+  // unscanned (an unknown line_id names no line: counted, but there is nothing to retry)
+  const droppedIds = new Set<number>();
   const reply = data.flags ?? [];
   for (const f of reply) {
     const line = byId.get(f.line_id);
     if (!line) { dropped++; continue; }
-    if (!opts.lenses.includes(f.lens)) { dropped++; continue; } // schema enum should prevent this; belt and braces
+    const drop = () => { dropped++; droppedIds.add(line.id); };
+    if (!opts.lenses.includes(f.lens)) { drop(); continue; } // schema enum should prevent this; belt and braces
     // A mark ON a placeholder is meaningless — the model never saw the real term, so
     // it cannot judge it. Restoring one would highlight the participant's actual name.
-    if (opts.redaction.hasPlaceholder(f.quote)) { dropped++; continue; }
+    if (opts.redaction.hasPlaceholder(f.quote)) { drop(); continue; }
     // Otherwise map the quote back to the real text and DROP anything that isn't a
     // genuine substring — a hallucinated quote would highlight text that isn't there.
     const quote = opts.redaction.restore(f.quote);
-    if (!quote || !line.text.includes(quote)) { dropped++; continue; }
+    if (!quote || !line.text.includes(quote)) { drop(); continue; }
     // the fix rides only on transcription flags, restored through the same
     // redaction map; a fix that still contains a placeholder (or equals the
     // quote) is no fix at all. Lines are the data model's unit, so a fix must
@@ -252,5 +256,5 @@ export async function scanChunk(opts: {
       ...(fixOk ? { fix } : {}),
     });
   }
-  return { flags, dropped, usage };
+  return { flags, dropped, droppedIds, usage };
 }

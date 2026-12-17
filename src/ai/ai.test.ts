@@ -156,6 +156,16 @@ describe("scanChunk — what the model says is not trusted", () => {
     expect(flags[2]).toBeUndefined();
   });
 
+  it("names the lines whose answer was unusable, so only they are retried", async () => {
+    const { dropped, droppedIds } = await run([
+      { line_id: 2, lens: "emotion", quote: "purple monkey", note: "invented" },
+      { line_id: 1, lens: "emotion", quote: "how do you read", note: "fine" },
+      { line_id: 99, lens: "emotion", quote: "x", note: "no such line" },
+    ]);
+    expect(dropped).toBe(2);
+    expect([...droppedIds]).toEqual([2]);
+  });
+
   it("drops a hallucinated quote that isn't in the line", async () => {
     const { flags } = await run([{ line_id: 2, lens: "emotion", quote: "purple monkey", note: "invented" }]);
     expect(flags[2]).toBeUndefined();
