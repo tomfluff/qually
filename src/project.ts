@@ -344,6 +344,21 @@ export function cleanHotbar(h: Project["hotbar"] | undefined): Project["hotbar"]
 
 // Refuse rather than corrupt: a file from a newer QuAlly may carry state this build
 // doesn't understand, and half-loading it would silently lose work.
+// A capsule's notes and provenance are rendered as text (the card, Provenance):
+// a hand-edited object in any of them would crash the app, not just look odd.
+type Cluster = NonNullable<Project["codeClusters"]>[number];
+const CLUSTER_TEXT = ["newName", "source", "model", "at", "desc", "descModel", "descAt",
+  "against", "againstModel", "againstAt"] as const;
+function cleanCluster(c: Cluster): Cluster {
+  const out: Record<string, unknown> = { ...c, rationale: typeof c.rationale === "string" ? c.rationale : "" };
+  for (const k of CLUSTER_TEXT) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
+  for (const k of ["descCodes", "againstCodes"] as const)
+    if (out[k] !== undefined && !(Array.isArray(out[k]) && (out[k] as unknown[]).every((x) => typeof x === "string"))) delete out[k];
+  if (out.againstWeak !== undefined && typeof out.againstWeak !== "boolean") delete out.againstWeak;
+  if (out.cid !== undefined && !(Number.isSafeInteger(out.cid) && (out.cid as number) >= 0)) delete out.cid;
+  return out as unknown as Cluster;
+}
+
 export function parseProject(text: string): Project {
   let o: unknown;
   try { o = JSON.parse(text); }
@@ -489,6 +504,7 @@ export function parseProject(text: string): Project {
       ? p.codeClusters.filter((c): c is NonNullable<Project["codeClusters"]>[number] =>
           !!c && typeof c.survivor === "string" && Array.isArray(c.codes)
           && c.codes.every((x: unknown) => typeof x === "string") && c.codes.length >= 2)
+        .map(cleanCluster)
       : [],
     mergeProposals: (Array.isArray(p.mergeProposals) ? p.mergeProposals : [])
       .filter((m: unknown): m is NonNullable<Project["mergeProposals"]>[number] => {

@@ -697,3 +697,14 @@ test("a repair under an English reading corrects the translation, not the source
   expect(two().text).toBe("いいえ");
   expect(two().en).toBeUndefined();
 });
+
+// A capsule's provenance and notes are rendered as text: an object typed into
+// one by hand crashed the app (React cannot render an object), so the loader
+// keeps the strings and drops the rest.
+test("a hand-edited capsule with an object where text belongs loads without it", () => {
+  const j = JSON.parse(useStore.getState().exportProject());
+  j.codeClusters = [{ cid: { n: 1 }, survivor: "a", codes: ["a", "b"], rationale: { why: 1 },
+    model: { id: "gpt" }, at: 5, desc: ["x"], descCodes: [1], against: "fine", againstWeak: "yes", newName: null }];
+  const [c] = parseProject(JSON.stringify(j)).codeClusters!;
+  expect(c).toEqual({ survivor: "a", codes: ["a", "b"], rationale: "", against: "fine" });
+});
