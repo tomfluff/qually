@@ -27,6 +27,7 @@
 // keys actually present, not from the index, so a lost or stale index can never
 // hide a project.
 import type { PersistStorage, StorageValue } from "zustand/middleware";
+import { dropInflight } from "../ai/inflight";
 
 const DB = "qually";
 const OBJ = "kv";
@@ -200,6 +201,9 @@ const flush = () => {
     the newest write has landed and nothing is pending; the caller's
     continuation then runs before any further event can queue more. */
 export const saveNow = async () => {
+  // the write gate is shut (a read that failed, CrashScreen's reset): nothing
+  // would be written, and resolving would read as saved
+  if (!hydrated) throw new Error("saving is off in this session");
   for (;;) {
     flush();
     const p = lastSave;
@@ -238,7 +242,8 @@ export const dropRawState = async (key: string): Promise<void> => {
   // a queued flush must not resurrect what we just dropped — but only THIS
   // project's: dropping another must not cost the open project its edits
   if (pending?.key === key) pending = null;
-  const dropLegacy = () => { try { localStorage.removeItem(key); } catch { /* nothing to drop */ } };
+  // ...and its interrupted-request marks, which nothing would ever open again
+  const dropLegacy = () => { try { localStorage.removeItem(key); } catch { /* nothing to drop */ } dropInflight(key); };
   if (typeof indexedDB === "undefined") { dropLegacy(); return; }
   // The delete in a transaction of its own: on a full disk any put can fail,
   // and a delete must not fail with it — freeing space is the point. A

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
-import { FIRST_KEY, activeKey, markHydrated, projectStorage, setOnSaveResult } from "./persistence";
+import { FIRST_KEY, activeKey, markHydrated, projectStorage, saveNow, setOnSaveResult } from "./persistence";
 import { parseCSV, toCSV } from "../contract/csv";
 import { collapseRuns, formatSegRef, norm, type CodedLine } from "../contract/segments";
 import { excerptOf, RESEARCHER } from "../contract/excerpt";
@@ -14,7 +14,7 @@ import { hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } f
 import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
 import { pairKey, refusedPairs } from "../sweep";
-import { takeInflight } from "../ai/inflight";
+import { clearInflight, takeInflight } from "../ai/inflight";
 import { FORMAT, VERSION, SPAN_SLACK, cleanHotbar, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
@@ -1401,6 +1401,7 @@ export const useStore = create<State>()(
         migrateState(next);
         set(next);
         projectSwapped();
+        logInterrupted();
       },
 
       importFiles: async (files) => {
@@ -3858,15 +3859,24 @@ export const useStore = create<State>()(
         markHydrated();
         scrollFor(activeKey()); // the project that opened brings its own reading positions
         if (s) migrateState(s);
-        // requests that were on the wire when the page went away (ai/inflight.ts)
-        const lost = takeInflight(activeKey());
-        if (lost.length) useStore.setState((st) => ({ aiLog: [...st.aiLog, ...lost.map((x) => ({
-          ...x.call, at: x.at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" as const,
-        }))] }));
+        logInterrupted();
       },
     }
   )
 );
+
+/** Requests that were on the wire when the open project was last open (the
+    page went away mid-request, ai/inflight.ts): logged as interrupted, and
+    their marks cleared only once that row is saved. A save that fails, or a
+    reload inside the save debounce, leaves them for the next open. */
+function logInterrupted() {
+  const lost = takeInflight(activeKey());
+  if (!lost.length) return;
+  useStore.setState((st) => ({ aiLog: [...st.aiLog, ...lost.map((x) => ({
+    ...x.call, at: x.at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" as const,
+  }))] }));
+  saveNow().then(() => { for (const x of lost) clearInflight(x.id); }, () => { /* kept for the next open */ });
+}
 
 /** Whether the open project holds anything at all: what would be saved of it
     differs from what a blank project would save. Generic on purpose — a

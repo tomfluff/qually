@@ -5,7 +5,8 @@
 // mid-request does none of those, and the transcript had left all the same. So
 // each request is marked here, synchronously, before it is sent, and cleared
 // once its row is written. A mark still here at the next boot is a request the
-// log never heard about; it goes in as "interrupted". Nothing is re-sent.
+// log never heard about; it goes in as "interrupted" when its project is next
+// opened, at boot or by a switch. Nothing is re-sent.
 // localStorage, not the store: the store saves on a debounce, and a reload
 // inside that window is exactly the case this is for.
 const K = "qually-ai-inflight";
@@ -59,13 +60,21 @@ export function clearInflight(id: string): void {
   write(m);
 }
 
-/** The marks this project left behind, removed as they are handed over. */
-export function takeInflight(project: string, now = Date.now()): { at: string; call: InflightCall }[] {
-  const m = read();
+/** The marks this project left behind. They stay until cleared (clearInflight)
+    once the rows that log them are saved: a save that fails, or a reload
+    before it lands, must leave them for the next open. */
+export function takeInflight(project: string, now = Date.now()): { id: string; at: string; call: InflightCall }[] {
   const tab = tabId();
-  const mine = Object.entries(m).filter(([, v]) => v.project === project
-    && (!v.tab || v.tab === tab || !(now - Date.parse(v.at) < STALE_MS)));
-  for (const [id] of mine) delete m[id];
-  if (mine.length) write(m);
-  return mine.map(([, v]) => ({ at: v.at, call: v.call }));
+  // hand-editable storage: an entry that is not a mark is skipped, not thrown on
+  return Object.entries(read()).filter(([, v]) => v?.project === project
+    && (!v.tab || v.tab === tab || !(now - Date.parse(v.at) < STALE_MS)))
+    .map(([id, v]) => ({ id, at: v.at, call: v.call }));
+}
+
+/** a deleted project's marks go with it, whichever tab left them */
+export function dropInflight(project: string): void {
+  const m = read();
+  const gone = Object.keys(m).filter((id) => m[id]?.project === project);
+  for (const id of gone) delete m[id];
+  if (gone.length) write(m);
 }
