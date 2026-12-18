@@ -55,6 +55,15 @@ describe("merge proposals (D3)", () => {
     expect(useStore.getState().codeClusters).toHaveLength(1);
   });
 
+  it("a flip is its own undo step: Ctrl+Z takes back the flip, and only the flip", () => {
+    useStore.getState().setMergeProposals([pair]);
+    useStore.getState().flipMergeProposal(pairKey("tiny text", "small text"));
+    expect(useStore.getState().mergeProposals[0].flipped).toBe(true);
+    useStore.getState().undo();
+    expect(useStore.getState().mergeProposals).toEqual([expect.objectContaining({ from: "tiny text", into: "small text" })]);
+    expect(useStore.getState().mergeProposals[0].flipped).toBeFalsy();
+  });
+
   it("Merge takes the proposal with it, in one undo step", () => {
     useStore.getState().setMergeProposals([pair]);
     useStore.getState().acceptMergeProposal(pairKey("tiny text", "small text"));

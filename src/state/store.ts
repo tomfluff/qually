@@ -3351,8 +3351,14 @@ export const useStore = create<State>()(
           why: p.rationale || "A proposed merge, rejected",
         });
       },
-      flipMergeProposal: (key) => set({ mergeProposals: get().mergeProposals.map((x) =>
-        pairKey(x.from, x.into) === key ? { ...x, flipped: !x.flipped } : x) }),
+      flipMergeProposal: (key) => {
+        if (!get().mergeProposals.some((x) => pairKey(x.from, x.into) === key)) return;
+        // its own step: the snapshots carry mergeProposals, so without one the
+        // next Ctrl+Z would take the flip back along with an older change
+        get().pushUndo();
+        set({ mergeProposals: get().mergeProposals.map((x) =>
+          pairKey(x.from, x.into) === key ? { ...x, flipped: !x.flipped } : x) });
+      },
       setClusterNote: (cid, note) => set({ codeClusters: get().codeClusters.map((c) =>
         (c.cid === cid ? { ...c, ...note } : c)) }),
       setCodeClusters: (clusters) => { get().pushUndo(); set({ codeClusters: stampCids(clusters)
