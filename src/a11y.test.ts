@@ -4,6 +4,7 @@
 // meaning may be carried by COLOUR ALONE (WCAG 1.4.1), and text that carries
 // content must clear AA contrast (1.4.3).
 import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { PATTERNS, patternOf, inkOn, guessQuiet } from "./state/store";
 import { shortLabels } from "./components/TranscriptView";
 import { PALETTES } from "./palettes";
@@ -99,5 +100,18 @@ test("a speaker chip's label stays readable on any colour the user picks", () =>
   for (const bg of ["#ffffff", "#ffe58a", "#6d28d9", "#000000", "#0f766e",
                     "#808080", "#767676", "#8a6d3b", "#5a5a5a"]) {
     expect(contrast(inkOn(bg), bg), `label on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+// A gate locked while its run is out read at about 2:1: its labels were faded
+// with opacity. Quiet by colour (--muted clears AA), and a label keeps its
+// pointer so its tooltip still answers.
+test("a locked AI gate is quiet by colour, not opacity, and its labels keep their tooltips", () => {
+  const css = readFileSync(new URL("./styles/about.css", import.meta.url), "utf8");
+  const locked = [...css.matchAll(/\.ai-lock:disabled[^{]*\{([^}]*)\}/g)];
+  expect(locked.length).toBeGreaterThan(0);
+  for (const [rule, body] of locked) {
+    expect(body, rule).not.toMatch(/opacity/);
+    if (/pointer-events\s*:\s*none/.test(body)) expect(rule.split("{")[0].replace(/:not\([^)]*\)/g, ""), rule).not.toMatch(/\blabel\b/);
   }
 });

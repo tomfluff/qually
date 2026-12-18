@@ -87,8 +87,11 @@
    which would let a wide payload line push the dialog wider than the screen */
 .ai-lock { border:0; margin:0; padding:0; min-inline-size:0; }
 /* while a run is out the controls are locked; they must look it, or the model
-   picker and the filters read as live (their own :hover still painted) */
-.ai-lock:disabled :is(button, select, textarea, input:not(label input), label) { opacity:.55; cursor:default; pointer-events:none; }
+   picker and the filters read as live (their own :hover still painted). Quiet
+   by colour, not opacity: .55 took the labels to about 2:1. A label keeps its
+   pointer, so its tooltip still answers while a run is out. */
+.ai-lock:disabled :is(button, select, textarea, input:not(label input), label) { color:var(--muted); cursor:default; }
+.ai-lock:disabled :is(button, select, textarea, input:not(label input)) { pointer-events:none; }
 .ai-check .imp-actions { flex-shrink:0; margin-top:12px; }
 /* A short viewport — 200% zoom on a laptop is 360px tall — left the pinned
    footer (consent, Send, Cancel) with room for one line of body: the payload a
@@ -173,6 +176,7 @@
 .ai-trow { display:flex; align-items:center; gap:9px; padding:6px 8px; border-radius:7px;
   cursor:pointer; line-height:1.35; }
 .ai-trow:hover { background:var(--panel); }
+.ai-lock:disabled .ai-trow:not(.on):hover { background:none; } /* locked: not live */
 .ai-trow.on { background:color-mix(in srgb, var(--accent) 14%, transparent); }
 .ai-trow input { margin:0; accent-color:var(--accent); }
 .ai-trow .tName { font-weight:600; }
