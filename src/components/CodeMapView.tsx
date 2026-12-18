@@ -3171,8 +3171,13 @@ function MapInner() {
                 place — Firefox painted the in-place move as two steps (side, then
                 down), and a node created at its final spot has no way to travel */}
             {!selecting && <MiniMap key={mapMinimap} pannable zoomable position={mapMinimap} nodeColor={nodeColor} />}
+            {/* one stack under the bar: the run strip, and the note a skipped
+                rename leaves — never two panels competing for the same spot
+                (the selection toolbar owns the bottom) */}
+            {((mapJob && mapRun.state.phase !== "idle") || skipNote) && (
+              <Panel position="top-center" className="mapNotes">
             {mapJob && mapRun.state.phase !== "idle" && (
-              <Panel position="top-center" className="mapFocusNote" role="group" aria-label="AI request on the map">
+              <div className="mapFocusNote" role="group" aria-label="AI request on the map">
                 {mapRun.busy
                   ? <>
                       <span className="mapNoteGen">{mapJob.progress}</span>
@@ -3180,7 +3185,7 @@ function MapInner() {
                     </>
                   : <>
                       {mapEnd?.kind === "failed"
-                        ? <span className="mapRunFailed"><b>{mapJob.name} failed:</b> {mapEnd.error}</span>
+                        ? <span className="mapRunFailed" title={`${mapJob.name} failed: ${mapEnd.error}`}><b>{mapJob.name} failed:</b> {mapEnd.error}</span>
                         : mapEnd?.kind === "stopped"
                           ? <span>{mapJob.name} stopped. Nothing was written.</span>
                           : <span>{mapJob.done}</span>}
@@ -3202,13 +3207,15 @@ function MapInner() {
                       )}
                       <button className="btn" onClick={endMapJob} aria-label={`Dismiss: ${mapJob.name}`}>Dismiss</button>
                     </>}
-              </Panel>
+              </div>
             )}
             {skipNote && (
-              <Panel position="bottom-center" className="mapFocusNote mapSkipNote" role="status">
-                <span>{skipNote}</span>
+              <div className="mapFocusNote mapSkipNote" role="status">
+                <span title={skipNote}>{skipNote}</span>
                 <button className="btn" onClick={() => { setSkipNote(null); focusMapSoon(); }}
                   aria-label="Dismiss the skipped-rename note">Dismiss</button>
+              </div>
+            )}
               </Panel>
             )}
             <RafSelectionMarquee />
