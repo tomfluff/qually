@@ -325,7 +325,10 @@ export function AssistView() {
   useEffect(() => {
     if (runLeft !== 0) return;
     const f = requestAnimationFrame(() => {
-      if (document.activeElement && document.activeElement !== document.body) return;
+      // the panel heading is where a closing dialog's fallback put it, not a
+      // place the user chose
+      const at = document.activeElement;
+      if (at && at !== document.body && !at.matches(".bSideHead")) return;
       rightRef.current?.querySelector<HTMLElement>(".runFilter button")?.focus();
     });
     return () => cancelAnimationFrame(f);

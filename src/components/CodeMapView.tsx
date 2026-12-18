@@ -2360,6 +2360,7 @@ function MapInner() {
         // empty one ("fine where they are"), as they always did. The counts are
         // what the store kept: a pair you rejected is not "on the map now", nor
         // is a proposal about a code renamed or deleted while the request ran
+        const hadCids = new Set(s2.codeClusters.map((c) => c.cid));
         const drop = rawC + rawA > 0 || merged.replaced > 0
           ? s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model) : { clusters: 0, actions: 0 };
         const nC = Math.max(0, rawC - drop.clusters - ("staleClusters" in drop ? drop.staleClusters ?? 0 : 0));
@@ -2379,7 +2380,9 @@ function MapInner() {
         const missed = r.unreviewed.length ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
         // which nodes the run produced, so "Show" has somewhere to go: the
         // halos for fresh clusters, else the chips the actions touched
-        const haloIds = haloIdsFor(useStore.getState().codeClusters, merged.fresh.clusters);
+        // by new id, not by the answer's membership: D3 may have trimmed a
+        // member, and the capsule that landed is the trimmed one
+        const haloIds = useStore.getState().codeClusters.filter((c) => !hadCids.has(c.cid)).map((c) => `halo:${c.cid}`);
         const show = haloIds.length ? haloIds : merged.fresh.actions.map((a) => a.code);
         patchJob({
           done: verdict + cleared + (refusedN && nC + nA ? ` ${refusedN} left out: ${refusedN === 1 ? "a pair" : "pairs"} you had rejected.` : "") + missed, focus: codes,

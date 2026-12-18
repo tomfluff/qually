@@ -150,3 +150,12 @@ test("a capsule already waiting keeps the name you gave it and its attribution",
   expect(c.source).toBeUndefined();
   expect(S().codePlan[0].source).toBe("ai");
 });
+
+test("a fresh proposal equal to a pending one is still this run's own", () => {
+  useStore.setState({ codePlan: [{ code: "A", action: "rename", newName: "access barriers", rationale: "", source: "ai", model: "m1" }] });
+  // the same rename again, from another model: counted when it cannot land
+  expect(S().applyReconcilePlan([], [{ code: "A", action: "rename", newName: "access barriers", rationale: "" }], false, "ai", "m2").stale).toBe(1);
+  // and credited to the model that proposed it when it can
+  S().applyReconcilePlan([], [{ code: "B", action: "remove", rationale: "" }], false, "ai", "m2");
+  expect(S().codePlan[0].model).toBe("m2");
+});

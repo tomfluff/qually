@@ -3087,11 +3087,13 @@ export const useStore = create<State>()(
         const kept = actions.filter((a) => live(a.code)
           && (a.action !== "merge" || live(a.into))
           && (a.action !== "rename" || !taken(a.code, a.newName)));
-        // this run's own: a capsule without a cid, an action not already on
-        // the plan — the rename's new name included, or a fresh A → X would
-        // pass for a pending A → Y
-        const pendingKeys = new Set(get().codePlan.map((a) => JSON.stringify([a.code, a.action, a.into ?? "", a.newName ?? ""])));
-        const isNew = (a: CodePlanAction) => !pendingKeys.has(JSON.stringify([a.code, a.action, a.into ?? "", a.newName ?? ""]));
+        // this run's own: a capsule without a cid, an action that is not one
+        // of the plan's own objects. By identity, not by value: every caller
+        // carries pending actions through as they are (mergeScopedClusters,
+        // mergeFocusResults), and an answer that proposes A → X again is a
+        // new proposal — its model gets the credit, its drop gets counted.
+        const pendingObjs = new Set<CodePlanAction>(get().codePlan);
+        const isNew = (a: CodePlanAction) => !pendingObjs.has(a);
         const plan = kept.map((a) => from(a, isNew(a)));
         // the sanitizer already enforced a valid member survivor; keep that
         // deliberate direction, fall back to evidence only when it broke
