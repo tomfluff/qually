@@ -25,6 +25,40 @@ valuable next step.
   which is what happens if you lean on browser zoom instead.
 - Browser zoom (`Ctrl` `+`) works and is not hijacked — `Ctrl+0` resets it. (It *was*
   hijacked: the digit-key code handler swallowed it. Fixed.)
+- **Reflow (WCAG 1.4.10).** Below 960 CSS px — a narrow window, or 200% zoom on a
+  1280 screen — the code sidebar becomes a drawer over the transcript, opened from the
+  toolbar's **Codes** button (focus moves in, `Tab` stays inside, `Esc` or a click on the
+  dimmed backdrop closes it — the click goes no further, so it never changes your selection
+  — and focus returns to the button; `Ctrl+F` closes it and opens search). The minimap
+  narrows, and hides below 600px; the hotbar wraps instead of running off both edges.
+  When the reading column itself is under 600px — which also happens on a desktop window
+  with a wide sidebar and a wide minimap — the line number, timecode and speaker move to a
+  line above the text that wraps (a long speaker name ellipsises; the full name stays in
+  its tooltip and accessible name), so the text gets the width. Overlapping codes still
+  take their lanes out of it — narrowed to 10px each, and further, down to a 3px stripe,
+  when that is what it takes to leave the text about 12em (or 60% of the column, whichever
+  is less). The section gutter goes compact there too: thin bands without the label pills.
+  A band's tooltip carries its label, and a click on it opens the section's menu. The
+  keyboard path, the selection's context menu (`Shift+F10`), is unchanged.
+  Measured with the test fixtures, so the numbers depend on them. The text column on the
+  20-transcript study project: 80px at 700px before, now 342px; 469px at 640px; 213px at
+  320px. A stress transcript at 320px, with 32px text, line numbers, two 45-character
+  speaker names, eight overlapping codes and four section dimensions: 201px (about 6em at
+  that size, since 12em is wider than the window). No horizontal scrolling in any of them.
+  The same stress transcript on a *desktop* window at 1024px still leaves its text 70px,
+  because the full gutter (122px), the speaker column (184px) and eight full lanes (182px)
+  all keep their width above 600px. Not yet solved.
+  "Back to selection" stays at the bottom left. When the search bar reaches down to it,
+  however tall Replace and the filters make the bar, the button drops to just below it. The reading-settings menu opens on whichever
+  side of its button has room, and scrolls when neither side does.
+  Not solved:
+  - A short landscape window such as 568×320 (a phone turned sideways, or 400% zoom on a
+    wide screen). The hotbar covers the bottom of the transcript, and an open search bar
+    with Replace and the filters open as well leaves no room at all: the hotbar covers the
+    bar's lower rows and most of "Back to selection", whose arrow stays clickable.
+  - 400% zoom on a *short* screen (320×200 CSS px). The wrapped toolbar and hotbar cover
+    most of the view.
+  Zen mode is the way to read in both.
 - Tooltips on the controls that carry `data-tip` are custom (one shared bubble, portaled
   above every panel, so nothing clips it) and scale **with the sidebar text size**, opening on keyboard focus
   as well as hover. Many controls still carry a plain `title` instead, and those stay at the

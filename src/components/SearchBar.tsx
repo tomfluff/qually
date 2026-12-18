@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Virtualizer } from "virtua";
 import { linesOf, useStore } from "../state/store";
 import { findMatches, replaceOccurrence, scopeFilter, parseRange } from "../search";
@@ -137,6 +137,17 @@ export function SearchBar() {
     ...g.hits.map((h) => ({ kind: "hit" as const, pid: g.pid, line: h.line, text: h.text })),
   ]), [allResults]);
 
+  // Publishes the bar's bottom edge as --search-b on #content (its offset
+  // parent, and the transcript's): "return" stays clear of the bar however
+  // tall Replace and the filters make it (transcript.css). A callback ref, so
+  // the var goes when the bar does.
+  const barRef = useCallback((el: HTMLDivElement | null) => {
+    const host = el?.offsetParent as HTMLElement | null;
+    if (!el || !host) return;
+    const ro = new ResizeObserver(() => host.style.setProperty("--search-b", `${el.offsetTop + el.offsetHeight}px`));
+    ro.observe(el);
+    return () => { ro.disconnect(); host.style.removeProperty("--search-b"); };
+  }, []);
   if (!open) return null;
   const step = (d: number) => { if (tabMatches.length) setIdx((at + d + tabMatches.length) % tabMatches.length); };
   // Replace the occurrence you are looking at, then stand on the next one.
@@ -209,7 +220,7 @@ export function SearchBar() {
     // leaves this component's own state (the open replace row, a half-typed
     // replacement) behind for the next time the bar opens, and drops the caret
     // on <body>. Escape only: Enter belongs to the fields, where it steps.
-    <div className="searchbar" onKeyDown={(e) => {
+    <div className="searchbar" ref={barRef} onKeyDown={(e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
     }}>
       <div className="searchrow">

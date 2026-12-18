@@ -7,7 +7,12 @@
   border-bottom:none; border-radius:12px 12px 0 0; box-shadow:0 6px 24px rgba(0,0,0,.28); }
 .hotbar.collapsed { padding:0; background:transparent; border:none; box-shadow:none; }
 .hotbar.collapsed .tiles { display:none; }
-.hotbar .tiles { display:flex; gap:5px; align-items:flex-start; }
+/* wraps instead of running off both edges: centred and fixed, a row wider than
+   a narrow (or 300-400% zoomed) window lost its first and last tiles.
+   max-content, because left:50% leaves shrink-to-fit only HALF the window, and
+   the tiles would wrap long before they had to. */
+.hotbar { width:max-content; max-width:100vw; box-sizing:border-box; }
+.hotbar .tiles { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; align-items:flex-start; }
 /* each slot stacks the colored block over its keyboard number */
 .hbslot { display:flex; flex-direction:column; align-items:center; gap:3px; }
 /* plain (not a keycap) so it can be larger; monospace for even digit width */

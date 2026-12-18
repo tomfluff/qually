@@ -14,7 +14,7 @@ import { Icon } from "./Icon";
 import { Minimap, type MinimapHandle } from "./Minimap";
 import { Resizer } from "./Resizer";
 import { seekVideo, loopLine, loopWindow, hasVideo, setPlaybackRate } from "../video/seek";
-import { useDismiss, useClampToViewport, useMenuArrows, useMenuFocus, useMenuToggleFocus, OVERLAY_SELECTOR } from "../usePopover";
+import { useDismiss, useClampToViewport, useMenuArrows, useMenuFocus, useMenuToggleFocus, overlayOpen } from "../usePopover";
 import { CreatableCombobox } from "./CreatableCombobox";
 import { stretchColorOf, stretchDims, visible, evidence, pendingAt, type Stretch } from "../stretches";
 import { hashLine, lensOf, spanLens, isRepair, type Flag } from "../ai/flag";
@@ -179,6 +179,12 @@ export function TranscriptView() {
   // the gutter exists only while this transcript has stretches; every row
   // shares one geometry so the text column stays aligned
   const stretchView = useStore((s) => s.ui.stretchView);
+  // The reading column is under 600px (the same line transcript.css's container
+  // query draws for the stacked row). Here the section gutter goes COMPACT:
+  // thin bands, no label pills — four dimensions of pills took 162px of a 320px
+  // column and left the text 27px. The label rides on the band's tooltip, and
+  // the band takes the pill's click. Set by an observer below.
+  const [narrowCol, setNarrowCol] = useState(false);
   const stretchCtx = useMemo(() => {
     // "collapse" is not a narrower gutter, it is no gutter: the whole point is
     // to give the width back to the text, and every consumer below already
@@ -190,13 +196,14 @@ export function TranscriptView() {
     const list = visible(allStretches).filter((st) => st.pid === active);
     if (!list.length) return null;
     const dims = stretchDims(list);
-    const bandPx = STRETCH_BAND_PX[stretchBand];
+    const compact = narrowCol;
+    const bandPx = compact ? Math.min(STRETCH_BAND_PX[stretchBand], 5) : STRETCH_BAND_PX[stretchBand];
     const labelPx = STRETCH_LABEL_PX[stretchLabel];
-    const pillW = labelPx + 7;  // the tab-pill's thickness across its text
+    const pillW = compact ? 0 : labelPx + 7;  // the tab-pill's thickness across its text
     const leadIn = 6;           // clearance from the row's own left border
     // a dimension's column: pill flush against its band (a tab out of the
     // booklet's spine), then 4px clear of the NEXT lane
-    const colW = pillW + bandPx + 4;
+    const colW = pillW + bandPx + (compact ? 3 : 4);
     const widthPx = leadIn + dims.length * colW;
     // computed HERE, not per scroll event: the sync used to sort the list and
     // indexOf the store array per stretch on every scroll frame
@@ -204,8 +211,8 @@ export function TranscriptView() {
     const si = new Map<Stretch, number>();
     allStretches.forEach((st, i) => { if (st.pid === active) si.set(st, i); });
     return { list, dims, bandPx, labelPx, pillW, leadIn, colW, width: `${widthPx}px`, widthPx,
-      colors: stretchColors, dark, sorted, si };
-  }, [allStretches, active, stretchBand, stretchLabel, stretchColors, dark, stretchView]);
+      colors: stretchColors, dark, sorted, si, compact };
+  }, [allStretches, active, stretchBand, stretchLabel, stretchColors, dark, stretchView, narrowCol]);
   const [stretchMenu, setStretchMenu] = useState<{ x: number; y: number; start: number; end: number; addAfter: Group; edit: number } | null>(null);
   // Click a label pill to act on THAT stretch — accept or reject it while it is
   // a proposal, edit/recolour/remove once it is a mark. A plain LEFT click,
@@ -218,7 +225,7 @@ export function TranscriptView() {
     const ov = stretchOvRef.current;
     if (!ov) return;
     const onCtx = (e: Event) => {
-      const pill = (e.target as HTMLElement).closest?.(".stFloatLabel, .stGrip") as HTMLElement | null;
+      const pill = (e.target as HTMLElement).closest?.(".stFloatLabel, .stFloatBand.stTap, .stGrip") as HTMLElement | null;
       if (!pill?.dataset.si) return;
       e.preventDefault();
       const me = e as globalThis.MouseEvent;
@@ -227,7 +234,7 @@ export function TranscriptView() {
     // the same menu on a left click of the PILL only — a grip's left button is
     // the drag that moves the stretch's end, and must stay that
     const onClick = (e: Event) => {
-      const pill = (e.target as HTMLElement).closest?.(".stFloatLabel") as HTMLElement | null;
+      const pill = (e.target as HTMLElement).closest?.(".stFloatLabel, .stFloatBand.stTap") as HTMLElement | null;
       if (!pill?.dataset.si || (e as globalThis.MouseEvent).button !== 0) return;
       e.preventDefault(); e.stopPropagation();
       const me = e as globalThis.MouseEvent;
@@ -349,8 +356,14 @@ export function TranscriptView() {
       if (y1 <= 0 || y0 >= vp) continue;
       const top = Math.max(y0, -20), bottom = Math.min(y1, vp + 20);
       const band = document.createElement("span");
-      band.className = "stFloatBand" + (st.status === "candidate" ? " stCand" : "") + (y0 >= -20 ? " stStart" : "");
+      band.className = "stFloatBand" + (st.status === "candidate" ? " stCand" : "") + (y0 >= -20 ? " stStart" : "")
+        + (ctx.compact ? " stTap" : "");
       band.title = `${st.dim}: ${st.value} · lines ${st.start}–${st.end}`;
+      // compact: no pill, so the band stands in for it — its label, its click
+      if (ctx.compact) {
+        band.title += st.status === "candidate" ? " — proposed; click to accept or reject" : " — click to edit";
+        band.dataset.si = String(ctx.si.get(st) ?? -1);
+      }
       band.style.cssText = `left:${baseX + ctx.leadIn + col * ctx.colW + ctx.pillW}px;` +
         `top:${top}px;height:${bottom - top}px;width:${ctx.bandPx}px;background:${stretchColorOf(st.value, ctx.colors, ctx.dark)};`;
       frag.appendChild(band);
@@ -388,7 +401,7 @@ export function TranscriptView() {
         el.style.overflow = "hidden";
       }
     };
-    for (const st of ctx.list) {
+    for (const st of ctx.compact ? [] : ctx.list) {
       const gi0 = idx?.get(st.start), gi1 = idx?.get(st.end);
       if (gi0 === undefined || gi1 === undefined) continue;
       // virtua child indices carry the vpad at 0, so items shift by one; the
@@ -477,6 +490,13 @@ export function TranscriptView() {
   const vref = useRef<VListHandle>(null);
   const mmRef = useRef<MinimapHandle>(null);
   const tviewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tviewRef.current?.querySelector(".tviewlist");
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setNarrowCol(e.contentRect.width < 600));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [active]);
   const positioning = useRef(false); // true while the effect below is moving the list itself
   const syncMinimap = () => {
     const v = vref.current;
@@ -975,7 +995,7 @@ export function TranscriptView() {
       // a key some owner already handled, or one pressed inside an overlay (a
       // long "Merge into" list scrolls on PageDown), is not the transcript's:
       // paging the list behind an open menu moved the page out from under it
-      if (e.defaultPrevented || document.querySelector(OVERLAY_SELECTOR)
+      if (e.defaultPrevented || overlayOpen()
         || t.closest?.("[role=dialog], [role=menu], [role=listbox]")) return;
       const v = vref.current;
       if (!v) return;
@@ -1162,7 +1182,9 @@ export function TranscriptView() {
       <VList ref={vref} className="tviewlist" onScroll={onListScroll} keepMounted={keepMounted}
         id="transcript" role="region" tabIndex={0} onKeyDown={onListKeyDown}
         aria-label={`Transcript ${active}. Press the down arrow to select a line, 1 to 9 to apply a code, Enter to play from the selected line, M to review the selected line's AI observations.`}
-        style={{ height: "100%", flex: 1, minWidth: 0, fontSize, "--spk-w": spkWidth, "--lid-w": lidWidth, "--lane-w": `${LANE_W[laneWidth]}px` } as CSSProperties}>
+        style={{ height: "100%", flex: 1, minWidth: 0, fontSize, "--spk-w": spkWidth, "--lid-w": lidWidth, "--lane-w": `${LANE_W[laneWidth]}px`,
+          // for the stacked row's lane-width formula (transcript.css)
+          "--lanes": cols, "--st-w": stretchCtx?.width ?? "0px" } as CSSProperties}>
         {[
           <div className="vpad vpad-top" key="vpad-top" style={{ height: pad ?? MIN_PAD }} />, // headroom before the first line
           ...items.map((it) => it.kind === "m" ? (
@@ -1711,6 +1733,7 @@ type StretchCtx = {
   dark: boolean;              // the band's tone follows the ground it sits on
   sorted: Stretch[];          // list in band paint order (start, then end)
   si: Map<Stretch, number>;   // store index per stretch (the pills' identity)
+  compact: boolean;           // narrow column: thin bands, no pills (see narrowCol)
 };
 
 // The stretch gutter cell: pure reserved SPACE. Bands and labels both live on
@@ -1872,6 +1895,10 @@ function Row({ group, selected, spkOff, cols, laned, codebook, onRowDown, onRowC
       }}
       style={{ "--spk-c": spkColor, "--spk-ink": inkOn(spkColor), ...(shadow.length ? { boxShadow: shadow.join(",") } : {}) } as CSSProperties}>
       {stretchCtx && <StretchCell ctx={stretchCtx} />}
+      {/* the row's labels as one box: invisible to the wide layout (display:
+          contents), and on a narrow column the line above the text that wraps
+          and truncates, so the labels give way before the words do */}
+      <span className="rowMeta">
       {showLid && <span className="lid">{lidLabel(group)}</span>}
       {/* out of the Tab order: tabbing walked every rendered timecode. Mouse users
           click it; keyboard users press Enter on the selected line (see the list). */}
@@ -1887,6 +1914,7 @@ function Row({ group, selected, spkOff, cols, laned, codebook, onRowDown, onRowC
         {speakerNames === "short" ? shortName : group.speaker}
         {speakerNames === "short" && shortName !== group.speaker.trim() &&
           <span className="sr-only"> ({group.speaker.trim()})</span>}
+      </span>
       </span>
       <span className="txt">
         {group.lines.map((l, k) => (
@@ -1948,6 +1976,8 @@ function measureSpk(labels: string[], fontSize: number): string {
 // READING LANGUAGE where a transcript carries a translation.
 // It began as the speaker-focus button alone; the name and the icon followed
 // the contents rather than the other way round.
+// the least the reading-settings menu is worth opening into: about four rows
+const MENU_MIN = 160;
 function ReadingSettings({ active, groups }: { active: string; groups: Group[] }) {
   const ui = useStore((s) => s.ui);
   const setUi = useStore((s) => s.setUi);
@@ -1987,6 +2017,38 @@ function ReadingSettings({ active, groups }: { active: string; groups: Group[] }
   const lines = transcripts[active]?.lines;
   const translated = !!lines && hasTranslation(lines);
   const noEnglish = translated ? untranslated(lines) : 0;
+  // Placed against the VIEWPORT, not #content (which clips): position:fixed,
+  // on whichever side of the button has room for the whole menu — upward
+  // first, as it always opened — else the roomier side, capped and scrolling.
+  // If even that is under MENU_MIN (a short landscape window: 568x320 left
+  // the button nothing above and little below), the menu takes the window's
+  // whole height and covers its own button instead. Measured like
+  // ExportMenu's cap; the max-height can never come out negative.
+  const [place, setPlace] = useState<CSSProperties>();
+  useLayoutEffect(() => {
+    if (!menu) return;
+    const fit = () => {
+      const b = btnRef.current?.getBoundingClientRect(), m = menuRef.current;
+      if (!b || !m) return;
+      const pad = 8, gap = 6, vh = window.innerHeight, need = m.scrollHeight;
+      const above = b.top - gap - pad, below = vh - b.bottom - gap - pad;
+      const right = window.innerWidth - b.right;
+      // never past the window's left edge — the floor too, or 13em of large
+      // panel text outranked the cap and pushed the menu off a 320px screen
+      const maxWidth = `min(26em, ${b.right - pad}px)`, minWidth = `min(13em, ${b.right - pad}px)`;
+      const up = above >= need || (below < need && above >= below);
+      const room = up ? above : below;
+      if (room < Math.min(need, MENU_MIN))
+        setPlace({ position: "fixed", right, maxWidth, minWidth, top: pad, bottom: "auto", maxHeight: Math.max(0, vh - 2 * pad) });
+      else setPlace(up
+        ? { position: "fixed", right, maxWidth, minWidth, bottom: vh - b.top + gap, top: "auto", maxHeight: room }
+        : { position: "fixed", right, maxWidth, minWidth, top: b.bottom + gap, bottom: "auto", maxHeight: room });
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+    // focus: picking a speaker adds the Dim/Collapse rows, a taller menu
+  }, [menu, focus]);
   if (speakers.length < 2 && !hasSections && !translated) return null;
   // anything that is not the plain reading of the file, which is what the dot
   // on the button reports — the Codebook's Options button does the same
@@ -2000,7 +2062,7 @@ function ReadingSettings({ active, groups }: { active: string; groups: Group[] }
         // trigger's aria-haspopup="menu" and gave the two picks no grouping.
         <div className="focusmenu" ref={menuRef} role="menu" onKeyDown={arrows}
           aria-label="Focus a speaker, and set how the section gutter reads"
-          style={{ fontSize: ui.sidebarFontSize }}>
+          style={{ fontSize: ui.sidebarFontSize, ...place }}>
           {speakers.length > 1 && <div role="group" aria-label="Speaker">
             <div className="focushead" aria-hidden="true">Speaker</div>
             <button className={"focusitem" + (!focus ? " on" : "")}

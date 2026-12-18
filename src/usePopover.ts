@@ -9,7 +9,15 @@ import type React from "react";
 // Every overlay that owns the keyboard while open. App's global keydown and
 // VideoDock's media keys both suppress themselves against this ONE list —
 // add new overlay classes here, not in either handler.
-export const OVERLAY_SELECTOR = ".about-backdrop, .pop, .ctxmenu, .exmenu, .palette-backdrop, .clrpop, .vspeedmenu, .noticemenu, .focusmenu, .mapFind";
+// (.sbdrawer: the code sidebar while it is the narrow-screen drawer, a modal)
+export const OVERLAY_SELECTOR = ".about-backdrop, .pop, .ctxmenu, .exmenu, .palette-backdrop, .clrpop, .vspeedmenu, .noticemenu, .focusmenu, .mapFind, .sbdrawer";
+// Is an overlay up? Counts only ones actually RENDERED: an open menu inside a
+// panel that went display:none (the code sidebar, once the window narrows
+// past its breakpoint) still matched the selector and silently blocked every
+// shortcut, with nothing on screen to close. `except`: the asker itself (the
+// drawer asking whether anything sits above it).
+export const overlayOpen = (except?: Element | null) =>
+  [...document.querySelectorAll(OVERLAY_SELECTOR)].some((el) => el !== except && el.getClientRects().length > 0);
 
 // Dismiss: mousedown outside the ref closes; Escape closes. Escape listens in
 // the CAPTURE phase with stopPropagation so App's global Esc (clear selection)

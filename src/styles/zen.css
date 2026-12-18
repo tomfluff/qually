@@ -23,4 +23,4 @@
    selection" floats (transcript.css, z 20 — under this pill's 60). In zen the
    two would stack in the same corner, so the jump-back button steps above the
    pill instead of vanishing beneath it. */
-#app.zen .backtosel { bottom:52px; }
+#app.zen .backtosel { --ret-b:52px; } /* the resting inset; transcript.css keeps it clear of the search bar */

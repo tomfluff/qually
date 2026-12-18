@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../state/store";
 import { useDialogFocus } from "../useDialogFocus";
 import { SettingsButton } from "./SettingsButton";
@@ -95,7 +95,9 @@ function CoderChip() {
   );
 }
 
-export function Toolbar() {
+// lead: a control App owns but the toolbar shows first — the narrow-screen
+// Codes button, whose drawer lives in App's layout, not here
+export function Toolbar({ lead }: { lead?: ReactNode }) {
   const importFiles = useStore((s) => s.importFiles);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
@@ -142,6 +144,7 @@ export function Toolbar() {
 
   return (
     <div id="toolbar">
+      {lead}
       <span className="brand">
         <Logo size={22} />
         <span className="brandname">Qu<span className="brand-ally">Ally</span></span>

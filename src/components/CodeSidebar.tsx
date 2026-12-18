@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useMemo, useState } from "react";
+import { useMemo, useState, type Ref } from "react";
 import { useStore, patternOf, liveCodes } from "../state/store";
 import { codeStats, sortCodes } from "../codeStats";
 import { CodeMenu } from "./CodeMenu";
@@ -17,7 +17,9 @@ import { useToggleMenu } from "../usePopover";
 import { Icon, countIconSize } from "./Icon";
 import { CodeSortChip } from "./CodeSortChip";
 
-export function CodeSidebar() {
+// drawerRef: set while the panel is the narrow-screen drawer over the transcript
+// (App owns it); the same panel then announces itself as the modal it acts as
+export function CodeSidebar({ drawerRef }: { drawerRef?: Ref<HTMLDivElement> }) {
   const active = useStore((s) => s.active); // the sidebar only renders for a transcript view
   const lanePattern = useStore((s) => s.ui.lanePattern);
   const codebook = useStore((s) => s.codebook);
@@ -59,7 +61,9 @@ export function CodeSidebar() {
   const cntIcon = countIconSize(sidebarFontSize);
 
   return (
-    <div id="sidebar" style={{ fontSize: sidebarFontSize, width: sidebarWidth }}>
+    <div id="sidebar" style={{ fontSize: sidebarFontSize, width: sidebarWidth }}
+      {...(drawerRef && { ref: drawerRef, className: "sbdrawer", role: "dialog", "aria-modal": true,
+        "aria-label": "Codes and events", tabIndex: -1 })}>
       {/* + new code, with the transcript's AI actions in a menu beside it. The AI
           acts on THIS transcript (the sidebar only renders for a transcript view),
           so its home is here, not the global toolbar. */}

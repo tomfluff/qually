@@ -95,7 +95,11 @@
    would misread as rejected/candidate (opacity is a deliberate exception to the
    no-opacity rule — user-chosen filter state, owner's call); collapse folds the
    row to one ellipsised line, keeping the conversation's skeleton without its bulk. */
-.lineRow.spk-off-dim > :not(.lanes) { opacity:.4; }
+.lineRow.spk-off-dim > :not(.lanes, .rowMeta), .lineRow.spk-off-dim > .rowMeta > * { opacity:.4; }
+/* the labels' wrapper only exists for the narrow layout (end of file); here it
+   leaves no box, so number, timecode and speaker stay flex items of the row
+   (and opacity, above, has to reach past it to them) */
+.lineRow > .rowMeta { display:contents; }
 .lineRow.spk-off-collapse .txt { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
 
 /* the focus control: floating target button at the transcript's bottom right,
@@ -111,7 +115,7 @@
    landing underneath a parked dock. Only while open, so the resting button
    stays out of the dock's way. */
 .focuswrap.open { z-index:76; }
-.focuswrap { position:absolute; bottom:12px; right:calc(16px + var(--mm-w) + 8px); z-index:60;
+.focuswrap { position:absolute; bottom:var(--float-b, 12px); right:calc(16px + var(--mm-w) + 8px); z-index:60;
   display:flex; flex-direction:column; align-items:flex-end; }
 .focustoggle { width:43px; height:43px; display:inline-flex; align-items:center; justify-content:center;
   background:var(--bg); border:1px solid var(--line); border-radius:10px; color:var(--muted);
@@ -128,11 +132,22 @@
 /* how many lines an English reading leaves as spoken, on the row it qualifies */
 .focusgap { margin-left:auto; padding-left:.8em; color:var(--muted); font-size:.85em;
   font-variant-numeric:tabular-nums; }
-.focusmenu { position:absolute; bottom:calc(100% + 6px); right:0; min-width:13em;
+/* overflow-y + the placement ReadingSettings measures (fixed, the side with
+   room, a capped height): opening upward inside #content, which clips, a long
+   speaker list ran off its top at 200% zoom. min-width yields to the window:
+   13em of 26px panel text is 338px, wider than a 320px screen. */
+.focusmenu { position:absolute; bottom:calc(100% + 6px); right:0; min-width:min(13em, calc(100vw - 16px)); overflow-y:auto;
   max-width:min(26em, calc(100vw - 140px));
   display:flex; flex-direction:column; gap:2px; padding:.6em;
   background:var(--bg); border:1px solid var(--line); border-radius:10px;
   box-shadow:0 8px 26px rgba(0,0,0,.28); white-space:nowrap; }
+/* capped at the menu's width: a button sizes to its content, so a long speaker
+   name ran past the menu — spilling over the transcript, and once the menu
+   scrolls, cut off by it — instead of reaching .focusname's ellipsis */
+.focusmenu .focusitem { max-width:100%; box-sizing:border-box; }
+/* and its group too: a flex item, whose min-width:auto let the longest name
+   size it past the menu, so the item's 100% was the overflow's width */
+.focusmenu > [role=group] { min-width:0; max-width:100%; }
 .focusitem { display:flex; align-items:center; gap:.55em; padding:.3em .45em;
   border:none; background:none; color:var(--fg); font:inherit; text-align:left;
   border-radius:6px; cursor:pointer; min-width:0; }
@@ -342,7 +357,18 @@
    search bar (right-anchored, up to 440px). Bottom-left is the only corner free in
    every configuration — hotbar centre, video dock bottom-right, minimap right. A single
    predictable place is also easier to find than one that moves with the direction. */
-.backtosel { position:absolute; left:14px; bottom:12px; z-index:20;
+/* Bottom-left still — but never under the search bar, which on a short window
+   (568x320, 640x400 with Replace or the filters open) reaches the bottom edge:
+   the bottom inset gives way until the button sits 8px under the bar's bottom
+   (--search-b, set by SearchBar). That needs the button's own height, so it is
+   pinned: line-height 1.2 plus the 12px of padding (the icon, 1em+2px, is never
+   the taller). --ret-b is the resting inset (zen.css moves it). Floored at
+   4px: when the bar leaves no room under it at all (568x320 with Replace and
+   the filters open fills 175 of 188px) the button stays on screen and, z 41,
+   floats over the bar's corner rather than vanishing under it. 41 changes
+   nothing else: the bar and its toggle are the only layers between 20 and 41. */
+.backtosel { position:absolute; left:14px; z-index:41; line-height:1.2;
+  bottom:max(4px, min(var(--ret-b, var(--float-b, 12px)), calc(100% - var(--search-b, 0px) - 8px - 1.2em - 12px)));
   display:inline-flex; align-items:center; gap:6px; padding:6px 13px;
   background:var(--accent); color:#fff; border:none; border-radius:999px;
   font:inherit; font-weight:600; cursor:pointer; /* font-size inline, from the sidebar text setting */
@@ -363,6 +389,9 @@
    edge, and catching the mouse there swallowed mousedown/drag selection;
    the sticky label pill keeps the hover tooltip */
 .stretchLabels .stFloatBand { position:absolute; pointer-events:none; }
+/* compact gutter (a narrow column, no pills): the band is the pill — its
+   tooltip carries the label, its click opens the section's menu */
+.stretchLabels .stFloatBand.stTap { pointer-events:auto; cursor:pointer; }
 .stretchLabels .stFloatBand.stStart { border-top-left-radius:3px; border-top-right-radius:3px; }
 /* a CANDIDATE — an AI proposal nobody has judged — is striped, never solid:
    in the gutter it must be tellable at a glance from a section the researcher
@@ -459,3 +488,43 @@
    below that the bands stop being legible AS bands, which is hiding, and
    hiding has its own setting. */
 .stretchLabels.stQuiet { opacity:.35; }
+
+/* A narrow reading column (a small or zoomed window, or on desktop a wide
+   sidebar plus a wide minimap): the row's chrome — line number, timecode,
+   speaker, lanes — is about 290px at the default sizes, and side by side it
+   left the text 30-90px. Below 600px of column the labels move to a line of
+   their own above the text, which then has the whole column; the lane strip
+   stays on the right, spanning both, so the bars still line up with the words
+   they code. The label line WRAPS, and a long speaker name ellipsises (the
+   full name stays in its tooltip and accessible name), so at 32px text or with
+   line numbers on, the labels give way and never squeeze the text. Only the
+   lanes share the text's width — coding data, not labels, so they stay — but
+   here each bar drops to the narrowest lane-width preset (10px), so eight
+   overlapping codes cost 110px of a 320px column, not 180. A container query, not a media query: it is the COLUMN's width that
+   matters, whatever took the rest. gap:0 because the row's flex gap would
+   otherwise carry over into the grid as extra space. */
+.tviewlist { container-type:inline-size; }
+@container (width < 600px) {
+  .lineRow { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:0; }
+  .lineRow > .stretchCell { grid-column:1; grid-row:1 / 3; margin-inline-end:8px; }
+  .lineRow > .rowMeta { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px 8px;
+    grid-column:2; grid-row:1; min-width:0; }
+  .lineRow .spk { max-width:100%; box-sizing:border-box; }
+  .lineRow > .txt { grid-column:2; grid-row:2; min-width:0; padding-top:3px; overflow-wrap:break-word; }
+  /* the row's 8px gap is gone, so the strip's own margin carries the air */
+  /* end padding: a close-call badge sits half off its bar, and with the
+     minimap gone the last lane is the window's edge — it was cut in half */
+  .lineRow > .lanes { grid-column:3; grid-row:1 / 3; margin-inline-start:8px; padding-inline:8px 12px; gap:2px; }
+  /* …and narrower still if that is what it takes to leave the text
+     min(12em, 60% of the column): the share left after the gutter (--st-w),
+     the row's fixed padding (48px) and one 2px gap per lane, split across
+     --lanes bars (both set on the list by TranscriptView), floored at 3px —
+     a thin stripe still says which codes are there, and the text is what the
+     column is for. */
+  .lineRow .laneBar, .lineRow .laneEmpty {
+    width:clamp(3px, calc((100cqw - min(12em, 60cqw) - var(--st-w, 0px) - 48px) / var(--lanes, 5) - 2px),
+      min(var(--lane-w, 18px), 10px)); }
+  /* last resort: labels that still do not fit are clipped, never pushed into
+     the lanes */
+  .lineRow > .rowMeta { overflow:hidden; }
+}

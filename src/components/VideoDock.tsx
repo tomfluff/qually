@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useStore, isTranscriptView } from "../state/store";
 import { registerVideo, tsToSec, isLooping, playheadSec } from "../video/seek";
-import { useDismiss, OVERLAY_SELECTOR } from "../usePopover";
+import { useDismiss, overlayOpen } from "../usePopover";
 import { Icon } from "./Icon";
 import { onProjectSwap } from "../sessionReset";
 
@@ -20,8 +20,13 @@ const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 
 // the minimap and to the LEFT of the focus button's column (the dock is
 // bottom-anchored and covers whatever it lands on at z 74, so the default has to
 // leave both reachable).
-const DEFAULT_BOTTOM = 45;
-const DEFAULT_RIGHT = (minimapWidth: number) => minimapWidth + 84;
+// In CSS terms rather than numbers, so the spot follows the narrow layout
+// (layout.css): --mm-w is the minimap's RENDERED width there (64, or 0 once it
+// hides), --float-b lifts the pill over the hotbar, which a narrow window
+// centres underneath it (two rows of tiles once it wraps), and on the
+// narrowest --dock-r/--dock-b move it above the reading-settings button.
+const DEFAULT_BOTTOM = "var(--dock-b, var(--float-b, 45px))";
+const DEFAULT_RIGHT = "var(--dock-r, calc(var(--mm-w) + 84px))";
 const DOCK_FS = 12.4; // the dock's base size — video.css is em-based off this one number
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
@@ -53,7 +58,6 @@ export function VideoDock() {
   // Fixed size, not the sidebar setting — DOCK_FS sizes the whole panel: rows,
   // buttons, the speed menu, and the icons below.
   const fs = DOCK_FS;
-  const minimapWidth = useStore((s) => s.ui.minimapWidth); // the default rest spot clears it
   // WHICH transcript's media the dock's one <video> element is playing.
   //
   // Normally the active transcript (and the last one you were on, while you're
@@ -245,7 +249,7 @@ export function VideoDock() {
         || t.getAttribute("role") === "button") return;
       // the focused <video> already handles Space natively — doubling up nets a no-op
       if (t.tagName === "VIDEO" || t.tagName === "A") return;
-      if (document.querySelector(OVERLAY_SELECTOR)) return;
+      if (overlayOpen()) return;
       const v = videoRef.current;
       if (!v) return;
       e.preventDefault(); // Space would otherwise page-scroll the focused list
@@ -452,7 +456,7 @@ export function VideoDock() {
         transform: `translate3d(${-Math.max(60 - effW, Math.min(geom.r, window.innerWidth - 60))}px, ${
           -Math.max(0, Math.min(geom.bottom, window.innerHeight - 40))}px, 0)`,
       }
-    : { right: DEFAULT_RIGHT(minimapWidth), bottom: DEFAULT_BOTTOM };
+    : { right: DEFAULT_RIGHT, bottom: DEFAULT_BOTTOM };
 
   return (
     <div className={"vdock" + (shut ? " collapsed" : "")}

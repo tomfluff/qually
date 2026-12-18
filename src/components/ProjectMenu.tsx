@@ -6,7 +6,7 @@ import { activeKey, createProject, deleteProject, listProjects, projectsAvailabl
   switchProject, type ProjectEntry } from "../state/projects";
 import { ProjectError } from "../project";
 import { announce } from "../announce";
-import { OVERLAY_SELECTOR, useToggleMenu } from "../usePopover";
+import { overlayOpen, useToggleMenu } from "../usePopover";
 import { onProjectSwap } from "../sessionReset";
 import { saveText } from "./ExportMenu";
 import { Icon } from "./Icon";
@@ -93,7 +93,7 @@ export function ProjectMenu() {
   // (not over anything opened meanwhile — a dialog, the palette, a popover:
   // the menu would pull focus out from under it)
   const refused = (msg: string) => {
-    if (!document.querySelector(OVERLAY_SELECTOR)) setOpen(true);
+    if (!overlayOpen()) setOpen(true);
     else if (!menuRef.current) unseen.current = msg; // (not `open`: stale in an async caller)
     showError(msg);
   };

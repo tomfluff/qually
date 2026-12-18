@@ -29,12 +29,26 @@ import { Icon } from "./components/Icon";
 import { speakerGroupedText } from "./format";
 import { accentFor } from "./palettes";
 import { LENSES, SUBST, isRepair, spanLens } from "./ai/flag";
-import { useCallback, useMemo, useRef } from "react";
-import { useDismiss, OVERLAY_SELECTOR } from "./usePopover";
+import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
+import { useDismiss, OVERLAY_SELECTOR, overlayOpen } from "./usePopover";
 import { hasVideo, playheadSecFor } from "./video/seek";
 import { announce } from "./announce";
 import { saveBlob } from "./download";
 import { onProjectSwap } from "./sessionReset";
+import { useDialogFocus } from "./useDialogFocus";
+
+// Below this width the code sidebar leaves the row and becomes a drawer over the
+// transcript (layout.css carries the same number). A media query, so browser zoom
+// trips it too: 200% on a 1280 screen is a 640 CSS px viewport, where a docked
+// sidebar plus the minimap left the reading column about 90px wide.
+const NARROW = "(width < 960px)";
+const subscribeNarrow = (cb: () => void) => {
+  const m = window.matchMedia(NARROW);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+const isNarrow = () => window.matchMedia(NARROW).matches;
 
 // Show/hide the AI noticing highlights — the blind-reading control. Only appears
 // once the active transcript actually has notices, so it costs no chrome before.
@@ -146,6 +160,58 @@ export function App() {
   // the skip link needs a list to land on, not just a transcript-kind tab
   const hasList = useStore((s) => !!s.transcripts[s.active]);
 
+  // The narrow-screen sidebar drawer. Open only where a docked sidebar would
+  // render; widening the window or leaving the transcript drops a stale "open",
+  // so it never springs back by itself later (state set during render, the
+  // React-sanctioned way to follow a changed input).
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
+  const canDrawer = narrow && hasData && onTranscript;
+  const [drawer, setDrawer] = useState(false);
+  if (drawer && !canDrawer) setDrawer(false);
+  const drawerBtn = useRef<HTMLButtonElement>(null);
+  const drawerEl = useRef<HTMLDivElement | null>(null);
+  // a modal's focus contract: in on open (the panel itself, not the new-code
+  // field, whose focus would pop its suggestion list), Tab kept inside, and back
+  // to the Codes button on close
+  const trap = useDialogFocus({ initialFocus: "container", returnFocus: drawerBtn });
+  const drawerRef = useCallback((el: HTMLDivElement | null) => {
+    drawerEl.current = el;
+    const off = trap(el);
+    return () => { drawerEl.current = null; off?.(); };
+  }, [trap]);
+  // Escape only; a click outside lands on the scrim (below), which closes the
+  // drawer without the transcript under it ever seeing the press — a dismiss
+  // that also re-selected lines would cost the researcher their selection.
+  // Not useDismiss: its Escape always stops propagation, which would swallow
+  // the Escape meant for a menu or dialog opened FROM the drawer (a code's ⋯
+  // menu, an event rename, an AI gate). Those are layers above the drawer; it
+  // closes only when it is the top one.
+  useEffect(() => {
+    if (!drawer) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // an open suggestion list owns the first Escape (same rule as useDismiss)
+      if ((e.target as HTMLElement | null)?.closest?.('[role="combobox"][aria-expanded="true"]')) return;
+      if (overlayOpen(drawerEl.current)) return;
+      // stopped: App's own Escape would otherwise also clear the selection,
+      // two layers on one press
+      e.stopPropagation();
+      setDrawer(false);
+    };
+    // WINDOW capture, ahead of every document-level Escape: a menu opened before
+    // the drawer (left open while the window narrowed) registered first, closed
+    // on the same press, and the drawer then saw no layer above it and shut too
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [drawer]);
+  // A menu or dialog left open in the docked sidebar would vanish with it as
+  // the window narrows past the breakpoint (display:none) — an AI gate mid-run
+  // included, its Stop out of reach. Open the drawer instead, so whatever was
+  // up stays up. Checked by presence: by now the sidebar is already hidden.
+  useLayoutEffect(() => {
+    if (canDrawer && document.querySelector("#sidebar")?.querySelector(OVERLAY_SELECTOR)) setDrawer(true);
+  }, [canDrawer]);
+
   // useLayoutEffect, NOT useEffect: React runs effects child-first, so every
   // canvas in the app painted BEFORE this attribute was written and read the
   // OLD theme's custom properties out of getComputedStyle. The minimap kept the
@@ -205,7 +271,22 @@ export function App() {
       }
       // Ctrl+F opens transcript search (works from anywhere, incl. inputs)
       if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) {
-        if (isTranscriptView(s.active)) { e.preventDefault(); s.openSearch(); }
+        if (isTranscriptView(s.active)) {
+          e.preventDefault();
+          // The drawer is modal: search opening behind it took focus out of its
+          // trap. Search is what was asked for, so the drawer steps aside first
+          // — unless a menu or dialog is up inside it, which owns the keys.
+          if (drawerEl.current) {
+            if (overlayOpen(drawerEl.current)) return;
+            // synchronously, so the drawer's hand-back of focus (to Codes) has
+            // happened before search claims it below
+            flushSync(() => setDrawer(false));
+          }
+          s.openSearch();
+          // already open (behind the drawer, or just out of focus): its own
+          // on-open focus will not run again, so take the caret there here
+          document.querySelector<HTMLInputElement>('.searchbar input[aria-label="Find in transcript"]')?.focus();
+        }
         return;
       }
       const t = e.target as HTMLElement;
@@ -217,7 +298,7 @@ export function App() {
       // and code menu open without taking focus, so keydowns still target the list
       // under them. Each of these closes itself on Escape; the palette additionally
       // needs the hand below for when focus has left its input.
-      if (document.querySelector(OVERLAY_SELECTOR)) {
+      if (overlayOpen()) {
         // (the add-event card closes itself on a document-level capture Escape,
         // so it never needs help from here)
         if (e.key === "Escape" && s.paletteOpen) {
@@ -308,14 +389,25 @@ export function App() {
           document.querySelector<HTMLElement>(".tviewlist")?.focus();
         }}>Skip to transcript</a>
       )}
-      <Toolbar />
+      <Toolbar lead={canDrawer && (
+        <button ref={drawerBtn} className="btn iconlabel sbtoggle" aria-expanded={drawer}
+          aria-controls="sidebar" title="Codes and events" onClick={() => setDrawer((v) => !v)}>
+          <Icon name="list" size={16} /> Codes
+        </button>
+      )} />
       {hasData && <Tabs key={`tabs-${projectSession}`} />}
       <div id="main" key={`main-${projectSession}`}>
         {hasData && onTranscript && (
           <>
-            <CodeSidebar />
+            <CodeSidebar drawerRef={drawer ? drawerRef : undefined} />
             <Resizer clamp={(w) => Math.max(useStore.getState().ui.sidebarFontSize * 14, Math.min(560, w))}
               onWidth={(w) => useStore.getState().setUi({ sidebarWidth: w })} />
+            {/* the drawer's backdrop: takes the click that dismisses it, so nothing
+                behind (a transcript line, a hotbar tile) acts on that press.
+                mousedown is held back too, or focus would drop to <body> and the
+                drawer's trap would pull it to the new-code field mid-close. */}
+            {drawer && <div className="sbscrim" aria-hidden="true"
+              onMouseDown={(e) => e.preventDefault()} onClick={() => setDrawer(false)} />}
           </>
         )}
         <div id="content">

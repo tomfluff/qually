@@ -14,6 +14,56 @@
   display:flex; flex-direction:column; }
 #sidebar .codeList { flex:1; min-height:0; overflow-y:auto; padding-right:6px; }
 
+/* Narrow: below 960 CSS px (browser zoom reaches it too, 200% on a 1280 screen
+   is 640) the transcript is what must stay readable, and a docked sidebar plus
+   the minimap left it about 90px wide at 700. So the sidebar leaves the row and
+   opens as a drawer over the transcript from the toolbar's Codes button. App.tsx
+   holds the same number for the button and the drawer's focus handling. */
+@media (width < 960px) {
+  #main { position:relative; } /* the drawer's box: from the tabs to the bottom */
+  #sidebar, #sidebar + .resizer { display:none; }
+  /* z 76: over the transcript's floating buttons (60), and, with its scrim
+     (75, below), over the video dock (74): the drawer just opened is what the
+     reader is looking at. It is a stacking context, so the dialogs it opens (AI gates,
+     95) rise with it — at 65 they had slid under the dock. The stored width
+     still applies, capped so a wide setting leaves a strip of transcript to
+     click back to. */
+  #sidebar.sbdrawer { display:flex; position:absolute; top:0; bottom:0; left:0; z-index:76;
+    max-width:85vw; border-right:1px solid var(--line); box-shadow:6px 0 24px rgba(0,0,0,.28); }
+  /* The scrim: the whole window, under the drawer, a light dim. It takes the
+     dismissing click (App), like .about-backdrop does for the dialogs. */
+  .sbscrim { position:fixed; inset:0; z-index:75; background:rgba(0,0,0,.18); }
+  /* the panel takes focus as a whole on open (a ring around it says where focus is) */
+  #sidebar.sbdrawer:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  /* The minimap is a mouse-only duplicate of the list (aria-hidden); here it
+     drops to its narrowest and its divider goes. !important on the variable
+     because App writes --mm-w inline on <html>, and on the width because a past
+     drag leaves an inline width on the minimap itself. */
+  :root { --mm-w:64px !important; }
+  .minimap { width:var(--mm-w) !important; }
+  .tview > .resizer { display:none; }
+  /* The controls floating along the bottom edge (the video pill's untouched
+     resting spot, the reading-settings button, "return") sit off --float-b:
+     lifted clear of the hotbar, which here runs under them instead of beside
+     them. Unset on a wide window, where each keeps its own offset. */
+  :root { --float-b:92px; }
+  #app.zen { --float-b:initial; } /* zen hides the hotbar: back to their own offsets */
+}
+/* At 400% zoom (320 CSS px) even a 64px strip is a fifth of the screen: gone,
+   and the floating buttons that sit off --mm-w move to the edge with it. */
+@media (width < 600px) {
+  :root { --mm-w:0px !important; --float-b:150px; /* the hotbar wraps to two rows */ }
+  /* With media loaded the collapsed dock is ~260px wide: beside the
+     reading-settings button it ran off the window's left edge and over
+     "return". Here it rests a row ABOVE that button, flush right (VideoDock
+     reads both) — clear of "return" at the bottom left, which keeps the
+     bottom because the top is the search bar's, and that grows (Replace,
+     filters). */
+  :root { --dock-r:8px; --dock-b:202px; }
+  #app.zen { --float-b:initial; --dock-b:64px; }
+  .minimap { display:none; }
+}
+
 /* refined thin scrollbar */
 .nicescroll { scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
 .nicescroll::-webkit-scrollbar { width:10px; height:10px; }
