@@ -113,7 +113,7 @@ interface CodePlanAction {
   // where the proposal came from, so the ledger row it eventually writes can
   // say so. Absent on proposals made before this existed, and on hand-made
   // ones, which are the researcher's by definition.
-  source?: DecisionSource; model?: string;
+  source?: DecisionSource; model?: string; at?: string;
 }
 // a pending merge-CLUSTER: 2+ member codes proposed as ONE concept. survivor is
 // one of the members; newName optionally renames the merged concept. Persisted
@@ -138,7 +138,7 @@ interface CodeCluster {
   cid?: number;
   survivor: string; codes: string[]; newName?: string; rationale: string;
   // same as CodePlanAction: whose idea this merge was (see Decision)
-  source?: DecisionSource; model?: string;
+  source?: DecisionSource; model?: string; at?: string;
   // an AI-generated glimpse of what this group means (halo menu), persisted,
   // with the membership it described — a drifted membership marks it stale
   desc?: string;
@@ -681,7 +681,7 @@ export interface State {
     rescan?: boolean;
     /** the model that proposed these, for the "AI · model · date" each mark shows */
     model?: string;
-  }) => void;
+  }) => Flag[];
   addGrounds: (recs: Record<number, GroundRec>) => void;
   /** put grounding records back as they were before a run: null = none */
   restoreGrounds: (before: Record<number, GroundRec | null>) => void;
@@ -788,7 +788,7 @@ export interface State {
   // Themes-stage drop: position + island membership, ONE entry. gi -1 = no island.
   // a reconcile run landing: clusters + actions + fresh layout, ONE entry
   applyReconcilePlan: (clusters: CodeCluster[], actions: CodePlanAction[], resetLayout: boolean,
-    source?: DecisionSource, model?: string) => number;
+    source?: DecisionSource, model?: string) => { clusters: number; actions: number };
   // a Themes grouping run landing: islands + fresh layout, ONE entry
   applyThemeGroups: (groups: CodeGroup[]) => void;
   // wipe every hand-placed position: the packer lays the stage out fresh (one entry)
@@ -1007,8 +1007,12 @@ function restoreMark(get: () => State, set: (p: Partial<State>) => void, pid: st
   const key = `${pid}:${id}`;
   const cur = get().aiFlags[key];
   if (cur) {
-    const same = (r: { lens: string; quote: string }) => r.lens === m.rec.lens && r.quote === m.rec.quote;
-    const isSpan = (x: Flag) => (x.lens ?? "transcription") === m.rec.lens && x.quote === m.rec.quote;
+    // a substitution's record carries its replacement: two rejected
+    // replacements of one quote are two records, and only this one moves
+    const same = (r: { lens: string; quote: string; fix?: string }) =>
+      r.lens === m.rec.lens && r.quote === m.rec.quote && r.fix === m.rec.fix;
+    const isSpan = (x: Flag) => (x.lens ?? "transcription") === m.rec.lens && x.quote === m.rec.quote
+      && (m.rec.fix === undefined || x.fix === m.rec.fix);
     const rejected = m.back ? (cur.rejected ?? []).filter((r) => !same(r)) : [...(cur.rejected ?? []).filter((r) => !same(r)), m.rec];
     const spans = m.back ? [...cur.spans.filter((x) => !isSpan(x)), m.span] : cur.spans.filter((x) => !isSpan(x));
     const { rejected: _drop, ...rest } = cur;
@@ -2095,8 +2099,11 @@ export const useStore = create<State>()(
       // scan re-sends the line, and taking the fresh answer for the old lens
       // would bring back every mark the researcher dismissed under it. Only a
       // deliberate re-read (`rescan`, Contextualize) replaces those.
+      // Returns the marks that landed: a rejected one, or one under a lens the
+      // line already held, is not among them, and a receipt must not count it.
       addFlags: (pid, flags, lines, scanned, opts = {}) => {
         const next = { ...get().aiFlags };
+        const landed: Flag[] = [];
         const lensOf = (s: Flag) => s.lens ?? "transcription";
         for (const l of lines) {
           const key = `${pid}:${l.id}`;
@@ -2112,6 +2119,7 @@ export const useStore = create<State>()(
           const at = new Date().toISOString();
           const fresh = (flags[l.id] ?? []).filter((s) => (!had.includes(lensOf(s)) || redo.includes(lensOf(s))) && !refused(s))
             .map((s) => (opts.model ? { ...s, model: opts.model, at } : s));
+          landed.push(...fresh);
           next[key] = {
             hash,
             lenses: [...new Set([...had, ...redo])],
@@ -2120,6 +2128,7 @@ export const useStore = create<State>()(
           };
         }
         set({ aiFlags: next, redoStack: [] }); // line-entry redo snapshots hold flags — invalidate
+        return landed;
       },
       // grounding results merge in; a deleted segment's record goes with it (below)
       addGrounds: (recs) => set({ aiGrounds: { ...get().aiGrounds, ...recs } }),
@@ -2974,7 +2983,7 @@ export const useStore = create<State>()(
         });
       },
       applyReconcilePlan: (clusters, actions, resetLayout, source, model) => {
-        get().pushUndo();
+        const at = new Date().toISOString();
         // stamp where these came from ONCE, here, where a run lands — the
         // ledger row is written much later, when the researcher accepts, and
         // by then nothing else remembers whose idea it was. Only UNSTAMPED
@@ -2982,8 +2991,8 @@ export const useStore = create<State>()(
         // (mergeScopedClusters / mergeFocusResults), and those already know
         // their origin — restamping would credit e.g. a wording-sweep capsule
         // to a model that never saw it.
-        const from = <T extends { source?: DecisionSource; model?: string }>(x: T): T =>
-          source && !x.source ? { ...x, source, ...(model ? { model } : {}) } : x;
+        const from = <T extends { source?: DecisionSource; model?: string; at?: string }>(x: T): T =>
+          source && !x.source ? { ...x, source, ...(model ? { model } : {}), at } : x;
         // The answer lands in the codebook as it is NOW, not as it was sent:
         // a code renamed or deleted while the request ran is a member of
         // nothing, and an action naming it would act on nothing (or on a
@@ -3000,20 +3009,26 @@ export const useStore = create<State>()(
         // fresh cluster when its pair with ANY member kept so far was refused,
         // so no two refused codes end up merged together.
         const refused = refusedPairs(get().ledger);
-        let dropped = 0;
+        let droppedC = 0;
         clusters = clusters.map((c) => {
           if (c.cid !== undefined || !refused.size) return c;
           const kept = [c.survivor];
           for (const m of c.codes) if (m !== c.survivor && !kept.some((k) => refused.has(pairKey(m, k)))) kept.push(m);
           // counted only when nothing is left to merge; a trimmed one still lands
-          if (kept.length < 2) dropped++;
+          if (kept.length < 2) droppedC++;
           return kept.length < c.codes.length ? { ...c, codes: c.codes.filter((m) => kept.includes(m)) } : c;
         });
         const had = new Set(get().codePlan.map((a) => JSON.stringify([a.code, a.action, a.into ?? ""])));
         const n0 = actions.length;
         actions = actions.filter((a) => a.action !== "merge" || !a.into
           || had.has(JSON.stringify([a.code, a.action, a.into])) || !refused.has(pairKey(a.code, a.into)));
-        dropped += n0 - actions.length;
+        const dropped = { clusters: droppedC, actions: n0 - actions.length };
+        // a whole-codebook run replaces what is pending: but one whose every
+        // proposal was refused has nothing to replace it with, and must not
+        // clear the pending work (and its placements) while saying nothing landed
+        if (resetLayout && droppedC + dropped.actions > 0 && !actions.length
+          && !clusters.some((c) => c.codes.length >= 2)) return dropped;
+        get().pushUndo();
         set({
           // the sanitizer already enforced a valid member survivor; keep that
           // deliberate direction, fall back to evidence only when it broke

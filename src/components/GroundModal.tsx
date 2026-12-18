@@ -156,15 +156,19 @@ export function GroundModal({ initial, onClose }: {
   // One Decisions row per run, written once it ends with something applied
   // (a stopped run keeps what landed, so it is recorded too); Try again
   // revises that row to the whole run's count rather than adding a second
+  // (a run that only cleared earlier highlights changed the study too, so it
+  // is recorded, counting the segments it changed either way)
   useEffect(() => {
-    if (runState.phase !== "ended" || !runState.tally.landed) return;
+    const moved = runState.tally.landed + counts.emptied;
+    if (runState.phase !== "ended" || !moved) return;
     const st = useStore.getState();
-    const sids = Object.keys(before.current).map(Number).filter((sid) => st.aiGrounds[sid]?.quotes.length);
+    const sids = Object.keys(before.current).map(Number)
+      .filter((sid) => st.aiGrounds[sid]?.quotes.length || before.current[sid]?.quotes.length);
     const codes = [...new Set(st.segments.filter((s) => sids.includes(s.sid)).map((s) => s.code))];
-    if (logged.current >= 0) { reviseRunDecision(logged.current, { codes, moved: runState.tally.landed }); return; }
-    logRunDecision("ground", { codes, moved: runState.tally.landed, model: model.id });
+    if (logged.current >= 0) { reviseRunDecision(logged.current, { codes, moved }); return; }
+    logRunDecision("ground", { codes, moved, model: model.id });
     logged.current = useStore.getState().ledger.length - 1;
-  }, [runState.phase, runState.tally.landed, model.id]);
+  }, [runState.phase, runState.tally.landed, counts.emptied, model.id]);
   const undoRun = () => {
     useStore.getState().restoreGrounds(before.current);
     if (logged.current >= 0) useStore.getState().markDecisionUndone(logged.current);

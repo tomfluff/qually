@@ -108,7 +108,7 @@ export interface Project {
   // lists half the fields tells the next reader the other half is not saved
   codeClusters?: {
     cid?: number; survivor: string; codes: string[]; newName?: string; rationale: string;
-    source?: DecisionSource; model?: string;
+    source?: DecisionSource; model?: string; at?: string;
     desc?: string; descCodes?: string[]; descModel?: string; descAt?: string;
     against?: string; againstWeak?: boolean; againstCodes?: string[]; againstModel?: string; againstAt?: string;
   }[];

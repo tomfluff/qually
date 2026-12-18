@@ -8,6 +8,7 @@
 //
 // Two callers, two scopes, as everywhere: a transcript's own sidebar locks the
 // scope to that transcript; the Assist tab passes `choose` and picks in here.
+import { focusSoon } from "../useDialogFocus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { linesOf, AI_PROPOSED_BY_PREFIX, useStore } from "../state/store";
 import { getKey } from "../ai/key";
@@ -73,7 +74,12 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
   const runner = useAiRun();
   const { state: runState, busy } = runner;
   // the undo depth right after the sections landed: Undo this run is that step
-  const landedAt = useRef(-1);
+  // the run's own undo entry, by identity: at the undo cap a later push
+  // leaves the stack's length unchanged, so a length would name the wrong step
+  const landedAt = useRef<unknown>(null);
+  // offered only while it is still the newest step: after another change,
+  // Ctrl+Z and the Decisions panel are the way back
+  const undoTop = useStore((s) => s.undoStack.at(-1));
 
   const [modelId, setModelId] = useState(ai.model);
   const model = modelOf(modelId);
@@ -134,7 +140,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     requests: 1,
     fingerprint: () => JSON.stringify([pid, model.id, brief, vocab, lines.map((l) => [l.id, l.speaker, l.text]),
       markers, offset, ai.redactTerms]),
-    onAttempt: () => { landedAt.current = -1; },
+    onAttempt: () => { landedAt.current = null; },
     // logged whether or not anything came back: a run that proposed nothing is
     // a result — the session did not have the shape the brief expected — and
     // the methods appendix should be able to say it was asked
@@ -148,7 +154,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
       });
       if (signal.aborted) return { got: {}, usage };
       const added = useStore.getState().landSections(pid, sections, AI_PROPOSED_BY_PREFIX + model.name);
-      if (added) landedAt.current = useStore.getState().undoStack.length;
+      if (added) landedAt.current = useStore.getState().undoStack.at(-1);
       return { got: { landed: added, unusable, skipped: decided }, usage };
     },
   };
@@ -157,9 +163,11 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     st.setUi({ assistPanel: "sections" });
     st.setActive("assist");
     onClose();
+    // opened from the transcript sidebar, neither its opener nor its owner is left
+    focusSoon(".bSideHead");
   };
   const undoRun = () => {
-    if (useStore.getState().undoStack.length === landedAt.current) useStore.getState().undo();
+    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
     onClose();
   };
 
@@ -171,7 +179,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
             towards your analysis until you accept it</>}
           decided="sections already here: marked, waiting for review, or rejected before"
           unusableWhy="a label not in your brief, lines outside this transcript, a repeat, or past the limit per run"
-          reviewLabel="Review in Assist → Sections" onReview={review} onUndo={undoRun} onClose={onClose}>
+          reviewLabel="Review in Assist → Sections" onReview={review} onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined} onClose={onClose}>
           {runState.tally.landed > 0 && (
             <p className="about-lede">In the transcript, select a line inside one and press <kbd>Shift</kbd>+<kbd>F10</kbd> (or
               right-click it) to read why it was proposed and accept or reject it.</p>

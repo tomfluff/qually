@@ -106,7 +106,7 @@ describe("wave 4 review fixes", () => {
     useStore.getState().setCodeClusters([{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "mine" }]);
     const carried = useStore.getState().codeClusters;
     const skipped = useStore.getState().applyReconcilePlan(carried, [], false, "ai", "m");
-    expect(skipped).toBe(0);
+    expect(skipped).toEqual({ clusters: 0, actions: 0 });
     expect(useStore.getState().codeClusters.map((c) => c.rationale)).toEqual(["mine"]);
   });
 
@@ -187,5 +187,48 @@ describe("a map shortcut's note and a rename (wave 5 review)", () => {
     expect(c.codes).toEqual(["small text", "tiny text"]);
     expect(c.descCodes).toEqual(["small text", "tiny text"]);
     expect(c.desc).toBe("Text size.");
+  });
+});
+
+describe("final review fixes", () => {
+  beforeEach(reset);
+  const lines = () => useStore.getState().transcripts.P01.lines;
+
+  it("a whole-codebook run whose every proposal was refused keeps what was pending", () => {
+    const st = useStore.getState();
+    st.setMergeProposals([{ from: "tiny text", into: "small text", rationale: "", tier: "duplicate" }]);
+    st.rejectMergeProposal(pairKey("tiny text", "small text"));
+    useStore.getState().setCodeClusters([{ survivor: "zooming", codes: ["zooming", "small text"], rationale: "pending" }]);
+    const drop = useStore.getState().applyReconcilePlan(
+      [{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "" }], [], true, "ai", "m");
+    expect(drop).toEqual({ clusters: 1, actions: 0 });
+    expect(useStore.getState().codeClusters.map((c) => c.rationale)).toEqual(["pending"]);
+  });
+
+  it("a proposal from a run carries its date", () => {
+    useStore.getState().applyReconcilePlan([{ survivor: "zooming", codes: ["zooming", "small text"], rationale: "" }], [], true, "ai", "m");
+    expect(useStore.getState().codeClusters[0].at).toMatch(/^\d{4}-\d\d-\d\dT/);
+  });
+
+  it("undoing one of two rejected replacements of a quote keeps the other rejected", () => {
+    const sub = (fix: string) => ({ 2: [{ quote: "labels", reason: "r", lens: "substitute", fix }] });
+    useStore.getState().addFlags("P01", sub("[A]"), lines(), ["substitute"], { rescan: true });
+    useStore.getState().rejectMark("P01", 2, "substitute", "labels");
+    useStore.getState().addFlags("P01", sub("[B]"), lines(), ["substitute"], { rescan: true });
+    useStore.getState().rejectMark("P01", 2, "substitute", "labels");
+    useStore.getState().undo();
+    const rec = useStore.getState().aiFlags["P01:2"];
+    expect(rec.rejected).toEqual([{ lens: "substitute", quote: "labels", fix: "[A]" }]);
+    expect(rec.spans.map((s) => s.fix)).toEqual(["[B]"]);
+  });
+
+  it("addFlags returns only the marks that landed, not a rejected one repeated", () => {
+    const st = useStore.getState();
+    st.addFlags("P01", { 2: [{ quote: "tiny", reason: "r", lens: "transcription" }] }, lines(), ["transcription"]);
+    useStore.getState().rejectMark("P01", 2, "transcription", "tiny");
+    const kept = useStore.getState().addFlags("P01", { 2: [
+      { quote: "tiny", reason: "r", lens: "transcription" }, { quote: "labels", reason: "r", lens: "emotion" },
+    ] }, lines(), ["transcription", "emotion"], { rescan: true });
+    expect(kept.map((s) => s.quote)).toEqual(["labels"]);
   });
 });

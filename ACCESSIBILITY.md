@@ -98,12 +98,17 @@ most valuable thing anyone could do for this project:
   The rules, all in `useDialogFocus.ts`:
   - The AI gates open with focus on their **heading** (static, `tabIndex=-1`), not the
     close X, so the title is in view under magnification; Tab goes on into the gate,
-    and Shift+Tab from the heading wraps inside the dialog.
+    and Shift+Tab from the heading wraps inside the dialog. The map's compact gate
+    does the same with its title, so at 200% it opens at the top (what is sent and
+    what it costs), not scrolled down to Send.
   - On close, focus goes back to the opener. When the opener is gone (a menu item that
     unmounted with its menu) or disabled (Ask's button once the question clears), it
     goes to the opener's **owner**: the nearest `data-focus-owner` container, which
     names what should take it (the AI menu's button in the transcript sidebar and the
     Codebook, the selected node or the canvas on the map, the panel heading in Assist).
+    A receipt's Review from the transcript sidebar (Scan, Contextualize, Find
+    sections) switches to Assist, which removes both opener and owner: focus goes to
+    the Assist panel heading once it renders (`focusSoon`).
   - A verdict in an Assist list (Accept, Reject, Merge, Write in, Apply fix, a
     draft definition's verdict, deleting an Ask answer) moves focus to the next item's
     first action, else the previous one, else the panel heading (`refocusNeighbour`),

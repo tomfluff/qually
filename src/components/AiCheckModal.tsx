@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
+import { focusSoon } from "../useDialogFocus";
 import { useMemo, useRef, useState } from "react";
 import { linesOf, useStore, type Line } from "../state/store";
 import { getKey } from "../ai/key";
@@ -149,11 +150,14 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       // and landing its other marks now would let the retry bring back any of
       // them the researcher dismissed in between. Its marks come with the retry.
       const landed = c.filter((l) => !droppedIds.has(l.id));
-      useStore.getState().addFlags(pid, flags, landed, lenses, { model: model.id });
+      // counted from what actually landed: a mark you rejected, repeated by the
+      // model, is already decided, not new
+      const kept = useStore.getState().addFlags(pid, flags, landed, lenses, { model: model.id });
+      const sent = landed.reduce((n, l) => n + (flags[l.id]?.length ?? 0), 0);
       let errors = 0, notices = 0;
-      for (const l of landed) for (const sp of flags[l.id] ?? []) sp.lens === "transcription" ? errors++ : notices++;
+      for (const sp of kept) sp.lens === "transcription" ? errors++ : notices++;
       setCounts((x) => ({ errors: x.errors + errors, notices: x.notices + notices }));
-      return { got: { landed: errors + notices, unusable: dropped }, usage };
+      return { got: { landed: errors + notices, unusable: dropped, skipped: sent - kept.length }, usage };
     },
   };
   const review = () => {
@@ -161,12 +165,14 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
     st.setUi({ assistPanel: "observations" });
     st.setActive("assist");
     onClose();
+    // opened from the transcript sidebar, neither its opener nor its owner is left
+    focusSoon(".bSideHead");
   };
 
   return (
     <AiModal title={pid ? <>Scan for observations in “{pid}”</> : <>Scan for observations</>} busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
-          <RunReceipt unusableWhy="it quoted words that are not in the line, or a line that was not sent" name="Scan for observations" noun={noun} {...runner.receipt(spec)}
+          <RunReceipt decided="marks you had rejected on these lines, or under a lens they were already read for" unusableWhy="it quoted words that are not in the line, or a line that was not sent" name="Scan for observations" noun={noun} {...runner.receipt(spec)}
             where={<>in {pid}, and in <b>Assist → Observations</b></>}
             reviewLabel="Review in Assist → Observations" onReview={review} onClose={onClose}>
             {counts.errors > 0 && (

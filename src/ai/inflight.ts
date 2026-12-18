@@ -11,7 +11,22 @@
 const K = "qually-ai-inflight";
 
 export interface InflightCall { model: string; task: string; pid: string; lines: number; redactions: number; runId?: string }
-interface Mark { project: string; at: string; call: InflightCall }
+interface Mark { project: string; at: string; call: InflightCall; tab?: string }
+
+// Which tab sent it. sessionStorage outlives a reload but not the tab, so a
+// reload finds its own marks, and a second tab opened on the same project
+// does not take (and log as interrupted) a request the first is still waiting on.
+const TK = "qually-ai-tab";
+const tabId = (): string => {
+  try {
+    let t = sessionStorage.getItem(TK);
+    if (!t) { t = Math.random().toString(36).slice(2); sessionStorage.setItem(TK, t); }
+    return t;
+  } catch { return ""; }
+};
+// a mark from a tab that was closed mid-request is never claimed by that tab:
+// past this age no request is still running, so any tab may record it
+const STALE_MS = 15 * 60_000;
 
 const read = (): Record<string, Mark> => {
   try { return JSON.parse(localStorage.getItem(K) ?? "{}") ?? {}; } catch { return {}; }
@@ -26,7 +41,7 @@ const write = (m: Record<string, Mark>) => {
 /** Mark a request as about to leave. Returns the id to clear it with. */
 export function markInflight(project: string, call: InflightCall): string {
   const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  write({ ...read(), [id]: { project, at: new Date().toISOString(), call } });
+  write({ ...read(), [id]: { project, at: new Date().toISOString(), call, tab: tabId() } });
   return id;
 }
 
@@ -38,9 +53,11 @@ export function clearInflight(id: string): void {
 }
 
 /** The marks this project left behind, removed as they are handed over. */
-export function takeInflight(project: string): { at: string; call: InflightCall }[] {
+export function takeInflight(project: string, now = Date.now()): { at: string; call: InflightCall }[] {
   const m = read();
-  const mine = Object.entries(m).filter(([, v]) => v.project === project);
+  const tab = tabId();
+  const mine = Object.entries(m).filter(([, v]) => v.project === project
+    && (!v.tab || v.tab === tab || !(now - Date.parse(v.at) < STALE_MS)));
   for (const [id] of mine) delete m[id];
   if (mine.length) write(m);
   return mine.map(([, v]) => ({ at: v.at, call: v.call }));

@@ -7,6 +7,7 @@
 // remembered brief with a per-transcript override — plus Find's three-state
 // speaker control, because "context only" is exactly what the interviewer's
 // lines are here: read to follow the exchange, never rewritten.
+import { focusSoon } from "../useDialogFocus";
 import { useEffect, useMemo, useState } from "react";
 import { guessQuiet, linesOf, useStore } from "../state/store";
 import { getKey } from "../ai/key";
@@ -175,6 +176,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
     st.setUi({ assistPanel: "contextualize" });
     st.setActive("assist");
     onClose();
+    // opened from the transcript sidebar, neither its opener nor its owner is left
+    focusSoon(".bSideHead");
   };
 
   return (

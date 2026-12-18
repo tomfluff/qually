@@ -236,11 +236,15 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
   const [model, setModel] = useState(() => useStore.getState().ai.model);
   const [shown, setShown] = useState(false);
   const hasKey = useHasKey();
+  // focus starts on the title, like a full gate's heading: on Send, a raised
+  // text size opened the gate scrolled past what it sends and what it costs
+  const titleRef = useRef<HTMLElement>(null);
+  useEffect(() => { titleRef.current?.focus(); }, []);
   const cost = costOf(modelOf(model), inTok, outTok);
   return (
     <>
       <div className="mapAiConfirmText">
-        <b className="mapAiTitle">{title} (AI)</b>
+        <b className="mapAiTitle" ref={titleRef} tabIndex={-1}>{title} (AI)</b>
         <p id={textId}>
           Sends {sends} to <b>OpenAI</b> · redacted <b>{redactions}</b> ·
           <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b>
@@ -257,12 +261,11 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
       <div className="mapCardActions">
         {/* the same element with or without a key, so closing Settings hands
             focus back to it and it is Send by then */}
-        <button className="btn primary" autoFocus={!busy} disabled={busy}
+        <button className="btn primary" disabled={busy}
           onClick={hasKey ? () => onSend(model) : openAiSettings}>
           {busy ? "Another AI request is running" : hasKey ? "Send to OpenAI" : "Add your OpenAI key to send"}
         </button>
-        {/* while another run goes, Send is disabled: focus starts here instead */}
-        <button className="btn" autoFocus={busy} onClick={onCancel}>Cancel — send nothing</button>
+        <button className="btn" onClick={onCancel}>Cancel — send nothing</button>
       </div>
     </>
   );

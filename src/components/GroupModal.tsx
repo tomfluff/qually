@@ -48,7 +48,12 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
   const replacing = replaces.sets > 0 || replaces.placed > 0;
   // the undo depth right after this run landed: Undo this run is offered only
   // while the newest step is still the run's own
-  const landedAt = useRef(-1);
+  // the run's own undo entry, by identity: at the undo cap a later push
+  // leaves the stack's length unchanged, so a length would name the wrong step
+  const landedAt = useRef<unknown>(null);
+  // offered only while it is still the newest step: after another change,
+  // Ctrl+Z and the Decisions panel are the way back
+  const undoTop = useStore((s) => s.undoStack.at(-1));
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -88,7 +93,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
       const kept = groups.filter((g) => g.codes.length > 0);
       if (kept.length) {
         onGroups(kept);
-        landedAt.current = useStore.getState().undoStack.length;
+        landedAt.current = useStore.getState().undoStack.at(-1);
         // after the change and its undo step: Undo this run then marks the row
         logRunDecision(transient ? "areas" : "group",
           { codes: [...new Set(kept.flatMap((g) => g.codes))], moved: kept.length, model: model.id });
@@ -97,7 +102,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     },
   };
   const undoRun = () => {
-    if (useStore.getState().undoStack.length === landedAt.current) useStore.getState().undo();
+    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
     onClose();
   };
 
@@ -105,7 +110,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     <AiModal title={transient ? "Sort into areas" : "Group into themes"} busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name={name} noun={noun} {...runner.receipt(spec)} onClose={onClose}
-            onUndo={undoRun}
+            onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined}
             where={transient
               ? <>laid out on the map: shelves for finding codes worth regrouping. No code was renamed, merged or removed</>
               : <>laid out as islands on the map, for you to reshape. The codes themselves are untouched</>}>
@@ -185,7 +190,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                 status={progressLine(runState.statuses, runState.tally.landed, noun)}
                 disabled={replacing && !replaceOk}
                 blockedLabel={`Tick “Replace…” to send`}
-                onSend={() => { landedAt.current = -1; runner.start(spec); }} onStop={busy ? runner.stop : onClose} />
+                onSend={() => { landedAt.current = null; runner.start(spec); }} onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}

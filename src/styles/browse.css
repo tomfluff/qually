@@ -151,12 +151,13 @@ button.bCtxChip:hover { color:var(--fg); border-color:var(--muted); }
 .nLens .rowRun:hover:not(:disabled) { color:var(--accent); border-color:var(--accent); }
 .nLens .rowRun:disabled { cursor:default; color:var(--muted); } /* muted, not faded — see .ctxmenu */
 
-.nOpts { display:flex; align-items:center; gap:12px; }
+/* wraps: at 200% the count was cut off past the right edge */
+.nOpts { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
 /* the options-bar variant of .segmented: content-width segments and the bar's
    smaller type, where the Settings variant is a fixed-width column control */
 .sortseg { flex:none; }
 .sortseg .seg { flex:0 0 auto; font-size:.78em; padding:3px 12px; }
-.nCount { color:var(--muted); font-size:.8em; white-space:nowrap; }
+.nCount { color:var(--muted); font-size:.8em; min-width:0; }
 
 /* Review from a run's receipt: what the list is narrowed to, and the way out */
 .runFilter { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:0 0 12px;

@@ -48,7 +48,12 @@ export function DescribeModal({ initial, onClose }: {
   const runner = useAiRun();
   const { state: runState, busy } = runner;
   // the undo depth right after the drafts landed: Undo this run is that step
-  const landedAt = useRef(-1);
+  // the run's own undo entry, by identity: at the undo cap a later push
+  // leaves the stack's length unchanged, so a length would name the wrong step
+  const landedAt = useRef<unknown>(null);
+  // offered only while it is still the newest step: after another change,
+  // Ctrl+Z and the Decisions panel are the way back
+  const undoTop = useStore((s) => s.undoStack.at(-1));
   const [checked, setChecked] = useState<Set<string> | null>(initial ? new Set(initial) : null); // null = every code
   const [sortBy, setSortBy] = useState<SortBy>("name");
 
@@ -126,7 +131,7 @@ export function DescribeModal({ initial, onClose }: {
   const spec: RunSpec = {
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, sent, ai.redactTerms]),
-    onAttempt: () => { landedAt.current = -1; },
+    onAttempt: () => { landedAt.current = null; },
     call: () => ({ model: model.id, task: "describe", pid: "(codebook)", lines: sent.length, redactions }),
     send: async (_i, { signal }) => {
       const key = getKey();
@@ -138,7 +143,7 @@ export function DescribeModal({ initial, onClose }: {
       // identical to the stored definition proposes nothing.
       const r = useStore.getState().landDefDrafts(
         drafts.map((d) => ({ code: d.code, def: d.definition })), { id: model.id, name: model.name });
-      if (r.waiting.length) landedAt.current = useStore.getState().undoStack.length;
+      if (r.waiting.length) landedAt.current = useStore.getState().undoStack.at(-1);
       return { got: { landed: r.waiting.length, skipped: r.same + r.rejected, unusable }, usage };
     },
   };
@@ -152,7 +157,7 @@ export function DescribeModal({ initial, onClose }: {
     refocusSoon(".defDraft .nActs button", ".bSideHead");
   };
   const undoRun = () => {
-    if (useStore.getState().undoStack.length === landedAt.current) useStore.getState().undo();
+    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
     onClose();
   };
 
@@ -164,7 +169,7 @@ export function DescribeModal({ initial, onClose }: {
             for you to accept, edit or reject it</>}
           decided="matching your current definition, or one you had already rejected"
           reviewLabel="Review in Assist → Definitions"
-          onReview={review} onUndo={undoRun} onClose={onClose} />
+          onReview={review} onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined} onClose={onClose} />
       ) : (
         <>
           <AiBody busy={busy}>

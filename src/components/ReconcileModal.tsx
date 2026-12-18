@@ -30,7 +30,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   /** codes selected on the map when this opened — the scope choice is about these */
   selected?: string[];
   onPlan: (plan: ReconcilePlan, scope: ReconcileScope,
-    meta?: { replaced: number; unreviewed: string[]; model?: string }) => number | void;
+    meta?: { replaced: number; unreviewed: string[]; model?: string }) => { clusters: number; actions: number } | void;
   onClose: () => void;
 }) {
   const segments = useStore((s) => s.segments);
@@ -138,9 +138,12 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       // back empty keeps what is pending (and where you placed it) rather than
       // clearing it: "Nothing landed" must stay true
       // D3: proposals that touched a pair you had rejected, as the store dropped them
-      const skipped = (meta || nC + nA > 0) ? onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id }) || 0 : 0;
-      setDone({ clusters: nC, actions: nA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
-      return { got: { landed: Math.max(0, nC + nA - skipped), skipped }, usage };
+      const drop = ((meta || nC + nA > 0) ? onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id }) : null)
+        || { clusters: 0, actions: 0 };
+      // what is waiting is what the store kept, so the breakdown and the total agree
+      const kC = Math.max(0, nC - drop.clusters), kA = Math.max(0, nA - drop.actions);
+      setDone({ clusters: kC, actions: kA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
+      return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions }, usage };
     },
   };
 

@@ -129,7 +129,9 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
 - **Undo this run** deletes the run's candidate codings as one undo step, with a
   Decisions row like Clear candidates, and closes the gate. Elsewhere it is the
   run's own undo step (Find sections, Draft definitions, Group, Sort into areas),
-  offered only while nothing has been done since; Ground codes puts back each
+  offered only while nothing has been done since (the run's entry is held by
+  identity and must still be the newest, so the 80-step cap cannot make it name
+  a later step); Ground codes puts back each
   segment's previous grounding and marks its Decisions row reversed, and offers
   this also when the run replaced earlier groundings with none.
 - **An empty answer keeps what is waiting**: Find duplicates keeps its waiting
@@ -156,7 +158,10 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
 - **A reload mid-run** re-sends nothing. Each request is marked in localStorage
   before it leaves (`ai/inflight.ts`) and cleared once its row is written; a mark
   left at the next boot becomes an AI log row with outcome `interrupted`, counted
-  with the unfinished requests.
+  with the unfinished requests. Each mark carries its tab (an id in
+  sessionStorage, which a reload keeps): a second tab opened on the same project
+  leaves the first tab's live requests alone, and takes another tab's mark only
+  once it is 15 minutes old.
 
 ## What is recorded, and where it is listed (2026-12-18, wave 3)
 
@@ -214,8 +219,13 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
     wording sweep already used). Find duplicates drops a refused pair (counted as
     already decided). Consolidate keeps no two refused codes in one of the
     clusters it proposes, and drops refused merge actions (`applyReconcilePlan`,
-    which returns what it dropped for the receipt); capsules already on the map
-    or made by hand are left alone. Rejecting a pair in one finder trims it from
+    which returns the clusters and actions it dropped, so the receipt's total and
+    breakdown count only what is waiting); capsules already on the map or made
+    by hand are left alone. A whole-codebook run whose every proposal was
+    refused replaces nothing: what was pending, and where you placed it, stays.
+    Where does this belong says "left out" for a refused pair instead of
+    announcing it as on the map. Scan for observations counts a repeated
+    rejected mark as already decided (`addFlags` returns what landed). Rejecting a pair in one finder trims it from
     what the other has waiting, in the same undo step. A rename makes the memory
     stale.
 - **Merge proposals are study data (D3).** `mergeProposals` in the store, the

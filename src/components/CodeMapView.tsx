@@ -705,7 +705,7 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   return (
     <div className="mapCardNode nodrag nowheel">
       <div className="mapCardRat">{c.rationale}</div>
-      {c.source === "ai" && <Provenance model={c.model} />}
+      {c.source === "ai" && <Provenance model={c.model} at={c.at} />}
       {/* offline counter-evidence: two codes deliberately laid on the same
           moments are usually two lenses, not one idea typed twice */}
       {data.co !== undefined && data.co >= 2 && (
@@ -2305,13 +2305,18 @@ function MapInner() {
         if (signal.aborted) return { got: {}, usage: r.usage };
         const s2 = useStore.getState();
         const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed));
-        const nC = r.plan.clusters.length, nA = r.plan.actions.length;
         // pending proposals touching these codes give way to the answer, even an
-        // empty one ("fine where they are"), as they always did
-        if (nC + nA > 0 || merged.replaced > 0) s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model);
+        // empty one ("fine where they are"), as they always did. The counts are
+        // what the store kept: a pair you rejected is not "on the map now"
+        const drop = r.plan.clusters.length + r.plan.actions.length > 0 || merged.replaced > 0
+          ? s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model) : { clusters: 0, actions: 0 };
+        const nC = Math.max(0, r.plan.clusters.length - drop.clusters), nA = Math.max(0, r.plan.actions.length - drop.actions);
+        const refusedN = drop.clusters + drop.actions;
         // the answer is often "these are fine": say so rather than leaving the
         // map looking unchanged and unexplained
-        const verdict = nC + nA === 0
+        const verdict = nC + nA === 0 && refusedN
+          ? "Nothing new: what the AI proposed named pairs you had rejected."
+          : nC + nA === 0
           ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
           : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
         const cleared = nC + nA === 0 && merged.replaced > 0
@@ -2322,7 +2327,7 @@ function MapInner() {
         const haloIds = haloIdsFor(useStore.getState().codeClusters, r.plan.clusters);
         const show = haloIds.length ? haloIds : r.plan.actions.map((a) => a.code);
         patchJob({
-          done: verdict + cleared + missed, focus: codes,
+          done: verdict + cleared + (refusedN && nC + nA ? ` ${refusedN} left out: ${refusedN === 1 ? "a pair" : "pairs"} you had rejected.` : "") + missed, focus: codes,
           ...(show.length ? {
             show,
             showLabel: haloIds.length
@@ -3275,7 +3280,7 @@ function MapInner() {
             const model = meta?.model;
             // new by id: a scoped run carries surviving pending capsules through
             const had = new Set(st.codeClusters.map((c) => c.cid));
-            let skipped: number;
+            let skipped: { clusters: number; actions: number };
             if (scope === "all") {
               skipped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
             } else if (typeof scope === "object") {

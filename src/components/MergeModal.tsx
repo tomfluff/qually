@@ -62,17 +62,22 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
       // D3: a pair you rejected here or in Consolidate is not proposed again
       const refused = refusedPairs(useStore.getState().ledger);
       const fresh = proposals.filter((x) => !refused.has(pairKey(x.from, x.into)));
-      landedAt.current = -1;
+      landedAt.current = null;
       if (fresh.length) {
         useStore.getState().setMergeProposals(fresh.map((x) => ({ ...x, model: model.id })));
-        landedAt.current = useStore.getState().undoStack.length;
+        landedAt.current = useStore.getState().undoStack.at(-1);
       }
       return { got: { landed: fresh.length, skipped: proposals.length - fresh.length }, usage };
     },
   };
-  const landedAt = useRef(-1);
+  // the run's own undo entry, by identity: at the undo cap a later push
+  // leaves the stack's length unchanged, so a length would name the wrong step
+  const landedAt = useRef<unknown>(null);
+  // offered only while it is still the newest step: after another change,
+  // Ctrl+Z and the Decisions panel are the way back
+  const undoTop = useStore((s) => s.undoStack.at(-1));
   const undoRun = () => {
-    if (useStore.getState().undoStack.length === landedAt.current) useStore.getState().undo();
+    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
     onClose();
   };
   // the proposals are already in the list behind this dialog: Review is
@@ -89,7 +94,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
           <RunReceipt name="Find duplicates" noun={noun} {...runner.receipt(spec)}
             where={<>waiting in <b>Assist → Merge duplicates</b>. Nothing has changed yet: you merge or reject each one</>}
             decided="pairs you had rejected before, here or in Consolidate"
-            onReview={review} onUndo={undoRun} onClose={onClose} />
+            onReview={review} onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined} onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>

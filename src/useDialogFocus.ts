@@ -203,3 +203,18 @@ export function focusGroupRow(from: HTMLElement, group = ".bGroup", acts = ".nAc
       ?? document.querySelector<HTMLElement>(fallback))?.focus();
   });
 }
+
+/** After a receipt's Review switches the view, the opener and its owner may
+    both be gone (a gate opened from the transcript sidebar). Put focus on the
+    first match of `sel` once the new view has rendered, a few frames at most,
+    and only if focus is lost. */
+export function focusSoon(sel: string) {
+  let tries = 0;
+  const go = () => {
+    if (!focusLost()) return;
+    const el = document.querySelector<HTMLElement>(sel);
+    if (el) { el.focus(); return; }
+    if (tries++ < 12) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+}
