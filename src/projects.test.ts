@@ -824,6 +824,19 @@ it("without IndexedDB there is one project, and moves are refused", async () => 
   await expect(projects.createProject()).rejects.toThrow(/saving is off/);
 });
 
+it("clearing the one project a session can keep waits for a running AI request", async () => {
+  vi.useFakeTimers();
+  const app = await boot(new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")]]));
+  const { holdAi } = await import("./ai/openai");
+  const release = holdAi();
+  // its answer, or its Decisions row, would land in the blank project
+  expect(() => app.clearProject()).toThrow(/AI request is still running/);
+  expect(app.s().projectName).toBe("Study A");
+  release();
+  app.clearProject();
+  expect(Object.keys(app.s().transcripts)).toEqual([]);
+});
+
 it("a request cut off by a reload is logged at boot, and its mark outlives a boot that could not save the row", async () => {
   vi.useFakeTimers();
   const data = new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")]]);

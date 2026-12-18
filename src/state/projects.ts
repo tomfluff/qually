@@ -107,6 +107,14 @@ export const createProject = () => serial(async () => {
   enter(newProjectKey(), () => useStore.getState().newProject(name()));
 });
 
+/** One project is all this session can keep (no IndexedDB, or saving off):
+    deleting it clears the workspace in place. Not while an AI run could still
+    land its answer, or a row of it, in the blank project. */
+export const clearProject = () => {
+  notBusy();
+  useStore.getState().newProject();
+};
+
 /** A project file opened beside the current work instead of over it. Resolves
     false when the file was cancelled while the current project was saving. */
 export const openAsNewProject = (p: Project) => serial(async () => {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { UNTITLED, useStore } from "../state/store";
-import { activeKey, createProject, deleteProject, listProjects, projectsAvailable,
+import { activeKey, clearProject, createProject, deleteProject, listProjects, projectsAvailable,
   switchProject, type ProjectEntry } from "../state/projects";
 import { ProjectError } from "../project";
 import { announce } from "../announce";
@@ -120,7 +120,8 @@ export function ProjectMenu() {
     // One project is all this session can keep: deleting it is the old "start
     // fresh", clearing the workspace in place.
     if (!available) {
-      useStore.getState().newProject();
+      try { clearProject(); }
+      catch (e) { refused(`Couldn't clear ${nm}: ${messageOf(e)}.`); return; }
       setOpen(false);
       announce(`Cleared ${nm}. A new, empty project takes its place.`);
       return;
