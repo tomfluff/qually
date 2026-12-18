@@ -2844,10 +2844,9 @@ export const useStore = create<State>()(
         const ids = new Set(take.map((x) => x.sid));
         // the same twin rule setStatus follows: a candidate whose accepted twin
         // already exists merges into it rather than doubling the row
-        const accepted = (x: Segment) => get().segments.some((y) => !ids.has(y.sid) && y.pid === x.pid
-          && y.start === x.start && y.end === x.end && norm(y.code) === norm(x.code)
-          && y.proposedBy === x.proposedBy && y.status === "accepted");
-        const drop = new Set(take.filter(accepted).map((x) => x.sid));
+        const twin = (x: Segment) => JSON.stringify([x.pid, x.start, x.end, norm(x.code), x.proposedBy]);
+        const accepted = new Set(get().segments.filter((y) => !ids.has(y.sid) && y.status === "accepted").map(twin));
+        const drop = new Set(take.filter((x) => accepted.has(twin(x))).map((x) => x.sid));
         set({ segments: get().segments.filter((x) => !drop.has(x.sid))
           .map((x) => (ids.has(x.sid) ? { ...x, status: "accepted" } : x)) });
         const proposed = take.filter((x) => isAiProposed(x.proposedBy));

@@ -164,9 +164,9 @@ export function GroundModal({ initial, onClose }: {
     const moved = runState.tally.landed + counts.emptied;
     if (runState.phase !== "ended" || !moved) return;
     const st = useStore.getState();
-    const sids = Object.keys(before.current).map(Number)
-      .filter((sid) => st.aiGrounds[sid]?.quotes.length || before.current[sid]?.quotes.length);
-    const codes = [...new Set(st.segments.filter((s) => sids.includes(s.sid)).map((s) => s.code))];
+    const sids = new Set(Object.keys(before.current).map(Number)
+      .filter((sid) => st.aiGrounds[sid]?.quotes.length || before.current[sid]?.quotes.length));
+    const codes = [...new Set(st.segments.filter((s) => sids.has(s.sid)).map((s) => s.code))];
     if (logged.current >= 0) { reviseRunDecision(logged.current, { codes, moved }); return; }
     logRunDecision("ground", { codes, moved, model: model.id });
     logged.current = useStore.getState().ledger.length - 1;

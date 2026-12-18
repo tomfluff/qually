@@ -88,6 +88,23 @@ describe("bulk accepts (D8)", () => {
     expect(useStore.getState().segments.find((s) => s.sid === 3)!.status).toBe("candidate");
   });
 
+  it("accept merges a candidate into its accepted twin, and takes thousands at once in linear time", () => {
+    // the twin rule: the same span, code and proposer already accepted
+    useStore.setState({ segments: [...useStore.getState().segments,
+      { sid: 5, pid: "P01", start: 3, end: 3, code: "Zooming", notes: "", proposedBy: "AI: Luna", status: "accepted" }] });
+    expect(useStore.getState().acceptCandidates([3])).toBe(1);
+    expect(useStore.getState().segments.filter((s) => s.start === 3).map((s) => s.sid)).toEqual([5]);
+    // each candidate used to scan every segment for its twin: 20,000 of them
+    // took seconds of CPU
+    const many = Array.from({ length: 20000 }, (_, i) => ({ sid: 100 + i, pid: "P01", start: i, end: i,
+      code: "zooming", notes: "", proposedBy: "AI: Luna", status: "candidate" as const }));
+    useStore.setState({ segments: many, undoStack: [] });
+    const t0 = process.cpuUsage();
+    expect(useStore.getState().acceptCandidates(many.map((s) => s.sid))).toBe(20000);
+    const { user, system } = process.cpuUsage(t0);
+    expect((user + system) / 1000).toBeLessThan(1000);
+  });
+
   it("accept drafted definitions as written, one row each, one undo step", () => {
     const cb = useStore.getState().codebook;
     const draft = (text: string) => ({ text, prev: "", model: "gpt-5.6-luna", modelName: "Luna", at: "2026-12-18T00:00:00.000Z", status: "waiting" as const });
