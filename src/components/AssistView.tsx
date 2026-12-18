@@ -324,9 +324,13 @@ export function AssistView() {
   const runLeft = runCandidates?.length ?? null;
   useEffect(() => {
     if (runLeft !== 0) return;
+    // focus still somewhere real as the run empties (an undo/redo from the
+    // heading you clicked) was put there by you: leave it
+    const was = document.activeElement;
+    if (was && was !== document.body && was.isConnected) return;
     const f = requestAnimationFrame(() => {
-      // the panel heading is where a closing dialog's fallback put it, not a
-      // place the user chose
+      // the panel heading, by now, is where a closing dialog's fallback put
+      // it (the opener it would return to is gone), not a place you chose
       const at = document.activeElement;
       if (at && at !== document.body && !at.matches(".bSideHead")) return;
       rightRef.current?.querySelector<HTMLElement>(".runFilter button")?.focus();
