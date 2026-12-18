@@ -7,6 +7,7 @@
 // quadratic; `byPid` buckets once per segments change, so a lookup searches one
 // transcript, not the study.
 import type { VirtualizerHandle } from "virtua";
+import { projectGeneration } from "./sessionReset";
 
 /** The lines whose ids fall in [start, end]. Binary-searches the start, so it
     relies on ids being kept ascending (rehydrate sorts them). */
@@ -68,6 +69,15 @@ export function park(v: Scroller | null, rows: readonly { key: string }[]): Park
   const index = v.findItemIndex(v.scrollOffset);
   const row = rows[index];
   return row ? { key: row.key, index, offset: v.scrollOffset - v.getItemOffset(index) } : null;
+}
+
+/** A list's way-out cleanup: park it, unless the project changed since the
+    effect ran. A project switch clears the parked spot (onProjectSwap), and
+    the cleanup that runs after it still holds the last project's rows: parking
+    them would open the next project's list at the old one's row. */
+export function parkOnLeave(v: Scroller | null, rows: readonly { key: string }[], put: (at: Parked | null) => void) {
+  const gen = projectGeneration();
+  return () => { if (projectGeneration() === gen) put(park(v, rows)); };
 }
 
 /** Back to where `park` left the list: the same row, or — when that row is gone

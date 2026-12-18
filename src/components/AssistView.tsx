@@ -43,7 +43,7 @@ import { collectNotices, type Notice } from "../notices";
 import { pairKey } from "../sweep";
 import { Provenance } from "./Provenance";
 import { BulkConfirm } from "./BulkConfirm";
-import { linesIn, park, unpark, type Parked } from "../segIndex";
+import { linesIn, parkOnLeave, unpark, type Parked } from "../segIndex";
 import { Virtualizer, type VirtualizerHandle } from "virtua";
 
 // working state survives leaving the tab (the view unmounts on tab change) via
@@ -1144,10 +1144,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   // out (the cleanup's last run has the list as it was left), not per scroll.
   const vref = useRef<VirtualizerHandle>(null);
   useLayoutEffect(() => { unpark(vref.current, rows, remembered.suggestAt); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
-  useLayoutEffect(() => {
-    const v = vref.current;
-    return () => { remembered.suggestAt = park(v, rows); };
-  }, [rows]);
+  useLayoutEffect(() => parkOnLeave(vref.current, rows, (at) => { remembered.suggestAt = at; }), [rows]);
 
   // The row that holds focus (a card, or a group head's Accept all) stays
   // mounted when it scrolls out of view: the Virtualizer would otherwise

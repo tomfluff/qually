@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 import { describe, expect, it } from "vitest";
-import { byPid, firstCover, linesIn, park, unpark, type Parked } from "./segIndex";
+import { byPid, firstCover, linesIn, park, parkOnLeave, unpark, type Parked } from "./segIndex";
+import { projectSwapped } from "./sessionReset";
 
 describe("linesIn", () => {
   // ids skip (withheld speech), so the slice is by id, not by position
@@ -90,6 +91,17 @@ describe("park / unpark", () => {
     unpark(v, rows("a", "b", "d"), at);
     unpark(v, rows("a"), at);
     expect(v.calls).toEqual([[2, undefined], [0, undefined]]);
+  });
+  it("parks on the way out, but never carries a row across a project switch", () => {
+    let at: Parked | null = null;
+    parkOnLeave(fake(130), rows("a", "b", "c", "d"), (p) => { at = p; })();
+    expect(at).toEqual({ key: "c", index: 2, offset: 30 });
+    // the switch clears the spot, then the old list's cleanup runs
+    const leave = parkOnLeave(fake(130), rows("a", "b", "c", "d"), (p) => { at = p; });
+    at = null;
+    projectSwapped();
+    leave();
+    expect(at).toBeNull();
   });
   it("does nothing without a list, a place or rows", () => {
     expect(park(null, rows("a"))).toBeNull();
