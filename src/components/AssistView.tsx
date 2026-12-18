@@ -5,7 +5,7 @@
 // code pairs to fold together) and suggest (candidate codings). Observations and
 // suggest are also where their runs START: each groups by transcript or by its own
 // axis, and a transcript row carries the sparkle that opens that run's consent gate.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { draftWaiting, guessQuiet, linesOf, useStore, liveCodes, type Segment, type Line, type LineFlags, type DefDraft, type State } from "../state/store";
 import { announce } from "../announce";
 import { onProjectSwap } from "../sessionReset";
@@ -43,6 +43,8 @@ import { collectNotices, type Notice } from "../notices";
 import { pairKey } from "../sweep";
 import { Provenance } from "./Provenance";
 import { BulkConfirm } from "./BulkConfirm";
+import { linesIn, park, unpark, type Parked } from "../segIndex";
+import { Virtualizer, type VirtualizerHandle } from "virtua";
 
 // working state survives leaving the tab (the view unmounts on tab change) via
 // this module-level cache. Merge proposals are not here: they are study data in
@@ -70,12 +72,15 @@ const remembered = {
   // you were working down — the one thing the round trip can't reconstruct.
   scroll: {} as Record<string, number>,
   leftScroll: {} as Record<string, number>,
+  // Suggest's place by row (see segIndex's park): it is virtualized, so its
+  // scrollTop alone lands on another candidate once heights are re-estimated
+  suggestAt: null as Parked | null,
 };
 onProjectSwap(() => {
   Object.assign(remembered, {
     obsSel: null, suggestSel: null,
     defSel: [], defAnchor: null, askPids: null, askCodes: null, askQ: "",
-    scroll: {}, leftScroll: {},
+    scroll: {}, leftScroll: {}, suggestAt: null,
   });
 });
 type DefScope = "all" | "undefined" | "defined";
@@ -751,6 +756,20 @@ export function AssistView() {
   );
 }
 
+// Where focus goes once a verdict took the row and its neighbours: the panel's
+// first button that can TAKE focus (a disabled one refuses it silently — Find
+// duplicates, once the last pair is merged), else the pane itself, the way
+// BrowseView hands the caret to it.
+function focusPanel() {
+  const btn = [...document.querySelectorAll<HTMLButtonElement>(".mList button, .groundBtn")]
+    .find((b) => !b.disabled);
+  if (btn) { btn.focus(); return; }
+  const pane = document.querySelector<HTMLElement>(".browse-right");
+  if (!pane) return;
+  pane.tabIndex = -1;
+  pane.focus();
+}
+
 // The merge proposals, each a pair the AI thinks is one concept. Accept runs the
 // undoable mergeCode; the swap flips which code survives before you commit.
 function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
@@ -1077,6 +1096,94 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   const aiLog = useStore((st) => st.aiLog);
   const findRuns = useMemo(() => new Set(aiLog.flatMap((c) => (c.task === "find" && c.runId ? [c.runId] : []))), [aiLog]);
   const [askAll, setAskAll] = useState<{ pid: string; btn: HTMLElement } | null>(null);
+  // The pane that scrolls is the view's, not this list's: the Virtualizer has to
+  // listen to it, and it is only an ancestor, so it is found once mounted.
+  const scrollRef = useRef<HTMLElement | null>(null);
+  const boxRef = useCallback((el: HTMLDivElement | null) => {
+    scrollRef.current = el?.closest<HTMLElement>(".browse-right") ?? null;
+  }, []);
+  // One flat list of group heads and cards, built in one pass. A whole study's
+  // run is thousands of candidates, and every one used to be a mounted card
+  // (6,000 cards and 18,000 buttons), rebuilt on every verdict; the
+  // Virtualizer below mounts only the ones near the viewport.
+  // Corpus order keeps candidates visible even when their transcript's tab is closed.
+  const { rows, by } = useMemo(() => {
+    const by = new Map<string, Segment[]>();
+    for (const c of candidates) {
+      const k = groupBy === "transcript" ? c.pid : c.code;
+      const b = by.get(k); b ? b.push(c) : by.set(k, [c]);
+    }
+    const groups = groupBy === "transcript" ? pidOrder.filter((pid) => by.has(pid)) : [...by.keys()].sort();
+    const rows = groups.flatMap((g, i) => [
+      { kind: "head" as const, key: `h:${g}`, g, first: i === 0 },
+      ...by.get(g)!.map((s) => ({ kind: "row" as const, key: `s:${s.sid}`, s })),
+    ]);
+    return { rows, by };
+  }, [candidates, groupBy, pidOrder]);
+  const inGroup = (g: string) => by.get(g) ?? [];
+
+  // Back to the row it was parked on, once on mount; parked again on the way
+  // out (the cleanup's last run has the list as it was left), not per scroll.
+  const vref = useRef<VirtualizerHandle>(null);
+  useLayoutEffect(() => { unpark(vref.current, rows, remembered.suggestAt); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
+  useLayoutEffect(() => {
+    const v = vref.current;
+    return () => { remembered.suggestAt = park(v, rows); };
+  }, [rows]);
+
+  // The row that holds focus (a card, or a group head's Accept all) stays
+  // mounted when it scrolls out of view: the Virtualizer would otherwise
+  // unmount it and take the caret to <body>.
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const keepMounted = useMemo(() => {
+    const i = focusKey === null ? -1 : rows.findIndex((r) => r.key === focusKey);
+    return i < 0 ? undefined : [i];
+  }, [rows, focusKey]);
+  const holdFocus = (key: string) => ({
+    onFocus: () => setFocusKey(key),
+    onBlur: (e: FocusEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setFocusKey((k) => (k === key ? null : k));
+    },
+  });
+  // A verdict hands focus on by identity in `rows`, not in the DOM: virtua's
+  // buffer is pixels, so with tall excerpts the neighbour may not be mounted.
+  // Making it the focus key mounts it in the very commit that drops the
+  // judged card; the button whose text is `label` there, else its first.
+  const handoff = useRef<{ key: string | null; label: string } | null>(null);
+  const handTo = (key: string | null, label: string) => { handoff.current = { key, label }; setFocusKey(key); };
+  // the same button on the next candidate, else the previous
+  const verdict = (s: Segment, btn: HTMLElement, status: "accepted" | "rejected") => {
+    const at = rows.findIndex((r) => r.key === `s:${s.sid}`);
+    let next: string | null = null;
+    for (let i = at + 1; i < rows.length && next === null; i++) if (rows[i].kind === "row") next = rows[i].key;
+    for (let i = at - 1; i >= 0 && next === null; i--) if (rows[i].kind === "row") next = rows[i].key;
+    handTo(next, btn.textContent ?? "");
+    setStatus(s.sid, status);
+  };
+  useLayoutEffect(() => {
+    const h = handoff.current;
+    if (!h) return;
+    handoff.current = null;
+    if (document.activeElement !== document.body) return; // the user already moved on
+    // still inside the review list when the neighbour can't be had, and never a
+    // disabled button; focusPanel only once the list itself is gone
+    const card = h.key === null ? null
+      : scrollRef.current?.querySelector(`[data-key="${CSS.escape(h.key)}"]`);
+    const btns = [...(card?.querySelectorAll<HTMLButtonElement>("button") ?? [])].filter((b) => !b.disabled);
+    const target = btns.find((b) => b.textContent === h.label) ?? btns[0]
+      ?? scrollRef.current?.querySelector<HTMLButtonElement>(".mList button:not(:disabled)");
+    if (!target) { focusPanel(); return; }
+    // virtua keeps a just-mounted row `visibility: hidden` until it is measured,
+    // and a hidden button refuses focus: try again for a few frames
+    let tries = 4;
+    const give = () => {
+      if (document.activeElement !== document.body) return; // taken meanwhile, or done
+      target.focus();
+      if (document.activeElement !== target && --tries > 0) requestAnimationFrame(give);
+    };
+    give();
+  }, [rows]);
+
   if (!candidates.length) {
     return (
       <div className="empty">
@@ -1090,13 +1197,14 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   // call site) — this component never learns a translation exists
   const excerptFor = (s: Segment) => {
     const t = transcripts[s.pid];
-    return t ? segExcerpt(s, t.lines) : null;
+    return t ? segExcerpt(s, linesIn(t.lines, s.start, s.end)) : null;
   };
-  const row = (s: Segment) => {
+  const row = (s: Segment, key: string) => {
     const range = `${s.start}${s.end !== s.start ? `-${s.end}` : ""}`;
-    const ex = excerptFor(s); // once per row: it walks the transcript's lines
+    const ex = excerptFor(s); // once per row: it slices the transcript's lines
     return (
-      <div key={s.sid} className="nInst" style={{ "--lens-c": codebook[s.code]?.color ?? "#888" } as CSSProperties}>
+      <div key={key} className="nInst" data-key={key} style={{ "--lens-c": codebook[s.code]?.color ?? "#888" } as CSSProperties}
+        {...holdFocus(key)}>
         <div className="mPair" style={{ marginBottom: 4 }}>
           <span className="mCode"><span className="mSw" style={{ background: codebook[s.code]?.color || "#999" }} />{s.code}</span>
           <span className="nRef">{s.runId && findRuns.has(s.runId) ? `Find · ${s.proposedBy}` : s.proposedBy}</span>
@@ -1107,22 +1215,16 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
               interviewer dominated read as the participant's words */}
           <span className="nRef"><span className="refspk">{ex?.speaker}</span>{s.pid}:{range}</span>
           <span className="nActs">
-            {/* refocus first: the verdict unmounts this row under the keyboard */}
             <button className="nBtn pri" aria-label={`Accept: ${s.code} at ${s.pid}:${range}`}
-              onClick={(e) => { refocusNeighbour(e.currentTarget, ".nInst", ".nActs button"); setStatus(s.sid, "accepted"); }}>Accept</button>
+              onClick={(e) => verdict(s, e.currentTarget, "accepted")}>Accept</button>
             <button className="nBtn" aria-label={`Reject: ${s.code} at ${s.pid}:${range}`}
-              onClick={(e) => { refocusNeighbour(e.currentTarget, ".nInst", ".nActs button"); setStatus(s.sid, "rejected"); }}>Reject</button>
+              onClick={(e) => verdict(s, e.currentTarget, "rejected")}>Reject</button>
             <button className="nBtn" aria-label={`Open ${s.pid}:${range}`} onClick={() => jumpTo(s.pid, s.start)}>Open</button>
           </span>
         </div>
       </div>
     );
   };
-  // Corpus order keeps candidates visible even when their transcript's tab is closed.
-  const groups = groupBy === "transcript"
-    ? pidOrder.filter((pid) => candidates.some((c) => c.pid === pid))
-    : [...new Set(candidates.map((c) => c.code))].sort();
-  const inGroup = (g: string) => candidates.filter((c) => (groupBy === "transcript" ? c.pid : c.code) === g);
   // D8: a candidate is flagged when its span takes in speech by a speaker who
   // reads as the interviewer (guessQuiet) — coding the question, not the answer
   const quietIn = (s: Segment) => {
@@ -1140,46 +1242,59 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
       })(),
       why: `the span takes in ${who}'s speech.` }] : [];
   }) : [];
-  const acceptAll = (pid: string, from: HTMLElement, except?: Set<string>) => {
-    // the next transcript's Accept all, or the first row left when this group stays
-    if (except) focusGroupRow(from);
-    else refocusNeighbour(from, ".bGroup", ".nGrp button, .nActs button");
+  const acceptAll = (pid: string, except?: Set<string>) => {
+    // the first row left when this group stays (not its Accept all, where a
+    // second Enter would be a second bulk verdict); else the next
+    // transcript's Accept all, else the previous one's
+    if (except) {
+      const first = inGroup(pid).find((s) => except.has(String(s.sid)));
+      handTo(first ? `s:${first.sid}` : null, "Accept");
+    } else {
+      const at = rows.findIndex((r) => r.key === `h:${pid}`);
+      const heads = (from: number, step: number) => {
+        for (let i = from; i >= 0 && i < rows.length; i += step) if (rows[i].kind === "head") return rows[i].key;
+        return null;
+      };
+      handTo(heads(at + 1, 1) ?? heads(at - 1, -1), "");
+    }
     const sids = inGroup(pid).filter((s) => !except?.has(String(s.sid))).map((s) => s.sid);
     const n = useStore.getState().acceptCandidates(sids);
     const left = useStore.getState().segments.filter((x) => x.pid === pid && x.status === "candidate").length;
     announce(`${n} accepted in ${pid}` + (left ? `; ${left} left to review one by one` : ""));
   };
   return (
-    <div className="mList">
+    <div className="mList" ref={boxRef}>
       {askAll && bulkFlags.length > 0 && <BulkConfirm verb="Accept" where={askAll.pid}
         total={inGroup(askAll.pid).length} flags={bulkFlags}
         lede={<>{bulkFlags.length === 1 ? "One of these takes" : `${bulkFlags.length} of these take`} in
           speech by someone who reads as the interviewer. Check that the code belongs on it.</>}
-        onAll={() => { setAskAll(null); acceptAll(askAll.pid, askAll.btn); }}
-        onExcept={() => { setAskAll(null); acceptAll(askAll.pid, askAll.btn, new Set(bulkFlags.map((f) => f.key))); }}
+        onAll={() => { setAskAll(null); acceptAll(askAll.pid); }}
+        onExcept={() => { setAskAll(null); acceptAll(askAll.pid, new Set(bulkFlags.map((f) => f.key))); }}
         onCancel={() => { setAskAll(null); announce("Nothing accepted"); requestAnimationFrame(() => askAll.btn.focus()); }} />}
-      {groups.map((g) => (
-        <div key={g} className="bGroup">
-          <div className="nGrp">
-            {groupBy === "code" && <span className="mSw" style={{ background: codebook[g]?.color || "#999", marginRight: 6 }} />}
-            {g}
-            {/* D8: per named transcript only — "I read that one and it was
-                right" is a thing you can say about one session */}
-            {groupBy === "transcript" && (
-              <button className="nBtn" style={{ marginLeft: "auto" }}
-                title={`Accept every candidate coding in ${g} — one Ctrl+Z takes it back`}
-                onClick={(e) => {
-                  const btn = e.currentTarget;
-                  if (inGroup(g).some((s) => quietIn(s))) setAskAll({ pid: g, btn });
-                  else acceptAll(g, btn);
-                }}>
-                Accept all {inGroup(g).length}
-              </button>
-            )}
-          </div>
-          {inGroup(g).map(row)}
-        </div>
-      ))}
+      <Virtualizer ref={vref} data={rows} scrollRef={scrollRef} keepMounted={keepMounted}>
+        {(r) => r.kind === "head"
+          ? (
+            // flat, so the head carries the group's spacing itself (see .vHead)
+            <div key={r.key} data-key={r.key} className={"nGrp vHead" + (r.first ? " first" : "")} {...holdFocus(r.key)}>
+              {groupBy === "code" && <span className="mSw" style={{ background: codebook[r.g]?.color || "#999", marginRight: 6 }} />}
+              {r.g}
+              {/* D8: per named transcript only — "I read that one and it was
+                  right" is a thing you can say about one session */}
+              {groupBy === "transcript" && (
+                <button className="nBtn" style={{ marginLeft: "auto" }}
+                  title={`Accept every candidate coding in ${r.g} — one Ctrl+Z takes it back`}
+                  onClick={(e) => {
+                    const btn = e.currentTarget;
+                    if (inGroup(r.g).some((s) => quietIn(s))) setAskAll({ pid: r.g, btn });
+                    else acceptAll(r.g);
+                  }}>
+                  Accept all {inGroup(r.g).length}
+                </button>
+              )}
+            </div>
+          )
+          : row(r.s, r.key)}
+      </Virtualizer>
     </div>
   );
 }
@@ -1614,7 +1729,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
     // to its button, or — when that went with the rows — the panel's next one
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
-      (ask.btn.isConnected ? ask.btn : document.querySelector<HTMLElement>(".mList button, .groundBtn"))?.focus();
+      if (ask.btn.isConnected) ask.btn.focus(); else focusPanel();
     });
   }, [askStale, ask]);
   if (!pending.length) {

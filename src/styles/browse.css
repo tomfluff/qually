@@ -60,11 +60,16 @@
    than stretching -- without that the short ones sat on the top edge. */
 .bOptions { display:flex; align-items:center; margin-bottom:14px; padding:8px 12px;
   border:1px solid var(--line); border-radius:10px; background:var(--panel); }
-.bExcerpt { border-left:4px solid var(--line); margin:10px 0; padding:6px 12px; line-height:1.45;
-  font-family:var(--read-font);
-  /* hundreds of excerpts can be chosen at once: let the browser skip laying out
-     the off-screen ones (the intrinsic-size guess only steadies the scrollbar) */
-  content-visibility:auto; contain-intrinsic-size:auto 90px; }
+.bExcerpt { border-left:4px solid var(--line); margin:0 0 10px; padding:6px 12px; line-height:1.45;
+  font-family:var(--read-font); }
+/* The excerpt pane is virtualized (thousands of excerpts can be chosen at once),
+   so only the cards near the viewport exist — that replaced content-visibility,
+   whose guessed sizes would fight the virtualizer's measuring. Each card and
+   heading sits in its own positioned box, where margins no longer collapse: a
+   card keeps one 10px margin, and a heading carries its group's 22px gap (12px
+   past the card above's 10px) and the 10px down to its first card itself. */
+.bGroupHead { padding:12px 0 2px; }
+.bGroupHead.first { padding-top:0; }
 /* quiet by COLOUR, never opacity (see base.css): opacity stacked on the --muted
    REJECTED tag and .ref dropped them to ~2.5:1 — the label saying WHY the excerpt
    is dimmed was the least readable thing in the pane. --fg-dim quiets the body;
@@ -168,9 +173,15 @@ button.bCtxChip:hover { color:var(--fg); border-color:var(--muted); }
    the cards under it belong to. It is what you scan the pane by, so it reads as
    a title rather than the small uppercase eyebrow that suits a category label
    (the sidebar's groups, and Definitions' "no definition yet"). */
-.bGroup > .nGrp { font-size:1.05em; text-transform:none; letter-spacing:normal;
+.bGroup > .nGrp, .nGrp.vHead { font-size:1.05em; text-transform:none; letter-spacing:normal;
   color:var(--fg); margin:18px 0 7px; display:flex; align-items:center; }
 .bGroup:first-child > .nGrp { margin-top:2px; }
+/* The virtualized Suggest list is flat: each head sits in its own positioned box
+   beside the cards, so the space a .bGroup put between groups (its 22px margin,
+   the list's 10px gap, the head's 18px) rides on the head as padding, which the
+   virtualizer measures. 50px = those, less the last card's own 8px margin. */
+.nGrp.vHead { margin:0; padding:50px 0 7px; }
+.nGrp.vHead.first { padding-top:2px; }
 .nInst { border:1px solid var(--line); border-left:4px solid var(--lens-c, var(--accent));
   border-radius:0 8px 8px 0; padding:8px 12px; margin-bottom:8px; background:var(--bg); }
 .nLine { line-height:1.5; font-family:var(--read-font); }

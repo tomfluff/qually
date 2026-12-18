@@ -174,6 +174,11 @@ export function refocusSoon(...selectors: string[]) {
     document order rather than as siblings, so a list grouped under headings
     still moves on to the next group. Lifted from SectionList, which had the
     first copy. */
+// a disabled button refuses focus silently (Find duplicates' Merge all, once
+// the last pair is merged), and the caret would fall to <body> after all
+const firstEnabled = (sel: string) =>
+  [...document.querySelectorAll<HTMLElement>(sel)].find((b) => !(b as HTMLButtonElement).disabled);
+
 export function refocusNeighbour(from: HTMLElement, row: string, acts: string,
   fallback = ".mList button, .groundBtn") {
   const mine = from.closest(row);
@@ -187,7 +192,7 @@ export function refocusNeighbour(from: HTMLElement, row: string, acts: string,
   }).find(Boolean);
   requestAnimationFrame(() => {
     if (!focusLost()) return; // the user already moved on
-    (target?.isConnected ? target : document.querySelector<HTMLElement>(fallback))?.focus();
+    (target?.isConnected ? target : firstEnabled(fallback))?.focus();
   });
 }
 
@@ -200,7 +205,7 @@ export function focusGroupRow(from: HTMLElement, group = ".bGroup", acts = ".nAc
   requestAnimationFrame(() => {
     if (!focusLost()) return;
     ((grp?.isConnected ? grp.querySelector<HTMLElement>(acts) : null)
-      ?? document.querySelector<HTMLElement>(fallback))?.focus();
+      ?? firstEnabled(fallback))?.focus();
   });
 }
 

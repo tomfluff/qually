@@ -6,6 +6,7 @@
 import { linesOf, type LineFlags, type Segment, type Line } from "./state/store";
 import { hashLine, spanLens, SUBST_LENS } from "./ai/flag";
 import type { Lang } from "./lineText";
+import { byPid, firstCover } from "./segIndex";
 
 // One AI observation, resolved against the current text (a stale hash means the line
 // was edited since the scan — those don't appear) and against your segments (an
@@ -29,22 +30,29 @@ export function collectNotices(
   aiFlags: Record<string, LineFlags>, segments: readonly Segment[], lang: Lang,
 ): Notice[] {
   const out: Notice[] = [];
+  // the covering segments, bucketed once: each observation used to search
+  // every segment in the study, and a verdict anywhere re-ran it
+  const live = byPid(segments, (sg) => sg.status !== "rejected");
   for (const pid of pids) {
     if (!transcripts[pid]) continue;
+    // indexed on this transcript's first observation, not up front: a plain
+    // find per observation was still quadratic within one long transcript
+    let cover: ((id: number) => Segment | undefined) | undefined;
     // the reading language, like the transcript: a mark is hashed against the
     // text it was made on, so asking in the other reading showed an empty
     // panel for marks that were on screen a tab away
-    for (const l of linesOf(transcripts, lang, pid)) {
+    const lines = linesOf(transcripts, lang, pid);
+    for (const l of lines) {
       const f = aiFlags[`${pid}:${l.id}`];
       if (!f || !f.spans.length || f.hash !== hashLine(l.text)) continue;
       for (const sp of f.spans) {
         const lens = spanLens(sp);
         if (lens === SUBST_LENS) continue;
         const repair = lens === "transcription";
-        const cover = repair ? undefined
-          : segments.find((sg) => sg.pid === pid && sg.status !== "rejected" && sg.start <= l.id && l.id <= sg.end);
+        if (!repair) cover ??= firstCover(live.get(pid) ?? [], lines.map((x) => x.id));
+        const covering = repair ? undefined : cover!(l.id);
         out.push({ pid, id: l.id, speaker: l.speaker, text: l.text, quote: sp.quote, reason: sp.reason, lens,
-          codedAs: cover?.code ?? null, ...(repair && sp.fix ? { fix: sp.fix } : {}),
+          codedAs: covering?.code ?? null, ...(repair && sp.fix ? { fix: sp.fix } : {}),
           ...(sp.model ? { model: sp.model } : {}), ...(sp.at ? { at: sp.at } : {}) });
       }
     }

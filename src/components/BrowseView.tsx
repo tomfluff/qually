@@ -2,8 +2,11 @@
 // Copyright (C) 2026 Yotam Sechayk
 // The Codebook tab: go over your coding. Codes on the left, their excerpts on the
 // right. The AI's observations moved out to the Assist tab; this view is yours.
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { linesOf, useStore, liveCodes, parkedCodes, clampEventHeight, type Segment } from "../state/store";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch,
+  type FocusEvent, type ReactNode, type SetStateAction } from "react";
+import { Virtualizer, type VirtualizerHandle } from "virtua";
+import { linesOf, useStore, liveCodes, parkedCodes, clampEventHeight, type Segment, type Line } from "../state/store";
+import type { Lang } from "../lineText";
 import { stretchesAt, stretchColorOf } from "../stretches";
 import { norm } from "../contract/segments";
 import { segExcerpt, type DroppedSpeaker } from "../contract/excerpt";
@@ -24,6 +27,7 @@ import { CodeCounts } from "./CodeCounts";
 import { announce } from "../announce";
 import { onProjectSwap } from "../sessionReset";
 import { codeStats, sortCodes, SORTS, type SortBy } from "../codeStats";
+import { linesIn, park, unpark, type Parked } from "../segIndex";
 import { CodeSortChip } from "./CodeSortChip";
 import { EMPTY_CODEBOOK_FACETS, hasCodebookFacets, matchesCodebookFacets,
   matchesExcerptFacets, needsExcerptFacetData, type CodebookFacets,
@@ -48,29 +52,61 @@ export function preselectBrowse(codes: string[]) {
   remembered.anchor = null;
   remembered.filter = "";
   remembered.facets = EMPTY_CODEBOOK_FACETS;
-  excerptScroll = 0;
+  excerptAt = null;
 }
 
 // where the excerpt list was parked, for the same reason and in the same place
-// as the rest of this cache
-let excerptScroll = 0;
+// as the rest of this cache — by row, not scrollTop (see segIndex's park): the
+// list is virtualized and remounts on estimated heights, so the same scrollTop
+// lands on a different excerpt
+let excerptAt: Parked | null = null;
 let codeListScroll = 0;
 // This cache also needs clearing while Browse is unmounted.
 onProjectSwap(() => {
   remembered.selected = new Set(); remembered.anchor = null;
   remembered.filter = ""; remembered.facets = EMPTY_CODEBOOK_FACETS;
-  excerptScroll = 0; codeListScroll = 0;
+  excerptAt = null; codeListScroll = 0;
 });
+
+// The excerpt's dominant speaker is shown as its own field in the ref row (below),
+// so the display text drops the "[R:] " prefix the export keeps baked in.
+function browseExcerpt(transcripts: Record<string, { lines: Line[] }>, lang: Lang, s: Segment): {
+  text: string;
+  speaker: string;
+  dropped: DroppedSpeaker[];
+  closeCall: boolean;
+  lines: { speaker: string; text: string }[];
+  source: string;
+} | null {
+  const t = transcripts[s.pid];
+  if (!t) return null;
+  // binary-search the range start (ids are kept ascending — rehydrate sorts)
+  // instead of filtering all of a 1000-line transcript per excerpt
+  const slice = linesIn(linesOf(transcripts, lang, s.pid), s.start, s.end);
+  const r = segExcerpt(s, slice);
+  // The same lines with the spoken text put back — not a second slice of the
+  // stored array, which only lined up by an index coincidence. Dominance is
+  // weighed on `src` in both runs, so the original quotes the same speaker
+  // the excerpt above it does; without that the "original" of a
+  // participant's quote could be the interviewer's line.
+  const source = lang === "source" ? ""
+    : segExcerpt(s, slice.map((l) => ({ ...l, text: l.src ?? l.text }))).excerpt;
+  return { text: r.excerpt, speaker: r.speaker, dropped: r.dropped, closeCall: r.closeCall,
+    lines: slice, source };
+}
+
+type SegIndex = { byCode: Map<string, Segment[]>; byPid: Map<string, Segment[]> };
+// Show rejected is a question about STATUS, not a facet: it decides what a code
+// is even being judged on, and the facets then narrow within that.
+const eligibleSegments = (segIndex: SegIndex, code: string, showRejected: boolean) =>
+  (segIndex.byCode.get(norm(code)) ?? []).filter((s) =>
+    s.status === "accepted" || (showRejected && s.status === "rejected"));
 
 export function BrowseView() {
   const codebook = useStore((s) => s.codebook);
   const segments = useStore((s) => s.segments);
-  const stretches = useStore((s) => s.stretches);
-  const stretchColors = useStore((s) => s.ui.stretchColors);
-  const dark = useStore((s) => s.ui.dark);
   const transcripts = useStore((s) => s.transcripts);
   const lang = useStore((s) => s.ui.lang);
-  const paneRef = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollTop = excerptScroll; }, []);
   const listRef = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollTop = codeListScroll; }, []);
   const fontSize = useStore((s) => s.ui.fontSize);
   const sidebarFontSize = useStore((s) => s.ui.sidebarFontSize);
@@ -94,25 +130,19 @@ export function BrowseView() {
   // no longer pushes the live codes around, so showing it costs nothing
   const [parkOpen, setParkOpen] = useState(true);
   const parkHeight = useStore((s) => s.ui.parkListHeight);
-  const jumpTo = useStore((s) => s.jumpTo);
   const [selected, setSelected] = useState<Set<string>>(remembered.selected);
   const [anchor, setAnchor] = useState<string | null>(remembered.anchor);
   const [filter, setFilter] = useState(remembered.filter);
   const [showRejected, setShowRejected] = useState(remembered.showRejected);
   const [facets, setFacets] = useState(remembered.facets);
   const announceFacetChange = useRef(false);
-  // NOT in `remembered`, unlike the filter and the selection above: reading past
-  // the dominant speaker is a momentary look at ONE excerpt, not working state
-  // worth carrying out of the tab.
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  // which excerpts are showing their source text — same lifetime and the same
-  // reasoning as `expanded` above: view state, reset when a project is swapped
-  const [sourceOpen, setSourceOpen] = useState<Set<number>>(new Set());
   // whose definition is being written right now. A rename changes the group's
   // KEY, which unmounts it — and an unsaved definition lives in that component's
   // own state, so renaming would throw the draft away with no way back. The
-  // Definitions panel already tracks this for the same reason.
-  const [defEditing, setDefEditing] = useState<string | null>(null);
+  // Definitions panel already tracks this for the same reason. Every open
+  // editor, not just the last: the excerpt list is virtualized, and a draft
+  // scrolled away unmounts too.
+  const [defEditing, setDefEditing] = useState<string[]>([]);
   // A rename changes the group's key, so the title that was focused unmounts and
   // its own restore cannot run — the caret lands on <body>. This names the title
   // that should take focus when it mounts: the SURVIVOR, which after a merge is
@@ -128,7 +158,7 @@ export function BrowseView() {
   // one pass over the segments, reused by every excerpt below: the per-excerpt
   // filters were O(all segments) EACH — a few hundred rendered excerpts
   // re-scanned the whole array on every render of this view
-  const segIndex = useMemo(() => {
+  const segIndex = useMemo((): SegIndex => {
     const byCode = new Map<string, Segment[]>();
     const byPid = new Map<string, Segment[]>();
     for (const s of segments) {
@@ -139,37 +169,6 @@ export function BrowseView() {
     return { byCode, byPid };
   }, [segments]);
 
-  // The excerpt's dominant speaker is shown as its own field in the ref row (below),
-  // so the display text drops the "[R:] " prefix the export keeps baked in.
-  const excerptFor = (s: Segment): {
-    text: string;
-    speaker: string;
-    dropped: DroppedSpeaker[];
-    closeCall: boolean;
-    lines: { speaker: string; text: string }[];
-    source: string;
-  } | null => {
-    const t = transcripts[s.pid];
-    if (!t) return null;
-    // binary-search the range start (ids are kept ascending — rehydrate sorts)
-    // instead of filtering all of a 1000-line transcript per excerpt
-    const lines = linesOf(transcripts, lang, s.pid);
-    let lo = 0, hi = lines.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (lines[mid].id < s.start) lo = mid + 1; else hi = mid; }
-    const slice = [];
-    for (let i = lo; i < lines.length && lines[i].id <= s.end; i++) slice.push(lines[i]);
-    const r = segExcerpt(s, slice);
-    // The same lines with the spoken text put back — not a second slice of the
-    // stored array, which only lined up by an index coincidence. Dominance is
-    // weighed on `src` in both runs, so the original quotes the same speaker
-    // the excerpt above it does; without that the "original" of a
-    // participant's quote could be the interviewer's line.
-    const source = lang === "source" ? ""
-      : segExcerpt(s, slice.map((l) => ({ ...l, text: l.src ?? l.text }))).excerpt;
-    return { text: r.excerpt, speaker: r.speaker, dropped: r.dropped, closeCall: r.closeCall,
-      lines: slice, source };
-  };
-
   const excerptFacetsOn = needsExcerptFacetData(facets);
   // The filters are normally off. Paying for every excerpt only while one can
   // use the result keeps an ordinary trip through the Codebook at its old cost.
@@ -177,7 +176,7 @@ export function BrowseView() {
     if (!excerptFacetsOn) return null;
     const bySid = new Map<number, ExcerptFacetValues>();
     for (const s of segments) {
-      const ex = excerptFor(s);
+      const ex = browseExcerpt(transcripts, lang, s);
       // An absent transcript is unknown, not evidence that any claim about the
       // excerpt is true. Leaving it out makes every excerpt facet reject it.
       if (!ex) continue;
@@ -188,19 +187,9 @@ export function BrowseView() {
       });
     }
     return bySid;
-    // excerptFor is re-made every render, so listing it would run this on every
-    // render and the memo would do nothing. `lang` is what it actually reads and
-    // what was actually stale — the facets kept the previous reading's excerpts
-    // after a language switch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // `lang` is what the excerpts read and what was once stale here — the facets
+    // kept the previous reading's excerpts after a language switch.
   }, [segments, transcripts, lang, excerptFacetsOn]);
-
-  // a segment's grounding quotes, but only while the hash still matches what the
-  // model saw (recode/resize/edit invalidates — same trick as the scan marks)
-  const groundsFor = (seg: Segment, excerpt: string): string[] => {
-    const g = aiGrounds[seg.sid];
-    return g && g.hash === groundHash(seg.code, excerpt) ? g.quotes : [];
-  };
 
   // the order the View menu asks for — the same three the transcript sidebar and
   // the Assist definitions panel offer, off the same setting
@@ -220,10 +209,7 @@ export function BrowseView() {
   const namedParked = useMemo(() => parked.filter(hit),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [parked, filter]);
-  // Show rejected is a question about STATUS, not a facet: it decides what a code
-  // is even being judged on, and the facets then narrow within that.
-  const eligibleSegmentsFor = (code: string) => (segIndex.byCode.get(norm(code)) ?? []).filter((s) =>
-    s.status === "accepted" || (showRejected && s.status === "rejected"));
+  const eligibleSegmentsFor = (code: string) => eligibleSegments(segIndex, code, showRejected);
   // memoised for the same reason segIndex above is: this runs the predicate over
   // the whole codebook, and it was re-running on every render of the view —
   // including every keystroke in the name filter and every excerpt expanded.
@@ -238,7 +224,9 @@ export function BrowseView() {
   const facetsOn = hasCodebookFacets(facets);
   // a parked code still reads: its excerpts are untouched, and deciding to
   // bring it back means looking at them
-  const chosen = [...allCodes, ...parked].filter((c) => selected.has(c));
+  // (memoised: the excerpt pane below skips a render only while this is the same array)
+  const chosen = useMemo(() => [...allCodes, ...parked].filter((c) => selected.has(c)),
+    [allCodes, parked, selected]);
 
   // The survivor's title may never mount — a merge into a SET-ASIDE code (whose
   // row is not a CodeTitle), or one the name filter is hiding. Left armed, the
@@ -421,185 +409,11 @@ export function BrowseView() {
 
       <Resizer clamp={(w) => Math.max(sidebarFontSize * 14, Math.min(520, w))} onWidth={(w) => setUi({ browseLeftWidth: w })} />
 
-      {/* the excerpt list keeps its place across a trip into a transcript: its
-          refs are links out, and the view unmounts on a tab change (see
-          AssistView, and scrollMemory for the transcript itself) */}
-      <div className="browse-right nicescroll" ref={paneRef}
-        onScroll={(e) => { excerptScroll = e.currentTarget.scrollTop; }}>
-        {chosen.length === 0 ? (
-          <div className="empty">Select a code on the left to see its excerpts.</div>
-        ) : (
-          chosen.map((code) => {
-            const eligibleSegs = eligibleSegmentsFor(code);
-            const segs = eligibleSegs.filter((s) => matchesExcerptFacets(s.sid, facets, excerptFacetValues));
-            return (
-              <div key={code} className="bGroup">
-                {/* the same menu the sidebar row and a transcript's lane bar
-                    open, on the heading that names the same code — right-click
-                    is how you reach a code's actions everywhere else, and the
-                    one place you are actually reading it was the exception */}
-                <h2 className="bTitle"
-                  onContextMenu={(e) => {
-                    // the rename field keeps its native menu (paste)
-                    if ((e.target as HTMLElement).closest("input")) return;
-                    // and so does a SELECTION over the heading: the name is real
-                    // prose someone may be quoting, and taking Copy away from a
-                    // highlighted phrase to offer Rename is the wrong answer to
-                    // a right-click that plainly meant "copy this"
-                    const sel = window.getSelection();
-                    if (sel && !sel.isCollapsed && sel.toString().trim()
-                      && e.currentTarget.contains(sel.anchorNode)) return;
-                    e.preventDefault(); setMenu({ code, x: e.clientX, y: e.clientY });
-                  }}>
-                  <CodeTitle code={code} defOpen={defEditing === code}
-                    takeFocus={focusTitle === code} onFocused={() => setFocusTitle(null)}
-                    onRenamed={(to) => {
-                    // the selection holds NAMES, and the old one has just stopped
-                    // existing — without this the group the researcher was reading
-                    // vanishes the moment they rename it
-                    setSelected((prev) => {
-                      const n = new Set(prev); n.delete(code); n.add(to); return n;
-                    });
-                    setAnchor(to);
-                    setFocusTitle(to);
-                  }} />
-                </h2>
-                {/* the definition (or its absence) is always visible under the
-                    title, and edits in place — the excerpts are right below, so
-                    there's nothing a dialog could add */}
-                <DefLine code={code} className="bDef"
-                  onEditing={(on) => setDefEditing((prev) => (on ? code : prev === code ? null : prev))} />
-                {segs.length === 0 && <div className="bDef">
-                  {excerptFacetsOn && eligibleSegs.length > 0
-                    ? "All excerpts were filtered out."
-                    : "No excerpts yet."}
-                </div>}
-                {segs.map((s) => {
-                  const ex = excerptFor(s);
-                  const loaded = !!transcripts[s.pid];
-                  const rej = s.status === "rejected";
-                  const range = `${s.start}${s.end !== s.start ? `-${s.end}` : ""}`;
-                  // gated on there being something to hide: a resize can leave the
-                  // range single-speaker, and the toggle below then disappears —
-                  // an expanded excerpt with no way back would be a dead end.
-                  const isOpen = expanded.has(s.sid) && !!ex?.dropped.length;
-                  return (
-                    <div key={s.sid} className={"bExcerpt" + (rej ? " rejected" : "")}
-                      style={{ borderLeftColor: codebook[code].color || "var(--line)" }}>
-                      <div>{rej && <span className="rejtag">rejected</span>}{
-                        isOpen && ex
-                          ? <div className="bFull">
-                              {/* aiGrounds is hashed against the dominant-speaker excerpt, so highlighting the full text would claim the model saw words it did not. */}
-                              {speakerGroups(ex.lines).map((g, i) => (
-                                <div key={i} className="bFullRow">
-                                  {/* the colon is text, not a ::before: it is part of
-                                      what this says, so it has to survive a copy and
-                                      be there for a reader that ignores CSS content */}
-                                  <b className="bFullSpk">{g.speaker.trim() || "unlabelled"}:</b>
-                                  <div>{withSubs(g.text)}</div>
-                                </div>
-                              ))}
-                            </div>
-                          : ex?.text
-                          ? groundedText(ex.text, groundsFor(s, ex.text), codebook[code].color, uiGround)
-                          : "(excerpt in coded-segments.csv)"
-                      }</div>
-                      {/* The source behind a translated excerpt. Its own control,
-                          not folded into the speaker expand above: they answer
-                          different questions ("who else spoke here" vs "what was
-                          actually said"), and a reader checking a quote before it
-                          goes in a paper should not have to open the other one to
-                          get at it. Only rendered when the two actually differ. */}
-                      {ex && ex.source && ex.source !== ex.text && (() => {
-                        const open = sourceOpen.has(s.sid);
-                        return (
-                          <>
-                            <button className="bDrop bSrcBtn" aria-expanded={open}
-                              title={open ? "Hide the source text" : "Show what was said, in the source language"}
-                              onClick={() => {
-                                const next = new Set(sourceOpen);
-                                open ? next.delete(s.sid) : next.add(s.sid);
-                                setSourceOpen(next);
-                              }}>
-                              {open ? "Hide the original" : "Show the original"}
-                            </button>
-                            {/* lang is deliberately absent: the source language is
-                                not recorded anywhere, and guessing one would tell a
-                                screen reader to pronounce the text wrongly */}
-                            {open && <div className="bSrc">{withSubs(ex.source)}</div>}
-                          </>
-                        );
-                      })()}
-                      {ex && ex.dropped.length > 0 && (() => {
-                        const hidden = ex.dropped.reduce((n, d) => n + d.lines, 0);
-                        const names = ex.dropped.map((d) => d.speaker || "unlabelled");
-                        const action = isOpen
-                          ? `Show only ${ex.speaker || "unlabelled"}`
-                          : "Show every speaker in this excerpt";
-                        return (
-                          <button className={"bDrop" + (ex.closeCall ? " warn" : "")}
-                            aria-expanded={isOpen} title={action} aria-label={action}
-                            onClick={() => {
-                              const next = new Set(expanded);
-                              isOpen ? next.delete(s.sid) : next.add(s.sid);
-                              setExpanded(next);
-                            }}>
-                            {isOpen
-                              ? "Showing every speaker — hide again"
-                              : `${hidden} line${hidden === 1 ? "" : "s"} hidden — ${names.join(", ")}`}
-                          </button>
-                        );
-                      })()}
-                      {s.notes && <div className="bNote">{s.notes}</div>}
-                      {(() => {
-                        // what ELSE is true of these lines: every other code
-                        // whose accepted coding overlaps this excerpt, and the
-                        // section marks (condition/task spans) covering it —
-                        // an excerpt read without them is read out of context
-                        const others = [...new Set((segIndex.byPid.get(s.pid) ?? [])
-                          .filter((o) => o.status === "accepted"
-                            && o.start <= s.end && o.end >= s.start && norm(o.code) !== norm(code))
-                          .map((o) => o.code))].sort((a, b) => a.localeCompare(b));
-                        const marks = stretchesAt(stretches, s.pid, s.start, s.end);
-                        if (!others.length && !marks.length) return null;
-                        return (
-                          <div className="bCtx">
-                            {marks.map((st, i) => (
-                              <span key={`st${i}`} className="bCtxChip bCtxStretch"
-                                title={`${st.dim}: ${st.value} · lines ${st.start}–${st.end}`}>
-                                <span className="stDot" style={{ background: stretchColorOf(st.value, stretchColors, dark) }} />
-                                {st.dim}: {st.value}
-                              </span>
-                            ))}
-                            {others.map((c) => (
-                              <button key={c} className="bCtxChip"
-                                title={`Also coded here — show “${c}”`}
-                                onClick={() => { setSelected(new Set([c])); setAnchor(c); }}>
-                                <span className="swatch" style={{ background: codebook[c]?.color ?? "var(--line)" }} />
-                                {c}
-                              </button>
-                            ))}
-                          </div>
-                        );
-                      })()}
-                      <div className={"ref" + (loaded ? " open" : "")}
-                        tabIndex={loaded ? 0 : undefined} role={loaded ? "button" : undefined}
-                        aria-label={loaded ? `Open in transcript: ${s.pid} line${s.end !== s.start ? "s" : ""} ${range}` : undefined}
-                        onClick={() => loaded && jumpTo(s.pid, s.start)}
-                        onKeyDown={(e) => {
-                          if (loaded && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); jumpTo(s.pid, s.start); }
-                        }}>
-                        {ex?.speaker && <span className="refspk">{ex.speaker}</span>}
-                        {s.pid}:{range}{loaded ? "  → open in transcript" : "  (transcript not loaded)"}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })
-        )}
-      </div>
+      <ExcerptPane chosen={chosen} segIndex={segIndex} showRejected={showRejected} facets={facets}
+        excerptFacetValues={excerptFacetValues} uiGround={uiGround}
+        defEditing={defEditing} setDefEditing={setDefEditing}
+        focusTitle={focusTitle} setFocusTitle={setFocusTitle}
+        setSelected={setSelected} setAnchor={setAnchor} setMenu={setMenu} />
       {menu && <CodeMenu code={menu.code} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
       {recolor && <RecolorConfirm x={recolor.x} y={recolor.y} onClose={() => setRecolor(null)} />}
       {groundOpen && <GroundModal initial={chosen.length ? chosen : undefined} onClose={() => setGroundOpen(false)} />}
@@ -607,6 +421,288 @@ export function BrowseView() {
     </div>
   );
 }
+
+type UiGround = { groundBold: boolean; groundWash: boolean; groundUnderline: boolean; codeSort: SortBy };
+type ExcerptRow =
+  | { kind: "head"; key: string; code: string; first: boolean; note: string | null }
+  | { kind: "ex"; key: string; code: string; s: Segment };
+
+// The selected codes' excerpts. Its own memoised component so that typing in
+// the filter — which re-renders the code list beside it — leaves it alone: none
+// of these props change on a keystroke, and rebuilding every excerpt card of a
+// large selection per letter was the cost. The cards are virtualized (only the
+// ones near the viewport exist), which also bounds the per-card overlap scan.
+const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, facets,
+  excerptFacetValues, uiGround, defEditing, setDefEditing, focusTitle, setFocusTitle,
+  setSelected, setAnchor, setMenu }: {
+  chosen: string[];
+  segIndex: SegIndex;
+  showRejected: boolean;
+  facets: CodebookFacets;
+  excerptFacetValues: Map<number, ExcerptFacetValues> | null;
+  uiGround: UiGround;
+  defEditing: string[];
+  setDefEditing: Dispatch<SetStateAction<string[]>>;
+  focusTitle: string | null;
+  setFocusTitle: Dispatch<SetStateAction<string | null>>;
+  setSelected: Dispatch<SetStateAction<Set<string>>>;
+  setAnchor: Dispatch<SetStateAction<string | null>>;
+  setMenu: Dispatch<SetStateAction<{ code: string; x: number; y: number } | null>>;
+}) {
+  const codebook = useStore((s) => s.codebook);
+  const stretches = useStore((s) => s.stretches);
+  const stretchColors = useStore((s) => s.ui.stretchColors);
+  const dark = useStore((s) => s.ui.dark);
+  const transcripts = useStore((s) => s.transcripts);
+  const lang = useStore((s) => s.ui.lang);
+  const aiGrounds = useStore((s) => s.aiGrounds);
+  const jumpTo = useStore((s) => s.jumpTo);
+  const vref = useRef<VirtualizerHandle>(null);
+  // NOT in `remembered`, unlike the filter and the selection above: reading past
+  // the dominant speaker is a momentary look at ONE excerpt, not working state
+  // worth carrying out of the tab.
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  // which excerpts are showing their source text — same lifetime and the same
+  // reasoning as `expanded` above: view state, reset when a project is swapped
+  const [sourceOpen, setSourceOpen] = useState<Set<number>>(new Set());
+  const excerptFacetsOn = needsExcerptFacetData(facets);
+  const excerptFor = (s: Segment) => browseExcerpt(transcripts, lang, s);
+
+  // a segment's grounding quotes, but only while the hash still matches what the
+  // model saw (recode/resize/edit invalidates — same trick as the scan marks)
+  const groundsFor = (seg: Segment, excerpt: string): string[] => {
+    const g = aiGrounds[seg.sid];
+    return g && g.hash === groundHash(seg.code, excerpt) ? g.quotes : [];
+  };
+
+  // one flat list of headings and cards for the Virtualizer
+  const rows = useMemo(() => chosen.flatMap((code, i): ExcerptRow[] => {
+    const eligibleSegs = eligibleSegments(segIndex, code, showRejected);
+    const segs = eligibleSegs.filter((s) => matchesExcerptFacets(s.sid, facets, excerptFacetValues));
+    const note = segs.length > 0 ? null
+      : excerptFacetsOn && eligibleSegs.length > 0 ? "All excerpts were filtered out." : "No excerpts yet.";
+    return [{ kind: "head", key: `h:${code}`, code, first: i === 0, note },
+      ...segs.map((s): ExcerptRow => ({ kind: "ex", key: `e:${s.sid}:${code}`, code, s }))];
+  }), [chosen, segIndex, showRejected, facets, excerptFacetValues, excerptFacetsOn]);
+
+  // What must not unmount when scrolled out of view: a definition being written
+  // (its draft lives in DefLine, which drops it on unmount), the title a rename
+  // is about to focus, and whatever holds focus — a rename field or a ref you
+  // tabbed to would otherwise take the caret to <body> with it. A rename field
+  // tabbed away from still holds its typed name (CodeTitle's own state), so it
+  // stays too, like a definition draft.
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [nameEditing, setNameEditing] = useState<string[]>([]);
+  const keepMounted = useMemo(() => {
+    const keep = new Set([...defEditing.map((c) => `h:${c}`), ...nameEditing.map((c) => `h:${c}`),
+      focusTitle && `h:${focusTitle}`, focusKey]);
+    const out: number[] = [];
+    rows.forEach((r, i) => { if (keep.has(r.key)) out.push(i); });
+    return out.length ? out : undefined;
+  }, [rows, defEditing, nameEditing, focusTitle, focusKey]);
+  // Back to the row it was parked on, once on mount; parked again on the way
+  // out (the cleanup's last run has the list as it was left), not per scroll
+  // event — reading virtua's cache there copied every measured height each time.
+  useLayoutEffect(() => { unpark(vref.current, rows, excerptAt); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
+  useLayoutEffect(() => {
+    const v = vref.current;
+    return () => { excerptAt = park(v, rows); };
+  }, [rows]);
+  const tracked = (key: string) => ({
+    onFocus: () => setFocusKey(key),
+    onBlur: (e: FocusEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setFocusKey((k) => (k === key ? null : k));
+    },
+  });
+
+  const head = (code: string) => (
+    <>
+      {/* the same menu the sidebar row and a transcript's lane bar
+          open, on the heading that names the same code — right-click
+          is how you reach a code's actions everywhere else, and the
+          one place you are actually reading it was the exception */}
+      <h2 className="bTitle"
+        onContextMenu={(e) => {
+          // the rename field keeps its native menu (paste)
+          if ((e.target as HTMLElement).closest("input")) return;
+          // and so does a SELECTION over the heading: the name is real
+          // prose someone may be quoting, and taking Copy away from a
+          // highlighted phrase to offer Rename is the wrong answer to
+          // a right-click that plainly meant "copy this"
+          const sel = window.getSelection();
+          if (sel && !sel.isCollapsed && sel.toString().trim()
+            && e.currentTarget.contains(sel.anchorNode)) return;
+          e.preventDefault(); setMenu({ code, x: e.clientX, y: e.clientY });
+        }}>
+        <CodeTitle code={code} defOpen={defEditing.includes(code)}
+          takeFocus={focusTitle === code} onFocused={() => setFocusTitle(null)}
+          onEditing={(on) => setNameEditing((prev) => on === prev.includes(code) ? prev
+            : on ? [...prev, code] : prev.filter((c) => c !== code))}
+          onRenamed={(to) => {
+          // the selection holds NAMES, and the old one has just stopped
+          // existing — without this the group the researcher was reading
+          // vanishes the moment they rename it
+          setSelected((prev) => {
+            const n = new Set(prev); n.delete(code); n.add(to); return n;
+          });
+          setAnchor(to);
+          setFocusTitle(to);
+        }} />
+      </h2>
+      {/* the definition (or its absence) is always visible under the
+          title, and edits in place — the excerpts are right below, so
+          there's nothing a dialog could add */}
+      <DefLine code={code} className="bDef"
+        onEditing={(on) => setDefEditing((prev) => on === prev.includes(code) ? prev
+          : on ? [...prev, code] : prev.filter((c) => c !== code))} />
+    </>
+  );
+
+  const card = (s: Segment, code: string) => {
+    const ex = excerptFor(s);
+    const loaded = !!transcripts[s.pid];
+    const rej = s.status === "rejected";
+    const range = `${s.start}${s.end !== s.start ? `-${s.end}` : ""}`;
+    // gated on there being something to hide: a resize can leave the
+    // range single-speaker, and the toggle below then disappears —
+    // an expanded excerpt with no way back would be a dead end.
+    const isOpen = expanded.has(s.sid) && !!ex?.dropped.length;
+    return (
+      <div key={s.sid} className={"bExcerpt" + (rej ? " rejected" : "")}
+        style={{ borderLeftColor: codebook[code].color || "var(--line)" }}>
+        <div>{rej && <span className="rejtag">rejected</span>}{
+          isOpen && ex
+            ? <div className="bFull">
+                {/* aiGrounds is hashed against the dominant-speaker excerpt, so highlighting the full text would claim the model saw words it did not. */}
+                {speakerGroups(ex.lines).map((g, i) => (
+                  <div key={i} className="bFullRow">
+                    {/* the colon is text, not a ::before: it is part of
+                        what this says, so it has to survive a copy and
+                        be there for a reader that ignores CSS content */}
+                    <b className="bFullSpk">{g.speaker.trim() || "unlabelled"}:</b>
+                    <div>{withSubs(g.text)}</div>
+                  </div>
+                ))}
+              </div>
+            : ex?.text
+            ? groundedText(ex.text, groundsFor(s, ex.text), codebook[code].color, uiGround)
+            : "(excerpt in coded-segments.csv)"
+        }</div>
+        {/* The source behind a translated excerpt. Its own control,
+            not folded into the speaker expand above: they answer
+            different questions ("who else spoke here" vs "what was
+            actually said"), and a reader checking a quote before it
+            goes in a paper should not have to open the other one to
+            get at it. Only rendered when the two actually differ. */}
+        {ex && ex.source && ex.source !== ex.text && (() => {
+          const open = sourceOpen.has(s.sid);
+          return (
+            <>
+              <button className="bDrop bSrcBtn" aria-expanded={open}
+                title={open ? "Hide the source text" : "Show what was said, in the source language"}
+                onClick={() => {
+                  const next = new Set(sourceOpen);
+                  open ? next.delete(s.sid) : next.add(s.sid);
+                  setSourceOpen(next);
+                }}>
+                {open ? "Hide the original" : "Show the original"}
+              </button>
+              {/* lang is deliberately absent: the source language is
+                  not recorded anywhere, and guessing one would tell a
+                  screen reader to pronounce the text wrongly */}
+              {open && <div className="bSrc">{withSubs(ex.source)}</div>}
+            </>
+          );
+        })()}
+        {ex && ex.dropped.length > 0 && (() => {
+          const hidden = ex.dropped.reduce((n, d) => n + d.lines, 0);
+          const names = ex.dropped.map((d) => d.speaker || "unlabelled");
+          const action = isOpen
+            ? `Show only ${ex.speaker || "unlabelled"}`
+            : "Show every speaker in this excerpt";
+          return (
+            <button className={"bDrop" + (ex.closeCall ? " warn" : "")}
+              aria-expanded={isOpen} title={action} aria-label={action}
+              onClick={() => {
+                const next = new Set(expanded);
+                isOpen ? next.delete(s.sid) : next.add(s.sid);
+                setExpanded(next);
+              }}>
+              {isOpen
+                ? "Showing every speaker — hide again"
+                : `${hidden} line${hidden === 1 ? "" : "s"} hidden — ${names.join(", ")}`}
+            </button>
+          );
+        })()}
+        {s.notes && <div className="bNote">{s.notes}</div>}
+        {(() => {
+          // what ELSE is true of these lines: every other code
+          // whose accepted coding overlaps this excerpt, and the
+          // section marks (condition/task spans) covering it —
+          // an excerpt read without them is read out of context
+          const others = [...new Set((segIndex.byPid.get(s.pid) ?? [])
+            .filter((o) => o.status === "accepted"
+              && o.start <= s.end && o.end >= s.start && norm(o.code) !== norm(code))
+            .map((o) => o.code))].sort((a, b) => a.localeCompare(b));
+          const marks = stretchesAt(stretches, s.pid, s.start, s.end);
+          if (!others.length && !marks.length) return null;
+          return (
+            <div className="bCtx">
+              {marks.map((st, i) => (
+                <span key={`st${i}`} className="bCtxChip bCtxStretch"
+                  title={`${st.dim}: ${st.value} · lines ${st.start}–${st.end}`}>
+                  <span className="stDot" style={{ background: stretchColorOf(st.value, stretchColors, dark) }} />
+                  {st.dim}: {st.value}
+                </span>
+              ))}
+              {others.map((c) => (
+                <button key={c} className="bCtxChip"
+                  title={`Also coded here — show “${c}”`}
+                  onClick={() => { setSelected(new Set([c])); setAnchor(c); }}>
+                  <span className="swatch" style={{ background: codebook[c]?.color ?? "var(--line)" }} />
+                  {c}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
+        <div className={"ref" + (loaded ? " open" : "")}
+          tabIndex={loaded ? 0 : undefined} role={loaded ? "button" : undefined}
+          aria-label={loaded ? `Open in transcript: ${s.pid} line${s.end !== s.start ? "s" : ""} ${range}` : undefined}
+          onClick={() => loaded && jumpTo(s.pid, s.start)}
+          onKeyDown={(e) => {
+            if (loaded && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); jumpTo(s.pid, s.start); }
+          }}>
+          {ex?.speaker && <span className="refspk">{ex.speaker}</span>}
+          {s.pid}:{range}{loaded ? "  → open in transcript" : "  (transcript not loaded)"}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    // the excerpt list keeps its place across a trip into a transcript: its
+    // refs are links out, and the view unmounts on a tab change (see
+    // AssistView, and scrollMemory for the transcript itself)
+    <div className="browse-right nicescroll">
+      {chosen.length === 0 ? (
+        <div className="empty">Select a code on the left to see its excerpts.</div>
+      ) : (
+        // the Virtualizer scrolls with this pane, its direct parent
+        <Virtualizer ref={vref} data={rows} keepMounted={keepMounted}>
+          {(r) => r.kind === "head" ? (
+            <div key={r.key} className={"bGroupHead" + (r.first ? " first" : "")} {...tracked(r.key)}>
+              {head(r.code)}
+              {r.note && <div className="bDef">{r.note}</div>}
+            </div>
+          ) : (
+            <div key={r.key} {...tracked(r.key)}>{card(r.s, r.code)}</div>
+          )}
+        </Virtualizer>
+      )}
+    </div>
+  );
+});
 
 // The selected code's own name and colour, editable where they are read. The
 // codebook's right-click menu can do both, but a researcher looking at a code's
@@ -616,7 +712,7 @@ export function BrowseView() {
 // The name follows DefLine's contract exactly, one line below it: a real
 // control with a keyboard route in, not a div with a double-click. F2 as well
 // as Enter, because that is the rename key everywhere else a list is edited.
-function CodeTitle({ code, defOpen, takeFocus, onFocused, onRenamed }: {
+function CodeTitle({ code, defOpen, takeFocus, onFocused, onEditing, onRenamed }: {
   code: string;
   /** a definition is being written below: renaming would unmount the group and
       take the unsaved draft with it, so the name waits */
@@ -624,6 +720,8 @@ function CodeTitle({ code, defOpen, takeFocus, onFocused, onRenamed }: {
   /** this title is where the caret belongs — it was just renamed into being */
   takeFocus?: boolean;
   onFocused?: () => void;
+  /** the field is open (its typed name lives here): the parent keeps it mounted */
+  onEditing?: (on: boolean) => void;
   onRenamed: (to: string) => void;
 }) {
   const color = useStore((s) => s.codebook[code]?.color) ?? "#888888";
@@ -641,6 +739,12 @@ function CodeTitle({ code, defOpen, takeFocus, onFocused, onRenamed }: {
     // only when nothing else has taken it — a click elsewhere is the user saying
     // where they want to be (the same rule useMenuFocus follows)
     if (document.activeElement === document.body) nameRef.current?.focus();
+  }, [editing]);
+  useEffect(() => {
+    if (!editing) return;
+    onEditing?.(true);
+    return () => onEditing?.(false); // closed, renamed away, or deselected
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per open/close, not per parent render
   }, [editing]);
   const warnId = useId();
   // the rename that created this title left the caret nowhere; claim it, once
