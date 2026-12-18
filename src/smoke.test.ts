@@ -124,7 +124,9 @@ test("segments parked for an unloaded transcript dedup, then become real on tran
 test("a corrupt huge segment_ref range is refused (it would hang remap)", async () => {
   const before = useStore.getState().segments.length;
   const row = 'segment_ref,pid,excerpt,code,proposed_by,status,notes\nP01:1-999999999,P01,,magnification,claude,accepted,\n';
-  await useStore.getState().importFiles([new File([row], "coded-segments.csv")]);
+  // refused, but never in silence
+  await expect(useStore.getState().importFiles([new File([row], "coded-segments.csv")]))
+    .rejects.toThrow(/1 segment row wasn't imported/);
   expect(useStore.getState().segments.length).toBe(before);
   expect(useStore.getState().extSegRows.some((x) => x.segment_ref === "P01:1-999999999")).toBe(false);
 });

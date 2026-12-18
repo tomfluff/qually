@@ -120,11 +120,12 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
         });
         if (signal.aborted) return { got: {}, usage: r.usage };
         usage = r.usage;
-        fresh = { clusters: r.plan.clusters.length, actions: r.plan.actions.length };
         const st = useStore.getState();
         // only the exactly-once-reviewed set may evict pending work — an
         // omitted code's pending proposal survives the model's oversight
-        const merged = mergeFocusResults(st.codeClusters, st.codePlan, r.plan, new Set(r.reviewed));
+        const merged = mergeFocusResults(st.codeClusters, st.codePlan, r.plan,
+          new Set(r.reviewed), Object.keys(st.codebook));
+        fresh = { clusters: merged.fresh.clusters.length, actions: merged.fresh.actions.length };
         meta = { replaced: merged.replaced, unreviewed: r.unreviewed, model: model.id };
         plan = { clusters: merged.clusters, actions: merged.actions };
       } else {

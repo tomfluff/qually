@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { AI_PROPOSED_BY_PREFIX, liveCodes, useStore } from "./state/store";
 import { parseProject, VERSION } from "./project";
-import { methodsParagraph } from "./provenance";
+import { codeOrigins, methodsParagraph } from "./provenance";
 
 const reset = () => {
   useStore.setState({
@@ -412,7 +412,26 @@ describe("decisions made through the Code map's proposals", () => {
       newName: "unreadable labels", rationale: "", source: "you",
     }] });
     useStore.getState().applyCluster(0);
-    expect(useStore.getState().ledger[0].codes[0]).toBe("unreadable labels");
+    // the survivor's old name is listed too, or its history stops at the rename
+    expect(useStore.getState().ledger[0].codes).toEqual(["unreadable labels", "tiny text", "small text"]);
+  });
+
+  it("keeps one identity when the capsule's new name is a member's, in any case", () => {
+    const ai = { kind: "rename" as const, codes: ["small text", "tiny print"], source: "ai" as const, at: "", why: "" };
+    useStore.setState({ ledger: [ai], codeClusters: [{
+      survivor: "small text", codes: ["small text", "tiny text"], newName: "Small Text", rationale: "", source: "you",
+    }] });
+    useStore.getState().applyCluster(0);
+    let st = useStore.getState();
+    expect(st.ledger[1].codes).toEqual(["Small Text", "tiny text"]);
+    expect(codeOrigins(st.ledger, Object.keys(st.codebook)).get("Small Text")).toBe("ai");
+    reset();
+    useStore.setState({ codeClusters: [{
+      survivor: "small text", codes: ["small text", "tiny text"], newName: "tiny text", rationale: "", source: "you",
+    }] });
+    useStore.getState().applyCluster(0);
+    st = useStore.getState();
+    expect(st.ledger[0].codes).toEqual(["tiny text", "small text"]);
   });
 
   it("records the survivor as folded away when the typed name lands on an existing code", () => {

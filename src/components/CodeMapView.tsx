@@ -54,7 +54,7 @@ import { openTailQueue } from "./TailQueue";
 import { TellApartModal } from "./TellApartModal";
 import { DescribeModal } from "./DescribeModal";
 import { estimateSimilarTokens, type SemanticMatch } from "../ai/similar";
-import { mergeScopedClusters, dropAction, estimateGlimpseTokens, glimpseCluster, argueAgainst, estimateAgainstTokens, reconcileFocus, mergeFocusResults, estimateFocusTokens, haloIdsFor, nameArea, estimateNameAreaTokens, renderFocusPayload, type CodeAction, type ReconcilePlan } from "../ai/reconcile";
+import { mergeScopedClusters, dropAction, estimateGlimpseTokens, glimpseCluster, argueAgainst, estimateAgainstTokens, reconcileFocus, mergeFocusResults, estimateFocusTokens, haloIdsFor, renameTaken, nameArea, estimateNameAreaTokens, renderFocusPayload, type CodeAction, type ReconcilePlan } from "../ai/reconcile";
 import { useMenuArrows, useMenuToggleFocus } from "../usePopover";
 import { SimilarModal } from "./SimilarModal";
 import { CodeMenu } from "./CodeMenu";
@@ -687,6 +687,14 @@ const focusAfterCard = (ci: number, also: string[] = []) => {
 };
 const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   const cluster = useStore((st) => st.codeClusters[data.ci]);
+  // A proposed name a code OUTSIDE the group has taken since the plan landed:
+  // accepting folds the group into that code (applyCluster, on purpose for a
+  // typed name), so the button must say so rather than promise an N-code merge
+  const holder = useStore((st) => {
+    const n = st.codeClusters[data.ci]?.newName;
+    const members = st.codeClusters[data.ci]?.codes ?? [];
+    return n ? Object.keys(st.codebook).find((k) => norm(k) === norm(n) && !members.includes(k)) : undefined;
+  });
   if (!cluster) return null;
   const c = cluster;
   const st = () => useStore.getState();
@@ -737,10 +745,13 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
       )}
       <div className="mapCardActions">
         <button className="btn primary" disabled={!canAccept}
-          onClick={() => { st().applyCluster(data.ci); earcon.accept(); focusAfterCard(data.ci, [name]); announce(`Merged ${c.codes.length} codes into “${name}”. Ctrl+Z takes it back.`); }}
-          aria-label={`Accept merge: ${c.codes.length} codes into “${name}”`}
-          title={canAccept ? `Merge ${c.codes.length} codes into ${c.newName ?? c.survivor} — one undo step` : "A merge needs at least 2 members"}>
-          Accept merge
+          onClick={() => { st().applyCluster(data.ci); earcon.accept(); focusAfterCard(data.ci, [holder ?? name]); announce(`Merged ${c.codes.length} codes into “${holder ?? name}”. Ctrl+Z takes it back.`); }}
+          aria-label={holder ? `Accept merge: ${c.codes.length} codes into the existing “${holder}”`
+            : `Accept merge: ${c.codes.length} codes into “${name}”`}
+          title={!canAccept ? "A merge needs at least 2 members"
+            : holder ? `“${holder}” already exists: all ${c.codes.length} codes fold into it — one undo step`
+            : `Merge ${c.codes.length} codes into ${c.newName ?? c.survivor} — one undo step`}>
+          {holder ? `Accept merge into existing “${holder}”` : "Accept merge"}
         </button>
         {c.codes.length === 2 && (
           // only for a pair: the question is "what separates THESE two", and
@@ -1935,20 +1946,50 @@ function MapInner() {
   // earcon per GESTURE: "Accept all" silences the per-item marks and plays a
   // single confirmation, else N simultaneous envelopes stack into clipping.
   // `undoable` false: the caller pushed ONE entry for the batch (acceptAll)
-  const applyAction = (a: CodeAction, sound = true, undoable = true) => {
+  // Returns the name that was already taken when a rename had to be skipped.
+  const applyAction = (a: CodeAction, sound = true, undoable = true): string | undefined => {
     const st = useStore.getState();
+    const taken = renameTaken(Object.keys(st.codebook), a);
+    if (taken) {
+      // off the plan by its own code only: dropping `taken` too would take the
+      // existing code's own proposals with it. Logged like a skip (skipAction),
+      // and its own undo step like one: without it, Ctrl+Z after the skip also
+      // took back whatever gesture came before.
+      if (undoable) st.pushUndo();
+      useStore.setState({ codePlan: dropAction(st.codePlan, a.code) });
+      st.logDecision({
+        kind: "dismiss", codes: [a.code], source: a.source ?? "you",
+        ...(a.model ? { model: a.model } : {}),
+        why: `A proposed rename to “${a.newName}”, skipped: “${taken}” already exists`,
+      });
+      if (sound) { skipped([taken]); earcon.skip(); }
+      return taken;
+    }
     // the change FIRST — renameCode/rejectCode push the gesture's ONE undo
     // entry, with the plan row still in the snapshot, so Ctrl+Z brings the
     // rename back AND puts its row back on the plan. Then the row leaves
     // silently (setState, not setCodePlan — no second undo entry). A rename
     // rewrote the remaining entries to the new name, so drop both spellings;
     // dropAction keys by code, which survives the object churn.
+    // already done by hand (A → X typed while the row waited, which rewrote it
+    // to X → X): renameCode changes nothing and pushes nothing, so the row's
+    // leaving needs its own step or Ctrl+Z takes the gesture before it
+    if (undoable && a.action === "rename" && a.newName!.trim() === a.code) st.pushUndo();
     if (a.action === "rename") st.renameCode(a.code, a.newName!, a.rationale, a.source, a.model, undoable);
     else if (a.action === "remove") st.rejectCode(a.code, a.rationale, a.source, a.model, undoable);
     useStore.setState({
       codePlan: dropAction(dropAction(useStore.getState().codePlan, a.code), a.newName ?? a.code),
     });
     if (sound) (a.action === "remove" ? earcon.reject : earcon.accept)();
+    return undefined;
+  };
+  // shown AND spoken: the row leaves the plan, and a silent vanish reads as done
+  // (the run strip at the top belongs to AI runs, so this has its own note)
+  const [skipNote, setSkipNote] = useState<string | null>(null);
+  const skipped = (names: string[]) => {
+    const text = names.map((n) => `“${n}” already exists — rename skipped`).join(". ");
+    setSkipNote(text);
+    announce(text);
   };
   // D8: "Accept all" takes the renames only — a row that rejects a code's
   // accepted excerpts is always decided one at a time, so the old confirm
@@ -1958,7 +1999,8 @@ function MapInner() {
     if (!rows.length) return;
     // ONE history entry for the gesture, taken with every row still on the plan
     useStore.getState().pushUndo();
-    rows.forEach((a) => applyAction(a, false, false));
+    const taken = rows.flatMap((a) => applyAction(a, false, false) ?? []);
+    if (taken.length) skipped(taken);
     earcon.accept();
     const left = useStore.getState().codePlan.length;
     announce(`${rows.length} rename${rows.length === 1 ? "" : "s"} applied` + (left ? `; ${left} left to decide one by one` : ""));
@@ -2304,15 +2346,17 @@ function MapInner() {
         const r = await reconcileFocus({ key, model, focus, context, redaction: red, signal });
         if (signal.aborted) return { got: {}, usage: r.usage };
         const s2 = useStore.getState();
-        const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed));
+        const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed), Object.keys(s2.codebook));
+        // what survived the check against the codebook as it is now
+        const rawC = merged.fresh.clusters.length, rawA = merged.fresh.actions.length;
         // pending proposals touching these codes give way to the answer, even an
         // empty one ("fine where they are"), as they always did. The counts are
         // what the store kept: a pair you rejected is not "on the map now", nor
         // is a proposal about a code renamed or deleted while the request ran
-        const drop = r.plan.clusters.length + r.plan.actions.length > 0 || merged.replaced > 0
+        const drop = rawC + rawA > 0 || merged.replaced > 0
           ? s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model) : { clusters: 0, actions: 0 };
-        const nC = Math.max(0, r.plan.clusters.length - drop.clusters - ("staleClusters" in drop ? drop.staleClusters ?? 0 : 0));
-        const nA = Math.max(0, r.plan.actions.length - drop.actions - ("stale" in drop ? drop.stale ?? 0 : 0));
+        const nC = Math.max(0, rawC - drop.clusters - ("staleClusters" in drop ? drop.staleClusters ?? 0 : 0));
+        const nA = Math.max(0, rawA - drop.actions - ("stale" in drop ? drop.stale ?? 0 : 0));
         const refusedN = drop.clusters + drop.actions;
         // the answer is often "these are fine": say so rather than leaving the
         // map looking unchanged and unexplained
@@ -2326,8 +2370,8 @@ function MapInner() {
         const missed = r.unreviewed.length ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
         // which nodes the run produced, so "Show" has somewhere to go: the
         // halos for fresh clusters, else the chips the actions touched
-        const haloIds = haloIdsFor(useStore.getState().codeClusters, r.plan.clusters);
-        const show = haloIds.length ? haloIds : r.plan.actions.map((a) => a.code);
+        const haloIds = haloIdsFor(useStore.getState().codeClusters, merged.fresh.clusters);
+        const show = haloIds.length ? haloIds : merged.fresh.actions.map((a) => a.code);
         patchJob({
           done: verdict + cleared + (refusedN && nC + nA ? ` ${refusedN} left out: ${refusedN === 1 ? "a pair" : "pairs"} you had rejected.` : "") + missed, focus: codes,
           ...(show.length ? {
@@ -2353,7 +2397,7 @@ function MapInner() {
     setGenCid(null);
     if (mapEnd.kind === "done") {
       if (job.done && !job.quiet) announce(job.done);
-      focusMapSoon(job.focus ?? [], job.show ? ".mapFocusNote button" : undefined);
+      focusMapSoon(job.focus ?? [], job.show ? ".mapFocusNote:not(.mapSkipNote) button" : undefined);
       return;
     }
     announce(mapEnd.kind === "stopped" ? `${job.name} stopped. Nothing was written.`
@@ -2366,7 +2410,7 @@ function MapInner() {
       // on Try again would resend a paid request
       if (a && a !== document.body && a.isConnected
         && (!a.closest(".react-flow__node") || a.matches("input, textarea, [contenteditable]"))) return;
-      document.querySelector<HTMLElement>(".mapFocusNote button")?.focus();
+      document.querySelector<HTMLElement>(".mapFocusNote:not(.mapSkipNote) button")?.focus();
     });
   }, [mapEnd, focusMapSoon]);
 
@@ -3153,11 +3197,18 @@ function MapInner() {
                         <button className="btn primary" aria-label={`Try again: ${mapJob.name}`} onClick={() => {
                           mapRun.retry(mapJob.spec);
                           // the button goes with the retry: Stop takes its place
-                          requestAnimationFrame(() => document.querySelector<HTMLElement>(".mapFocusNote button")?.focus());
+                          requestAnimationFrame(() => document.querySelector<HTMLElement>(".mapFocusNote:not(.mapSkipNote) button")?.focus());
                         }}>Try again</button>
                       )}
                       <button className="btn" onClick={endMapJob} aria-label={`Dismiss: ${mapJob.name}`}>Dismiss</button>
                     </>}
+              </Panel>
+            )}
+            {skipNote && (
+              <Panel position="bottom-center" className="mapFocusNote mapSkipNote" role="status">
+                <span>{skipNote}</span>
+                <button className="btn" onClick={() => { setSkipNote(null); focusMapSoon(); }}
+                  aria-label="Dismiss the skipped-rename note">Dismiss</button>
               </Panel>
             )}
             <RafSelectionMarquee />

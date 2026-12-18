@@ -217,6 +217,15 @@ export function sanitizeActions(
 export const dropAction = (plan: CodeAction[], code: string): CodeAction[] =>
   plan.filter((a) => a.code !== code);
 
+// The code a pending rename would land on, if one now holds its name. The name
+// was free when the plan landed, but the plan waits, and renameCode MERGES on
+// a collision: accepting a "rename" onto a code made since would fold two
+// codes together under a row that never said merge. Itself does not count
+// (a case-only rename).
+export const renameTaken = (codes: string[], a: CodeAction): string | undefined =>
+  a.action !== "rename" || !a.newName ? undefined
+    : codes.find((c) => c !== a.code && norm(c) === norm(a.newName!));
+
 // Island-scoped reruns merge into the pending state: pending clusters that
 // intersect the scoped subset are replaced by the new proposals (doc rule).
 export function mergeScopedClusters(
@@ -504,12 +513,30 @@ export function haloIdsFor(
 // unreviewed focus code stays OUT of the conflict set so its pending work
 // survives the model's oversight. Pending clusters are atomic: they drop
 // whole, never lose just a member.
+//
+// `codes` is the codebook as it is NOW. The answer is checked against it FIRST,
+// with applyReconcilePlan's rules, stricter for clusters (one with a member
+// renamed or deleted while the request ran drops whole), an action on a gone
+// code or a rename onto a taken name drops): a proposal that will be thrown
+// away on landing must not first evict pending work that is still good.
+// `fresh` in the result is what survived, for the receipt to count.
 export function mergeFocusResults(
   pendingClusters: ClusterProposal[],
   pendingActions: CodeAction[],
-  fresh: ReconcilePlan,
+  answer: ReconcilePlan,
   reviewedFocus: Set<string>,
-): { clusters: ClusterProposal[]; actions: CodeAction[]; replaced: number } {
+  codes: string[],
+): { clusters: ClusterProposal[]; actions: CodeAction[]; replaced: number; fresh: ReconcilePlan } {
+  const live = new Set(codes);
+  const fresh: ReconcilePlan = {
+    // whole or not at all: the model judged THESE codes as one, and what is
+    // left after a member is renamed away may be context codes only — a
+    // cluster nobody asked about, which would still evict pending work
+    clusters: answer.clusters.filter((c) => c.codes.every((k) => live.has(k))),
+    actions: answer.actions.filter((a) => live.has(a.code)
+      && (a.action !== "merge" || (!!a.into && live.has(a.into)))
+      && !renameTaken(codes, a)),
+  };
   const freshMembers = new Set([
     ...fresh.clusters.flatMap((c) => c.codes),
     ...fresh.actions.map((a) => a.code),
@@ -521,5 +548,6 @@ export function mergeFocusResults(
     clusters: [...keptClusters, ...fresh.clusters],
     actions: [...keptActions, ...fresh.actions],
     replaced: (pendingClusters.length - keptClusters.length) + (pendingActions.length - keptActions.length),
+    fresh,
   };
 }

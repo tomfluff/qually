@@ -78,6 +78,39 @@ describe("code provenance", () => {
     expect(h[0].codes[0]).toBe("small text");
   });
 
+  // norm() keys join "Access" and "access"; a deletion between them must not
+  it("gives a code made after a deletion none of the deleted code's past", () => {
+    const ledger = [
+      d("rename", ["Access", "barriers"], "ai"),
+      d("delete", ["Access"]),
+      d("rename", ["access", "entry"]),
+    ];
+    expect(codeOrigins(ledger, ["access"]).get("access")).toBe("you");
+    expect(codeOrigins(ledger.slice(0, 2), ["access"]).get("access")).toBe("untouched");
+    expect(historyOf(ledger, "access").map((r) => r.codes)).toEqual([["access", "entry"]]);
+    // an undone deletion ended nothing
+    const undone = [ledger[0], { ...ledger[1], undone: true }];
+    expect(codeOrigins(undone, ["Access"]).get("Access")).toBe("ai");
+    expect(historyOf(undone, "Access")).toHaveLength(2);
+  });
+
+  it("gives a code made after its name was merged or renamed away none of that past", () => {
+    const merged = [d("rename", ["Access", "barriers"], "ai"), d("merge", ["B", "Access"])];
+    expect(codeOrigins(merged, ["access"]).get("access")).toBe("untouched");
+    expect(historyOf(merged, "access")).toEqual([]);
+    // B's own history still follows the folded name
+    expect(historyOf(merged, "B")).toHaveLength(2);
+    const renamed = [d("rename", ["Access", "barriers"], "ai"), d("rename", ["Entry", "Access"])];
+    expect(historyOf(renamed, "access")).toEqual([]);
+    expect(historyOf(renamed, "Entry")).toHaveLength(2);
+  });
+
+  it("does not follow an undone merge into the folded code's past", () => {
+    const ledger = [d("rename", ["Access", "barriers"], "ai"), { ...d("merge", ["B", "Access"]), undone: true }];
+    expect(historyOf(ledger, "B").map((r) => r.kind)).toEqual(["merge"]);
+    expect(historyOf(ledger, "Access")).toHaveLength(2);
+  });
+
   it("keeps section labels out of a same-named code's history", () => {
     const h = historyOf([
       d("accept-section", ["phase: intro"], "ai"),

@@ -404,7 +404,7 @@ describe("focus reconcile boundaries", () => {
       { code: "p", action: "rename" as const, newName: "pp", rationale: "" }, // untouched -> stays
     ];
     const fresh = { clusters: [{ survivor: "x", codes: ["f1", "x"], rationale: "" }], actions: [] };
-    const out = mergeFocusResults(pending, pendingActions, fresh, new Set(["f1", "f2"]));
+    const out = mergeFocusResults(pending, pendingActions, fresh, new Set(["f1", "f2"]), ["f1", "f2", "x", "y", "p", "q"]);
     expect(out.clusters.map((c) => c.survivor)).toEqual(["p", "x"]);
     expect(out.actions.map((a) => a.code)).toEqual(["p"]);
     expect(out.replaced).toBe(2);
@@ -417,7 +417,7 @@ describe("focus reconcile boundaries", () => {
       actions: [{ code: "x", action: "rename" as const, newName: "z", rationale: "" }],
     };
     // x was NOT echoed as reviewed, but the fresh action on it must still win
-    const out = mergeFocusResults(pending, [], fresh, new Set());
+    const out = mergeFocusResults(pending, [], fresh, new Set(), ["x", "y"]);
     expect(out.clusters).toHaveLength(0);
     expect(out.actions.map((a) => a.code)).toEqual(["x"]);
   });
@@ -426,13 +426,53 @@ describe("focus reconcile boundaries", () => {
     const pending = [{ survivor: "b", codes: ["a", "b"], rationale: "" }];
     // focus was {a}; the model neither echoed nor proposed anything for it —
     // the caller passes only the exactly-once-reviewed set (empty here)
-    const out = mergeFocusResults(pending, [], { clusters: [], actions: [] }, new Set());
+    const out = mergeFocusResults(pending, [], { clusters: [], actions: [] }, new Set(), ["a", "b"]);
     expect(out.clusters.map((c) => c.survivor)).toEqual(["b"]);
     expect(out.replaced).toBe(0);
+  });
+  it("landing: an answer about a code renamed mid-run evicts nothing it will not replace", async () => {
+    const { mergeFocusResults } = await import("./reconcile");
+    // B+C pending; the run was about A, which became A2 while it ran, and the
+    // answer proposes A+B. Without A it is a one-member cluster the landing
+    // throws away, so B+C must stay. Same for actions: one on the gone code,
+    // and a rename of C onto a name B already holds.
+    const pending = [{ survivor: "B", codes: ["B", "C"], rationale: "" }];
+    const pendingActions = [{ code: "C", action: "remove" as const, rationale: "" }];
+    const fresh = {
+      clusters: [{ survivor: "B", codes: ["A", "B"], rationale: "" }],
+      actions: [
+        { code: "A", action: "remove" as const, rationale: "" },
+        { code: "C", action: "rename" as const, newName: "b", rationale: "" },
+      ],
+    };
+    const out = mergeFocusResults(pending, pendingActions, fresh, new Set(["A"]), ["A2", "B", "C"]);
+    expect(out.clusters).toEqual(pending);
+    expect(out.actions).toEqual(pendingActions);
+    expect(out.replaced).toBe(0);
+    expect(out.fresh).toEqual({ clusters: [], actions: [] });
+  });
+  it("landing: a focus cluster that lost its focus member mid-run drops whole", async () => {
+    const { mergeFocusResults } = await import("./reconcile");
+    // B+D pending; the run was about A (B, C as context), A became A2, and the
+    // answer is A+B+C. What remains, B+C, is context only: nobody asked.
+    const pending = [{ survivor: "B", codes: ["B", "D"], rationale: "" }];
+    const answer = { clusters: [{ survivor: "B", codes: ["A", "B", "C"], rationale: "" }], actions: [] };
+    const out = mergeFocusResults(pending, [], answer, new Set(["A"]), ["A2", "B", "C", "D"]);
+    expect(out.clusters).toEqual(pending);
+    expect(out.fresh.clusters).toEqual([]);
   });
 });
 
 describe("plan strip", () => {
+  it("renameTaken names a code made since the plan landed, never the code itself", async () => {
+    const { renameTaken } = await import("./reconcile");
+    const ren = { code: "A", action: "rename" as const, newName: "Access barriers", rationale: "" };
+    expect(renameTaken(["A", "B"], ren)).toBeUndefined();
+    expect(renameTaken(["A", "access barriers"], ren)).toBe("access barriers");
+    // a case-only rename is not a collision with itself
+    expect(renameTaken(["access"], { code: "access", action: "rename", newName: "Access", rationale: "" })).toBeUndefined();
+    expect(renameTaken(["A", "B"], { code: "A", action: "remove", rationale: "" })).toBeUndefined();
+  });
   it("dropAction removes the row by code, so a rewritten plan still loses it", async () => {
     const { dropAction } = await import("./reconcile");
     const plan = [

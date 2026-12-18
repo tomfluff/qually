@@ -1436,7 +1436,11 @@ export const useStore = create<State>()(
             }
             const rows = parseCSV(text);
             const cols = rows.length ? Object.keys(rows[0]) : [];
-            if (cols.includes("segment_ref")) { mark(); importSegments(get, set, rows); }
+            if (cols.includes("segment_ref")) {
+              mark();
+              const refused = importSegments(get, set, rows).length;
+              if (refused) skipped.push(`${f.name}: ${refused === 1 ? "1 segment row wasn't" : `${refused} segment rows weren't`} imported — the segment_ref can't be read, or ends far past the last line of its loaded transcript`);
+            }
             // isMarkerRows FIRST: an events CSV is schema-loose and keeps every
             // column its recorder wrote, so one carrying `code` and `status`
             // satisfied the codebook signature below and was silently imported
@@ -1484,7 +1488,11 @@ export const useStore = create<State>()(
                   s.stretches.filter((x) => x.pid === pid));
                 set({ pendingImports: [...get().pendingImports, { pid, lines, rows, preview }] });
               } else {
-                mark(); importTranscript(get, set, pid, rows);
+                mark();
+                const left = importTranscript(get, set, pid, rows);
+                if (left) skipped.push(left === 1
+                  ? `${f.name}: 1 coded segment for “${pid}” ends past this file's last line, so it stays parked (still in the export) until a fuller transcript places it`
+                  : `${f.name}: ${left} coded segments for “${pid}” end past this file's last line, so they stay parked (still in the export) until a fuller transcript places them`);
               }
             } else {
               // an unrecognized file must say so, not vanish without a trace
@@ -1572,6 +1580,7 @@ export const useStore = create<State>()(
         if (!p) return;
         set({ pendingImports: rest });
         if (choice === "cancel") return;
+        let left: number;
 
         if (choice === "new") {
           // A new transcript can't be undone honestly (snapshot() covers segments
@@ -1579,7 +1588,7 @@ export const useStore = create<State>()(
           // entry that deletes the imported coding and leaves the transcript --
           // the same rule importFiles applies to a first import.
           set({ undoStack: [], redoStack: [] });
-          importTranscript(get, set, uniquePid(get(), p.pid), p.rows);
+          left = importTranscript(get, set, uniquePid(get(), p.pid), p.rows);
         } else {
           const s = get();
           const segs = s.segments.filter((x) => x.pid === p.pid);
@@ -1629,8 +1638,11 @@ export const useStore = create<State>()(
             selection: s.selection.pid === p.pid ? emptySel() : s.selection,
             savedSelections: saved,
           });
-          importTranscript(get, set, p.pid, p.rows);
+          left = importTranscript(get, set, p.pid, p.rows);
         }
+        // the direct import path lists this among its warnings; here the
+        // consent modal has already closed, so it is said instead
+        if (left) announce(`${left} coded segment${left === 1 ? "" : "s"} for “${p.pid}” still end past this file's last line, so ${left === 1 ? "it stays" : "they stay"} parked until a fuller transcript places ${left === 1 ? "it" : "them"}`);
         // "replace" drops every segment on the transcript and "update" drops the
         // ones that no longer map: their grounding goes with them
         set({ ...pruneGrounds(get()), hotbarCache: hotbarCodes(get()) });
@@ -1853,7 +1865,7 @@ export const useStore = create<State>()(
               refs: pt.refs.filter((r) => !r.startsWith(`${pid}:`) && !r.startsWith(`${pid}@`)) })),
             scope: { ...a.scope, pids: a.scope.pids.filter((x) => x !== pid) },
           })),
-          extSegRows: s.extSegRows.filter((r) => r.pid !== pid),
+          extSegRows: s.extSegRows.filter((r) => parkedPid(r) !== pid),
           aiFlags: Object.fromEntries(Object.entries(s.aiFlags).filter(([k]) => !k.startsWith(`${pid}:`))),
           aiGrounds: Object.fromEntries(Object.entries(s.aiGrounds).filter(([sid]) => !dead.has(sid))),
           summaries, studyBrief, substBrief, video, savedSelections: saved,
@@ -2013,9 +2025,15 @@ export const useStore = create<State>()(
           stretches: s.stretches.map((x) => x.pid === from ? { ...x, pid: to } : x),
           lastPid: s.lastPid === from ? to : s.lastPid,
           summaries, studyBrief, substBrief,
-          extSegRows: s.extSegRows.map((r) => r.pid === from
-            ? { ...r, pid: to, segment_ref: r.segment_ref.startsWith(`${from}:`) ? to + r.segment_ref.slice(from.length) : r.segment_ref }
-            : r),
+          // by the segment_ref, as importTranscript places them: a row may carry
+          // no pid column at all, and one left on the old name would attach
+          // to whatever transcript takes that name next
+          extSegRows: s.extSegRows.map((r) => {
+            if (parkedPid(r) !== from) return r;
+            const ref = parkedRef(r);
+            return { ...r, ...(r.pid !== undefined ? { pid: to } : {}),
+              ...(ref !== undefined ? { segment_ref: to + r.segment_ref.slice(ref.length) } : {}) };
+          }),
           // saved answers cite refs that begin with the pid, and their scope
           // names it — a rename that skipped them would leave every citation on
           // this transcript pointing at a name that no longer exists
@@ -3244,14 +3262,22 @@ export const useStore = create<State>()(
             folded.push(c.survivor);
             moved += countCode(s0, c.survivor);
           }
-          else { renameInto(get, set, c.survivor, c.newName!); kept = c.newName!; }
+          else {
+            renameInto(get, set, c.survivor, c.newName!); kept = c.newName!;
+            // the row names the survivor's old name as well, or its history
+            // (an accepted AI rename, its verdicts) stops at the new name —
+            // unless it IS the new name in another case, which is one identity
+            if (norm(c.survivor) !== norm(kept)) folded.push(c.survivor);
+          }
         }
         set({ ...pruneGrounds(get()), hotbarCache: hotbarCodes(get()) });
         // one row for the capsule, not one per member merge: what the
         // researcher decided was "these are one code", once
         get().logDecision({
           kind: "merge",
-          codes: [kept, ...folded],
+          // a member's name typed as the new name came back as the survivor's:
+          // listed once, as what survived
+          codes: [kept, ...folded.filter((f) => norm(f) !== norm(kept))],
           source: c.source ?? "you",
           ...(c.model ? { model: c.model } : {}),
           why: c.rationale || `Merged ${c.codes.length} codes into “${kept}”`,
@@ -4041,7 +4067,18 @@ function uniquePid(s: State, pid: string): string {
   return `${pid} (${n})`;
 }
 
-function importTranscript(get: Get, set: Set_, pid: string, rows: Record<string, string>[]) {
+/** Returns how many parked segments it had to leave parked. */
+// The transcript a parked row belongs to: its segment_ref's, the one thing
+// every parked row has (a `pid` column is optional, and a ref that disagrees
+// with it wins: importSegments places the row by the ref). Parsed whole, the
+// way importSegments parses it, so "P01:2:5" is line 5 of "P01:2".
+const parkedRef = (r: Record<string, string>) => /^(.+?):(\d+)(?:-(\d+))?$/.exec(r.segment_ref || "")?.[1];
+const parkedPid = (r: Record<string, string>) => {
+  const ref = parkedRef(r);
+  return ref === undefined ? r.pid : transcriptPid(ref);
+};
+
+function importTranscript(get: Get, set: Set_, pid: string, rows: Record<string, string>[]): number {
   const lines = rowsToLines(rows);
   const s = get();
   const knownBefore = new Set(speakersOf(s)); // must be read BEFORE the import lands
@@ -4089,14 +4126,16 @@ function importTranscript(get: Get, set: Set_, pid: string, rows: Record<string,
   // segments that arrived BEFORE their transcript were parked in extSegRows as
   // passthrough; now that the transcript exists they become real (visible, editable)
   // segments — otherwise export would emit both the parked row and any re-coding
-  const parked = get().extSegRows.filter((x) => {
-    const ref = /^(.+?):\d/.exec(x.segment_ref || "")?.[1];
-    return ref !== undefined && transcriptPid(ref) === pid;
-  });
-  if (parked.length) {
-    set({ extSegRows: get().extSegRows.filter((x) => !parked.includes(x)) });
-    importSegments(get, set, parked);
-  }
+  const parked = get().extSegRows.filter((x) => parkedPid(x) === pid);
+  if (!parked.length) return 0;
+  set({ extSegRows: get().extSegRows.filter((x) => !parked.includes(x)) });
+  // A row this file cannot hold (it ends far past the last line: a partial
+  // transcript, or timestamps as ids) goes BACK to the parked rows. The
+  // researcher may no longer have the file it came from, and a fuller
+  // transcript loaded later still places it.
+  const left = importSegments(get, set, parked);
+  if (left.length) set({ extSegRows: [...get().extSegRows, ...left] });
+  return left.length;
 }
 
 function importCodebook(get: Get, set: Set_, rows: Record<string, string>[]) {
@@ -4129,7 +4168,9 @@ function importCodebook(get: Get, set: Set_, rows: Record<string, string>[]) {
   });
 }
 
-function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
+/** Returns the rows it could not place on a loaded transcript, so the caller
+    can say so: a refused row is never just gone. */
+function importSegments(get: Get, set: Set_, rows: Record<string, string>[]): Record<string, string>[] {
   // One pass over the rows, ONE set() at the end. The per-row version did an
   // O(segments) dedup .find plus one-to-three store writes — each a persist —
   // per row: a few thousand imported rows froze the tab for the better part of
@@ -4141,6 +4182,7 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
   const pendingSegUpdates = [...s0.pendingSegUpdates];
   let nextSid = s0.nextSid;
   let cbChanged = false;
+  const refused: Record<string, string>[] = [];
 
   // dedup is per coder: two coders holding the same span+code is agreement data
   // NUL-joined, not "|": a code or coder name CONTAINING "|" must not make two
@@ -4194,11 +4236,11 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
 
   for (const r of rows) {
     const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(r.segment_ref || "");
-    if (!m) continue;
+    if (!m) { refused.push(r); continue; }
     // a transcript already named "notes" (from before transcriptPid) keeps its rows
     const pid = Object.hasOwn(s0.transcripts, m[1]) ? m[1] : transcriptPid(m[1]);
     const start = +m[2], end = +(m[3] || m[2]);
-    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) continue;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) { refused.push(r); continue; }
     if (!Object.hasOwn(s0.transcripts, pid)) {
       // parked, not imported — the transcript isn't here (yet)
       if (!extSeen.has(extKey(r))) { extSeen.add(extKey(r)); extSegRows.push(r); }
@@ -4207,7 +4249,7 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
     // a corrupt/hand-edited ref like p1:1-999999999 ends far past the last line.
     // The WIDTH of a span is no test: line ids may be timestamps (project.ts SPAN_SLACK)
     const lines = s0.transcripts[pid].lines;
-    if (end > (lines.length ? lines[lines.length - 1].id : 0) + SPAN_SLACK) continue;
+    if (end > (lines.length ? lines[lines.length - 1].id : 0) + SPAN_SLACK) { refused.push(r); continue; }
     const canon = ensure(r.code);
     // an imported row with no coder is NOT yours — mark it "(default)", never your name
     const coder = (r.proposed_by || "").trim() || "(default)";
@@ -4249,6 +4291,7 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
     ...(cbChanged ? { redoStack: [] } : {}) });
   // new codes should appear in the hotbar immediately (no manual refresh)
   if (cbChanged) set({ hotbarCache: hotbarCodes(get()) });
+  return refused;
 }
 
 // selector helpers

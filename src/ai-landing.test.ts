@@ -58,8 +58,10 @@ test("adding a lens to a scan does not bring back a dismissed mark", () => {
   S().addFlags("P01", { [line.id]: [mark] }, [line], ["emotion"]);
   S().rejectMark("P01", line.id, "emotion", "ugh");
   // the same line rescanned under emotion AND evaluation; the model repeats itself
-  S().addFlags("P01", { [line.id]: [mark, { quote: "hate the legend", reason: "dislike", lens: "evaluation" }] },
+  const added = S().addFlags("P01", { [line.id]: [mark, { quote: "hate the legend", reason: "dislike", lens: "evaluation" }] },
     [line], ["emotion", "evaluation"]);
+  // what Scan's receipt counts: the repeat it ignored is not "for your review"
+  expect(added.map((s) => s.lens)).toEqual(["evaluation"]);
   const f = S().aiFlags[`P01:${line.id}`];
   expect(f.hash).toBe(hashLine(line.text));
   expect(f.spans.map((s) => s.lens)).toEqual(["evaluation"]);
@@ -71,6 +73,16 @@ test("a landed plan says what it dropped, so the receipt counts only what landed
     [{ code: "A", action: "remove", rationale: "gone" }, { code: "B", action: "remove", rationale: "thin" }],
     false, "ai", "m");
   expect(dropped).toEqual({ clusters: 0, actions: 0, stale: 1, staleClusters: 1 });
+  expect(S().codePlan.map((a) => a.code)).toEqual(["B"]);
+});
+
+test("a stale pending proposal dropping is not counted against a fresh answer", () => {
+  // A → X waited on the plan, then X was made; the new answer is about B
+  const stale = { code: "A", action: "rename" as const, newName: "X", rationale: "", source: "ai" as const };
+  useStore.setState({ codePlan: [stale] });
+  S().ensureCode("X");
+  const dropped = S().applyReconcilePlan([], [stale, { code: "B", action: "remove", rationale: "thin" }], false, "ai", "m");
+  expect(dropped).toEqual({ clusters: 0, actions: 0 });
   expect(S().codePlan.map((a) => a.code)).toEqual(["B"]);
 });
 

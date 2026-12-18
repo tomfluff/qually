@@ -56,6 +56,10 @@ export function codeOrigins(ledger: Decision[], codes: string[]): Map<string, Or
         state.delete(f);
       }
       mark(survivor, o);
+    } else if (d.kind === "delete") {
+      // A deletion ENDS the identity. Keyed by norm(), a later code typed as
+      // "access" would otherwise inherit a deleted "Access"'s AI mark.
+      for (const c of d.codes) state.delete(c);
     }
   }
   const out = new Map<string, Origin>();
@@ -85,9 +89,28 @@ export function historyOf(ledger: Decision[], code: string): Decision[] {
     // They are not code identities, even when a code happens to have the same
     // dimension:value spelling.
     if (d.kind === "accept-section" || d.kind === "reject-section" || d.kind === "discard-section") continue;
+    // A deletion is where an EARLIER code of this name ended: it and every row
+    // before it are that code's history, not this one's (see codeOrigins). An
+    // undone one ended nothing.
+    if (d.kind === "delete" && !d.undone) {
+      for (const c of d.codes) names.delete(norm(c));
+      if (!names.size) break;
+      continue;
+    }
+    // Renamed or merged AWAY is an end too: "access" folded into B (or renamed
+    // to B) stopped being a code, and a later "access" is a new one. The row
+    // belongs to B's history, not this name's.
+    if ((d.kind === "rename" || d.kind === "merge") && !d.undone && !names.has(norm(d.codes[0]))
+      && d.codes.slice(1).some((c) => names.has(norm(c)))) {
+      for (const c of d.codes.slice(1)) names.delete(norm(c));
+      if (!names.size) break;
+      continue;
+    }
     if (!d.codes.some((c) => names.has(norm(c)))) continue;
     rows.unshift(d);
-    if ((d.kind === "rename" || d.kind === "merge") && names.has(norm(d.codes[0]))) {
+    // an undone merge stays on the record but folded nothing in: the names it
+    // listed are their own codes again, with their own past
+    if ((d.kind === "rename" || d.kind === "merge") && !d.undone && names.has(norm(d.codes[0]))) {
       // a merge may have folded SEVERAL names in — follow all of them
       for (const c of d.codes.slice(1)) names.add(norm(c));
     }
