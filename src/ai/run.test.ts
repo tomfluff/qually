@@ -4,7 +4,7 @@
 // silence; the first receipt draft then said "the rest was not sent" while one
 // request was still on the wire. These pin what each request is called.
 import { describe, expect, it } from "vitest";
-import { progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
+import { planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
 
 const N: [string, string] = ["candidate coding", "candidate codings"];
 
@@ -49,6 +49,17 @@ describe("run receipts", () => {
     expect(retryPlan(["done", "inflight", "never"], "a", "a")).toEqual([1, 2]);
     expect(retryPlan(["done", "inflight", "never"], "a", "b")).toBeNull();
     expect(retryPlan(["done", "done"], "a", "a")).toBeNull();
+  });
+  it("a frozen plan's Try again needs a fresh approval once a line in it is edited", () => {
+    // Scan freezes its chunks at Send; the line the researcher then took a name
+    // out of must not go out as it read at approval
+    const L = (id: number, text: string) => ({ id, ts: "", speaker: "P", text });
+    const sent = [[L(1, "Anna said the labels are tiny"), L(2, "I zoomed in")]];
+    const fp = (now: ReturnType<typeof L>[]) => JSON.stringify(planNow(sent, now, (l) => l.id));
+    const approved = fp(sent.flat());
+    expect(retryPlan(["inflight"], approved, fp([L(1, "Anna said the labels are tiny"), L(2, "I zoomed in")]))).toEqual([0]);
+    expect(retryPlan(["inflight"], approved, fp([L(1, "She said the labels are tiny"), L(2, "I zoomed in")]))).toBeNull();
+    expect(retryPlan(["inflight"], approved, fp([L(2, "I zoomed in")]))).toBeNull(); // deleted
   });
   it("says where a run is, by request, and what it has landed", () => {
     const noun: [string, string] = ["candidate coding", "candidate codings"];

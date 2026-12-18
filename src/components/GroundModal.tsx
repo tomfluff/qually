@@ -16,7 +16,7 @@ import { chunksOfItems, renderGroundChunk, estimateGroundTokens, groundChunk, gr
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine, runReadout } from "../ai/run";
+import { planNow, progressLine, runReadout } from "../ai/run";
 import { localDay } from "../format";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
@@ -122,9 +122,11 @@ export function GroundModal({ initial, onClose }: {
   const redOf = (c: GroundItem[]) => c.reduce((n, it) => n + red.count(it.excerpt) + red.count(it.def), 0);
   const spec: RunSpec = {
     requests: chunks.length,
-    // what was approved: the codes, the model, re-ground, redaction. Not the
-    // chunks — those shrink as the run lands (see plan)
-    fingerprint: () => JSON.stringify([model.id, checked ? [...checked].sort() : null, reground, ai.redactTerms]),
+    // what was approved: the codes, the model, re-ground, redaction, and the
+    // plan frozen at Send (until Send, the one on screen) as its excerpts and
+    // definitions read now. Not the live chunks — those shrink as the run lands
+    fingerprint: () => JSON.stringify([model.id, checked ? [...checked].sort() : null, reground, ai.redactTerms,
+      planNow(runState.phase === "idle" ? chunks : plan.current, eligible, (it) => it.sid)]),
     onAttempt: (kind) => {
       if (kind === "start") {
         plan.current = chunks; before.current = {}; pushed.current = false; logged.current = -1;

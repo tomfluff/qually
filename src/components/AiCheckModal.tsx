@@ -10,7 +10,7 @@ import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, hashLine
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine, runReadout } from "../ai/run";
+import { planNow, progressLine, runReadout } from "../ai/run";
 import { localDay } from "../format";
 
 // The consent gate. Choose what to look for (lenses) and whose speech to scan
@@ -132,9 +132,12 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   const lineRed = (c: Line[]) => c.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0);
   const spec: RunSpec = {
     requests: chunks.length,
-    // what was approved; not the chunks, which shrink as the run marks lines
+    // what was approved; not the live chunks, which shrink as the run marks
+    // lines, but the plan frozen at Send (until Send, the one on screen) with
+    // the text its lines have now: an edit since means a fresh approval
     fingerprint: () => JSON.stringify([pid, model.id, [...lenses].sort(), [...excluded].sort(),
-      scoped ? [...selIds!].sort() : null, ai.redactTerms]),
+      scoped ? [...selIds!].sort() : null, ai.redactTerms,
+      planNow(runState.phase === "idle" ? chunks : plan.current, allLines, (l) => l.id)]),
     onAttempt: (kind) => {
       if (kind === "start") { setSentTodo(todo); plan.current = chunks; setCounts({ errors: 0, notices: 0 }); }
     },
