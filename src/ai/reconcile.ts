@@ -14,6 +14,7 @@ import { restore, type Redaction } from "./redact";
 import { renderMergePayload, type MergeCodeInput } from "./dedupe";
 import { norm } from "../contract/segments";
 import { styleSuffix } from "./style";
+import { pairKey } from "../sweep";
 
 export interface CodeAction {
   code: string;
@@ -526,6 +527,9 @@ export function mergeFocusResults(
   answer: ReconcilePlan,
   reviewedFocus: Set<string>,
   codes: string[],
+  /** pairs you turned down (refusedPairs): what applyReconcilePlan will strip
+      from the answer (D3) evicts nothing either */
+  refused: Set<string> = new Set(),
 ): { clusters: ClusterProposal[]; actions: CodeAction[]; replaced: number; fresh: ReconcilePlan } {
   const live = new Set(codes);
   const fresh: ReconcilePlan = {
@@ -537,9 +541,18 @@ export function mergeFocusResults(
       && (a.action !== "merge" || (!!a.into && live.has(a.into)))
       && !renameTaken(codes, a)),
   };
+  // the members that will still be proposed once D3 has run, by the store's
+  // own trimming rule (survivor first, then each member not refused against
+  // any kept one); `fresh` itself stays whole, for the store to count
+  const unrefused = (c: ClusterProposal) => {
+    const kept = [c.survivor];
+    for (const m of c.codes) if (m !== c.survivor && !kept.some((k) => refused.has(pairKey(m, k)))) kept.push(m);
+    return kept.length >= 2 ? kept : [];
+  };
   const freshMembers = new Set([
-    ...fresh.clusters.flatMap((c) => c.codes),
-    ...fresh.actions.map((a) => a.code),
+    ...fresh.clusters.flatMap(unrefused),
+    ...fresh.actions.filter((a) => a.action !== "merge" || !a.into || !refused.has(pairKey(a.code, a.into)))
+      .map((a) => a.code),
   ]);
   const conflict = new Set([...reviewedFocus, ...freshMembers]);
   const keptClusters = pendingClusters.filter((c) => !c.codes.some((code) => conflict.has(code)));

@@ -463,6 +463,20 @@ describe("focus reconcile boundaries", () => {
   });
 });
 
+describe("focus landing and refused pairs", () => {
+  it("a refused pair in the answer evicts no pending work", async () => {
+    const { mergeFocusResults } = await import("./reconcile");
+    const { pairKey } = await import("../sweep");
+    const pending = [{ survivor: "B", codes: ["B", "C"], rationale: "" }];
+    const answer = { clusters: [{ survivor: "A", codes: ["A", "B"], rationale: "" }], actions: [] };
+    const out = mergeFocusResults(pending, [], answer, new Set(["A"]), ["A", "B", "C"], new Set([pairKey("A", "B")]));
+    expect(out.clusters).toContainEqual(pending[0]);
+    expect(out.replaced).toBe(0);
+    // the answer itself still goes on, for the store to refuse and count
+    expect(out.fresh.clusters).toHaveLength(1);
+  });
+});
+
 describe("plan strip", () => {
   it("renameTaken names a code made since the plan landed, never the code itself", async () => {
     const { renameTaken } = await import("./reconcile");

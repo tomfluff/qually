@@ -179,6 +179,10 @@ export function refocusSoon(...selectors: string[]) {
 const firstEnabled = (sel: string) =>
   [...document.querySelectorAll<HTMLElement>(sel)].find((b) => !(b as HTMLButtonElement).disabled);
 
+// when the verdict took the list's last row AND its last enabled button (the
+// last duplicate merged), the panel's own heading still holds the place
+const lastResort = () => document.querySelector<HTMLElement>(".bSideHead");
+
 export function refocusNeighbour(from: HTMLElement, row: string, acts: string,
   fallback = ".mList button, .groundBtn") {
   const mine = from.closest(row);
@@ -192,7 +196,7 @@ export function refocusNeighbour(from: HTMLElement, row: string, acts: string,
   }).find(Boolean);
   requestAnimationFrame(() => {
     if (!focusLost()) return; // the user already moved on
-    (target?.isConnected ? target : firstEnabled(fallback))?.focus();
+    (target?.isConnected ? target : firstEnabled(fallback) ?? lastResort())?.focus();
   });
 }
 
@@ -205,7 +209,7 @@ export function focusGroupRow(from: HTMLElement, group = ".bGroup", acts = ".nAc
   requestAnimationFrame(() => {
     if (!focusLost()) return;
     ((grp?.isConnected ? grp.querySelector<HTMLElement>(acts) : null)
-      ?? firstEnabled(fallback))?.focus();
+      ?? firstEnabled(fallback) ?? lastResort())?.focus();
   });
 }
 

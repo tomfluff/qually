@@ -130,3 +130,23 @@ test("a transcript named like a view imports under a name that can open, and say
   await S().importFiles([new File(["segment_ref,code,status\nnotes:1,Greeting,accepted\n"], "segments.csv")]);
   expect(S().segments.some((x) => x.pid === "notes (transcript)" && x.code === "Greeting")).toBe(true);
 });
+
+test("a fresh rename is not mistaken for a pending one with the same code", () => {
+  useStore.setState({ codePlan: [{ code: "A", action: "rename", newName: "Y", rationale: "", source: "ai" }] });
+  // the answer renames A again, onto a name a code outside the run holds
+  const dropped = S().applyReconcilePlan([],
+    [...S().codePlan, { code: "A", action: "rename", newName: "access barriers", rationale: "" }], false, "ai", "m");
+  expect(dropped.stale).toBe(1);
+});
+
+test("a capsule already waiting keeps the name you gave it and its attribution", () => {
+  // named after a code outside the group on purpose (it folds into it), and
+  // saved before proposals were stamped
+  S().setCodeClusters([{ survivor: "A", codes: ["A", "B"], newName: "access barriers", rationale: "mine" }]);
+  const carried = S().codeClusters;
+  S().applyReconcilePlan(carried, [{ code: "B", action: "remove", rationale: "" }], false, "ai", "m");
+  const [c] = S().codeClusters;
+  expect(c.newName).toBe("access barriers");
+  expect(c.source).toBeUndefined();
+  expect(S().codePlan[0].source).toBe("ai");
+});

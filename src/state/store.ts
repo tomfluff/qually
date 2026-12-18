@@ -3043,8 +3043,10 @@ export const useStore = create<State>()(
         // (mergeScopedClusters / mergeFocusResults), and those already know
         // their origin — restamping would credit e.g. a wording-sweep capsule
         // to a model that never saw it.
-        const from = <T extends { source?: DecisionSource; model?: string; at?: string }>(x: T): T =>
-          source && !x.source ? { ...x, source, ...(model ? { model } : {}), at } : x;
+        // `fresh`: only this run's own proposals — an unstamped pending one
+        // (a project saved before stamping) is not this run's to claim either
+        const from = <T extends { source?: DecisionSource; model?: string; at?: string }>(x: T, fresh: boolean): T =>
+          source && fresh && !x.source ? { ...x, source, ...(model ? { model } : {}), at } : x;
         // The answer lands in the codebook as it is NOW, not as it was sent:
         // a code renamed or deleted while the request ran is a member of
         // nothing, and an action naming it would act on nothing (or on a
@@ -3085,16 +3087,19 @@ export const useStore = create<State>()(
         const kept = actions.filter((a) => live(a.code)
           && (a.action !== "merge" || live(a.into))
           && (a.action !== "rename" || !taken(a.code, a.newName)));
-        const plan = kept.map(from);
+        // this run's own: a capsule without a cid, an action not already on
+        // the plan — the rename's new name included, or a fresh A → X would
+        // pass for a pending A → Y
+        const pendingKeys = new Set(get().codePlan.map((a) => JSON.stringify([a.code, a.action, a.into ?? "", a.newName ?? ""])));
+        const isNew = (a: CodePlanAction) => !pendingKeys.has(JSON.stringify([a.code, a.action, a.into ?? "", a.newName ?? ""]));
+        const plan = kept.map((a) => from(a, isNew(a)));
         // the sanitizer already enforced a valid member survivor; keep that
         // deliberate direction, fall back to evidence only when it broke
         // (normalizeClusters does both, after dropping members that are gone)
         const keptClusters = normalizeClusters(get(), clusters);
         // what the codebook as it is now could not take: not refused, not
-        // landed. Only this run's own (a capsule without a cid, an action not
-        // already on the plan): a pending proposal going stale beside them is
-        // not one the receipt counted in, so it must not be counted out
-        const isNew = (a: CodePlanAction) => !had.has(JSON.stringify([a.code, a.action, a.into ?? ""]));
+        // landed. Only this run's own: a pending proposal going stale beside
+        // them is not one the receipt counted in, so it must not be counted out
         const staleA = actions.filter(isNew).length - kept.filter(isNew).length;
         const staleC = clusters.filter((c) => c.cid === undefined && c.codes.length >= 2).length
           - keptClusters.filter((c) => c.cid === undefined).length;
@@ -3106,12 +3111,15 @@ export const useStore = create<State>()(
         // holds the name into the merge. A live code outside the cluster keeps
         // its name and the cluster keeps the survivor's (the sanitizer's rule);
         // two proposals naming the same concept are told apart as "Name (2)",
-        // the way sanitizeClusterReply keeps two areas apart.
-        const names = new Set<string>();
+        // the way sanitizeClusterReply keeps two areas apart. Only this run's
+        // own: a carried capsule's name was settled before (a name you typed,
+        // even one that folds the group into an existing code, is your call),
+        // and it is reserved first so a fresh one cannot take it.
+        const names = new Set(keptClusters.flatMap((c) => (c.cid !== undefined && c.newName ? [norm(c.newName)] : [])));
         const heldOutside = (c: CodeCluster, name: string) =>
           Object.keys(cb).some((k) => !c.codes.includes(k) && norm(k) === norm(name));
         const named = (c: CodeCluster): CodeCluster => {
-          if (!c.newName) return c;
+          if (!c.newName || c.cid !== undefined) return c;
           if (heldOutside(c, c.newName)) { const { newName: _drop, ...rest } = c; return rest; }
           let name = c.newName;
           for (let i = 2; names.has(norm(name)) || heldOutside(c, name); i++) name = `${c.newName} (${i})`;
@@ -3119,7 +3127,7 @@ export const useStore = create<State>()(
           return name === c.newName ? c : { ...c, newName: name };
         };
         set({
-          codeClusters: stampCids(keptClusters.map(named).map(from)),
+          codeClusters: stampCids(keptClusters.map(named).map((c) => from(c, c.cid === undefined))),
           codePlan: plan,
           ...(resetLayout ? {
             mapPositions: { ...get().mapPositions, reconcile: {} },

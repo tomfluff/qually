@@ -319,6 +319,17 @@ export function AssistView() {
     });
     return () => cancelAnimationFrame(f);
   }, [runRev]);
+  // the run's last candidate decided: the list unmounts under the keyboard
+  // (its own hand-off goes with it), so focus Show all, the one way on
+  const runLeft = runCandidates?.length ?? null;
+  useEffect(() => {
+    if (runLeft !== 0) return;
+    const f = requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      rightRef.current?.querySelector<HTMLElement>(".runFilter button")?.focus();
+    });
+    return () => cancelAnimationFrame(f);
+  }, [runLeft]);
 
   // undoable (each its own step), and the ledger keeps the model's reason and
   // the model that proposed it, not the current default

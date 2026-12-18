@@ -16,6 +16,7 @@ import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { reconcileCodes, reconcileFocus, estimateReconcileTokens, estimateFocusTokens, renderFocusPayload, mergeFocusResults, DEFAULT_ASKS, type ReconcilePlan, type ReconcileAsks } from "../ai/reconcile";
 import { progressLine } from "../ai/run";
+import { refusedPairs } from "../sweep";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
@@ -113,6 +114,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       let plan: ReconcilePlan; let usage: Usage;
       let fresh: { clusters: number; actions: number } | undefined;
+      let gone = 0;
       let meta: { replaced: number; unreviewed: string[]; model?: string } | undefined;
       if (focusMode) {
         const r = await reconcileFocus({
@@ -124,8 +126,11 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
         // only the exactly-once-reviewed set may evict pending work — an
         // omitted code's pending proposal survives the model's oversight
         const merged = mergeFocusResults(st.codeClusters, st.codePlan, r.plan,
-          new Set(r.reviewed), Object.keys(st.codebook));
+          new Set(r.reviewed), Object.keys(st.codebook), refusedPairs(st.ledger));
         fresh = { clusters: merged.fresh.clusters.length, actions: merged.fresh.actions.length };
+        // about a code renamed or deleted while the request ran: answered,
+        // but nothing the codebook as it is now can take
+        gone = r.plan.clusters.length + r.plan.actions.length - fresh.clusters - fresh.actions;
         meta = { replaced: merged.replaced, unreviewed: r.unreviewed, model: model.id };
         plan = { clusters: merged.clusters, actions: merged.actions };
       } else {
@@ -146,7 +151,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
         || { clusters: 0, actions: 0 };
       // what is waiting is what the store kept, so the breakdown and the total
       // agree: less what a code renamed or deleted while the request ran took
-      const stale = (drop.stale ?? 0) + (drop.staleClusters ?? 0);
+      const stale = (drop.stale ?? 0) + (drop.staleClusters ?? 0) + gone;
       const kC = Math.max(0, nC - drop.clusters - (drop.staleClusters ?? 0)), kA = Math.max(0, nA - drop.actions - (drop.stale ?? 0));
       setDone({ clusters: kC, actions: kA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
       return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions, unusable: stale }, usage };

@@ -345,13 +345,14 @@
 /* under the bar, like Find: centred at the top it sat beneath the bar's controls.
    The run strip and a skipped-rename note stack in one panel. */
 .react-flow__panel.top.mapNotes { top:66px; display:flex; flex-direction:column; align-items:center; gap:6px; }
-/* A short map (a landscape phone, 200% zoom) has room for the strip OR a
-   wrapped one, not both it and the selection toolbar at the bottom: each keeps
-   to one row, the message cut with "…" (whole in its tooltip, and it was
-   announced), the toolbar's buttons unwrapped. */
+/* A short map (a landscape phone, 200% zoom) has no room for a wrapped strip
+   AND the selection toolbar at the bottom: the buttons keep to one row beside
+   the message, which shows two lines and scrolls for the rest (a scroller
+   takes keyboard focus; the whole text is in its tooltip too, and was
+   announced); the toolbar's buttons stop wrapping. */
 @media (max-height: 520px) {
   .mapFocusNote { flex-wrap:nowrap; padding:4px 8px; }
-  .mapFocusNote > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mapFocusNote > span:first-child { min-width:0; flex:1 1 auto; max-height:2.8em; overflow-y:auto; }
   .mapSelPanel { padding:3px 8px; }
   .mapSelPanel .btn { white-space:nowrap; }
 }

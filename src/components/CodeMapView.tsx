@@ -1986,10 +1986,11 @@ function MapInner() {
   // shown AND spoken: the row leaves the plan, and a silent vanish reads as done
   // (the run strip at the top belongs to AI runs, so this has its own note)
   const [skipNote, setSkipNote] = useState<string | null>(null);
-  const skipped = (names: string[]) => {
+  const skipped = (names: string[], speak = true) => {
     const text = names.map((n) => `“${n}” already exists — rename skipped`).join(". ");
     setSkipNote(text);
-    announce(text);
+    if (speak) announce(text);
+    return text;
   };
   // D8: "Accept all" takes the renames only — a row that rejects a code's
   // accepted excerpts is always decided one at a time, so the old confirm
@@ -2000,10 +2001,13 @@ function MapInner() {
     // ONE history entry for the gesture, taken with every row still on the plan
     useStore.getState().pushUndo();
     const taken = rows.flatMap((a) => applyAction(a, false, false) ?? []);
-    if (taken.length) skipped(taken);
     earcon.accept();
     const left = useStore.getState().codePlan.length;
-    announce(`${rows.length} rename${rows.length === 1 ? "" : "s"} applied` + (left ? `; ${left} left to decide one by one` : ""));
+    const done = rows.length - taken.length;
+    // one announcement: a second, queued politely, would cancel the first
+    announce(`${done} rename${done === 1 ? "" : "s"} applied`
+      + (taken.length ? `; ${skipped(taken, false)}` : "")
+      + (left ? `; ${left} left to decide one by one` : ""));
     keepPlanFocus();
   };
   // a verdict unmounts its row (or the whole plan, with the last one): keep
@@ -2346,9 +2350,12 @@ function MapInner() {
         const r = await reconcileFocus({ key, model, focus, context, redaction: red, signal });
         if (signal.aborted) return { got: {}, usage: r.usage };
         const s2 = useStore.getState();
-        const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed), Object.keys(s2.codebook));
-        // what survived the check against the codebook as it is now
+        const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed),
+          Object.keys(s2.codebook), refusedPairs(s2.ledger));
+        // what survived the check against the codebook as it is now; the rest
+        // was about a code renamed or deleted while the request ran
         const rawC = merged.fresh.clusters.length, rawA = merged.fresh.actions.length;
+        const gone = r.plan.clusters.length + r.plan.actions.length - rawC - rawA;
         // pending proposals touching these codes give way to the answer, even an
         // empty one ("fine where they are"), as they always did. The counts are
         // what the store kept: a pair you rejected is not "on the map now", nor
@@ -2362,6 +2369,8 @@ function MapInner() {
         // map looking unchanged and unexplained
         const verdict = nC + nA === 0 && refusedN
           ? "Nothing new: what the AI proposed named pairs you had rejected."
+          : nC + nA === 0 && gone
+          ? "Nothing landed: what the AI proposed was about codes renamed or deleted while it ran."
           : nC + nA === 0
           ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
           : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
@@ -2382,7 +2391,8 @@ function MapInner() {
           } : {}),
         });
         if (nC) setViewOverride("reconcile");
-        return { got: { landed: nC + nA, unusable: r.unreviewed.length }, usage: r.usage };
+        return { got: { landed: nC + nA, unusable: r.unreviewed.length + gone
+          + ("stale" in drop ? drop.stale ?? 0 : 0) + ("staleClusters" in drop ? drop.staleClusters ?? 0 : 0) }, usage: r.usage };
       },
     };
     startMapJob({ name: "Where does this belong", progress: `Asking where ${focus.length === 1 ? "this code belongs" : `these ${focus.length} codes belong`}…`, spec });
@@ -3180,15 +3190,15 @@ function MapInner() {
               <div className="mapFocusNote" role="group" aria-label="AI request on the map">
                 {mapRun.busy
                   ? <>
-                      <span className="mapNoteGen">{mapJob.progress}</span>
+                      <span className="mapNoteGen" title={mapJob.progress}>{mapJob.progress}</span>
                       <button className="btn" onClick={mapRun.stop} aria-label={`Stop: ${mapJob.name}`}>Stop</button>
                     </>
                   : <>
                       {mapEnd?.kind === "failed"
                         ? <span className="mapRunFailed" title={`${mapJob.name} failed: ${mapEnd.error}`}><b>{mapJob.name} failed:</b> {mapEnd.error}</span>
                         : mapEnd?.kind === "stopped"
-                          ? <span>{mapJob.name} stopped. Nothing was written.</span>
-                          : <span>{mapJob.done}</span>}
+                          ? <span title={`${mapJob.name} stopped. Nothing was written.`}>{mapJob.name} stopped. Nothing was written.</span>
+                          : <span title={mapJob.done}>{mapJob.done}</span>}
                       {mapRun.state.tally.costUsd > 0 && (
                         <span className="mapFocusCost">${mapRun.state.tally.costUsd.toFixed(4)} · logged</span>
                       )}
@@ -3258,8 +3268,9 @@ function MapInner() {
                           : <>reject <b>{a.code}</b>'s excerpts</>}
                       </span>
                       <button className="btn ok" onClick={(ev) => {
-                        keepPlanFocus(ev.currentTarget); applyAction(a);
-                        announce(a.action === "rename" ? `Renamed “${a.code}” to “${a.newName}”` : `Rejected “${a.code}”'s excerpts`);
+                        keepPlanFocus(ev.currentTarget);
+                        // a skip says so itself (applyAction → skipped)
+                        if (!applyAction(a)) announce(a.action === "rename" ? `Renamed “${a.code}” to “${a.newName}”` : `Rejected “${a.code}”'s excerpts`);
                       }} title={"Apply — " + a.rationale}
                         aria-label={a.action === "rename" ? `Rename “${a.code}” to “${a.newName}”` : `Reject “${a.code}”'s excerpts`}>
                         {a.action === "rename" ? "Rename" : "Apply"}</button>
