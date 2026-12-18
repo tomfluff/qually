@@ -232,6 +232,12 @@ export function App() {
   // you've switched to a reserved view, even when another project reuses its pid
   useEffect(() => { if (onTranscript) useStore.getState().setLastPid(active); }, [active, onTranscript, projectSession]);
 
+  // panel text size, for CSS that must clear a control sized by it: zen's exit
+  // pill, "return", the search bar's room for "return" (layout.css, zen.css)
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty("--panel-fs", `${sidebarFontSize}px`);
+  }, [sidebarFontSize]);
+
   // minimap width drives its own width + the search bar/toggle offset
   useEffect(() => {
     document.documentElement.style.setProperty("--mm-w", `${minimapWidth}px`);
@@ -272,14 +278,19 @@ export function App() {
       // Ctrl+F opens transcript search (works from anywhere, incl. inputs)
       if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) {
         if (isTranscriptView(s.active)) {
+          // A dialog, menu or popover (other than the drawer) owns the keys:
+          // search focused behind a modal would walk Tab out of its trap. Not
+          // even preventDefault — the browser's own find still works there.
+          if (overlayOpen(drawerEl.current)) return;
           e.preventDefault();
           // The drawer is modal: search opening behind it took focus out of its
           // trap. Search is what was asked for, so the drawer steps aside first
-          // — unless a menu or dialog is up inside it, which owns the keys.
+          // — unless a menu or dialog is up inside it, which owns the keys
+          // (the check above).
           if (drawerEl.current) {
-            if (overlayOpen(drawerEl.current)) return;
-            // synchronously, so the drawer's hand-back of focus (to Codes) has
-            // happened before search claims it below
+            // synchronously, so the drawer and its Tab trap are gone before
+            // search takes focus below. Its focus hand-back (to Codes) runs a
+            // frame later and only if focus is lost, which it then is not.
             flushSync(() => setDrawer(false));
           }
           s.openSearch();

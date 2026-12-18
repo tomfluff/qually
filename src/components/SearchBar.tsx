@@ -137,16 +137,38 @@ export function SearchBar() {
     ...g.hits.map((h) => ({ kind: "hit" as const, pid: g.pid, line: h.line, text: h.text })),
   ]), [allResults]);
 
-  // Publishes the bar's bottom edge as --search-b on #content (its offset
-  // parent, and the transcript's): "return" stays clear of the bar however
-  // tall Replace and the filters make it (transcript.css). A callback ref, so
-  // the var goes when the bar does.
+  // Flags <html data-search-tall> while the bar reaches down into the row of
+  // floating controls along the transcript's bottom ("return", the reading
+  // settings, the video pill at rest). On a short window (640x400 is 200%
+  // zoom on a laptop) Replace and the filters make it that tall, and there is
+  // no room left between bar and hotbar for any of them: they give way
+  // (layout.css) until the bar shrinks or closes. How far up the row reaches
+  // is search.css's to say (the bar's column-gap, resolved to px by the
+  // browser). Observes #content too, so a resized window or zen re-checks.
+  // A callback ref: the flags go when the bar does.
   const barRef = useCallback((el: HTMLDivElement | null) => {
     const host = el?.offsetParent as HTMLElement | null;
     if (!el || !host) return;
-    const ro = new ResizeObserver(() => host.style.setProperty("--search-b", `${el.offsetTop + el.offsetHeight}px`));
+    const root = document.documentElement;
+    const fit = () => {
+      const reach = parseFloat(getComputedStyle(el).columnGap) || 0;
+      root.toggleAttribute("data-search-tall", el.offsetTop + el.offsetHeight > host.clientHeight - reach);
+      // shorter still (568x320): the bar runs into the hotbar itself, which
+      // covered its Replace row. Its top is the higher of the dock and the
+      // handle that sticks up out of it — the handle alone, when the hotbar is
+      // collapsed (zero height). Boxes visibility:hidden keeps, so hiding the
+      // hotbar cannot flip this back.
+      const tops = [...document.querySelectorAll(".hotbar, .hotbar .hbhandle")]
+        .map((h) => h.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.top);
+      root.toggleAttribute("data-search-over-hotbar", tops.length > 0 && el.getBoundingClientRect().bottom > Math.min(...tops));
+    };
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => { ro.disconnect(); host.style.removeProperty("--search-b"); };
+    ro.observe(host);
+    // and the hotbar itself: expanding a collapsed one changes neither box above
+    const hotbar = document.querySelector(".hotbar");
+    if (hotbar) ro.observe(hotbar);
+    return () => { ro.disconnect(); root.removeAttribute("data-search-tall"); root.removeAttribute("data-search-over-hotbar"); };
   }, []);
   if (!open) return null;
   const step = (d: number) => { if (tabMatches.length) setIdx((at + d + tabMatches.length) % tabMatches.length); };

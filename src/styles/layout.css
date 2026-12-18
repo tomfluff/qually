@@ -47,7 +47,13 @@
      lifted clear of the hotbar, which here runs under them instead of beside
      them. Unset on a wide window, where each keeps its own offset. */
   :root { --float-b:92px; }
-  #app.zen { --float-b:initial; } /* zen hides the hotbar: back to their own offsets */
+  /* zen hides the hotbar, but its exit pill owns the bottom-left, and on a
+     narrow window it is most of the row (240px at 36px panel text): every
+     floating control rests above it, where "return" does (--ret-b, zen.css) */
+  /* …and the video pill a row above that: at 600x400 with 36px panel text
+     the ~260px pill reached 17px into "return" on that shared row (--ret-b,
+     plus "return"'s own height at the panel text and 8px) */
+  #app.zen { --float-b:var(--ret-b, 52px); --dock-b:calc(var(--ret-b, 52px) + 1.25 * var(--panel-fs, 13px) + 20px); }
 }
 /* At 400% zoom (320 CSS px) even a 64px strip is a fifth of the screen: gone,
    and the floating buttons that sit off --mm-w move to the edge with it. */
@@ -60,7 +66,11 @@
      bottom because the top is the search bar's, and that grows (Replace,
      filters). */
   :root { --dock-r:8px; --dock-b:202px; }
-  #app.zen { --float-b:initial; --dock-b:64px; }
+  /* zen: the dock clear of the exit pill AND of "return" above it — the
+     narrow-window rule above, restated because this block's :root --dock-b
+     would otherwise not reach zen's own. At 64px the ~260px loaded dock sat
+     on top of "return" */
+  #app.zen { --dock-b:calc(var(--ret-b, 52px) + 1.25 * var(--panel-fs, 13px) + 20px); }
   .minimap { display:none; }
 }
 
@@ -81,3 +91,26 @@
   color:var(--fg); box-shadow:0 6px 24px rgba(0,0,0,.25); }
 .savewarn > svg { flex-shrink:0; color:#b07800; }
 .savewarn .btn { flex-shrink:0; white-space:nowrap; }
+
+/* An expanded search bar (Replace, the filters) reaching down into the row of
+   floating controls — 640x400, 568x320. There is no room between bar and
+   hotbar for that row, so it gives way while the bar is that tall
+   (SearchBar sets the flag): the reading-settings button and the video pill
+   at its resting spot hide (visibility, so not focusable either; a pill the
+   researcher dragged elsewhere stays), and "return" keeps only its arrow,
+   flush left of the bar. Its accessible name is on the button. The search,
+   and the hotbar for coding what it finds, keep the screen. */
+/* the pill only: an expanded player the researcher opened stays, and at z 74
+   it is above the bar anyway */
+html[data-search-tall] .focuswrap:not(.open), html[data-search-tall] .vdock.collapsed.atrest { visibility:hidden; }
+html[data-search-tall] .backtosel { left:6px; padding-inline:8px; gap:0; }
+html[data-search-tall] .backtosel .retlbl { display:none; }
+/* …and where the bar starts too far left to leave it a gutter (a phone), the
+   bar narrows while "return" is there, so the arrow never sits on one of its
+   fields: the arrow is the panel text + 2px wide with 16px of padding, 6px in,
+   plus 4px of air before the bar. */
+html[data-search-tall] #content:has(.backtosel) .searchbar {
+  width:min(500px, calc(100% - var(--mm-w) - var(--panel-fs, 13px) - 44px)); }
+/* …and if the bar reaches the hotbar too (568x320), the hotbar steps aside
+   while it does: it covered the bar's Replace row. Its digit keys still code. */
+html[data-search-over-hotbar] .hotbar { visibility:hidden; }

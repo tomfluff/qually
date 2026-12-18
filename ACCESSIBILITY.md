@@ -29,7 +29,8 @@ valuable next step.
   1280 screen — the code sidebar becomes a drawer over the transcript, opened from the
   toolbar's **Codes** button (focus moves in, `Tab` stays inside, `Esc` or a click on the
   dimmed backdrop closes it — the click goes no further, so it never changes your selection
-  — and focus returns to the button; `Ctrl+F` closes it and opens search). The minimap
+  — and focus returns to the button; `Ctrl+F` closes it and opens search, unless a menu
+  or dialog is open inside it). The minimap
   narrows, and hides below 600px; the hotbar wraps instead of running off both edges.
   When the reading column itself is under 600px — which also happens on a desktop window
   with a wide sidebar and a wide minimap — the line number, timecode and speaker move to a
@@ -39,7 +40,8 @@ valuable next step.
   when that is what it takes to leave the text about 12em (or 60% of the column, whichever
   is less). The section gutter goes compact there too: thin bands without the label pills.
   A band's tooltip carries its label, and a click on it opens the section's menu. The
-  keyboard path, the selection's context menu (`Shift+F10`), is unchanged.
+  keyboard path, the selection's context menu (`Shift+F10`), is unchanged: it accepts,
+  rejects and removes, but still cannot relabel or recolour (see Mouse-only below).
   Measured with the test fixtures, so the numbers depend on them. The text column on the
   20-transcript study project: 80px at 700px before, now 342px; 469px at 640px; 213px at
   320px. A stress transcript at 320px, with 32px text, line numbers, two 45-character
@@ -48,14 +50,46 @@ valuable next step.
   The same stress transcript on a *desktop* window at 1024px still leaves its text 70px,
   because the full gutter (122px), the speaker column (184px) and eight full lanes (182px)
   all keep their width above 600px. Not yet solved.
-  "Back to selection" stays at the bottom left. When the search bar reaches down to it,
-  however tall Replace and the filters make the bar, the button drops to just below it. The reading-settings menu opens on whichever
-  side of its button has room, and scrolls when neither side does.
+  On a phone-width window the search bar's rows wrap: each text field takes a line of its
+  own and the buttons flow under it (squeezed onto one row, the fields were about 18px
+  wide and "All" slid under the close button). The bar is never taller than the
+  transcript area; past that it scrolls.
+  On a short window (640×400 is 200% zoom on a laptop), Replace and the filters make the
+  search bar reach the row of floating controls along the bottom, and there is no room
+  left for that row. While the bar is that tall the row gives way: the reading-settings
+  button and the collapsed video pill at its resting spot hide, and "Back to selection"
+  keeps only its arrow, at the far left. Where the bar would start under that arrow (a
+  phone), the bar narrows to leave it a gutter, so it never covers one of the bar's
+  fields. Its accessible name is unchanged. A video player you expanded, or a pill you
+  dragged elsewhere, stays visible: it floats above the bar. Shorter still (568×320 or
+  568×360), the bar reaches the hotbar (its top, or the handle sticking up from it), and
+  the hotbar hides as well, including after you expand a collapsed one. Its digit keys
+  still code a selected line. All of them come back when the bar shrinks or closes.
+  An expanded player resting on a short window stays inside it (its header and collapse
+  button used to run off the top at 568×320). The player as a whole is capped at the window
+  height, and a tall video shrinks inside it (letterboxed) so both control strips stay on
+  screen; a portrait 9:16 video at 568×320 used to push them off. "Back to selection" never
+  rises above the top of the transcript: at 568×320 with 36px panel text its lift used to put
+  half the arrow behind the tabs.
+  In zen on a narrow window (under 960px), the exit pill owns the bottom row. It stays on
+  one line (below 600px its Esc hint is hidden). "Back to selection" and the
+  reading-settings button rest above it, and the video pill rests a row above those. Those
+  heights grow with the panel text size, so none of them overlap even at 36px. The search
+  bar stops above the exit pill and scrolls, so the pill never covers a search control.
+  The reading-settings menu opens on whichever side of its button has room, scrolls when
+  neither side does, and paints over its own button when it has to cover it. `Ctrl+F` does
+  nothing while a dialog or menu other than the drawer is open, so search never takes
+  focus behind a modal.
+  Measured at 320×510, 320×800, 568×320, 568×360 and 640×400, light and dark, with search
+  expanded, media collapsed and expanded, the hotbar collapsed then expanded, and zen at
+  36px panel text (and zen at 600–961px wide, and at 320×320 with search expanded): no control overlaps another, apart from an expanded player over the
+  search bar, which is allowed. One exception remains: in zen on a 320–360px-tall window,
+  the expanded player covers the reading-settings button. Collapse the player to reach it.
   Not solved:
   - A short landscape window such as 568×320 (a phone turned sideways, or 400% zoom on a
-    wide screen). The hotbar covers the bottom of the transcript, and an open search bar
-    with Replace and the filters open as well leaves no room at all: the hotbar covers the
-    bar's lower rows and most of "Back to selection", whose arrow stays clickable.
+    wide screen) still leaves little transcript. The hotbar covers the bottom of the
+    transcript, and the video pill, which rests high to clear the two-row hotbar of a
+    320px-wide phone, sits over the tab row there.
   - 400% zoom on a *short* screen (320×200 CSS px). The wrapped toolbar and hotbar cover
     most of the view.
   Zen mode is the way to read in both.
@@ -219,11 +253,14 @@ Listed plainly, worst first. These are real; do not read the README as claiming 
    resize it (the popover has no range editor yet), dragging a **section**'s endpoint grips
    in the gutter (the same gap, for the same reason — and the gutter overlay itself is
    `aria-hidden`, so its label pills are decoration, not controls), **relabelling or
-   recolouring an existing section** and removing one (the pill's own menu opens on a click
-   of that pill — the gutter overlay is `aria-hidden`, so nothing but a mouse can reach it), and the minimap
+   recolouring an existing section** (the pill's own menu opens on a click of that pill —
+   or of its band, where a narrow column drops the pills — and the gutter overlay is
+   `aria-hidden`, so nothing but a mouse can reach it), and the minimap
    (navigation duplicate; keyboard has Home/End/PageUp and back-to-selection).
    Marking a section by hand is NOT on this list: the line-row dialog's "Mark these lines
-   as…" form is reachable by the same `Shift+F10` / Menu key as everything else in it.
+   as…" form is reachable by the same `Shift+F10` / Menu key as everything else in it,
+   and so is removing one: that dialog lists the accepted sections overlapping the
+   selection, each with its remove button.
    A section's *verdict* is deliberately not in that list: an AI-proposed section is
    accepted or rejected from the line-row dialog (right-click a selected line, or press
    `Shift+F10` / the Menu key on the selection) and from the Assist tab's Sections

@@ -25,7 +25,9 @@ const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 
 // hides), --float-b lifts the pill over the hotbar, which a narrow window
 // centres underneath it (two rows of tiles once it wraps), and on the
 // narrowest --dock-r/--dock-b move it above the reading-settings button.
-const DEFAULT_BOTTOM = "var(--dock-b, var(--float-b, 45px))";
+// the higher of the two lifts; each var() keeps a fallback, as an unset custom
+// property inside max() would void the whole value
+const DEFAULT_BOTTOM = "max(var(--dock-b, 0px), var(--float-b, 45px))";
 const DEFAULT_RIGHT = "var(--dock-r, calc(var(--mm-w) + 84px))";
 const DOCK_FS = 12.4; // the dock's base size — video.css is em-based off this one number
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
@@ -105,6 +107,17 @@ export function VideoDock() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const speedRef = useRef<HTMLDivElement>(null);
+  // The dock's own height, for its resting spot: lifted clear of the hotbar
+  // and "return" (--dock-b/--float-b), an EXPANDED player on a short window
+  // (568x320) ran its header — grip and collapse button — off the top. Capped
+  // below so its top stays 8px inside the window.
+  const [dockH, setDockH] = useState(0);
+  const dockRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const ro = new ResizeObserver(() => setDockH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // the menu is portaled out of speedRef (see below), so contains() can't claim
   // it — the ignore predicate keeps a mousedown on the menu from closing it
   const inSpeedMenu = useCallback((e: MouseEvent) => !!(e.target as Element | null)?.closest?.(".vspeedmenu"), []);
@@ -456,10 +469,10 @@ export function VideoDock() {
         transform: `translate3d(${-Math.max(60 - effW, Math.min(geom.r, window.innerWidth - 60))}px, ${
           -Math.max(0, Math.min(geom.bottom, window.innerHeight - 40))}px, 0)`,
       }
-    : { right: DEFAULT_RIGHT, bottom: DEFAULT_BOTTOM };
+    : { right: DEFAULT_RIGHT, bottom: `max(0px, min(${DEFAULT_BOTTOM}, calc(100dvh - ${dockH}px - 8px)))` };
 
   return (
-    <div className={"vdock" + (shut ? " collapsed" : "")}
+    <div ref={dockRef} className={"vdock" + (shut ? " collapsed" : "") + (geom.r === null || geom.bottom === null ? " atrest" : "")}
       style={{
         // collapsed: shrink to the controls (grip + transport + expand), no title —
         // a minimised dock shouldn't cost a filename's width of screen.

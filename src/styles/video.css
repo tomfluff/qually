@@ -41,6 +41,15 @@
    media the "Video" label stays, so the pill isn't an anonymous pair of glyphs. */
 .vdock.collapsed { min-width:0; }
 .vbody { position:relative; }
+/* The expanded dock never outgrows the window: a portrait (9:16) video at the
+   230px minimum width wants ~405px by itself, and on a short window the
+   control strips above and below went off-screen with nothing to grab. The
+   dock caps at the window, and the video — the only flexible part — shrinks,
+   letterboxed (contain), while both strips keep their height. */
+.vdock:not(.collapsed) { display:flex; flex-direction:column; max-height:calc(100dvh - 16px); }
+.vdock:not(.collapsed) > .vbody { display:flex; flex-direction:column; flex:0 1 auto; min-height:0; }
+.vdock:not(.collapsed) > .vhead, .vdock:not(.collapsed) .vctrl { flex:none; }
+.vdock:not(.collapsed) video { flex:0 1 auto; min-height:0; object-fit:contain; }
 
 /* One control family across the dock: every button is 2.35em tall so the head and
    the top strip line up. .accent fills (the primary action), .icononly is a square,

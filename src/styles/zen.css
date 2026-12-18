@@ -17,10 +17,24 @@
 /* was opacity:.5, i.e. ~1.9:1 — the ONLY way out of zen mode was the least
    readable thing on screen. Full-strength muted, and it dims nothing. */
 .zenexit:hover { color:var(--fg); border-color:var(--accent); }
+/* one line, always: --ret-b's height sum assumes it, and wrapped at 36px panel
+   text on a phone the pill stood 103px tall over "return" and the reading
+   settings. There the Esc hint goes (the label still says what it does). */
+.zenexit { white-space:nowrap; }
 .zenexit kbd { display:inline-flex; align-items:center; line-height:1; padding:.15em .4em;
   border:1px solid var(--line); border-radius:.3em; font:inherit; font-size:.85em; }
+@media (width < 600px) { .zenexit kbd { display:none; } } /* see "one line, always" above */
 /* The exit pill now owns the transcript's bottom-left, which is where "Back to
    selection" floats (transcript.css, z 20 — under this pill's 60). In zen the
    two would stack in the same corner, so the jump-back button steps above the
    pill instead of vanishing beneath it. */
-#app.zen .backtosel { --ret-b:52px; } /* the resting inset; transcript.css keeps it clear of the search bar */
+/* the resting inset, set on #app so the dock and the search bar see it too.
+   Clear of the exit pill at ANY panel text: the pill is 10px up and about
+   1.9em + 4px tall (.4em padding twice, the 1em kbd with its own padding and
+   border), so 52px held at 13px and the pill covered "return" at 36px. */
+#app.zen { --ret-b:max(52px, calc(1.9 * var(--panel-fs, 13px) + 22px)); }
+/* The search bar stops above the exit pill (--ret-b is the pill's top plus 8px
+   of air) and scrolls past that: at 320x320 with 36px panel text the pill,
+   z 60 over the bar, hid the Replace row's last controls, and scrolling the
+   bar could not bring them out from under it. */
+#app.zen .searchbar { max-height:calc(100% - var(--ret-b, 52px) - 8px); }

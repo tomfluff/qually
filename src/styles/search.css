@@ -7,6 +7,29 @@
   background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden;
   box-shadow:0 8px 26px rgba(0,0,0,.28); }
 .searchrow { display:flex; align-items:stretch; }
+/* A phone-width bar (288px at 320): every row wraps, each text field takes a
+   line of its own and the buttons flow under it. Squeezed onto one row, the
+   two fields shrank to ~18px and "All" slid under the close button. */
+.searchbar { container-type:inline-size; }
+/* and never taller than the transcript area: at 320x510 with 36px panel text
+   the wrapped rows ran 38px past the window, taking Replace all with them.
+   It scrolls instead, the rounded clip kept (x stays hidden). */
+.searchbar { max-height:calc(100% - 16px); overflow:hidden auto; }
+/* NOT a gap (the bar is a plain block, so column-gap lays out nothing):
+   SearchBar reads it back, resolved to px, as how far up from the transcript's
+   bottom the row of floating controls reaches — the highest resting inset of
+   "return", the reading settings or the video pill, plus that row's tallest
+   control at the panel text and 8px of air. Measured, not parsed out of the
+   variables, so zen's calc()s and unset ones read right in every browser. */
+.searchbar { column-gap:calc(max(12px, var(--ret-b, 0px), var(--float-b, 0px), var(--dock-b, 0px))
+  + max(54px, 1.5 * var(--panel-fs, 13px) + 12px) + 8px); }
+@container (width < 420px) {
+  .searchmain { flex-wrap:wrap; row-gap:6px; }
+  .searchmain .searchinput { flex:1 1 100%; }
+  /* the filter row's pairs: the speaker picker fills the rest of its line, so
+     "Range" wraps WITH its field instead of being left at the line's end */
+  .searchfilt .searchsel { flex:1 1 calc(100% - 5em); max-width:none; min-width:0; }
+}
 .searchmain { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:6px 8px; }
 /* close is a flush, full-height right cap the same width as the magnifier */
 .searchclose { flex-shrink:0; width:43px; border:none; border-left:1px solid var(--line);

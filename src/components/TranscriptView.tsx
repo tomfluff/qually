@@ -1289,7 +1289,7 @@ export function TranscriptView() {
         {selOff && (
           <button className={`backtosel ${selOff}`} onClick={backToSelection}
             style={{ fontSize: sidebarFontSize }} aria-label="Scroll back to your selected line(s)">
-            <Icon name={selOff === "up" ? "arrow-up" : "arrow-down"} size={sidebarFontSize + 2} /> return
+            <Icon name={selOff === "up" ? "arrow-up" : "arrow-down"} size={sidebarFontSize + 2} /> <span className="retlbl">return</span>
           </button>
         )}
       <ReadingSettings active={active} groups={groups} />

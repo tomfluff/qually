@@ -136,7 +136,9 @@
    room, a capped height): opening upward inside #content, which clips, a long
    speaker list ran off its top at 200% zoom. min-width yields to the window:
    13em of 26px panel text is 338px, wider than a 320px screen. */
-.focusmenu { position:absolute; bottom:calc(100% + 6px); right:0; min-width:min(13em, calc(100vw - 16px)); overflow-y:auto;
+/* z-index:1: the trigger (position:relative, later in the DOM) painted over the
+   menu where the full-height fallback covers it (568x320) */
+.focusmenu { position:absolute; z-index:1; bottom:calc(100% + 6px); right:0; min-width:min(13em, calc(100vw - 16px)); overflow-y:auto;
   max-width:min(26em, calc(100vw - 140px));
   display:flex; flex-direction:column; gap:2px; padding:.6em;
   background:var(--bg); border:1px solid var(--line); border-radius:10px;
@@ -357,18 +359,21 @@
    search bar (right-anchored, up to 440px). Bottom-left is the only corner free in
    every configuration — hotbar centre, video dock bottom-right, minimap right. A single
    predictable place is also easier to find than one that moves with the direction. */
-/* Bottom-left still — but never under the search bar, which on a short window
-   (568x320, 640x400 with Replace or the filters open) reaches the bottom edge:
-   the bottom inset gives way until the button sits 8px under the bar's bottom
-   (--search-b, set by SearchBar). That needs the button's own height, so it is
-   pinned: line-height 1.2 plus the 12px of padding (the icon, 1em+2px, is never
-   the taller). --ret-b is the resting inset (zen.css moves it). Floored at
-   4px: when the bar leaves no room under it at all (568x320 with Replace and
-   the filters open fills 175 of 188px) the button stays on screen and, z 41,
-   floats over the bar's corner rather than vanishing under it. 41 changes
-   nothing else: the bar and its toggle are the only layers between 20 and 41. */
-.backtosel { position:absolute; left:14px; z-index:41; line-height:1.2;
-  bottom:max(4px, min(var(--ret-b, var(--float-b, 12px)), calc(100% - var(--search-b, 0px) - 8px - 1.2em - 12px)));
+/* --ret-b is the resting inset (zen.css moves it), and --float-b lifts the
+   whole floating row clear of the hotbar on a narrow window (layout.css).
+   When an expanded search bar reaches down into that row, "return" turns into
+   its arrow alone at the far left, beside the bar, rather than under it or
+   under the hotbar (html[data-search-tall], layout.css). z 41: over the bar's
+   edge should the two still touch; the bar and its toggle are the only
+   layers between 20 and 41, so nothing else changes. */
+/* The higher of the two insets — and never so high that the button leaves the
+   transcript's top: at 568x320 with 36px panel text, 150px of lift put the
+   arrow's top half behind the tabs. 1.4em + 16px is the button's height with
+   room to spare (line box ~1.2em, icon 1em + 2px, 12px padding); em is the
+   panel text, set inline. Every var() keeps a fallback: an unset custom
+   property would void the whole declaration. */
+.backtosel { position:absolute; left:14px; z-index:41;
+  bottom:max(4px, min(max(var(--ret-b, 0px), var(--float-b, 12px)), calc(100% - 1.4em - 16px)));
   display:inline-flex; align-items:center; gap:6px; padding:6px 13px;
   background:var(--accent); color:#fff; border:none; border-radius:999px;
   font:inherit; font-weight:600; cursor:pointer; /* font-size inline, from the sidebar text setting */
