@@ -134,7 +134,7 @@ describe("applied-run decisions", () => {
     const l = useStore.getState().ledger;
     expect(l).toHaveLength(1);
     expect(l[0].moved).toBe(8);
-    expect(l[0].why).toBe("Applied the model's grounding to 8 codings");
+    expect(l[0].why).toBe("Applied the model's grounding to 8 codings (highlighted or cleared)");
   });
 });
 

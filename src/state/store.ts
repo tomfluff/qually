@@ -788,7 +788,7 @@ export interface State {
   // Themes-stage drop: position + island membership, ONE entry. gi -1 = no island.
   // a reconcile run landing: clusters + actions + fresh layout, ONE entry
   applyReconcilePlan: (clusters: CodeCluster[], actions: CodePlanAction[], resetLayout: boolean,
-    source?: DecisionSource, model?: string) => { clusters: number; actions: number };
+    source?: DecisionSource, model?: string) => { clusters: number; actions: number; stale?: number };
   // a Themes grouping run landing: islands + fresh layout, ONE entry
   applyThemeGroups: (groups: CodeGroup[]) => void;
   // wipe every hand-placed position: the packer lays the stage out fresh (one entry)
@@ -1011,8 +1011,10 @@ function restoreMark(get: () => State, set: (p: Partial<State>) => void, pid: st
     // replacements of one quote are two records, and only this one moves
     const same = (r: { lens: string; quote: string; fix?: string }) =>
       r.lens === m.rec.lens && r.quote === m.rec.quote && r.fix === m.rec.fix;
-    const isSpan = (x: Flag) => (x.lens ?? "transcription") === m.rec.lens && x.quote === m.rec.quote
-      && (m.rec.fix === undefined || x.fix === m.rec.fix);
+    // a span, though, is one per quote and lens: undoing a reject puts its mark
+    // back in place of a later replacement, which has not been rejected and
+    // which the next scan can bring back
+    const isSpan = (x: Flag) => (x.lens ?? "transcription") === m.rec.lens && x.quote === m.rec.quote;
     const rejected = m.back ? (cur.rejected ?? []).filter((r) => !same(r)) : [...(cur.rejected ?? []).filter((r) => !same(r)), m.rec];
     const spans = m.back ? [...cur.spans.filter((x) => !isSpan(x)), m.span] : cur.spans.filter((x) => !isSpan(x));
     const { rejected: _drop, ...rest } = cur;
@@ -3022,21 +3024,24 @@ export const useStore = create<State>()(
         const n0 = actions.length;
         actions = actions.filter((a) => a.action !== "merge" || !a.into
           || had.has(JSON.stringify([a.code, a.action, a.into])) || !refused.has(pairKey(a.code, a.into)));
-        const dropped = { clusters: droppedC, actions: n0 - actions.length };
+        const dropped: { clusters: number; actions: number; stale?: number } = { clusters: droppedC, actions: n0 - actions.length };
         // a whole-codebook run replaces what is pending: but one whose every
         // proposal was refused has nothing to replace it with, and must not
         // clear the pending work (and its placements) while saying nothing landed
         if (resetLayout && droppedC + dropped.actions > 0 && !actions.length
           && !clusters.some((c) => c.codes.length >= 2)) return dropped;
         get().pushUndo();
+        const plan = actions.filter((a) => live(a.code)
+          && (a.action !== "merge" || live(a.into))
+          && (a.action !== "rename" || !taken(a.code, a.newName))).map(from);
+        // what the codebook as it is now could not take: not refused, not landed
+        if (plan.length < actions.length) dropped.stale = actions.length - plan.length;
         set({
           // the sanitizer already enforced a valid member survivor; keep that
           // deliberate direction, fall back to evidence only when it broke
           // (normalizeClusters does both, after dropping members that are gone)
           codeClusters: stampCids(normalizeClusters(get(), clusters).map(from)),
-          codePlan: actions.filter((a) => live(a.code)
-            && (a.action !== "merge" || live(a.into))
-            && (a.action !== "rename" || !taken(a.code, a.newName))).map(from),
+          codePlan: plan,
           ...(resetLayout ? {
             mapPositions: { ...get().mapPositions, reconcile: {} },
             mapIslandPos: { ...get().mapIslandPos, reconcile: {} },
@@ -3761,7 +3766,7 @@ export function hasProjectWork(s: State): boolean {
 }
 
 const RUN_WHY: Record<RunDecisionKind, (n: number, s: string) => string> = {
-  ground: (n, s) => `Applied the model's grounding to ${n} coding${s}`,
+  ground: (n, s) => `Applied the model's grounding to ${n} coding${s} (highlighted or cleared)`,
   group: (n, s) => `Replaced the theme groups with the ${n} group${s} the model proposed`,
   areas: (n, s) => `Replaced the map areas with the ${n} area${s} the model proposed`,
   summary: () => "Used the drafted session summary",

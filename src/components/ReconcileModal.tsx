@@ -30,7 +30,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   /** codes selected on the map when this opened — the scope choice is about these */
   selected?: string[];
   onPlan: (plan: ReconcilePlan, scope: ReconcileScope,
-    meta?: { replaced: number; unreviewed: string[]; model?: string }) => { clusters: number; actions: number } | void;
+    meta?: { replaced: number; unreviewed: string[]; model?: string }) => { clusters: number; actions: number; stale?: number } | void;
   onClose: () => void;
 }) {
   const segments = useStore((s) => s.segments);
@@ -141,9 +141,10 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       const drop = ((meta || nC + nA > 0) ? onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id }) : null)
         || { clusters: 0, actions: 0 };
       // what is waiting is what the store kept, so the breakdown and the total agree
-      const kC = Math.max(0, nC - drop.clusters), kA = Math.max(0, nA - drop.actions);
+      const stale = drop.stale ?? 0;
+      const kC = Math.max(0, nC - drop.clusters), kA = Math.max(0, nA - drop.actions - stale);
       setDone({ clusters: kC, actions: kA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
-      return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions }, usage };
+      return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions, unusable: stale }, usage };
     },
   };
 
@@ -155,6 +156,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
               {done.actions} rename/reject{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
               changed yet, and “remove” only rejects a code's excerpts — the data stays in the file</>}
             decided="proposals naming a pair you had rejected, here or in Find duplicates (any such member was left out)"
+            unusableWhy="it named a code renamed or deleted while it ran, or renamed one onto a name another code holds"
             onReview={onClose} onClose={onClose}>
             {done?.replaced != null && done.replaced > 0 && (
               <div className="settings-note">Replaced {done.replaced} pending proposal{done.replaced === 1 ? "" : "s"} that touched the reviewed codes.</div>

@@ -16,13 +16,20 @@ interface Mark { project: string; at: string; call: InflightCall; tab?: string }
 // Which tab sent it. sessionStorage outlives a reload but not the tab, so a
 // reload finds its own marks, and a second tab opened on the same project
 // does not take (and log as interrupted) a request the first is still waiting on.
+// shortcut: a duplicated tab copies sessionStorage, so it shares the id and can
+// claim the original's live mark; a BroadcastChannel ping would tell them apart.
 const TK = "qually-ai-tab";
+let memTab = "";
 const tabId = (): string => {
   try {
     let t = sessionStorage.getItem(TK);
     if (!t) { t = Math.random().toString(36).slice(2); sessionStorage.setItem(TK, t); }
     return t;
-  } catch { return ""; }
+  } catch {
+    // no sessionStorage: an id for this page's life, never empty (an empty
+    // tab would read as a legacy mark any tab may take)
+    return memTab ||= Math.random().toString(36).slice(2);
+  }
 };
 // a mark from a tab that was closed mid-request is never claimed by that tab:
 // past this age no request is still running, so any tab may record it

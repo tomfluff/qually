@@ -2310,7 +2310,8 @@ function MapInner() {
         // what the store kept: a pair you rejected is not "on the map now"
         const drop = r.plan.clusters.length + r.plan.actions.length > 0 || merged.replaced > 0
           ? s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model) : { clusters: 0, actions: 0 };
-        const nC = Math.max(0, r.plan.clusters.length - drop.clusters), nA = Math.max(0, r.plan.actions.length - drop.actions);
+        const nC = Math.max(0, r.plan.clusters.length - drop.clusters);
+        const nA = Math.max(0, r.plan.actions.length - drop.actions - ("stale" in drop ? drop.stale ?? 0 : 0));
         const refusedN = drop.clusters + drop.actions;
         // the answer is often "these are fine": say so rather than leaving the
         // map looking unchanged and unexplained
@@ -3280,7 +3281,7 @@ function MapInner() {
             const model = meta?.model;
             // new by id: a scoped run carries surviving pending capsules through
             const had = new Set(st.codeClusters.map((c) => c.cid));
-            let skipped: { clusters: number; actions: number };
+            let skipped: { clusters: number; actions: number; stale?: number };
             if (scope === "all") {
               skipped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
             } else if (typeof scope === "object") {

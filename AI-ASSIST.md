@@ -161,7 +161,8 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   with the unfinished requests. Each mark carries its tab (an id in
   sessionStorage, which a reload keeps): a second tab opened on the same project
   leaves the first tab's live requests alone, and takes another tab's mark only
-  once it is 15 minutes old.
+  once it is 15 minutes old. Known limit: a duplicated tab copies sessionStorage,
+  so it shares the id.
 
 ## What is recorded, and where it is listed (2026-12-18, wave 3)
 
@@ -220,7 +221,9 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
     already decided). Consolidate keeps no two refused codes in one of the
     clusters it proposes, and drops refused merge actions (`applyReconcilePlan`,
     which returns the clusters and actions it dropped, so the receipt's total and
-    breakdown count only what is waiting); capsules already on the map or made
+    breakdown count only what is waiting; an action the codebook as it is now
+    cannot take, such as a rename onto a name another code holds, counts as
+    unusable); capsules already on the map or made
     by hand are left alone. A whole-codebook run whose every proposal was
     refused replaces nothing: what was pending, and where you placed it, stays.
     Where does this belong says "left out" for a refused pair instead of

@@ -222,6 +222,24 @@ describe("final review fixes", () => {
     expect(rec.spans.map((s) => s.fix)).toEqual(["[B]"]);
   });
 
+  it("undoing a reject after a later replacement landed leaves one mark on the quote", () => {
+    const sub = (fix: string) => ({ 2: [{ quote: "labels", reason: "r", lens: "substitute", fix }] });
+    useStore.getState().addFlags("P01", sub("[A]"), lines(), ["substitute"], { rescan: true });
+    useStore.getState().rejectMark("P01", 2, "substitute", "labels");
+    useStore.getState().addFlags("P01", sub("[B]"), lines(), ["substitute"], { rescan: true });
+    useStore.getState().undo();
+    const rec = useStore.getState().aiFlags["P01:2"];
+    expect(rec.spans.map((s) => s.fix)).toEqual(["[A]"]);
+    expect(rec.rejected ?? []).toEqual([]);
+  });
+
+  it("a rename onto a name another code holds is counted stale, not landed", () => {
+    const drop = useStore.getState().applyReconcilePlan([],
+      [{ code: "zooming", action: "rename", newName: "Small Text", rationale: "" }], false, "ai", "m");
+    expect(drop).toEqual({ clusters: 0, actions: 0, stale: 1 });
+    expect(useStore.getState().codePlan).toEqual([]);
+  });
+
   it("addFlags returns only the marks that landed, not a rejected one repeated", () => {
     const st = useStore.getState();
     st.addFlags("P01", { 2: [{ quote: "tiny", reason: "r", lens: "transcription" }] }, lines(), ["transcription"]);
