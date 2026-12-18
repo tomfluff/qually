@@ -47,6 +47,12 @@ export const parkedCodes = (cb: State["codebook"]): string[] =>
 // gate on isTranscriptView.
 const RESERVED_VIEWS = ["browse", "assist", "summary", "notes", "map"] as const;
 export const isTranscriptView = (active: string) => !RESERVED_VIEWS.includes(active as typeof RESERVED_VIEWS[number]);
+// The pid a file name or segment_ref imports as. "notes.csv" named a transcript
+// after the Notes tab, and `active` cannot tell the two apart: the tab showed
+// the Notes page and the transcript could never be opened. A fixed suffix, not
+// uniquePid's counter, so re-importing the same file finds the same transcript
+// and a segments file that says "notes:3" still lands on it.
+export const transcriptPid = (name: string) => isTranscriptView(name) ? name : `${name} (transcript)`;
 
 // orig = the imported text, present only while an in-app correction differs from it
 // end (optional end_timestamp column) is when the line stops being spoken —
@@ -787,8 +793,10 @@ export interface State {
     undoable?: boolean) => void;
   // Themes-stage drop: position + island membership, ONE entry. gi -1 = no island.
   // a reconcile run landing: clusters + actions + fresh layout, ONE entry
+  // returns how many of the given clusters/actions it had to drop (see the
+  // landing rule inside), so a receipt can count what actually landed
   applyReconcilePlan: (clusters: CodeCluster[], actions: CodePlanAction[], resetLayout: boolean,
-    source?: DecisionSource, model?: string) => { clusters: number; actions: number; stale?: number };
+    source?: DecisionSource, model?: string) => { clusters: number; actions: number; stale?: number; staleClusters?: number };
   // a Themes grouping run landing: islands + fresh layout, ONE entry
   applyThemeGroups: (groups: CodeGroup[]) => void;
   // wipe every hand-placed position: the packer lays the stage out fresh (one entry)
@@ -1115,6 +1123,24 @@ const renameKey = <T,>(rec: Record<string, T>, from: string, to: string): Record
 const dropKey = <T,>(rec: Record<string, T>, k: string): Record<string, T> =>
   k in rec ? Object.fromEntries(Object.entries(rec).filter(([x]) => x !== k)) : rec;
 
+// A grounding was judged against the code's definition as well as its excerpt
+// (renderGroundChunk sends both), so a new definition leaves it stale. Marked
+// the way a recode marks it, by a hash that no longer matches (hashLine never
+// returns ""): the quotes stay in the file, and Ground codes counts the record
+// as one to redo. Spread into the same set() that writes `next`.
+function staleGrounds(s: State, next: State["codebook"]): Partial<State> {
+  const changed = new Set(Object.keys(next).filter((c) =>
+    Object.hasOwn(s.codebook, c) && s.codebook[c].def !== next[c].def));
+  if (!changed.size) return {};
+  let grounds: State["aiGrounds"] | null = null;
+  for (const x of s.segments) {
+    const g = s.aiGrounds[x.sid];
+    if (!g || !g.hash || !changed.has(x.code)) continue;
+    (grounds ??= { ...s.aiGrounds })[x.sid] = { ...g, hash: "" };
+  }
+  return grounds ? { aiGrounds: grounds } : {};
+}
+
 // The merge itself, silent: no pushUndo, no announce — mergeCode wraps it for
 // the single-pair path, applyCluster composes several under ONE history entry.
 function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: string, into: string) {
@@ -1136,6 +1162,8 @@ function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: str
   if (!cb[into].def && s.codebook[from].def)
     cb[into] = { ...cb[into], def: s.codebook[from].def, defAi: s.codebook[from].defAi };
   set({
+    // the survivor may have just inherited a definition
+    ...staleGrounds(s, cb),
     codebook: cb,
     segments: [...merged.values()],
     hotbar: { ...s.hotbar, pinned: s.hotbar.pinned.filter((c) => c !== from) },
@@ -1428,7 +1456,10 @@ export const useStore = create<State>()(
               // a hand-edited CSV must be rejected loudly, not imported corrupted.
               const bad = badLineIds(rows);
               if (bad) { skipped.push(`${f.name} ${bad}`); continue; }
-              const pid = f.name.replace(/\.csv$/i, "");
+              const named = f.name.replace(/\.csv$/i, "");
+              const pid = transcriptPid(named);
+              // not a failure, but the researcher looks for the name they gave it
+              if (pid !== named) skipped.push(`${f.name} goes in as “${pid}”, since “${named}” is the name of a view`);
               const s = get();
               const old = s.transcripts[pid];
               const segs = s.segments.filter((x) => x.pid === pid);
@@ -1613,7 +1644,8 @@ export const useStore = create<State>()(
         // request was made — that is the whole basis of F8's claim that the code
         // is theirs and not the model's
         if (cur && def && cur.def !== def) {
-          set({ codebook: { ...get().codebook, [name]: { ...cur, def, defAi: false } } });
+          const codebook = { ...get().codebook, [name]: { ...cur, def, defAi: false } };
+          set({ ...staleGrounds(get(), codebook), codebook });
         }
         return name;
       },
@@ -3024,23 +3056,52 @@ export const useStore = create<State>()(
         const n0 = actions.length;
         actions = actions.filter((a) => a.action !== "merge" || !a.into
           || had.has(JSON.stringify([a.code, a.action, a.into])) || !refused.has(pairKey(a.code, a.into)));
-        const dropped: { clusters: number; actions: number; stale?: number } = { clusters: droppedC, actions: n0 - actions.length };
+        const dropped: { clusters: number; actions: number; stale?: number; staleClusters?: number } =
+          { clusters: droppedC, actions: n0 - actions.length };
         // a whole-codebook run replaces what is pending: but one whose every
         // proposal was refused has nothing to replace it with, and must not
         // clear the pending work (and its placements) while saying nothing landed
         if (resetLayout && droppedC + dropped.actions > 0 && !actions.length
           && !clusters.some((c) => c.codes.length >= 2)) return dropped;
         get().pushUndo();
-        const plan = actions.filter((a) => live(a.code)
+        const kept = actions.filter((a) => live(a.code)
           && (a.action !== "merge" || live(a.into))
-          && (a.action !== "rename" || !taken(a.code, a.newName))).map(from);
-        // what the codebook as it is now could not take: not refused, not landed
-        if (plan.length < actions.length) dropped.stale = actions.length - plan.length;
+          && (a.action !== "rename" || !taken(a.code, a.newName)));
+        const plan = kept.map(from);
+        // the sanitizer already enforced a valid member survivor; keep that
+        // deliberate direction, fall back to evidence only when it broke
+        // (normalizeClusters does both, after dropping members that are gone)
+        const keptClusters = normalizeClusters(get(), clusters);
+        // what the codebook as it is now could not take: not refused, not
+        // landed. Only this run's own (a capsule without a cid, an action not
+        // already on the plan): a pending proposal going stale beside them is
+        // not one the receipt counted in, so it must not be counted out
+        const isNew = (a: CodePlanAction) => !had.has(JSON.stringify([a.code, a.action, a.into ?? ""]));
+        const staleA = actions.filter(isNew).length - kept.filter(isNew).length;
+        const staleC = clusters.filter((c) => c.cid === undefined && c.codes.length >= 2).length
+          - keptClusters.filter((c) => c.cid === undefined).length;
+        if (staleA > 0) dropped.stale = staleA;
+        if (staleC > 0) dropped.staleClusters = staleC;
+        // A cluster's newName is decided here too, against every code and every
+        // proposal that will be pending — the sanitizer saw only what was sent
+        // (an island, a focus set), and applyCluster folds a code that already
+        // holds the name into the merge. A live code outside the cluster keeps
+        // its name and the cluster keeps the survivor's (the sanitizer's rule);
+        // two proposals naming the same concept are told apart as "Name (2)",
+        // the way sanitizeClusterReply keeps two areas apart.
+        const names = new Set<string>();
+        const heldOutside = (c: CodeCluster, name: string) =>
+          Object.keys(cb).some((k) => !c.codes.includes(k) && norm(k) === norm(name));
+        const named = (c: CodeCluster): CodeCluster => {
+          if (!c.newName) return c;
+          if (heldOutside(c, c.newName)) { const { newName: _drop, ...rest } = c; return rest; }
+          let name = c.newName;
+          for (let i = 2; names.has(norm(name)) || heldOutside(c, name); i++) name = `${c.newName} (${i})`;
+          names.add(norm(name));
+          return name === c.newName ? c : { ...c, newName: name };
+        };
         set({
-          // the sanitizer already enforced a valid member survivor; keep that
-          // deliberate direction, fall back to evidence only when it broke
-          // (normalizeClusters does both, after dropping members that are gone)
-          codeClusters: stampCids(normalizeClusters(get(), clusters).map(from)),
+          codeClusters: stampCids(keptClusters.map(named).map(from)),
           codePlan: plan,
           ...(resetLayout ? {
             mapPositions: { ...get().mapPositions, reconcile: {} },
@@ -3056,13 +3117,13 @@ export const useStore = create<State>()(
       // the whole set, so filing only the grabbed node left every other
       // selected code snapping back to its packed spot on the next rebuild.
       applyMapDrop: (d) => {
-        get().pushUndo();
         const s = get();
         const stage = d.stage;
         let clusters = s.codeClusters;
         for (const { code, ci } of d.reconcile ?? []) {
           const cur = clusters.findIndex((c) => c.codes.includes(code));
-          if (cur === ci) continue;
+          // null is "in no cluster", which findIndex spells -1
+          if (cur === (ci ?? -1)) continue;
           clusters = clusters.map((c, i) => {
             let codes = c.codes;
             if (i === cur) codes = codes.filter((x) => x !== code);
@@ -3100,12 +3161,23 @@ export const useStore = create<State>()(
         // no longer implies it, because leaving a container to open canvas must
         // leave the code exactly where it was dropped
         for (const code of d.tidy ?? []) delete positions[code];
+        const islands = { ...s.mapIslandPos[stage], ...(d.islands ?? {}) };
+        // A keyboard move commits on every arrow keyup, so letting go of a
+        // diagonal's two arrows drops twice, the second time onto the spot the
+        // first already saved. Only a drop that changed something is a step.
+        const samePos = (a: Record<string, { x: number; y: number }>, b: Record<string, { x: number; y: number }>) =>
+          Object.keys(a).length === Object.keys(b).length
+          && Object.entries(a).every(([k, p]) => Object.hasOwn(b, k) && b[k].x === p.x && b[k].y === p.y);
+        if (clusters !== s.codeClusters || groups !== s.codeGroups || areas !== s.codeAreas
+          || !samePos(positions, s.mapPositions[stage]) || !samePos(islands, s.mapIslandPos[stage])) get().pushUndo();
+        // still set on a no-op: the rebuild it triggers is what snaps a chip
+        // dragged around inside its own container back to its packed spot
         set({
           codeAreas: areas,
           codeClusters: clusters,
           codeGroups: groups,
           mapPositions: { ...s.mapPositions, [stage]: positions },
-          mapIslandPos: { ...s.mapIslandPos, [stage]: { ...s.mapIslandPos[stage], ...(d.islands ?? {}) } },
+          mapIslandPos: { ...s.mapIslandPos, [stage]: islands },
         });
       },
       reconcileDrop: (code, pos, targetCi, undoable = true) => {
@@ -3325,9 +3397,8 @@ export const useStore = create<State>()(
         const cur = get().codebook[code];
         if (!Object.hasOwn(get().codebook, code) || (cur.def === def && !!cur.defAi === (!!def && ai === true))) return;
         get().pushUndo();
-        set({
-          codebook: { ...get().codebook, [code]: { ...cur, def, defAi: !!def && ai === true } },
-        });
+        const codebook = { ...get().codebook, [code]: { ...cur, def, defAi: !!def && ai === true } };
+        set({ ...staleGrounds(get(), codebook), codebook });
       },
       // Draft definitions used to write straight into the codebook, replacing
       // definitions the researcher had written, with one Ctrl+Z for the whole
@@ -3375,7 +3446,8 @@ export const useStore = create<State>()(
         const ai = text === draft.text;
         get().pushUndo();
         const { defDraft: _gone, ...rest } = cur;
-        set({ codebook: { ...get().codebook, [code]: { ...rest, def: text, defAi: ai } } });
+        const codebook = { ...get().codebook, [code]: { ...rest, def: text, defAi: ai } };
+        set({ ...staleGrounds(get(), codebook), codebook });
         get().logDecision({ kind: "accept-definition", codes: [code], source: "ai", model: draft.model,
           ...(ai ? {} : { edited: true }),
           why: ai ? "Accepted the drafted definition as written"
@@ -3394,7 +3466,7 @@ export const useStore = create<State>()(
           const { defDraft: draft, ...rest } = next[c];
           next[c] = { ...rest, def: draft!.text, defAi: true };
         }
-        set({ codebook: next });
+        set({ ...staleGrounds(get(), next), codebook: next });
         // a row per definition, all inside the one undo step: the methods
         // paragraph counts definitions, and Ctrl+Z marks every row reversed
         for (const c of take) get().logDecision({ kind: "accept-definition", codes: [c], source: "ai",
@@ -3555,9 +3627,10 @@ export const useStore = create<State>()(
         const text = def.trim();
         if (!text || !Object.hasOwn(s.codebook, a) || !Object.hasOwn(s.codebook, b) || a === b) return;
         get().pushUndo();
-        set({ codebook: { ...s.codebook,
+        const codebook = { ...s.codebook,
           [a]: { ...s.codebook[a], def: text, defAi: false },
-          [b]: { ...s.codebook[b], def: text, defAi: false } } });
+          [b]: { ...s.codebook[b], def: text, defAi: false } };
+        set({ ...staleGrounds(s, codebook), codebook });
         // NOT "keep": this row changed state (two definitions), so undo must
         // be able to strike it — keep is inert and restore() would skip it.
         // source/model: keeping apart an AI-proposed pair answers the AI's
@@ -4016,7 +4089,10 @@ function importTranscript(get: Get, set: Set_, pid: string, rows: Record<string,
   // segments that arrived BEFORE their transcript were parked in extSegRows as
   // passthrough; now that the transcript exists they become real (visible, editable)
   // segments — otherwise export would emit both the parked row and any re-coding
-  const parked = get().extSegRows.filter((x) => /^(.+?):\d/.exec(x.segment_ref || "")?.[1] === pid);
+  const parked = get().extSegRows.filter((x) => {
+    const ref = /^(.+?):\d/.exec(x.segment_ref || "")?.[1];
+    return ref !== undefined && transcriptPid(ref) === pid;
+  });
   if (parked.length) {
     set({ extSegRows: get().extSegRows.filter((x) => !parked.includes(x)) });
     importSegments(get, set, parked);
@@ -4032,7 +4108,7 @@ function importCodebook(get: Get, set: Set_, rows: Record<string, string>[]) {
     // deliberately blanked a definition could never clear the one in the app.
     // A file with no short_def column at all still leaves it alone.
     const def = r.short_def !== undefined ? r.short_def.trim() : cb[key].def;
-    set({ codebook: { ...cb, [key]: {
+    const codebook = { ...cb, [key]: {
       ...cb[key],
       // our own export says where the definition came from; a hand-made or
       // older file has no column, and then an unchanged definition keeps the
@@ -4048,7 +4124,8 @@ function importCodebook(get: Get, set: Set_, rows: Record<string, string>[]) {
       // silently bring back everything you set aside
       parked: r.set_aside === undefined ? cb[key].parked
         : /^(yes|true|1)$/i.test(r.set_aside.trim()) || undefined,
-    } } });
+    } };
+    set({ ...staleGrounds(get(), codebook), codebook });
   });
 }
 
@@ -4118,7 +4195,9 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
   for (const r of rows) {
     const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(r.segment_ref || "");
     if (!m) continue;
-    const pid = m[1], start = +m[2], end = +(m[3] || m[2]);
+    // a transcript already named "notes" (from before transcriptPid) keeps its rows
+    const pid = Object.hasOwn(s0.transcripts, m[1]) ? m[1] : transcriptPid(m[1]);
+    const start = +m[2], end = +(m[3] || m[2]);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) continue;
     if (!Object.hasOwn(s0.transcripts, pid)) {
       // parked, not imported — the transcript isn't here (yet)
@@ -4142,9 +4221,12 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]) {
       // a re-imported row that only changed status/notes must not vanish into
       // the dedup — but it would OVERWRITE in-app review work, so it's parked
       // for consent (SegUpdateModal) instead of applied silently
-      // An EMPTY incoming note is no instruction to erase one: a file with no
-      // notes column, or exported before the note was typed, says nothing about it
-      const keepNotes = notes || existing.notes;
+      // Column PRESENCE decides, as in importCodebook: a file with no notes
+      // column says nothing about notes, so it never proposes erasing one. A
+      // file WITH the column and an empty cell does ask to clear it — through
+      // the same consent as any other overwrite, so an old export that predates
+      // the note shows up there as a clear the researcher can decline.
+      const keepNotes = r.notes === undefined ? existing.notes : notes;
       if ((existing.status !== status || existing.notes !== keepNotes) && !pendingSids.has(existing.sid)) {
         pendingSids.add(existing.sid);
         pendingSegUpdates.push({

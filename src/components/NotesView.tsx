@@ -107,32 +107,51 @@ export function NotesView() {
     const a = ta.selectionStart ?? 0;
     const line = notes.slice(notes.lastIndexOf("\n", a - 1) + 1,
       notes.indexOf("\n", a) === -1 ? notes.length : notes.indexOf("\n", a));
-    if (!line.startsWith("— ")) return;
+    if (jumpToStamp(line)) e.preventDefault();
+  };
+
+  // macOS turns Ctrl+click into a right-click: contextmenu fires and click
+  // never does, so only Cmd+click reached jumpFromStamp there. Whether that
+  // right-click moves the caret differs by browser, so this reads the stamp
+  // under the POINTER (the mirror's chip) instead, and keeps the menu shut
+  // only when there was a stamp to jump to.
+  const jumpFromMenu = (e: React.MouseEvent<HTMLTextAreaElement>) => {
+    if (!e.ctrlKey) return;
+    const chip = chipAt(e.clientX, e.clientY);
+    if (chip && jumpToStamp(chip.textContent ?? "")) e.preventDefault();
+  };
+
+  // true when the line was a live stamp and the jump happened
+  const jumpToStamp = (line: string): boolean => {
+    if (!line.startsWith("— ")) return false;
     const parts = line.slice(2).split(" · ").map((x) => x.trim());
     const s = useStore.getState();
     const pid = parts.find((x) => x in s.transcripts);
-    if (!pid) return;
-    e.preventDefault();
+    if (!pid) return false;
     const ln = parts.find((x) => x.startsWith("line "));
     const vid = parts.find((x) => x.startsWith("video "));
     if (ln) s.jumpTo(pid, parseInt(ln.slice(5), 10));
     else s.setActive(pid);
     // seek AFTER the view switch so the dock's element is the one registered
     if (vid) requestAnimationFrame(() => seekVideo(vid.slice(6)));
+    return true;
   };
 
-  // pointer cursor over a live stamp chip while the jump modifier is held —
-  // the mirror's chip rects are exactly where the textarea's stamp text sits
+  // the live stamp chip under a point — the mirror's chip rects are exactly
+  // where the textarea's stamp text sits
+  const chipAt = (x: number, y: number): Element | null => {
+    for (const c of mRef.current?.querySelectorAll(".stampchip:not(.dead)") ?? []) {
+      const r = c.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return c;
+    }
+    return null;
+  };
+
+  // pointer cursor over a live stamp chip while the jump modifier is held
   const hoverChip = (e: React.MouseEvent<HTMLTextAreaElement>) => {
     const ta = taRef.current;
     if (!ta) return;
-    let ptr = false;
-    if (e.ctrlKey || e.metaKey) {
-      for (const c of mRef.current?.querySelectorAll(".stampchip:not(.dead)") ?? []) {
-        const r = c.getBoundingClientRect();
-        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { ptr = true; break; }
-      }
-    }
+    const ptr = (e.ctrlKey || e.metaKey) && !!chipAt(e.clientX, e.clientY);
     ta.style.cursor = ptr ? "pointer" : "";
   };
 
@@ -206,6 +225,7 @@ export function NotesView() {
           // N types the letter while you write (as it must), so Escape is the
           // keyboard way back to where you were
           onClick={jumpFromStamp}
+          onContextMenu={jumpFromMenu}
           onMouseMove={hoverChip}
           onKeyDown={(e) => {
             // Ctrl/Cmd+M: stamp without leaving the keyboard (M for moment)

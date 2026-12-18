@@ -6,6 +6,7 @@
 import { beforeAll, beforeEach, test, expect } from "vitest";
 import { sanitizeClusterReply } from "./ai/cluster";
 import { hashLine } from "./ai/flag";
+import { groundHash } from "./ai/ground";
 
 let useStore: typeof import("./state/store").useStore;
 const S = () => useStore.getState();
@@ -62,4 +63,58 @@ test("adding a lens to a scan does not bring back a dismissed mark", () => {
   const f = S().aiFlags[`P01:${line.id}`];
   expect(f.hash).toBe(hashLine(line.text));
   expect(f.spans.map((s) => s.lens)).toEqual(["evaluation"]);
+});
+
+test("a landed plan says what it dropped, so the receipt counts only what landed", () => {
+  S().renameCode("A", "A2");
+  const dropped = S().applyReconcilePlan([{ survivor: "B", codes: ["A", "B"], rationale: "same" }],
+    [{ code: "A", action: "remove", rationale: "gone" }, { code: "B", action: "remove", rationale: "thin" }],
+    false, "ai", "m");
+  expect(dropped).toEqual({ clusters: 0, actions: 0, stale: 1, staleClusters: 1 });
+  expect(S().codePlan.map((a) => a.code)).toEqual(["B"]);
+});
+
+test("renaming a member carries the membership a glimpse and an argument were judged on", () => {
+  S().setCodeClusters([{ survivor: "A", codes: ["A", "B"], rationale: "",
+    desc: "a glimpse", descCodes: ["A", "B"], against: "a case", againstCodes: ["A", "B"] }]);
+  S().renameCode("A", "A2");
+  const c = S().codeClusters[0];
+  expect(c.codes).toEqual(["A2", "B"]);
+  expect(c.descCodes).toEqual(["A2", "B"]);
+  expect(c.againstCodes).toEqual(["A2", "B"]);
+});
+
+test("landed clusters never share a new name, and none takes a live code's", () => {
+  for (const c of ["C", "D", "E", "F"]) S().ensureCode(c);
+  S().applyReconcilePlan([
+    { survivor: "A", codes: ["A", "B"], newName: "Map trouble", rationale: "" },
+    { survivor: "C", codes: ["C", "D"], newName: "map trouble", rationale: "" },
+    // the run never saw "access barriers" (island scope); applying this would fold it in
+    { survivor: "E", codes: ["E", "F"], newName: "Access Barriers", rationale: "" },
+  ], [], false, "ai", "m");
+  expect(S().codeClusters.map((c) => c.newName)).toEqual(["Map trouble", "map trouble (2)", undefined]);
+});
+
+test("a new definition marks the code's grounding stale and keeps its quotes", () => {
+  const a = S().segments.find((x) => x.code === "A")!, b = S().segments.find((x) => x.code === "B")!;
+  const hashA = groundHash("A", "ugh I hate the legend"), hashB = groundHash("B", "the map was fine");
+  S().addGrounds({ [a.sid]: { hash: hashA, quotes: ["I hate the legend"] }, [b.sid]: { hash: hashB, quotes: ["fine"] } });
+  S().setDef("A", "frustration with the map");
+  expect(S().aiGrounds[a.sid].hash).not.toBe(hashA);
+  expect(S().aiGrounds[a.sid].quotes).toEqual(["I hate the legend"]);
+  expect(S().aiGrounds[b.sid].hash).toBe(hashB); // another code's grounding is still good
+  S().undo();
+  expect(S().aiGrounds[a.sid].hash).toBe(hashA);
+});
+
+test("a transcript named like a view imports under a name that can open, and says so", async () => {
+  for (const view of ["browse", "assist", "summary", "notes", "map"]) {
+    await expect(S().importFiles([new File([`line_id,speaker,text\n1,P,hello ${view}\n`], `${view}.csv`)]))
+      .rejects.toThrow(`${view}.csv goes in as “${view} (transcript)”`);
+    expect(S().transcripts[`${view} (transcript)`]?.lines[0].text).toBe(`hello ${view}`);
+    expect(Object.hasOwn(S().transcripts, view)).toBe(false);
+  }
+  // a segments file that names the transcript by its file name still finds it
+  await S().importFiles([new File(["segment_ref,code,status\nnotes:1,Greeting,accepted\n"], "segments.csv")]);
+  expect(S().segments.some((x) => x.pid === "notes (transcript)" && x.code === "Greeting")).toBe(true);
 });

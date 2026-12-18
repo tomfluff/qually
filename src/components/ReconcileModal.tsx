@@ -30,7 +30,10 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   /** codes selected on the map when this opened — the scope choice is about these */
   selected?: string[];
   onPlan: (plan: ReconcilePlan, scope: ReconcileScope,
-    meta?: { replaced: number; unreviewed: string[]; model?: string }) => { clusters: number; actions: number; stale?: number } | void;
+    meta?: { replaced: number; unreviewed: string[]; model?: string }) =>
+    /** what the landing dropped: refused pairs (clusters, actions), and this
+        run's own proposals the codebook as it is now could not take */
+    { clusters: number; actions: number; stale?: number; staleClusters?: number } | void;
   onClose: () => void;
 }) {
   const segments = useStore((s) => s.segments);
@@ -140,9 +143,10 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       // D3: proposals that touched a pair you had rejected, as the store dropped them
       const drop = ((meta || nC + nA > 0) ? onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id }) : null)
         || { clusters: 0, actions: 0 };
-      // what is waiting is what the store kept, so the breakdown and the total agree
-      const stale = drop.stale ?? 0;
-      const kC = Math.max(0, nC - drop.clusters), kA = Math.max(0, nA - drop.actions - stale);
+      // what is waiting is what the store kept, so the breakdown and the total
+      // agree: less what a code renamed or deleted while the request ran took
+      const stale = (drop.stale ?? 0) + (drop.staleClusters ?? 0);
+      const kC = Math.max(0, nC - drop.clusters - (drop.staleClusters ?? 0)), kA = Math.max(0, nA - drop.actions - (drop.stale ?? 0));
       setDone({ clusters: kC, actions: kA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
       return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions, unusable: stale }, usage };
     },

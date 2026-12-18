@@ -133,7 +133,9 @@ export function Toolbar() {
     } catch (e) {
       // a bad/newer project file must say so, not fail silently — and an error is the
       // one thing that should interrupt the reader, not queue behind it.
-      const msg = e instanceof ProjectError ? e.message : `import failed: ${(e as Error).message}`;
+      // "import:", not "import failed:" — the batch's list also carries notes
+      // about files that DID land (renamed, or sent to another door)
+      const msg = e instanceof ProjectError ? e.message : `import: ${(e as Error).message}`;
       setStatus(msg); announce(msg, { assertive: true });
     }
   };

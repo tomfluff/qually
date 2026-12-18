@@ -186,6 +186,19 @@ test("applyMapDrop files every dragged code: positions and membership, one entry
   useStore.getState().resetMapLayout("reconcile");
 });
 
+// Letting go of a diagonal's two arrow keys commits the same move twice.
+test("applyMapDrop that changes nothing pushes no undo entry", () => {
+  const depth = useStore.getState().undoStack.length;
+  const drop = () => useStore.getState().applyMapDrop({
+    stage: "reconcile", chips: { alpha: { x: 3, y: 4 } }, reconcile: [{ code: "alpha", ci: null }],
+  });
+  drop();
+  drop();
+  expect(useStore.getState().undoStack.length).toBe(depth + 1);
+  useStore.getState().undo();
+  expect(useStore.getState().mapPositions.reconcile.alpha).toBeUndefined();
+});
+
 test("applyMapDrop moving codes between theme islands keeps one entry and lets the packer refile", () => {
   const st = useStore.getState();
   st.setCodeGroups([{ name: "One", codes: ["alpha", "beta"] }, { name: "Two", codes: ["gamma"] }]);

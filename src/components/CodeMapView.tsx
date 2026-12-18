@@ -2307,10 +2307,11 @@ function MapInner() {
         const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed));
         // pending proposals touching these codes give way to the answer, even an
         // empty one ("fine where they are"), as they always did. The counts are
-        // what the store kept: a pair you rejected is not "on the map now"
+        // what the store kept: a pair you rejected is not "on the map now", nor
+        // is a proposal about a code renamed or deleted while the request ran
         const drop = r.plan.clusters.length + r.plan.actions.length > 0 || merged.replaced > 0
           ? s2.applyReconcilePlan(merged.clusters, merged.actions, false, "ai", model) : { clusters: 0, actions: 0 };
-        const nC = Math.max(0, r.plan.clusters.length - drop.clusters);
+        const nC = Math.max(0, r.plan.clusters.length - drop.clusters - ("staleClusters" in drop ? drop.staleClusters ?? 0 : 0));
         const nA = Math.max(0, r.plan.actions.length - drop.actions - ("stale" in drop ? drop.stale ?? 0 : 0));
         const refusedN = drop.clusters + drop.actions;
         // the answer is often "these are fine": say so rather than leaving the
@@ -3281,25 +3282,25 @@ function MapInner() {
             const model = meta?.model;
             // new by id: a scoped run carries surviving pending capsules through
             const had = new Set(st.codeClusters.map((c) => c.cid));
-            let skipped: { clusters: number; actions: number; stale?: number };
+            let dropped;
             if (scope === "all") {
-              skipped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
+              dropped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
             } else if (typeof scope === "object") {
               // focus run: the modal already merged into the pending state
               // (replace-intersecting incl. fresh context targets)
-              skipped = st.applyReconcilePlan(p.clusters, p.actions, false, "ai", model);
+              dropped = st.applyReconcilePlan(p.clusters, p.actions, false, "ai", model);
             } else {
               // island-scoped refinement merges into the pending state: pending
               // clusters intersecting the subset are replaced (doc rule)
               const subset = new Set<string>(codeGroups[scope]?.codes ?? []);
-              skipped = st.applyReconcilePlan(
+              dropped = st.applyReconcilePlan(
                 mergeScopedClusters(st.codeClusters, subset, p.clusters),
                 [...st.codePlan.filter((a) => !subset.has(a.code)), ...p.actions],
                 false, "ai", model);
             }
             landedHalos.current = useStore.getState().codeClusters
               .filter((c) => !had.has(c.cid)).map((c) => `halo:${c.cid}`);
-            return skipped;
+            return dropped;
           }} />
       )}
       {confirmFocus && (() => {

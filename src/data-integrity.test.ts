@@ -74,6 +74,18 @@ test("a segments file without notes never proposes erasing a note", async () => 
   expect(S().pendingSegUpdates).toEqual([]);
 });
 
+test("a segments file whose notes column is empty proposes clearing the note", async () => {
+  S().ensureCode("Alpha");
+  S().addSegment("P01", 1, 2, "Alpha");
+  const sid = S().segments.find((x) => x.code === "Alpha")!.sid;
+  S().setNotes(sid, "mine");
+  const rows = parseCSV(S().exportCSV()).map((r) => ({ ...r, notes: "" }));
+  await S().importFiles([csv("segments.csv", toCSV(rows, Object.keys(rows[0])))]);
+  expect(S().pendingSegUpdates.map((u) => [u.from.notes, u.to.notes])).toEqual([["mine", ""]]);
+  S().resolveSegUpdates(true);
+  expect(S().segments.find((x) => x.sid === sid)?.notes).toBe("");
+});
+
 test("undoing an action that itself wrote notes restores the notes it replaced", async () => {
   S().ensureCode("Gamma"); S().ensureCode("Delta");
   S().addSegment("P01", 3, 3, "Gamma"); S().addSegment("P01", 3, 3, "Delta");
