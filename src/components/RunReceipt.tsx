@@ -24,7 +24,8 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   onBack?: (e: { currentTarget: HTMLElement }) => void;
   /** what "already decided" means for this feature */
   decided?: string;
-  /** why this feature throws an answer away, in brackets after "unusable" */
+  /** why this feature throws an answer away, in brackets after "unusable";
+      a reason that starts "it …" becomes "they …" for more than one */
   unusableWhy?: string;
   /** offer Undo this run even when nothing countable landed (a run that
       replaced earlier results with nothing still changed something) */
@@ -49,6 +50,8 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   const heading = end.kind !== "done" ? `${end.kind === "failed" ? "Failed" : "Stopped"}${landed ? `: ${n(tally.landed, noun)} kept` : ""}`
       : landed ? `Done: ${n(tally.landed, noun)}` : y === "nothing-found" ? "Nothing found" : "Nothing usable";
   const answers = (k: number) => `${k} answer${k === 1 ? " was" : "s were"}`;
+  // a reason worded for one answer ("it named…") agrees with the count
+  const why = (k: number) => (unusableWhy ?? "not matched to what was sent").replace(/^it /, k === 1 ? "it " : "they ");
   return (
     <>
       <div className="ai-body nicescroll ai-receipt">
@@ -64,11 +67,11 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
             {y === "landed" && <><b>{n(tally.landed, noun)}</b> {where}.</>}
             {y === "nothing-found" && <>The model found nothing to propose. Nothing landed.</>}
             {y === "all-unusable" && <>The model answered, but {tally.unusable === 1 ? "its one answer was"
-              : `all ${tally.unusable} answers were`} unusable ({unusableWhy ?? "not matched to what was sent"}). Nothing landed.</>}
+              : `all ${tally.unusable} answers were`} unusable ({why(tally.unusable)}). Nothing landed.</>}
             {y === "all-decided" && <>Everything the model proposed was already decided — {decided ?? "coded already, or rejected there before"}. Nothing new landed.</>}
             {y === "mixed-nothing" && <>Nothing usable: {answers(tally.unusable)} unusable, and the rest were
               already decided. Nothing landed.</>}
-            {landed && tally.unusable > 0 && <> {answers(tally.unusable)} discarded as unusable ({unusableWhy ?? "not matched to what was sent"}).</>}
+            {landed && tally.unusable > 0 && <> {answers(tally.unusable)} discarded as unusable ({why(tally.unusable)}).</>}
             {landed && tally.skipped > 0 && <> {tally.skipped} skipped as already decided ({decided ?? "coded already, or rejected there before"}).</>}
           </p>
         ) : (
