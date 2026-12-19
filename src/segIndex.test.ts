@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { describe, expect, it } from "vitest";
 import { byPid, firstCover, linesIn, park, parkOnLeave, unpark, type Parked } from "./segIndex";
-import { projectSwapped } from "./sessionReset";
+import { projectGeneration, projectSwapped } from "./sessionReset";
 
 describe("linesIn", () => {
   // ids skip (withheld speech), so the slice is by id, not by position
@@ -94,13 +94,17 @@ describe("park / unpark", () => {
   });
   it("parks on the way out, but never carries a row across a project switch", () => {
     let at: Parked | null = null;
-    parkOnLeave(fake(130), rows("a", "b", "c", "d"), (p) => { at = p; })();
+    parkOnLeave(fake(130), rows("a", "b", "c", "d"), (p) => { at = p; }, projectGeneration())();
     expect(at).toEqual({ key: "c", index: 2, offset: 30 });
-    // the switch clears the spot, then the old list's cleanup runs
-    const leave = parkOnLeave(fake(130), rows("a", "b", "c", "d"), (p) => { at = p; });
+    // a list mounted in the last project: the switch clears its spot, the old
+    // cleanup runs, then one set up for the next project's rows at the old
+    // offset — neither parks
+    const born = projectGeneration();
+    const leave = parkOnLeave(fake(130), rows("a", "b", "c", "d"), (p) => { at = p; }, born);
     at = null;
     projectSwapped();
     leave();
+    parkOnLeave(fake(130), rows("x", "y", "z", "w"), (p) => { at = p; }, born)();
     expect(at).toBeNull();
   });
   it("does nothing without a list, a place or rows", () => {

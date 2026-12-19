@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { draftWaiting, guessQuiet, linesOf, useStore, liveCodes, type Segment, type Line, type LineFlags, type DefDraft, type State } from "../state/store";
 import { announce } from "../announce";
-import { onProjectSwap } from "../sessionReset";
+import { onProjectSwap, projectGeneration } from "../sessionReset";
 import type { Lang } from "../lineText";
 import { viewTranscripts } from "../lineText";
 import { earcon } from "../earcons";
@@ -1144,7 +1144,8 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   // out (the cleanup's last run has the list as it was left), not per scroll.
   const vref = useRef<VirtualizerHandle>(null);
   useLayoutEffect(() => { unpark(vref.current, rows, remembered.suggestAt); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
-  useLayoutEffect(() => parkOnLeave(vref.current, rows, (at) => { remembered.suggestAt = at; }), [rows]);
+  const [born] = useState(projectGeneration);
+  useLayoutEffect(() => parkOnLeave(vref.current, rows, (at) => { remembered.suggestAt = at; }, born), [rows, born]);
 
   // The row that holds focus (a card, or a group head's Accept all) stays
   // mounted when it scrolls out of view: the Virtualizer would otherwise

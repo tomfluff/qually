@@ -25,7 +25,7 @@ import { useToggleMenu, useDismiss, useMenuArrows, useMenuFocus } from "../usePo
 import { Icon, countIconSize } from "./Icon";
 import { CodeCounts } from "./CodeCounts";
 import { announce } from "../announce";
-import { onProjectSwap } from "../sessionReset";
+import { onProjectSwap, projectGeneration } from "../sessionReset";
 import { codeStats, sortCodes, SORTS, type SortBy } from "../codeStats";
 import { linesIn, parkOnLeave, unpark, type Parked } from "../segIndex";
 import { CodeSortChip } from "./CodeSortChip";
@@ -504,7 +504,8 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
   // out (the cleanup's last run has the list as it was left), not per scroll
   // event — reading virtua's cache there copied every measured height each time.
   useLayoutEffect(() => { unpark(vref.current, rows, excerptAt); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
-  useLayoutEffect(() => parkOnLeave(vref.current, rows, (at) => { excerptAt = at; }), [rows]);
+  const [born] = useState(projectGeneration);
+  useLayoutEffect(() => parkOnLeave(vref.current, rows, (at) => { excerptAt = at; }, born), [rows, born]);
   const tracked = (key: string) => ({
     onFocus: () => setFocusKey(key),
     onBlur: (e: FocusEvent<HTMLDivElement>) => {

@@ -72,12 +72,12 @@ export function park(v: Scroller | null, rows: readonly { key: string }[]): Park
 }
 
 /** A list's way-out cleanup: park it, unless the project changed since the
-    effect ran. A project switch clears the parked spot (onProjectSwap), and
-    the cleanup that runs after it still holds the last project's rows: parking
-    them would open the next project's list at the old one's row. */
-export function parkOnLeave(v: Scroller | null, rows: readonly { key: string }[], put: (at: Parked | null) => void) {
-  const gen = projectGeneration();
-  return () => { if (projectGeneration() === gen) put(park(v, rows)); };
+    list was mounted (`born`: projectGeneration() then). A project switch
+    clears the parked spot (onProjectSwap), and the list it remounts can render
+    the next project's rows first, at the old offset: anything parked after the
+    switch, by the old list, would open the next project at the old one's row. */
+export function parkOnLeave(v: Scroller | null, rows: readonly { key: string }[], put: (at: Parked | null) => void, born: number) {
+  return () => { if (projectGeneration() === born) put(park(v, rows)); };
 }
 
 /** Back to where `park` left the list: the same row, or — when that row is gone
