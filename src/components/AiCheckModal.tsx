@@ -137,7 +137,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
     // the text its lines have now: an edit since means a fresh approval
     fingerprint: () => JSON.stringify([pid, model.id, [...lenses].sort(), [...excluded].sort(),
       scoped ? [...selIds!].sort() : null, ai.redactTerms,
-      planNow(runState.phase === "idle" ? chunks : plan.current, allLines, (l) => l.id)]),
+      planNow(runState.phase === "idle" ? chunks : plan.current, allLines, (l) => l.id,
+        (l) => [l.speaker, l.text])]),
     onAttempt: (kind) => {
       if (kind === "start") { setSentTodo(todo); plan.current = chunks; setCounts({ errors: 0, notices: 0 }); }
     },

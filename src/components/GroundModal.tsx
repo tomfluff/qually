@@ -126,7 +126,8 @@ export function GroundModal({ initial, onClose }: {
     // plan frozen at Send (until Send, the one on screen) as its excerpts and
     // definitions read now. Not the live chunks — those shrink as the run lands
     fingerprint: () => JSON.stringify([model.id, checked ? [...checked].sort() : null, reground, ai.redactTerms,
-      planNow(runState.phase === "idle" ? chunks : plan.current, eligible, (it) => it.sid)]),
+      planNow(runState.phase === "idle" ? chunks : plan.current, eligible, (it) => it.sid,
+        (it) => [it.code, it.def, it.excerpt])]),
     onAttempt: (kind) => {
       if (kind === "start") {
         plan.current = chunks; before.current = {}; pushed.current = false; logged.current = -1;

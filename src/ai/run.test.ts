@@ -55,11 +55,15 @@ describe("run receipts", () => {
     // out of must not go out as it read at approval
     const L = (id: number, text: string) => ({ id, ts: "", speaker: "P", text });
     const sent = [[L(1, "Anna said the labels are tiny"), L(2, "I zoomed in")]];
-    const fp = (now: ReturnType<typeof L>[]) => JSON.stringify(planNow(sent, now, (l) => l.id));
+    const fp = (now: ReturnType<typeof L>[]) => JSON.stringify(planNow(sent, now, (l) => l.id, (l) => [l.speaker, l.text]));
     const approved = fp(sent.flat());
     expect(retryPlan(["inflight"], approved, fp([L(1, "Anna said the labels are tiny"), L(2, "I zoomed in")]))).toEqual([0]);
     expect(retryPlan(["inflight"], approved, fp([L(1, "She said the labels are tiny"), L(2, "I zoomed in")]))).toBeNull();
     expect(retryPlan(["inflight"], approved, fp([L(2, "I zoomed in")]))).toBeNull(); // deleted
+    // a hand-edited file with two lines under one id: an edit to either counts
+    const twins = [L(1, "Anna said so"), L(1, "Anna again")];
+    const fp2 = (now: ReturnType<typeof L>[]) => JSON.stringify(planNow([twins], now, (l) => l.id, (l) => l.text));
+    expect(fp2([L(1, "She said so"), L(1, "Anna again")])).not.toBe(fp2(twins));
   });
   it("says where a run is, by request, and what it has landed", () => {
     const noun: [string, string] = ["candidate coding", "candidate codings"];

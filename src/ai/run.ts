@@ -106,9 +106,12 @@ export function retryPlan(statuses: ReqStatus[], approved: string, now: string):
     whose live list shrinks as the run lands freezes its chunks at Send, and
     Try again resends those: an item edited since (a name taken out of a line)
     must change the fingerprint, so the run goes back through the gate rather
-    than out with the old text. */
-export function planNow<T>(plan: T[][], now: T[], key: (x: T) => unknown): (T | null)[][] {
-  const at = new Map(now.map((x) => [key(x), x]));
+    than out with the old text. `show` is what of an item the request sends.
+    Every item now under a key answers for it: two lines that share an id (a
+    hand-edited file) cannot hide an edit to one behind the other. */
+export function planNow<T>(plan: T[][], now: T[], key: (x: T) => unknown, show: (x: T) => unknown): unknown[][] {
+  const at = new Map<unknown, unknown[]>();
+  for (const x of now) { const k = key(x); at.set(k, [...(at.get(k) ?? []), show(x)]); }
   return plan.map((c) => c.map((x) => at.get(key(x)) ?? null));
 }
 
