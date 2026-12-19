@@ -74,13 +74,15 @@
   .minimap { display:none; }
 }
 
-/* refined thin scrollbar */
-.nicescroll { scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+/* refined thin scrollbar. The thumb is --muted, not the divider --line: it is
+   the only sign that a panel or dialog continues, and in --line it was all but
+   invisible. (The ::-webkit-* rules are for Safari; Chrome 121+ uses the
+   standard properties, so the old hover-to-brighten rule never ran there.) */
+.nicescroll { scrollbar-width:thin; scrollbar-color:var(--muted) transparent; }
 .nicescroll::-webkit-scrollbar { width:10px; height:10px; }
 .nicescroll::-webkit-scrollbar-track { background:transparent; }
-.nicescroll::-webkit-scrollbar-thumb { background:var(--line); border-radius:8px;
+.nicescroll::-webkit-scrollbar-thumb { background:var(--muted); border-radius:8px;
   border:3px solid transparent; background-clip:content-box; }
-.nicescroll:hover::-webkit-scrollbar-thumb { background:var(--muted); background-clip:content-box; }
 
 /* Autosave-failure banner: browser storage refused the write, nothing is saving. Amber like the
    app's other warnings; fixed top-center, above every panel but below modals. */

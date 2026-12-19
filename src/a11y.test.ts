@@ -120,3 +120,21 @@ test("a locked AI gate is quiet by colour, not opacity, and its labels keep thei
   // a .btn fades by opacity app-wide when disabled; inside a locked gate it must not
   expect(css).toMatch(/\.ai-lock:disabled \.btn:not\(\.primary\):disabled\s*\{[^}]*opacity:1/);
 });
+
+const css = (f: string) => readFileSync(new URL(`./styles/${f}`, import.meta.url), "utf8");
+const rule = (text: string, sel: string) =>
+  text.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
+
+// "WHOSE SPEECH" sat cut off under the gate's pinned footer with only a faint
+// scrollbar to say there was more: the thumb was the divider colour --line.
+test("a scrolling gate says it continues: a fold shadow and a --muted thumb", () => {
+  expect(rule(css("layout.css"), ".nicescroll")).toMatch(/scrollbar-color\s*:\s*var\(--muted\)/);
+  const a = css("about.css");
+  expect(rule(a, ".ai-check .ai-body, .about-body")).toMatch(/background-attachment\s*:\s*local, local, scroll, scroll/);
+  expect(rule(a, ".about.ai-check")).toMatch(/max-height\s*:\s*calc\(92vh - 12px\)/);
+  // a wrapped lens label sits under its first line, not a 28px line-height below it
+  const lens = rule(a, ".ai-lens, .ai-spk");
+  expect(Number(lens.match(/line-height\s*:\s*([\d.]+)/)?.[1])).toBeLessThanOrEqual(1.5);
+  expect(lens).toMatch(/padding-block/);
+  expect(rule(a, ".ai-lenses")).toMatch(/minmax\(min\(24em, 100%\), 1fr\)/);
+});
