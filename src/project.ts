@@ -342,23 +342,36 @@ export function cleanHotbar(h: Project["hotbar"] | undefined): Project["hotbar"]
     ? h : { mode: "auto", pinned: [] };
 }
 
-// Refuse rather than corrupt: a file from a newer QuAlly may carry state this build
-// doesn't understand, and half-loading it would silently lose work.
 // A capsule's notes and provenance are rendered as text (the card, Provenance):
 // a hand-edited object in any of them would crash the app, not just look odd.
+// Its id keys the map's cards and the paid notes kept through undo, so two
+// capsules may not share one, and a huge one would poison the next id given.
 type Cluster = NonNullable<Project["codeClusters"]>[number];
-const CLUSTER_TEXT = ["newName", "source", "model", "at", "desc", "descModel", "descAt",
+const CLUSTER_TEXT = ["newName", "model", "at", "desc", "descModel", "descAt",
   "against", "againstModel", "againstAt"] as const;
-function cleanCluster(c: Cluster): Cluster {
+function cleanCluster(c: Cluster, all: Cluster[]): Cluster {
   const out: Record<string, unknown> = { ...c, rationale: typeof c.rationale === "string" ? c.rationale : "" };
   for (const k of CLUSTER_TEXT) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
+  if (out.source !== undefined && !["you", "wording", "ai"].includes(out.source as string)) delete out.source;
   for (const k of ["descCodes", "againstCodes"] as const)
     if (out[k] !== undefined && !(Array.isArray(out[k]) && (out[k] as unknown[]).every((x) => typeof x === "string"))) delete out[k];
   if (out.againstWeak !== undefined && typeof out.againstWeak !== "boolean") delete out.againstWeak;
-  if (out.cid !== undefined && !(Number.isSafeInteger(out.cid) && (out.cid as number) >= 0)) delete out.cid;
+  // a missing id is given one on the way in (stampCids)
+  if (out.cid !== undefined && !(Number.isSafeInteger(out.cid) && (out.cid as number) >= 0
+    && (out.cid as number) < 2 ** 31 && all.find((x) => x.cid === out.cid) === c)) delete out.cid;
   return out as unknown as Cluster;
 }
+// A plan's merges become capsules on the way in (openProject), and its renames
+// show their names and reasons: text, or nothing.
+type PlanAction = NonNullable<Project["codePlan"]>[number];
+const cleanPlan = (a: PlanAction): PlanAction => {
+  const out: Record<string, unknown> = { ...a, rationale: typeof a.rationale === "string" ? a.rationale : "" };
+  for (const k of ["newName", "into"] as const) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
+  return out as unknown as PlanAction;
+};
 
+// Refuse rather than corrupt: a file from a newer QuAlly may carry state this build
+// doesn't understand, and half-loading it would silently lose work.
 export function parseProject(text: string): Project {
   let o: unknown;
   try { o = JSON.parse(text); }
@@ -499,12 +512,13 @@ export function parseProject(text: string): Project {
     codePlan: Array.isArray(p.codePlan)
       ? p.codePlan.filter((a): a is NonNullable<Project["codePlan"]>[number] =>
           !!a && typeof a.code === "string" && ["rename", "merge", "remove"].includes(a.action))
+        .map(cleanPlan)
       : [],
     codeClusters: Array.isArray(p.codeClusters)
       ? p.codeClusters.filter((c): c is NonNullable<Project["codeClusters"]>[number] =>
           !!c && typeof c.survivor === "string" && Array.isArray(c.codes)
           && c.codes.every((x: unknown) => typeof x === "string") && c.codes.length >= 2)
-        .map(cleanCluster)
+        .map((c, _, all) => cleanCluster(c, all))
       : [],
     mergeProposals: (Array.isArray(p.mergeProposals) ? p.mergeProposals : [])
       .filter((m: unknown): m is NonNullable<Project["mergeProposals"]>[number] => {

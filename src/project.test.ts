@@ -708,3 +708,26 @@ test("a hand-edited capsule with an object where text belongs loads without it",
   const [c] = parseProject(JSON.stringify(j)).codeClusters!;
   expect(c).toEqual({ survivor: "a", codes: ["a", "b"], rationale: "", against: "fine" });
 });
+
+// ...and the same for a plan's merge, which becomes a capsule on the way in,
+// and for capsule ids, which key the map's cards and the notes kept through undo
+test("a hand-edited plan or capsule id cannot crash the map or merge two capsules", () => {
+  const j = JSON.parse(useStore.getState().exportProject());
+  j.codebook = Object.fromEntries("abcdefgh".split("").map((k) => [k, { color: "#4477aa", def: "", status: "candidate" }]));
+  j.codePlan = [{ code: "b", action: "merge", into: "a", rationale: { why: 1 }, newName: ["x"] },
+    { code: "c", action: "rename", newName: { n: 1 }, rationale: 3 }];
+  j.codeClusters = [{ cid: 4, survivor: "a", codes: ["a", "d"], rationale: "", source: "bogus" },
+    { cid: 4, survivor: "e", codes: ["e", "f"], rationale: "" },
+    { cid: Number.MAX_SAFE_INTEGER, survivor: "g", codes: ["g", "h"], rationale: "" }];
+  const p = parseProject(JSON.stringify(j));
+  expect(p.codePlan).toEqual([{ code: "b", action: "merge", into: "a", rationale: "" },
+    { code: "c", action: "rename", rationale: "" }]);
+  expect(p.codeClusters!.map((c) => c.cid)).toEqual([4, undefined, undefined]);
+  expect(p.codeClusters![0].source).toBeUndefined();
+  useStore.getState().openProject(p);
+  const cids = useStore.getState().codeClusters.map((c) => c.cid);
+  expect(cids.length).toBe(4); // three capsules, and the plan's merge
+  expect(new Set(cids).size).toBe(cids.length);
+  expect(cids.every((n) => n! < 2 ** 31)).toBe(true);
+  for (const c of useStore.getState().codeClusters) expect(typeof c.rationale).toBe("string");
+});
