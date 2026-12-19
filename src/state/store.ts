@@ -14,7 +14,7 @@ import { hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } f
 import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
 import { pairKey, refusedPairs } from "../sweep";
-import { clearInflight, dropInflight, takeInflight } from "../ai/inflight";
+import { clearInflight, takeInflight } from "../ai/inflight";
 import { FORMAT, VERSION, SPAN_SLACK, cleanHotbar, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
@@ -1379,8 +1379,9 @@ export const useStore = create<State>()(
 
       newProject: (name = "") => {
         // a project cleared in place (no saving, so no other key) takes its
-        // interrupted-request marks with it, or the next boot logs them into this
-        dropInflight(activeKey());
+        // interrupted-request marks with it, or the next boot logs them into
+        // this; only those this tab may claim, not another tab's live request
+        for (const x of takeInflight(activeKey())) clearInflight(x.id);
         set({ ...blankProject(get()), projectName: name });
         forgetScroll();
         projectSwapped();
@@ -2641,7 +2642,7 @@ export const useStore = create<State>()(
       // Replaces the workspace wholesale. Merging would mean sid collisions and
       // code-name conflicts for no benefit; the modal confirms before we get here.
       openProject: (p) => {
-        dropInflight(activeKey()); // the project it replaces goes, marks and all (see newProject)
+        for (const x of takeInflight(activeKey())) clearInflight(x.id); // the project it replaces goes, marks and all (see newProject)
         const s = get();
         // A file written before the speaker map existed carries none — re-guess the
         // interviewer from its own speakers, so an old project still opens with the

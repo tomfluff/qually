@@ -65,6 +65,13 @@ it("a project cleared or replaced in place takes its marks with it", async () =>
   const { parseProject } = await import("./project");
   store.useStore.getState().openProject(parseProject(store.useStore.getState().exportProject()));
   expect(inflight.takeInflight(key)).toEqual([]);
+  // another tab's request, still on the wire, is that tab's to log
+  const mine = sessionStorage;
+  Object.assign(globalThis, { sessionStorage: mem() });
+  inflight.markInflight(key, call);
+  Object.assign(globalThis, { sessionStorage: mine });
+  store.useStore.getState().newProject();
+  expect(inflight.takeInflight(key, Infinity)).toHaveLength(1);
 });
 
 it("two requests of different runs in the same millisecond are two rows", () => {
