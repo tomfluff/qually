@@ -55,3 +55,27 @@ it("a deleted project's marks go with it", async () => {
   await persistence.dropRawState("coding-app-state:gone");
   expect(inflight.takeInflight("coding-app-state:gone", Infinity)).toEqual([]);
 });
+
+it("a project cleared or replaced in place takes its marks with it", async () => {
+  const key = persistence.activeKey();
+  inflight.markInflight(key, call);
+  store.useStore.getState().newProject();
+  expect(inflight.takeInflight(key)).toEqual([]);
+  inflight.markInflight(key, call);
+  const { parseProject } = await import("./project");
+  store.useStore.getState().openProject(parseProject(store.useStore.getState().exportProject()));
+  expect(inflight.takeInflight(key)).toEqual([]);
+});
+
+it("two requests of different runs in the same millisecond are two rows", () => {
+  const key = persistence.activeKey();
+  const at = "2026-12-18T02:00:00.000Z";
+  const ls = JSON.parse(localStorage.getItem("qually-ai-inflight") ?? "{}");
+  localStorage.setItem("qually-ai-inflight", JSON.stringify({ ...ls,
+    r1: { project: key, at, call: { ...call, runId: "run_1" } },
+    r2: { project: key, at, call: { ...call, runId: "run_2" } } }));
+  // the first was saved; the second never was
+  store.useStore.getState().loadProjectState({ aiLog: [{ ...call, runId: "run_1", at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" }] });
+  expect(interrupted().map((r) => r.runId)).toEqual(["run_1", "run_2"]);
+  expect(inflight.takeInflight(key).map((x) => x.id)).toEqual(["r2"]);
+});

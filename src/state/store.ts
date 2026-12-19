@@ -14,7 +14,7 @@ import { hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } f
 import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
 import { pairKey, refusedPairs } from "../sweep";
-import { clearInflight, takeInflight } from "../ai/inflight";
+import { clearInflight, dropInflight, takeInflight } from "../ai/inflight";
 import { FORMAT, VERSION, SPAN_SLACK, cleanHotbar, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
@@ -1378,6 +1378,9 @@ export const useStore = create<State>()(
       pendingImports: [], pendingProject: null, pendingSegUpdates: [], pendingImportSign: null, pendingCoderAsk: false, saveFailed: false,
 
       newProject: (name = "") => {
+        // a project cleared in place (no saving, so no other key) takes its
+        // interrupted-request marks with it, or the next boot logs them into this
+        dropInflight(activeKey());
         set({ ...blankProject(get()), projectName: name });
         forgetScroll();
         projectSwapped();
@@ -2638,6 +2641,7 @@ export const useStore = create<State>()(
       // Replaces the workspace wholesale. Merging would mean sid collisions and
       // code-name conflicts for no benefit; the modal confirms before we get here.
       openProject: (p) => {
+        dropInflight(activeKey()); // the project it replaces goes, marks and all (see newProject)
         const s = get();
         // A file written before the speaker map existed carries none — re-guess the
         // interviewer from its own speakers, so an old project still opens with the
@@ -3874,7 +3878,8 @@ export const useStore = create<State>()(
 function logInterrupted() {
   const marks = takeInflight(activeKey());
   if (!marks.length) return;
-  const id = (r: { at: string; task: string; pid: string; model: string }) => JSON.stringify([r.at, r.task, r.pid, r.model]);
+  const id = (r: { at: string; task: string; pid: string; model: string; runId?: string }) =>
+    JSON.stringify([r.at, r.task, r.pid, r.model, r.runId]);
   const saved = new Set(useStore.getState().aiLog.filter((r) => r.outcome === "interrupted").map(id));
   const lost = marks.filter((x) => !saved.has(id({ ...x.call, at: x.at })));
   for (const x of marks) if (!lost.includes(x)) clearInflight(x.id);
