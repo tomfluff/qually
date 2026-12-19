@@ -111,6 +111,16 @@ function MoreMenu() {
   const { open, setOpen, btnRef, menuRef, arrows } = useToggleMenu();
   const fs = useStore((s) => s.ui.sidebarFontSize);
   const pick = (run: () => void) => { setOpen(false); run(); };
+  // the row can widen past level 5 with the menu up (Ctrl+-, a wider window):
+  // its trigger is gone then, and the menu would hang off nothing
+  useEffect(() => {
+    const btn = btnRef.current;
+    if (!open || !btn) return;
+    const ro = new ResizeObserver(() => { if (!btn.getClientRects().length) setOpen(false); });
+    ro.observe(btn);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   return (
     <>
       <button ref={btnRef} className="btn iconbtn tbmore" aria-haspopup="menu" aria-expanded={open}
@@ -203,7 +213,10 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
   };
 
   return (
-    <div id="toolbar" ref={barRef}>
+    // data-focus-owner: a dialog opened from Help, File format or More can
+    // outlive its opener's visibility (zooming moves the row across level 5);
+    // closing it then lands on whichever of them is showing
+    <div id="toolbar" ref={barRef} data-focus-owner=".tbmore, .helpbtn, .dfbtn">
       {lead}
       <span className="brand">
         <Logo size={22} />

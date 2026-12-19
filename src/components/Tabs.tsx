@@ -97,11 +97,12 @@ export function Tabs() {
   }, []);
   // Out of room, the view tabs (Codebook through Map) go icon-only before the
   // strip has to scroll: their names stay as the accessible name and tooltip.
-  // Not on scroll, which changes nothing it measures.
+  // Not on scroll, nor on a menu opening: neither changes what it measures.
   const fitViews = useCallback(() => { if (stripRef.current) fitLevels(stripRef.current, 1); }, []);
+  // on what changes the strip's width: its tabs, pins, the + and the text size
+  useLayoutEffect(fitViews, [fitViews, tabs, pinnedTabs, closed.length, fontSize]);
   // after every render, because opening, closing or reordering a tab changes
   // scrollWidth — which no observer here would otherwise see
-  useLayoutEffect(fitViews);
   useLayoutEffect(measure);
   useEffect(() => {
     const el = stripRef.current;

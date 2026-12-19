@@ -115,7 +115,9 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
       // put it somewhere on purpose (FindHost, "Review" on a receipt) wins.
       requestAnimationFrame(() => {
         if (!focusLost()) return;
-        const back = firstUsable([opener, ownerTarget(owner)]);
+        // shown, too: an opener hidden by the layout (the toolbar's collapse
+        // steps swap Help for More) is connected and enabled, and still takes no focus
+        const back = firstUsable([opener, ownerTarget(owner)].filter(shown));
         if (!back) return;
         // a container is not focusable on its own (useMenuFocus's home, likewise)
         if (!back.hasAttribute("tabindex") && back.tabIndex < 0) back.tabIndex = -1;
@@ -139,13 +141,15 @@ export function firstUsable<E extends { isConnected: boolean; disabled?: boolean
   return cands.find((c): c is E => !!c && c.isConnected && !c.disabled) ?? null;
 }
 
+const shown = (e: HTMLElement | null): e is HTMLElement => !!e && e.getClientRects().length > 0;
+
 /** What an owner hands focus to: the first match of its selector list, in the
     list's order (not document order), else the owner itself. */
 function ownerTarget(owner: HTMLElement | null): HTMLElement | null {
   if (!owner?.isConnected) return null;
   for (const sel of (owner.dataset.focusOwner ?? "").split(",")) {
     const t = sel.trim() ? owner.querySelector<HTMLElement>(sel.trim()) : null;
-    if (firstUsable([t])) return t;
+    if (firstUsable([t]) && shown(t)) return t;
   }
   return owner;
 }

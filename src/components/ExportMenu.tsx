@@ -83,8 +83,11 @@ export function ExportMenu() {
         left: Math.max(8, Math.min(r.left, window.innerWidth - 338)) });
     };
     fit();
+    // and when the toolbar scrolls under it (its last collapse step)
+    const bar = ref.current?.closest("#toolbar");
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    bar?.addEventListener("scroll", fit);
+    return () => { window.removeEventListener("resize", fit); bar?.removeEventListener("scroll", fit); };
   }, [open]);
 
   useEffect(() => {

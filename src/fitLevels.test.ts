@@ -5,7 +5,7 @@ import { fitLevels } from "./fitLevels";
 
 // a row whose content width at each collapse level is given; 500px of room
 const row = (widths: number[]) => {
-  const el = { dataset: {} as DOMStringMap, clientWidth: 500,
+  const el = { dataset: {} as DOMStringMap, clientWidth: 500, scrollLeft: 0,
     get scrollWidth() { const fit = el.dataset.fit ?? ""; return widths[fit ? fit.split(" ").length : 0]; } };
   return el as unknown as HTMLElement & { dataset: DOMStringMap };
 };
@@ -26,6 +26,13 @@ test("a measurement starts from nothing collapsed, so a wider window gives label
   const el = row([480, 400]);
   el.dataset.fit = "1 2 3 4";
   expect(fitLevels(el, 6)).toBe(0);
+});
+
+test("the reader's scroll position survives a measure", () => {
+  const el = row([900, 900]);
+  el.scrollLeft = 120;
+  fitLevels(el, 1);
+  expect(el.scrollLeft).toBe(120);
 });
 
 test("when nothing fits it stops at the last level, never past it", () => {
