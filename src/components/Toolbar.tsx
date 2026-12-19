@@ -116,7 +116,13 @@ function MoreMenu() {
   useEffect(() => {
     const btn = btnRef.current;
     if (!open || !btn) return;
-    const ro = new ResizeObserver(() => { if (!btn.getClientRects().length) setOpen(false); });
+    const ro = new ResizeObserver(() => {
+      if (btn.getClientRects().length) return;
+      const inMenu = !!menuRef.current?.contains(document.activeElement);
+      setOpen(false);
+      // focus can't go back to a hidden trigger: Help, back in the row, takes it
+      if (inMenu) document.querySelector<HTMLElement>("#toolbar .helpbtn")?.focus();
+    });
     ro.observe(btn);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps

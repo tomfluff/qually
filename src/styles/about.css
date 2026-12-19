@@ -89,14 +89,14 @@
    CSS only: the two covers (local) travel with the content and hide the
    shadows (scroll) once that edge is reached. Help and File format scroll the
    same way. The ink is --muted, mixed down: a cue, not a rule. */
-.ai-check .ai-body, .about-body {
+.ai-check .ai-body, .about-body, .about.ai-check {
   --fold:color-mix(in srgb, var(--muted) 45%, transparent);
-  background:
-    linear-gradient(var(--bg) 40%, transparent) top / 100% 2.4em,
-    linear-gradient(transparent, var(--bg) 60%) bottom / 100% 2.4em,
-    radial-gradient(farthest-side at 50% 0, var(--fold), transparent) top / 100% .9em,
-    radial-gradient(farthest-side at 50% 100%, var(--fold), transparent) bottom / 100% .9em;
-  background-repeat:no-repeat;
+  --fold-layers:
+    linear-gradient(var(--bg) 40%, transparent) top / 100% 2.4em no-repeat local,
+    linear-gradient(transparent, var(--bg) 60%) bottom / 100% 2.4em no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--fold), transparent) top / 100% .9em no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--fold), transparent) bottom / 100% .9em no-repeat scroll; }
+.ai-check .ai-body, .about-body { background:var(--fold-layers);
   background-attachment:local, local, scroll, scroll; }
 /* the gate body's contents sit in a <fieldset> (AiBody) so a run can disable
    them whole; drop the UA's border, padding and min-inline-size:min-content,
@@ -119,8 +119,9 @@
    researcher is consenting to could not be read. There the whole dialog
    scrolls instead, footer included, so it ends up at the bottom of the read. */
 @media (max-height: 34em) {
-  .about.ai-check { overflow-y:auto; }
-  .ai-check .ai-body { flex:none; overflow:visible; }
+  /* the fold cue moves with the scroll, onto the dialog */
+  .about.ai-check { overflow-y:auto; background:var(--fold-layers), var(--bg); }
+  .ai-check .ai-body { flex:none; overflow:visible; background:none; }
 }
 .imp-warn { background:color-mix(in srgb, #e0a020 14%, var(--bg)); border:1px solid #e0a020;
   border-radius:8px; padding:10px 12px; margin:6px 0 2px; line-height:1.5; }

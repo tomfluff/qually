@@ -3,10 +3,15 @@
 import { test, expect } from "vitest";
 import { fitLevels } from "./fitLevels";
 
-// a row whose content width at each collapse level is given; 500px of room
+// a row whose content width at each collapse level is given; 500px of room.
+// Measuring a level that is not a scroller resets the scroll, as the browser does.
 const row = (widths: number[]) => {
   const el = { dataset: {} as DOMStringMap, clientWidth: 500, scrollLeft: 0,
-    get scrollWidth() { const fit = el.dataset.fit ?? ""; return widths[fit ? fit.split(" ").length : 0]; } };
+    get scrollWidth() {
+      const fit = el.dataset.fit ?? ""; const n = fit ? fit.split(" ").length : 0;
+      if (n < widths.length - 1) el.scrollLeft = 0;
+      return widths[n];
+    } };
   return el as unknown as HTMLElement & { dataset: DOMStringMap };
 };
 
