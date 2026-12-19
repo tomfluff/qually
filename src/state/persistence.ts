@@ -201,9 +201,6 @@ const flush = () => {
     the newest write has landed and nothing is pending; the caller's
     continuation then runs before any further event can queue more. */
 export const saveNow = async () => {
-  // the write gate is shut (a read that failed, CrashScreen's reset): nothing
-  // would be written, and resolving would read as saved
-  if (!hydrated) throw new Error("saving is off in this session");
   for (;;) {
     flush();
     const p = lastSave;

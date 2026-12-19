@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
-import { FIRST_KEY, activeKey, markHydrated, projectStorage, saveNow, setOnSaveResult } from "./persistence";
+import { FIRST_KEY, activeKey, markHydrated, projectStorage, setOnSaveResult } from "./persistence";
 import { parseCSV, toCSV } from "../contract/csv";
 import { collapseRuns, formatSegRef, norm, type CodedLine } from "../contract/segments";
 import { excerptOf, RESEARCHER } from "../contract/excerpt";
@@ -3858,23 +3858,29 @@ export const useStore = create<State>()(
         markHydrated();
         scrollFor(activeKey()); // the project that opened brings its own reading positions
         if (s) migrateState(s);
-        logInterrupted();
+        // after create() returns: a synchronous storage hydrates inside it,
+        // before useStore exists
+        queueMicrotask(logInterrupted);
       },
     }
   )
 );
 
 /** Requests that were on the wire when the open project was last open (the
-    page went away mid-request, ai/inflight.ts): logged as interrupted, and
-    their marks cleared only once that row is saved. A save that fails, or a
-    reload inside the save debounce, leaves them for the next open. */
+    page went away mid-request, ai/inflight.ts), logged as interrupted. A mark
+    goes only once the project, as opened, already holds its row: that row is
+    on disk. Until then (a save that failed, a reload inside the save
+    debounce) each open logs it again, and never twice in one log. */
 function logInterrupted() {
-  const lost = takeInflight(activeKey());
-  if (!lost.length) return;
-  useStore.setState((st) => ({ aiLog: [...st.aiLog, ...lost.map((x) => ({
+  const marks = takeInflight(activeKey());
+  if (!marks.length) return;
+  const id = (r: { at: string; task: string; pid: string; model: string }) => JSON.stringify([r.at, r.task, r.pid, r.model]);
+  const saved = new Set(useStore.getState().aiLog.filter((r) => r.outcome === "interrupted").map(id));
+  const lost = marks.filter((x) => !saved.has(id({ ...x.call, at: x.at })));
+  for (const x of marks) if (!lost.includes(x)) clearInflight(x.id);
+  if (lost.length) useStore.setState((st) => ({ aiLog: [...st.aiLog, ...lost.map((x) => ({
     ...x.call, at: x.at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" as const,
   }))] }));
-  saveNow().then(() => { for (const x of lost) clearInflight(x.id); }, () => { /* kept for the next open */ });
 }
 
 /** Whether the open project holds anything at all: what would be saved of it

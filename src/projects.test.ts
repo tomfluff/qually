@@ -837,7 +837,7 @@ it("clearing the one project a session can keep waits for a running AI request",
   expect(Object.keys(app.s().transcripts)).toEqual([]);
 });
 
-it("a request cut off by a reload is logged at boot, and its mark outlives a boot that could not save the row", async () => {
+it("a request cut off by a reload is logged at boot, its mark outlives a boot that could not save the row, and it is never logged twice", async () => {
   vi.useFakeTimers();
   const data = new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")]]);
   const ls = new Map<string, string>([["qually-ai-inflight", JSON.stringify({
@@ -849,11 +849,15 @@ it("a request cut off by a reload is logged at boot, and its mark outlives a boo
   expect(interrupted(app)).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(1000);
   expect(ls.has("qually-ai-inflight")).toBe(true);
-  // the next, healthy boot logs it, saves the row, and only then lets the mark go
+  // the next, healthy boot logs it and saves the row
   app = await boot(data, undefined, ls);
   expect(interrupted(app)).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(ls.has("qually-ai-inflight")).toBe(false);
   expect((data.get(FIRST) as { state: { aiLog: unknown[] } }).state.aiLog)
     .toEqual([expect.objectContaining({ outcome: "interrupted", pid: "P01" })]);
+  // the one after finds it saved: no second row, and the mark goes
+  app = await boot(data, undefined, ls);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(interrupted(app)).toHaveLength(1);
+  expect(ls.has("qually-ai-inflight")).toBe(false);
 });
