@@ -715,13 +715,15 @@ test("a hand-edited plan or capsule id cannot crash the map or merge two capsule
   const j = JSON.parse(useStore.getState().exportProject());
   j.codebook = Object.fromEntries("abcdefgh".split("").map((k) => [k, { color: "#4477aa", def: "", status: "candidate" }]));
   j.codePlan = [{ code: "b", action: "merge", into: "a", rationale: { why: 1 }, newName: ["x"] },
-    { code: "c", action: "rename", newName: { n: 1 }, rationale: 3 }];
+    { code: "c", action: "rename", newName: { n: 1 }, rationale: 3 },
+    { code: "d", action: "remove", rationale: "", source: { x: 1 }, model: ["m"] }];
   j.codeClusters = [{ cid: 4, survivor: "a", codes: ["a", "d"], rationale: "", source: "bogus" },
     { cid: 4, survivor: "e", codes: ["e", "f"], rationale: "" },
     { cid: Number.MAX_SAFE_INTEGER, survivor: "g", codes: ["g", "h"], rationale: "" }];
   const p = parseProject(JSON.stringify(j));
+  // a rename with nothing to rename to is no plan at all
   expect(p.codePlan).toEqual([{ code: "b", action: "merge", into: "a", rationale: "" },
-    { code: "c", action: "rename", rationale: "" }]);
+    { code: "d", action: "remove", rationale: "" }]);
   expect(p.codeClusters!.map((c) => c.cid)).toEqual([4, undefined, undefined]);
   expect(p.codeClusters![0].source).toBeUndefined();
   useStore.getState().openProject(p);

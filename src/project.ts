@@ -349,7 +349,7 @@ export function cleanHotbar(h: Project["hotbar"] | undefined): Project["hotbar"]
 type Cluster = NonNullable<Project["codeClusters"]>[number];
 const CLUSTER_TEXT = ["newName", "model", "at", "desc", "descModel", "descAt",
   "against", "againstModel", "againstAt"] as const;
-function cleanCluster(c: Cluster, all: Cluster[]): Cluster {
+function cleanCluster(c: Cluster, seen: Set<unknown>): Cluster {
   const out: Record<string, unknown> = { ...c, rationale: typeof c.rationale === "string" ? c.rationale : "" };
   for (const k of CLUSTER_TEXT) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
   if (out.source !== undefined && !["you", "wording", "ai"].includes(out.source as string)) delete out.source;
@@ -358,15 +358,19 @@ function cleanCluster(c: Cluster, all: Cluster[]): Cluster {
   if (out.againstWeak !== undefined && typeof out.againstWeak !== "boolean") delete out.againstWeak;
   // a missing id is given one on the way in (stampCids)
   if (out.cid !== undefined && !(Number.isSafeInteger(out.cid) && (out.cid as number) >= 0
-    && (out.cid as number) < 2 ** 31 && all.find((x) => x.cid === out.cid) === c)) delete out.cid;
+    && (out.cid as number) < 2 ** 31 && !seen.has(out.cid))) delete out.cid;
+  seen.add(out.cid);
   return out as unknown as Cluster;
 }
-// A plan's merges become capsules on the way in (openProject), and its renames
-// show their names and reasons: text, or nothing.
+const cleanClusters = (list: Cluster[]) => { const seen = new Set<unknown>(); return list.map((c) => cleanCluster(c, seen)); };
+// A plan's merges become capsules on the way in (openProject), its renames show
+// their names and reasons, and a verdict on one copies its provenance to the
+// Decisions log: text, or nothing. A rename with no name to rename to is dropped.
 type PlanAction = NonNullable<Project["codePlan"]>[number];
 const cleanPlan = (a: PlanAction): PlanAction => {
   const out: Record<string, unknown> = { ...a, rationale: typeof a.rationale === "string" ? a.rationale : "" };
-  for (const k of ["newName", "into"] as const) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
+  for (const k of ["newName", "into", "model", "at"] as const) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
+  if (out.source !== undefined && !["you", "wording", "ai"].includes(out.source as string)) delete out.source;
   return out as unknown as PlanAction;
 };
 
@@ -511,14 +515,14 @@ export function parseProject(text: string): Project {
       : {},
     codePlan: Array.isArray(p.codePlan)
       ? p.codePlan.filter((a): a is NonNullable<Project["codePlan"]>[number] =>
-          !!a && typeof a.code === "string" && ["rename", "merge", "remove"].includes(a.action))
+          !!a && typeof a.code === "string" && ["rename", "merge", "remove"].includes(a.action)
+          && (a.action !== "rename" || (typeof a.newName === "string" && !!a.newName.trim())))
         .map(cleanPlan)
       : [],
     codeClusters: Array.isArray(p.codeClusters)
-      ? p.codeClusters.filter((c): c is NonNullable<Project["codeClusters"]>[number] =>
+      ? cleanClusters(p.codeClusters.filter((c): c is NonNullable<Project["codeClusters"]>[number] =>
           !!c && typeof c.survivor === "string" && Array.isArray(c.codes)
-          && c.codes.every((x: unknown) => typeof x === "string") && c.codes.length >= 2)
-        .map((c, _, all) => cleanCluster(c, all))
+          && c.codes.every((x: unknown) => typeof x === "string") && c.codes.length >= 2))
       : [],
     mergeProposals: (Array.isArray(p.mergeProposals) ? p.mergeProposals : [])
       .filter((m: unknown): m is NonNullable<Project["mergeProposals"]>[number] => {
