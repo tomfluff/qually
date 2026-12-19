@@ -113,5 +113,8 @@ test("a locked AI gate is quiet by colour, not opacity, and its labels keep thei
   for (const [rule, body] of locked) {
     expect(body, rule).not.toMatch(/opacity/);
     if (/pointer-events\s*:\s*none/.test(body)) expect(rule.split("{")[0].replace(/:not\([^)]*\)/g, ""), rule).not.toMatch(/\blabel\b/);
+    // a chosen option's ink sits on its accent fill: greyed, it fell to about 1.3:1
+    if (/color\s*:\s*var\(--muted\)/.test(body) && /\bbutton\b/.test(rule)) expect(rule, rule).toMatch(/button:not\([^)]*\.on/);
   }
+  expect(css).not.toMatch(/\.ai-brief:disabled\s*\{[^}]*opacity/);
 });

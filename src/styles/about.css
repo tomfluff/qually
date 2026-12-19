@@ -89,9 +89,13 @@
 /* while a run is out the controls are locked; they must look it, or the model
    picker and the filters read as live (their own :hover still painted). Quiet
    by colour, not opacity: .55 took the labels to about 2:1. A label keeps its
-   pointer, so its tooltip still answers while a run is out. */
-.ai-lock:disabled :is(button, select, textarea, input:not(label input), label) { color:var(--muted); cursor:default; }
+   pointer, so its tooltip still answers while a run is out. A chosen option
+   (.on) keeps its own ink on its own fill, a .btn its own disabled look, and a
+   chosen row, being tinted, takes the tinted-row grey. */
+.ai-lock:disabled :is(button:not(.on, .btn), select, textarea, input:not(label input), label) { color:var(--muted); cursor:default; }
+.ai-lock:disabled label.ai-trow.on { color:var(--muted-sel); }
 .ai-lock:disabled :is(button, select, textarea, input:not(label input)) { pointer-events:none; }
+.ai-lock:disabled :is(.ai-trow:not(.on), .cpickRow):hover { background:none; }
 .ai-check .imp-actions { flex-shrink:0; margin-top:12px; }
 /* A short viewport — 200% zoom on a laptop is 360px tall — left the pinned
    footer (consent, Send, Cancel) with room for one line of body: the payload a
@@ -176,7 +180,6 @@
 .ai-trow { display:flex; align-items:center; gap:9px; padding:6px 8px; border-radius:7px;
   cursor:pointer; line-height:1.35; }
 .ai-trow:hover { background:var(--panel); }
-.ai-lock:disabled .ai-trow:not(.on):hover { background:none; } /* locked: not live */
 .ai-trow.on { background:color-mix(in srgb, var(--accent) 14%, transparent); }
 .ai-trow input { margin:0; accent-color:var(--accent); }
 .ai-trow .tName { font-weight:600; }
@@ -351,7 +354,7 @@
 .ai-brief { width:calc(100% - 8px); margin:4px; box-sizing:border-box; resize:vertical; padding:8px 10px;
   border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--fg);
   font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.85em; line-height:1.6; }
-.ai-brief:disabled { opacity:.6; }
+.ai-brief:disabled { color:var(--muted); } /* quiet by colour, not opacity */
 /* The echo: what the run has promised to accept, said back before it is sent.
    Quiet by design — it confirms rather than warns, and the warning variant (no
    labels at all) is .ai-warn, which is the loud one. */
