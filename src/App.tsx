@@ -403,7 +403,7 @@ export function App() {
       <Toolbar lead={canDrawer && (
         <button ref={drawerBtn} className="btn iconlabel sbtoggle" aria-expanded={drawer}
           aria-controls="sidebar" title="Codes and events" onClick={() => setDrawer((v) => !v)}>
-          <Icon name="list" size={16} /> Codes
+          <Icon name="list" size={16} /> <span className="blabel">Codes</span>
         </button>
       )} />
       {hasData && <Tabs key={`tabs-${projectSession}`} />}

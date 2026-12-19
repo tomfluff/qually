@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "../state/store";
 import { useDialogFocus } from "../useDialogFocus";
 import { SettingsButton } from "./SettingsButton";
@@ -13,6 +13,15 @@ import { announce } from "../announce";
 import { onProjectSwap } from "../sessionReset";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { OVERLAY_SELECTOR, useToggleMenu } from "../usePopover";
+import { fitLevels } from "../fitLevels";
+
+const GITHUB = "https://github.com/tomfluff/qually";
+// The collapse steps, in order (toolbar.css has one [data-fit~=N] rule per step):
+// 1 tagline, 2 button labels, 3 a shorter project name, 4 the Import and Export
+// labels, 5 GitHub, File format and Help into More, 6 the wordmark,
+// 7 the row scrolls — the last resort, around 400% zoom, still never a wrap.
+const TOOLBAR_LEVELS = 7;
 
 const countPending = (s: { pendingImports: unknown[]; pendingProject: unknown }) =>
   s.pendingImports.length + (s.pendingProject ? 1 : 0);
@@ -95,6 +104,37 @@ function CoderChip() {
   );
 }
 
+// GitHub, File format and Help, once the row has no room for them (level 5).
+// They stay mounted in the row, hidden, because File format and Help own their
+// dialogs; an item here opens the same dialog, and it closes back to More.
+function MoreMenu() {
+  const { open, setOpen, btnRef, menuRef, arrows } = useToggleMenu();
+  const fs = useStore((s) => s.ui.sidebarFontSize);
+  const pick = (run: () => void) => { setOpen(false); run(); };
+  return (
+    <>
+      <button ref={btnRef} className="btn iconbtn tbmore" aria-haspopup="menu" aria-expanded={open}
+        aria-label="More" title="More: GitHub, file format, help" onClick={() => setOpen((o) => !o)}>
+        <Icon name="dots" size={16} />
+      </button>
+      {open && (
+        <div className="ctxmenu" ref={menuRef} role="menu" aria-label="More" onKeyDown={arrows}
+          style={{ fontSize: fs }}>
+          <button role="menuitem" onClick={() => pick(() => window.open(GITHUB, "_blank", "noreferrer"))}>
+            <Icon name="github" size={fs + 2} /> QuAlly on GitHub
+          </button>
+          <button role="menuitem" onClick={() => pick(() => useStore.getState().setFormatOpen(true))}>
+            <Icon name="file-text" size={fs + 2} /> File format
+          </button>
+          <button role="menuitem" onClick={() => pick(() => window.dispatchEvent(new Event("qually:help")))}>
+            <Icon name="help" size={fs + 2} /> Help &amp; shortcuts
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 // lead: a control App owns but the toolbar shows first — the narrow-screen
 // Codes button, whose drawer lives in App's layout, not here
 export function Toolbar({ lead }: { lead?: ReactNode }) {
@@ -105,6 +145,26 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
   const canRedo = useStore((s) => s.redoStack.length > 0);
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState("");
+
+  // One row, always (see fitLevels). Re-measured when the window resizes and
+  // when anything in the row changes size: the status line, the coder's or the
+  // project's name, the drawer's Codes button. Mutations inside a dialog or
+  // menu opened from here are not the row's, so they don't trigger a measure.
+  const barRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const fit = () => fitLevels(el, TOOLBAR_LEVELS);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    const mo = new MutationObserver((recs) => {
+      if (recs.some((r) => !(r.target instanceof Element ? r.target : r.target.parentElement)
+        ?.closest(OVERLAY_SELECTOR))) fit();
+    });
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, []);
 
   // files parked behind a confirmation modal (project open, coded re-import)
   const pendingCount = useStore(countPending);
@@ -143,7 +203,7 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
   };
 
   return (
-    <div id="toolbar">
+    <div id="toolbar" ref={barRef}>
       {lead}
       <span className="brand">
         <Logo size={22} />
@@ -154,7 +214,7 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
       <ProjectMenu />
       <button className="btn primary iconlabel" onClick={() => fileRef.current?.click()}
         title="Import transcript/codebook/segment CSVs, or open a .qually.json project">
-        <Icon name="upload" size={16} /> Import
+        <Icon name="upload" size={16} /> <span className="xlabel">Import</span>
       </button>
       <ExportMenu />
       <span className="tbdiv" />
@@ -166,15 +226,16 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
       </button>
       {/* visual only — the SR announcement is fired imperatively in doImport (polite for
           results, assertive for failures) so it isn't also spoken by a live region here */}
-      <span className="status">{status}</span>
+      <span className="status" title={status || undefined}>{status}</span>
       <CoderChip />
-      {/* right-edge cluster, left→right: GitHub · File format · Help · Settings */}
-      <a className="btn iconlabel ghlink" href="https://github.com/tomfluff/qually" target="_blank"
+      {/* right-edge cluster, left→right: GitHub · File format · Help · (More) · Settings */}
+      <a className="btn iconlabel ghlink" href={GITHUB} target="_blank"
         rel="noreferrer" title="Code on GitHub" aria-label="View QuAlly on GitHub">
         <Icon name="github" size={16} /> <span className="blabel">GitHub</span>
       </a>
       <DataFormatButton />
       <AboutButton />
+      <MoreMenu />
       <SettingsButton />
       <input ref={fileRef} type="file" multiple accept=".csv,.json" style={{ display: "none" }}
         onChange={(e) => { doImport(e.target.files); e.target.value = ""; }} />

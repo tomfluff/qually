@@ -101,6 +101,10 @@
 .tab.browsetab { display:inline-flex; align-items:center; gap:5px;
   padding:6px 12px 6px 10px; font-size:inherit; /* it's a <button> now: UA size loses */ }
 .tab.browsetab svg, .tab.assisttab svg { opacity:.9; width:1.15em; height:1.15em; }
+/* out of room (Tabs.tsx measures it), the view tabs keep only their icons: the
+   name stays the accessible name, the tooltip says it to the eye */
+#tabs[data-fit~="1"] .vlabel { position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 /* Codebook: outlined accent, filling in only when it's the open view — the
    permanent fill read as "selected" next to transcript tabs that go quiet. Same
    treatment as Assist beside it. */

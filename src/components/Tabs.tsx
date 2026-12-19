@@ -16,6 +16,7 @@ import { parseCSV } from "../contract/csv";
 import { isMarkerRows } from "../markers";
 import { announce } from "../announce";
 import { projectGeneration } from "../sessionReset";
+import { fitLevels } from "../fitLevels";
 
 export function Tabs() {
   const tabs = useStore((s) => s.tabs);
@@ -94,8 +95,13 @@ export function Tabs() {
     // and a fresh literal would re-render forever
     setMore((prev) => (prev.left === next.left && prev.right === next.right ? prev : next));
   }, []);
+  // Out of room, the view tabs (Codebook through Map) go icon-only before the
+  // strip has to scroll: their names stay as the accessible name and tooltip.
+  // Not on scroll, which changes nothing it measures.
+  const fitViews = useCallback(() => { if (stripRef.current) fitLevels(stripRef.current, 1); }, []);
   // after every render, because opening, closing or reordering a tab changes
   // scrollWidth — which no observer here would otherwise see
+  useLayoutEffect(fitViews);
   useLayoutEffect(measure);
   useEffect(() => {
     const el = stripRef.current;
@@ -103,10 +109,10 @@ export function Tabs() {
     el.addEventListener("scroll", measure, { passive: true });
     // the window resizes, and so does the strip on its own: the sidebar drag and
     // the text-size setting both change how much of it is visible
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => { fitViews(); measure(); });
     ro.observe(el);
     return () => { el.removeEventListener("scroll", measure); ro.disconnect(); };
-  }, [measure]);
+  }, [measure, fitViews]);
   // The press that reaches an end REMOVES the button that was pressed, and focus
   // falls to <body> — a keyboard user loses their place entirely at the exact
   // moment they finish scrolling. Noted here, handed over below once the strip
@@ -238,18 +244,19 @@ export function Tabs() {
         </button>
       )}
       <button className={"tab browsetab" + (active === "browse" ? " active" : "")}
-        role="tab" aria-selected={active === "browse"} onClick={() => setActive("browse")}>
-        <Icon name="list" size={14} /> Codebook
+        role="tab" aria-selected={active === "browse"} onClick={() => setActive("browse")}
+        title="Codebook: every code and its excerpts">
+        <Icon name="list" size={14} /> <span className="vlabel">Codebook</span>
       </button>
       <button className={"tab browsetab" + (active === "summary" ? " active" : "")}
         role="tab" aria-selected={active === "summary"} onClick={() => setActive("summary")}
         title="Per-transcript session record and summary">
-        <Icon name="file-text" size={14} /> Summary
+        <Icon name="file-text" size={14} /> <span className="vlabel">Summary</span>
       </button>
       <button className={"tab browsetab" + (active === "notes" ? " active" : "")}
         role="tab" aria-selected={active === "notes"} onClick={() => setActive("notes")}
         title="Project notes: analytic memos with context stamps (N)">
-        <Icon name="pencil" size={14} /> Notes
+        <Icon name="pencil" size={14} /> <span className="vlabel">Notes</span>
       </button>
       {/* Assist tab: click to open, the chevron opens a menu to pick which panel
           (Observations / Merge / Suggest) shows. Right-click opens it too. */}
@@ -259,7 +266,7 @@ export function Tabs() {
         <button className="assistname" role="tab" aria-selected={active === "assist"}
           onClick={() => setActive("assist")}
           title="AI assistance: observations, merge duplicate codes, suggest codes">
-          <Icon name="sparkle" size={14} /> Assist
+          <Icon name="sparkle" size={14} /> <span className="vlabel">Assist</span>
         </button>
         <button className="assistcaret" aria-haspopup="menu" aria-expanded={!!assistMenu}
           aria-label="Choose Assist panel" title="Choose panel"
@@ -275,7 +282,7 @@ export function Tabs() {
         <button className="assistname" role="tab" aria-selected={active === "map"}
           onClick={() => setActive("map")}
           title="Code map: see the whole codebook spatially — select, inspect, merge">
-          <Icon name="layout-grid" size={14} /> Map
+          <Icon name="layout-grid" size={14} /> <span className="vlabel">Map</span>
         </button>
         <button className="mapcaret" aria-haspopup="menu" aria-expanded={!!mapMenu}
           aria-label="Choose map view" title="Choose view"

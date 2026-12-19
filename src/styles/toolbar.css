@@ -1,55 +1,61 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later
    Copyright (C) 2026 Yotam Sechayk */
 /* toolbar (above tabs, W1 item 4) — the accent strip on top is the brand line */
-#toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 10px;
-  /* wrap, don't clip: at high browser zoom (200-400%) the row is wider than the
-     viewport, and without wrapping the right cluster — Settings, Help, the very
-     controls a magnified reader needs — pushed off-screen */
+#toolbar { display:flex; flex-wrap:nowrap; align-items:center; gap:8px; padding:6px 10px;
+  /* one row, never a wrap: a second row pushed Settings under the logo and moved
+     the whole app down. Toolbar.tsx measures the row and collapses it in steps
+     (data-fit, rules below) until it fits; at the last step, around 400% zoom,
+     it scrolls sideways rather than clip the right cluster — Settings, Help, the
+     very controls a magnified reader needs */
   border-top:3px solid var(--accent);
   border-bottom:1px solid var(--line); font-size:12px; background:var(--panel); }
+/* nothing squeezes: a shrinking control would hide the overflow the measure looks for */
+#toolbar > * { flex-shrink:0; }
+#toolbar[data-fit~="7"] { overflow-x:auto; overflow-y:hidden; }
 
 /* wordmark + tagline, left end of the toolbar */
 .brand { display:inline-flex; align-items:center; gap:8px; user-select:none; }
 .brandname { font-weight:700; font-size:14px; color:var(--fg); }
 .brand-ally { color:var(--accent); }
 .brandtag { font-style:italic; color:var(--muted); white-space:nowrap; }
-/* decoration goes first: the labeled bar with the tagline needs ~1255px */
-@media (max-width:1320px) { .brandtag { display:none; } }
-/* and on a phone-width (or 400% zoomed) window the wordmark too — the logo
-   stays — which is one whole wrapped row of toolbar handed back to the text */
-@media (width < 600px) { .brandname { display:none; } }
+/* step 1: decoration goes first; step 6: the wordmark too (the logo stays) */
+#toolbar[data-fit~="1"] .brandtag, #toolbar[data-fit~="6"] .brandname { display:none; }
 .ghlink { color:inherit; text-decoration:none; }
 
 /* one control height across the bar — labeled buttons, icon buttons and the round
    help button all sit on the same 28px line (popovers inside the wraps keep 1rem) */
 #toolbar > .btn, #toolbar .settings-wrap > .btn {
   height:28px; display:inline-flex; align-items:center; padding:0 10px; font-size:12.5px; }
-#toolbar .status { color:var(--muted); flex:1; min-width:12px; } /* fills the gap; right cluster flush right */
+/* fills the gap, right cluster flush right. It is the slack the row gives up
+   first, cut with an ellipsis: a message is announced whole and sits whole in
+   the tooltip, and an import must not collapse the bar's labels to make room */
+#toolbar .status { color:var(--muted); flex:1 1 0; min-width:12px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #toolbar .iconbtn { display:inline-flex; align-items:center; padding:5px 8px; }
 #toolbar .btn:disabled { opacity:.35; cursor:default; }
 #toolbar .btn:disabled:hover { border-color:var(--line); }
 #toolbar .tbdiv { width:1px; align-self:stretch; background:var(--line); margin:2px 2px; }
 
-/* Tight: the labeled row (tagline already gone) wraps around ~1045 CSS px, plus
-   headroom for a long coder name and status text — below 1150px the button
-   labels collapse to icons. A media query rather than a measurement: browser
-   zoom shrinks the CSS viewport, so 175% zoom on a 1920 screen collapses too.
-   Import and Export keep their labels: the two doors in and out of the app stay
-   named. Hidden the sr-only way, not display:none, so every button keeps its
-   accessible name and its native tooltip still says what it is. */
-@media (max-width: 1150px) {
-  #toolbar .blabel { position:absolute; width:1px; height:1px; padding:0; margin:-1px;
-    overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-}
+/* step 2: button labels go, step 4: Import and Export's too (the two doors in
+   and out of the app stay named longest). Hidden the sr-only way, not
+   display:none, so every button keeps its accessible name, and its native
+   tooltip still says what it is. */
+#toolbar[data-fit~="2"] .blabel, #toolbar[data-fit~="4"] .xlabel {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+/* step 5: GitHub, File format and Help move into More. Their buttons stay
+   mounted (File format and Help own their dialogs), just not shown. */
+#toolbar:not([data-fit~="5"]) .tbmore,
+#toolbar[data-fit~="5"] :is(.ghlink, .dfbtn, .helpbtn) { display:none; }
 
 /* who your codes are signed as; sits at the head of the right cluster */
 #toolbar .coderchip { max-width:22ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #toolbar .project-trigger { max-width:28ch; }
 #toolbar .project-trigger .pname { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-/* The open project's name is not a label but which study you are coding into:
-   where the labels above collapse it stays on screen, just shorter (full name
-   in the tooltip). After the 28ch rule: a media query adds no specificity. */
-@media (max-width: 1150px) { #toolbar .project-trigger { max-width:22ch; } }
+/* step 3: the open project's name is not a label but which study you are
+   coding into: where the labels collapse it stays on screen, just shorter
+   (full name in the tooltip) */
+#toolbar[data-fit~="3"] .project-trigger .pname { max-width:14ch; }
 #toolbar .project-trigger svg { flex-shrink:0; }
 /* Unset is a data problem, not a preference: an unsigned export can't be told from a
    second coder's. Loud enough to answer, not so loud it reads as an error. */
@@ -60,7 +66,7 @@
 
 
 /* Export dropdown — two sections, because a project file and a CSV do different jobs */
-.exmenu { position:absolute; top:calc(100% + 6px); left:0; z-index:70; width:330px;
+.exmenu { position:fixed; z-index:70; width:min(330px, calc(100vw - 16px));
   background:var(--bg); border:1px solid var(--line); border-radius:12px;
   box-shadow:0 10px 34px rgba(0,0,0,.28); padding:7px; display:flex; flex-direction:column;
   font-size:1rem; /* re-base off the toolbar's 12px, like the dialogs (see about.css) */

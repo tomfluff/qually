@@ -125,6 +125,20 @@ const css = (f: string) => readFileSync(new URL(`./styles/${f}`, import.meta.url
 const rule = (text: string, sel: string) =>
   text.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
 
+// The header wrapped at the user's 1333px (Settings fell to a second row): its
+// collapse steps were media queries tuned for one font and one project name.
+// It measures itself now; a breakpoint must not creep back in, and a step that
+// hides a label must leave its accessible name (sr-only, never display:none).
+test("the header never wraps, collapses by measuring, and keeps every label's name", () => {
+  const t = css("toolbar.css");
+  expect(rule(t, "#toolbar")).toMatch(/flex-wrap\s*:\s*nowrap/);
+  expect(t).not.toMatch(/@media/);
+  const labels = rule(t, '#toolbar[data-fit~="2"] .blabel, #toolbar[data-fit~="4"] .xlabel');
+  expect(labels).toMatch(/clip-path\s*:\s*inset\(50%\)/);
+  expect(labels).not.toMatch(/display\s*:\s*none/);
+  expect(css("tabs.css")).toMatch(/#tabs\[data-fit~="1"\] \.vlabel \{[^}]*clip-path:inset\(50%\)/);
+});
+
 // "WHOSE SPEECH" sat cut off under the gate's pinned footer with only a faint
 // scrollbar to say there was more: the thumb was the divider colour --line.
 test("a scrolling gate says it continues: a fold shadow and a --muted thumb", () => {

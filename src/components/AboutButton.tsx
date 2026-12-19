@@ -40,6 +40,12 @@ export function AboutButton() {
   // auto-open once, on the first ever launch (the name ask is a separate prompt — see
   // CoderPrompt in Toolbar — that surfaces after this closes)
   useEffect(() => { if (!helpSeen) setOpen(true); }, [helpSeen]);
+  // the toolbar's More menu opens it once the row has no room for this button
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener("qually:help", onOpen);
+    return () => window.removeEventListener("qually:help", onOpen);
+  }, []);
 
   const close = () => { setOpen(false); if (!helpSeen) setUi({ helpSeen: true }); };
 
@@ -52,7 +58,7 @@ export function AboutButton() {
 
   return (
     <>
-      <button className="btn iconlabel" title="Help & shortcuts" onClick={() => setOpen(true)}>
+      <button className="btn iconlabel helpbtn" title="Help & shortcuts" onClick={() => setOpen(true)}>
         <Icon name="help" size={16} /> <span className="blabel">Help</span>
       </button>
       {open && (

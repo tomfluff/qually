@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isUntitled, useStore } from "../state/store";
 import { zipTextFiles } from "../zip";
 import { saveBlob } from "../download";
@@ -72,11 +72,15 @@ export function ExportMenu() {
   // trigger and scroll, like .ctxmenu does. Measured rather than a
   // calc(100vh - Npx): the toolbar WRAPS at high zoom, which moves the menu's
   // own top, and a hardcoded offset overflows again exactly there.
-  const [cap, setCap] = useState<number>();
-  useEffect(() => {
+  // Placed here too (position:fixed, see .exmenu): at its last step the toolbar
+  // scrolls sideways, and a scroller clips an absolutely placed child.
+  const [box, setBox] = useState<{ top: number; left: number; maxHeight: number }>();
+  useLayoutEffect(() => {
     if (!open) return;
     const fit = () => {
-      if (ref.current) setCap(window.innerHeight - ref.current.getBoundingClientRect().bottom - 14);
+      const r = ref.current?.getBoundingClientRect();
+      if (r) setBox({ top: r.bottom + 6, maxHeight: window.innerHeight - r.bottom - 14,
+        left: Math.max(8, Math.min(r.left, window.innerWidth - 338)) });
     };
     fit();
     window.addEventListener("resize", fit);
@@ -207,11 +211,11 @@ it round-trips everything, including corrections and AI observations.
           arrow keys, and the list is plain buttons in the tab order */}
       <button ref={trigger} className="btn iconlabel" aria-expanded={open}
         onClick={() => setOpen((o) => !o)} title="Export">
-        <Icon name="download" size={16} /> Export
+        <Icon name="download" size={16} /> <span className="xlabel">Export</span>
         <Icon name="chevron-down" size={13} />
       </button>
       {open && (
-        <div className="exmenu nicescroll" role="group" aria-label="Export" style={{ maxHeight: cap }}>
+        <div className="exmenu nicescroll" role="group" aria-label="Export" style={box}>
           <div className="exsec">Save &amp; continue</div>
           {item("Project (.qually.json)", "Transcripts, corrections, codes, AI observations. Load it to pick up where you left off.", doProject, true)}
           <div className="exsec">Share &amp; publish</div>
