@@ -111,10 +111,12 @@ test("a locked AI gate is quiet by colour, not opacity, and its labels keep thei
   const locked = [...css.matchAll(/\.ai-lock:disabled[^{]*\{([^}]*)\}/g)];
   expect(locked.length).toBeGreaterThan(0);
   for (const [rule, body] of locked) {
-    expect(body, rule).not.toMatch(/opacity/);
+    expect(body, rule).not.toMatch(/opacity\s*:\s*(?!1\b)/); // opacity:1 only undoes a fade
     if (/pointer-events\s*:\s*none/.test(body)) expect(rule.split("{")[0].replace(/:not\([^)]*\)/g, ""), rule).not.toMatch(/\blabel\b/);
     // a chosen option's ink sits on its accent fill: greyed, it fell to about 1.3:1
     if (/color\s*:\s*var\(--muted\)/.test(body) && /\bbutton\b/.test(rule)) expect(rule, rule).toMatch(/button:not\([^)]*\.on/);
   }
   expect(css).not.toMatch(/\.ai-brief:disabled\s*\{[^}]*opacity/);
+  // a .btn fades by opacity app-wide when disabled; inside a locked gate it must not
+  expect(css).toMatch(/\.ai-lock:disabled \.btn:not\(\.primary\):disabled\s*\{[^}]*opacity:1/);
 });

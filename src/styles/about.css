@@ -94,6 +94,7 @@
    chosen row, being tinted, takes the tinted-row grey. */
 .ai-lock:disabled :is(button:not(.on, .btn), select, textarea, input:not(label input), label) { color:var(--muted); cursor:default; }
 .ai-lock:disabled label.ai-trow.on { color:var(--muted-sel); }
+.ai-lock:disabled .btn:not(.primary):disabled { opacity:1; color:var(--muted); }
 .ai-lock:disabled :is(button, select, textarea, input:not(label input)) { pointer-events:none; }
 .ai-lock:disabled :is(.ai-trow:not(.on), .cpickRow):hover { background:none; }
 .ai-check .imp-actions { flex-shrink:0; margin-top:12px; }
