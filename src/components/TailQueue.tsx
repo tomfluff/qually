@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-// The thin tail, read one code at a time.
+// Codes with few excerpts, read one code at a time.
 //
 // Half a first-cycle codebook usually rests on a single excerpt, and the only
 // way to know what those codes are is to read them. So this is a reading
@@ -154,7 +154,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
           was previously only answerable by scrolling the Codebook */}
       <div className="aByLabel" id="tailScopeLabel">Look at</div>
       <div className="segmented" role="group" aria-labelledby="tailScopeLabel">
-        {([["all", "All thin", "Every thin code"],
+        {([["all", "All of them", "Every code with few excerpts"],
            ["parked", "Set aside", "Only the codes you set aside"]] as const).map(([id, label, said]) => (
           <button key={id} className={"seg" + (scope === id ? " on" : "")}
             aria-pressed={scope === id} aria-label={said} title={said}
@@ -162,7 +162,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
         ))}
       </div>
       {scope !== "parked" && <>
-        <div className="aByLabel" id="tailLimitLabel">Thin means, at most, this many excerpts</div>
+        <div className="aByLabel" id="tailLimitLabel">“Few” means, at most, this many excerpts</div>
         <div className="segmented" role="group" aria-labelledby="tailLimitLabel">
           {TAIL_LIMITS.map((t) => (
             <button key={t.id} className={"seg" + (limit === t.id ? " on" : "")}
@@ -175,7 +175,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
         <div className="tqBar"><span style={{ width: `${thin ? (done / thin) * 100 : 0}%` }} /></div>
         <p className="dvNote">
           {thin === 0
-            ? (scope === "parked" ? "Nothing is set aside." : "Nothing in the tail at this size.")
+            ? (scope === "parked" ? "Nothing is set aside." : "No code has this few excerpts.")
             : `${done} of ${thin} decided. ${thin - done} still open.`}
         </p>
       </div>
@@ -365,8 +365,8 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       <div className="tqCard">
         {foldBanner}
         <p className="empty" style={{ padding: 0 }}>
-          Nothing in the tail at this size. Widen what counts as thin on the
-          left, or carry on coding.
+          No code has this few excerpts. Raise the limit on the left, or
+          carry on coding.
         </p>
       </div>
     );
@@ -447,10 +447,10 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
   );
 }
 
-/** the map's launcher: take me to the queue with this much of the tail in it */
+/** the map's launcher: take me to the queue of codes with this few excerpts */
 export function openTailQueue(limit?: TailLimit) {
   const st = useStore.getState();
   st.setUi({ assistPanel: "tail", ...(limit ? { tailLimit: limit } : {}) });
   st.setActive("assist");
-  announce("The thin tail, one code at a time");
+  announce("Codes with few excerpts, one code at a time");
 }

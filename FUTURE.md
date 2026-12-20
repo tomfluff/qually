@@ -27,7 +27,7 @@ Shipped items get moved to the "Done" list with the commit.
   - *Seeing and thinning.* The view menu says what each grouping holds
     ("84 of 123 on one excerpt or none"); an offline whole-book wording sweep
     (`sweep.ts`) proposes merge capsules with no key and no cost, remembering
-    what you turned down; **the thin tail** (Assist) walks every thin code one
+    what you turned down; **codes with few excerpts** (Assist) walks each of them one
     screen at a time, keep / fold / set aside, forwards and back.
   - *Deciding.* **What separates these two?** asks for the distinguishing
     sentence before anything offers one, and writes it as both definitions;

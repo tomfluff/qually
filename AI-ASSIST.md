@@ -407,7 +407,7 @@ record says which was which.
   device, no key: two tiers (one name's words inside another's, vs merely
   shares wording), a negation guard so valence flips never reach the confident
   tier, and refusal memory read out of the ledger's dismiss rows.
-- **The thin tail** (`components/TailQueue.tsx`). One thin code per screen,
+- **Codes with few excerpts** (`components/TailQueue.tsx`). One such code per screen,
   keep / fold / set aside, walked in both directions. The ledger is its memory.
 - **What separates these two?** (`components/TellApartModal.tsx`). The
   researcher writes the distinguishing sentence BEFORE any model is asked, and

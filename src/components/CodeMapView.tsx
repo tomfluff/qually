@@ -224,7 +224,7 @@ const VIEWS: Record<MapView, ViewSpec> = {
     take: null,
   },
   segs: {
-    label: "By segment count", hint: "where the thin tail is", layout: null,
+    label: "By segment count", hint: "which codes rest on few excerpts", layout: null,
     drag: "Drag a group to rearrange; the codes inside stay put",
     take: null,
   },
@@ -3105,12 +3105,12 @@ function MapInner() {
             <Icon name="sparkle" size={16} /> <span className="blabel">Group with AI</span>
           </button>
         )}
-        {/* the count view is where you SEE the tail; this is the way into
+        {/* the count view is where you SEE the codes with few excerpts; this is the way into
             reading it, with the size you are looking at carried across */}
         {view === "segs" && (
           <button className="btn iconlabel" onClick={() => openTailQueue(1)}
             title="Read the codes resting on one excerpt, one at a time, in Assist">
-            <Icon name="list" size={16} /> <span className="blabel">Work the thin tail</span>
+            <Icon name="list" size={16} /> <span className="blabel">Review codes with few excerpts</span>
           </button>
         )}
         {view === "compare" && allDims.length > 0 && (

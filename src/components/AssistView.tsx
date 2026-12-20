@@ -389,7 +389,7 @@ export function AssistView() {
             list below scrolls inside cbList so the scrollbar clears the drag divider.
             Focusable from script only: it is where focus lands when a verdict
             empties a list or a gate's opener is gone, so it has to be able to. */}
-        <div className="bSideHead" role="heading" aria-level={2} tabIndex={-1}>{panel === "tail" ? "The thin tail" : panel === "decisions" ? "Decisions" : panel === "merge" ? "Merge duplicates" : panel === "ask" ? "Ask" : panel === "describe" ? "Definitions" : panel === "suggest" ? "Suggest codes" : panel === "sections" ? "Sections" : panel === "contextualize" ? "Contextualize" : panel === "summary" ? "Transcript summary" : "Observations"}</div>
+        <div className="bSideHead" role="heading" aria-level={2} tabIndex={-1}>{panel === "tail" ? "Codes with few excerpts" : panel === "decisions" ? "Decisions" : panel === "merge" ? "Merge duplicates" : panel === "ask" ? "Ask" : panel === "describe" ? "Definitions" : panel === "suggest" ? "Suggest codes" : panel === "sections" ? "Sections" : panel === "contextualize" ? "Contextualize" : panel === "summary" ? "Transcript summary" : "Observations"}</div>
 
         <div className="cbList nicescroll" ref={listRef}
           onScroll={(e) => { remembered.leftScroll[panel] = e.currentTarget.scrollTop; }}>
