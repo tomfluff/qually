@@ -391,10 +391,15 @@ export interface Ai {
 export interface LineFlags { hash: string; lenses?: string[]; spans: Flag[];
   /** Last run to read each lens, even when it found no marks. */
   lensRun?: Record<string, string>;
+  /** The prior read of each lens replaced by its current owner, including clean reads. */
+  displaced?: Record<string, { runId?: string; spans: Flag[] }>;
   /** marks the researcher rejected on this text (D2): a re-scan or a re-read
       does not bring them back. Keyed to `hash` like the spans, so an edited
       line forgets them and may be proposed again. */
   rejected?: { lens: string; quote: string; fix?: string }[] }
+const rejectedMark = (rejected: LineFlags["rejected"], sp: Flag) =>
+  rejected?.some((r) => r.lens === spanLens(sp) && r.quote === sp.quote && (r.fix === undefined || r.fix === sp.fix));
+
 // Every call, appended. Exportable as the appendix that lets a reviewer audit what
 // the model was actually used for.
 export interface AiCall {
@@ -871,7 +876,7 @@ export interface State {
   recolorCodes: (keepManual: boolean) => number;
   togglePin: (code: string) => void;
   refreshHotbar: () => void;
-  pushUndo: () => void;
+  pushUndo: (sectionRun?: string) => void;
   pushSelUndo: () => void;
   endSelGesture: () => void;
   undo: () => void;
@@ -955,6 +960,7 @@ function idsBetween(gs: Group[], i: number, j: number): number[] {
 // serialization. (The stacks used to hold JSON strings: at a few thousand
 // segments that was ~half a megabyte of stringify per click, times a cap of 80.)
 interface Snap {
+  sectionRun?: string;
   kind?: undefined;
   segments: Segment[]; codebook: State["codebook"]; hotbar: State["hotbar"];
   active: string; markers: Marker[]; aiGrounds: Record<number, GroundRec>;
@@ -1099,7 +1105,7 @@ function inverse(s: State, o: UndoEntry): UndoEntry {
   if (o.kind === "lines") {
     return { kind: "lines", pid: o.pid, entries: o.entries.map((e) => lineEntry(s, e.pid, e.id) ?? e) };
   }
-  return snapshot(s);
+  return { ...snapshot(s), sectionRun: o.sectionRun };
 }
 // The ledger as a history entry left it: rows logged after it are marked
 // undone, not deleted; earlier rows get the exact flags it recorded.
@@ -2223,26 +2229,28 @@ export const useStore = create<State>()(
         const next = { ...get().aiFlags };
         const touched: string[] = [];
         const landed: Flag[] = [];
-        const lensOf = (s: Flag) => s.lens ?? "transcription";
         for (const l of lines) {
           const key = `${pid}:${l.id}`;
           const hash = hashLine(l.text);
           const prev = next[key]?.hash === hash ? next[key] : undefined;
           const had = prev ? prev.lenses ?? ["transcription"] : [];
           const redo = opts.rescan ? scanned : scanned.filter((x) => !had.includes(x));
-          const kept = (prev?.spans ?? []).filter((s) => !redo.includes(lensOf(s)));
+          const kept = (prev?.spans ?? []).filter((s) => !redo.includes(spanLens(s)));
           // D2: what you rejected on this text stays rejected, re-read or not
           const rejected = prev?.rejected ?? [];
-          const refused = (s: Flag) => rejected.some((r) => r.lens === lensOf(s) && r.quote === s.quote
-            && (r.fix === undefined || r.fix === s.fix));
           const at = new Date().toISOString();
-          const fresh = (flags[l.id] ?? []).filter((s) => (!had.includes(lensOf(s)) || redo.includes(lensOf(s))) && !refused(s))
+          const fresh = (flags[l.id] ?? []).filter((s) => (!had.includes(spanLens(s)) || redo.includes(spanLens(s))) && !rejectedMark(rejected, s))
             .map((s) => ({ ...s, ...(opts.model ? { model: opts.model, at } : {}),
               ...(opts.runId ? { runId: opts.runId } : {}) }));
           if (!redo.length && !fresh.length) continue;
           touched.push(key);
           const lensRun = { ...prev?.lensRun };
+          const displaced = { ...prev?.displaced };
           for (const lens of redo) {
+            if (opts.runId && lensRun[lens] === opts.runId) continue;
+            if (opts.rescan && opts.runId && prev && had.includes(lens)) {
+              displaced[lens] = { runId: lensRun[lens], spans: prev.spans.filter((sp) => spanLens(sp) === lens) };
+            } else delete displaced[lens];
             if (opts.runId) lensRun[lens] = opts.runId; else delete lensRun[lens];
           }
           landed.push(...fresh);
@@ -2250,6 +2258,7 @@ export const useStore = create<State>()(
             hash,
             lenses: [...new Set([...had, ...redo])],
             spans: [...kept, ...fresh],
+            ...(Object.keys(displaced).length ? { displaced } : {}),
             ...(Object.keys(lensRun).length ? { lensRun } : {}),
             ...(rejected.length ? { rejected } : {}),
           };
@@ -2263,15 +2272,36 @@ export const useStore = create<State>()(
         const s = get();
         const aiFlags = { ...s.aiFlags };
         const touched: string[] = [];
+        // every record, whatever the reading language; one whose line was edited
+        // since (its hash matches neither reading) loses this run's marks but
+        // gets nothing it displaced back
+        const live = (key: string, hash: string) => {
+          const at = key.lastIndexOf(":");
+          const l = s.transcripts[key.slice(0, at)]?.lines.find((x) => String(x.id) === key.slice(at + 1));
+          return !!l && (hashLine(l.text) === hash || (l.en !== undefined && hashLine(l.en) === hash));
+        };
         for (const [key, rec] of Object.entries(s.aiFlags)) {
           const spans = rec.spans.filter((sp) => sp.runId !== runId);
-          const { lensRun = {}, ...rest } = rec;
-          if (spans.length === rec.spans.length && !Object.values(lensRun).includes(runId)) continue;
+          const { lensRun: owners = {}, displaced: before, ...rest } = rec;
+          if (spans.length === rec.spans.length && !Object.values(owners).includes(runId)) continue;
           touched.push(key);
-          const lenses = (rec.lenses ?? ["transcription"]).filter((lens) => lensRun[lens] !== runId);
-          const kept = Object.entries(lensRun).filter(([, id]) => id !== runId);
+          const lensRun = { ...owners };
+          const displaced = { ...before };
+          const lenses = (rec.lenses ?? ["transcription"]).filter((lens) => {
+            if (owners[lens] !== runId) return true;
+            delete lensRun[lens];
+            const prior = displaced[lens];
+            delete displaced[lens];
+            if (!prior || !live(key, rec.hash)) return false;
+            if (prior.runId) lensRun[lens] = prior.runId;
+            spans.push(...prior.spans.filter((sp) => !rejectedMark(rec.rejected, sp)));
+            return true;
+          });
           if (!lenses.length && !spans.length && !rec.rejected?.length) delete aiFlags[key];
-          else aiFlags[key] = { ...rest, lenses, spans, ...(kept.length ? { lensRun: Object.fromEntries(kept) } : {}) };
+          else aiFlags[key] = { ...rest, lenses, spans,
+            ...(Object.keys(displaced).length ? { displaced } : {}),
+            ...(Object.keys(lensRun).length ? { lensRun } : {}),
+          };
         }
         if (touched.length) set({ aiFlags, redoStack: [], ...flagHistory(s, touched) });
       },
@@ -2344,7 +2374,7 @@ export const useStore = create<State>()(
         if (!cur) return true; // the line was repaired; there was simply no mark to retire
         const spans = kept.filter((sp) => !(isRepair(sp) && sp.quote === quote));
         // new text: what was rejected on the old text is forgotten (D2)
-        const { rejected: _r, ...same } = cur; void _r;
+        const { rejected: _r, displaced: _d, ...same } = cur; void _r; void _d;
         set({ aiFlags: { ...get().aiFlags, [key]: { ...same, hash: hashLine(text), spans } } });
         return true;
       },
@@ -2376,7 +2406,7 @@ export const useStore = create<State>()(
             return l;
           n++;
           entries.push(lineEntry(s, pid, l.id)!);
-          const { rejected: _r, ...kept } = cur; void _r;
+          const { rejected: _r, displaced: _d, ...kept } = cur; void _r; void _d;
           flags[key] = { ...kept, hash: hashLine(text), spans };
           const origKey = field === "en" ? "enOrig" : "orig";
           const orig = l[origKey] ?? before;
@@ -3012,7 +3042,7 @@ export const useStore = create<State>()(
       // this shape already (one push per run; addSegment pushes nothing).
       landSections: (pid, proposals, proposedBy, runId) => {
         if (!proposals.length) return 0;
-        get().pushUndo();
+        get().pushUndo(runId);
         set({ stretches: [...get().stretches, ...proposals.map((p) => ({
           pid, start: p.start, end: p.end, dim: p.dim, value: p.value,
           status: "candidate" as const, proposedBy, why: p.why, ...(runId ? { runId } : {}),
@@ -3866,9 +3896,14 @@ export const useStore = create<State>()(
       },
       refreshHotbar: () => set({ hotbarCache: hotbarCodes(get()) }),
 
-      pushUndo: () => {
+      pushUndo: (sectionRun) => {
         const s = get();
-        const stack = [...s.undoStack, snapshot(s)];
+        const top = s.undoStack.at(-1);
+        if (sectionRun && top && !top.kind && top.sectionRun === sectionRun) {
+          set({ redoStack: [], selRun: false });
+          return;
+        }
+        const stack = [...s.undoStack, { ...snapshot(s), sectionRun }];
         if (stack.length > UNDO_CAP) stack.shift();
         // clears the selection gesture too: any real edit ends it, so the NEXT click is
         // its own undo step rather than being swallowed as "the same gesture"

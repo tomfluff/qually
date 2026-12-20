@@ -3,6 +3,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useStore } from "./state/store";
+import { RequestPreview } from "./components/TranscriptList";
 import { AiCheckModal } from "./components/AiCheckModal";
 import { SuggestModal } from "./components/SuggestModal";
 import { SectionsModal } from "./components/SectionsModal";
@@ -86,6 +87,19 @@ it("names transcripts in progress and grouped unsent requests", () => {
   expect(progressLine(["done", "inflight"], 1, ["mark", "marks"], { label })).toContain("参加者２");
   expect(requestStory(["never", "never"], { kind: "stopped" }, 0, ["mark", "marks"], label)[0])
     .toContain("P01, 参加者２");
+});
+
+it("offers every request for a single transcript split into windows", () => {
+  const preview = (...ids: string[]) => renderToStaticMarkup(createElement(RequestPreview, {
+    jobs: ids.map((pid) => ({ pid })), model: "M", render: (job) => job.pid,
+    singleTitle: "One request", singleNote: "Single note",
+  }));
+  const windows = preview("P01", "P01");
+  expect(windows).toContain("P01 · request 2");
+  expect(windows).not.toContain("across");
+  expect(preview(...pids)).toContain("across 2 transcripts");
+  expect(preview("P01")).toContain("One request");
+  expect(preview("P01")).toContain("Single note");
 });
 
 it("offers checkboxes only in choose mode and ticks only the caller's pid", () => {

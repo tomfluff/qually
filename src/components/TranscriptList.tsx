@@ -63,7 +63,7 @@ export function RequestPreview<T extends { pid: string }>({ jobs, model, render,
 }) {
   const [index, setIndex] = useState(0);
   const count = new Set(jobs.map((j) => j.pid)).size;
-  const multi = count > 1;
+  const multi = jobs.length > 1;
   const i = multi && jobs[index] ? index : 0;
   return (
     <div className="ai-payload">
@@ -72,14 +72,14 @@ export function RequestPreview<T extends { pid: string }>({ jobs, model, render,
         <span className="ai-model">{model}</span>
       </div>
       {multi && <p className="ai-payload-more">
-        {i ? `Request ${i + 1} of ${jobs.length}` : `First of ${jobs.length} requests`} across {count} transcripts.{" "}
+        {i ? `Request ${i + 1} of ${jobs.length}` : `First of ${jobs.length} requests`}
+        {count > 1 && ` across ${count} transcripts`}.{" "}
         <select aria-label="Transcript and request to preview" value={i} onChange={(e) => setIndex(+e.target.value)}>
           {jobs.map((j, k) => <option key={k} value={k}>{j.pid} · request {k + 1}</option>)}
         </select>
       </p>}
       <pre className="nicescroll">{render(jobs[i], multi)}</pre>
-      {!multi && (singleNote ?? (jobs.length > 1 &&
-        <p className="ai-payload-more">First of <b>{jobs.length}</b> requests — the rest carry the same shape.</p>))}
+      {!multi && singleNote}
     </div>
   );
 }

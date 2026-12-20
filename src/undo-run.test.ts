@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { RunReceipt } from "./components/RunReceipt";
 import { emptyTally } from "./ai/run";
 import { SUBST_LENS } from "./ai/flag";
+import { parseProject } from "./project";
 import { parseBrief, sanitizeSections } from "./sections";
 import { logRunDecision, useStore } from "./state/store";
 
@@ -66,14 +67,46 @@ test("Contextualize undo follows the last reread of the substitution lens", () =
     1: [{ quote: "it", lens: SUBST_LENS, fix: "[A]", reason: "" }],
   }, [lines[0]], [SUBST_LENS], { rescan: true, runId });
   read("old");
+  const old = get().aiFlags;
   read("new");
   get().undoFlagRun("old");
   expect(get().aiFlags["P:1"].spans[0].runId).toBe("new");
   get().undoFlagRun("new");
-  expect(get().aiFlags["P:1"]).toBeUndefined();
+  expect(get().aiFlags).toEqual(old);
   get().undo();
   get().undo();
   expect(get().aiFlags["P:1"].spans[0].runId).toBe("old");
+});
+
+test("Reread undo after reload keeps rejections, other lenses and edited lines", () => {
+  const sub = { quote: "it", lens: SUBST_LENS, fix: "[A]", reason: "" };
+  const other = { ...sub, quote: "slow", fix: "[B]" };
+  get().addFlags("P", { 1: [sub, other], 2: [sub] }, lines, [SUBST_LENS], { runId: "old" });
+  get().addFlags("P", { 1: [sub] }, lines, [SUBST_LENS], { rescan: true, runId: "new" });
+  get().rejectMark("P", 1, SUBST_LENS, "it");
+  scan(1);
+  get().editLine("P", 2, "edited");
+  useStore.setState({ aiFlags: parseProject(get().exportProject()).aiFlags });
+  get().undoFlagRun("new");
+  expect(get().aiFlags["P:1"].lensRun).toEqual({ [SUBST_LENS]: "old", evaluation: "scan" });
+  expect(get().aiFlags["P:1"].spans).toEqual(expect.arrayContaining([
+    { ...other, runId: "old" }, { ...mark, runId: "scan" },
+  ]));
+  expect(get().aiFlags["P:1"].spans).toHaveLength(2);
+  expect(get().aiFlags["P:2"]?.spans ?? []).toEqual([]);
+});
+
+test("Ctrl+Z and redo cover both transcripts in one Sections run", () => {
+  const proposals = sanitizeSections(parseBrief("- phase: start"), [1, 2], [
+    { dim: "phase", value: "start", line_start: 1, line_end: 1, why: "first" },
+  ]);
+  for (const pid of ["P", "Q"]) get().landSections(pid, proposals, "AI · Terra", "sections");
+  const after = get().stretches;
+  expect(after).toHaveLength(2);
+  get().undo();
+  expect(get().stretches).toEqual([]);
+  get().redo();
+  expect(get().stretches).toEqual(after);
 });
 
 test("Sections undo preserves accepted and unrelated sections", () => {
@@ -240,4 +273,15 @@ test("Scan receipt ignores stale marks in the reading language", () => {
   } finally {
     Object.assign(initial, saved);
   }
+});
+
+test("Undo this run reaches marks on the other reading of a translated line", () => {
+  const sub = { quote: "it", lens: SUBST_LENS, fix: "[A]", reason: "" };
+  const both = lines.map((l) => ({ ...l, en: "it was slow (en)" }));
+  useStore.setState({ transcripts: { P: { lines: both } } });
+  get().addFlags("P", { 1: [sub] }, both, [SUBST_LENS], { runId: "old" });
+  get().addFlags("P", { 1: [{ ...sub, fix: "[B]" }] }, both, [SUBST_LENS], { rescan: true, runId: "new" });
+  useStore.setState({ ui: { ...get().ui, lang: "en" } });
+  get().undoFlagRun("new");
+  expect(get().aiFlags["P:1"].spans).toEqual([{ ...sub, runId: "old" }]);
 });
