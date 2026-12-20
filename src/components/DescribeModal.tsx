@@ -22,7 +22,7 @@ import { CodePickBar, CodePickRow } from "./CodePicker";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine, runReadout } from "../ai/run";
+import { runReadout } from "../ai/run";
 import { localDay } from "../format";
 
 export function DescribeModal({ initial, onClose }: {
@@ -244,8 +244,8 @@ export function DescribeModal({ initial, onClose }: {
           {codes.length === 0 ? (
             <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
           ) : (
-            <SendFooter busy={busy} requests={1} busyLabel="Drafting…" onSend={() => runner.start(spec)}
-              status={progressLine(runState.statuses, runState.tally.landed, noun)}
+            <SendFooter busy={busy} requests={1} doing="Drafting" onSend={() => runner.start(spec)}
+              run={runState} noun={noun}
               disabled={!enough} blockedLabel="Tick at least one code"
               onStop={busy ? runner.stop : onClose} />
           )}

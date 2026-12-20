@@ -21,7 +21,7 @@ import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine, runReadout } from "../ai/run";
+import { runReadout } from "../ai/run";
 import { Icon } from "./Icon";
 import { localDay } from "../format";
 
@@ -346,8 +346,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
 
           </AiBody>
 
-          <SendFooter busy={busy} requests={1} busyLabel="Reading the whole transcript…" hideSend={!ready}
-            status={progressLine(runState.statuses, runState.tally.landed, noun)}
+          <SendFooter busy={busy} requests={1} doing="Reading the whole transcript" hideSend={!ready}
+            run={runState} noun={noun}
             onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>
       )}

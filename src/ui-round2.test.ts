@@ -18,20 +18,6 @@ test("the queue of codes with few excerpts is never called “the thin tail” o
   expect(src("./components/CodeMapView.tsx")).toContain("Review codes with few excerpts");
 });
 
-// N6/N7: the Assist rails' rows are one line, and their AI button sits on that
-// line and grows with the panel text, rather than a 20px box that sat high.
-test("an Assist rail row is one line, and its AI button is sized from the text", () => {
-  const css = src("./styles/browse.css");
-  expect(css).toMatch(/\.nLens \.rowRun \{[^}]*height:1lh/);
-  expect(css).toMatch(/\.nLens \.rowRun svg \{ width:1em; height:1em; \}/);
-  expect(css).toMatch(/\.nLens \.cnt \{ line-height:1lh; \}/);
-  expect(css).not.toMatch(/\.nLens \.cnt \{ align-self:center/);
-  // Contextualize's last-read date is in the row's title and the button's name, not a second line
-  const assist = src("./components/AssistView.tsx");
-  expect(assist).not.toContain('className="nWhen"');
-  expect(assist).toMatch(/aria-label=\{`Contextualize \$\{p\}, with OpenAI · \$\{last\(p\) \? `last read/);
-});
-
 // N4: "Include the 1 set-aside code" filtered the SELECTION — untick it and a
 // ticked set-aside code silently left the run, tick it and it came back.
 test("Find's set-aside toggle changes the list, never the selection", () => {
@@ -45,4 +31,35 @@ test("Find's set-aside toggle changes the list, never the selection", () => {
   expect([...codesInList(book, new Set(), false)].sort()).toEqual(["a", "b"]);
   // the code-picker ticks wear the app's accent like every other gate checkbox
   expect(src("./styles/browse.css")).toMatch(/\.cpickRow input \{[^}]*accent-color:var\(--accent\)/);
+});
+
+// N2: a run in flight shows a bar and a clock in every gate's footer, and the
+// map's requests use the same bar instead of a text whose opacity pulsed.
+test("a running request is shown by a bar that moves by position, never by fading", () => {
+  const about = src("./styles/about.css");
+  const map = src("./styles/map.css");
+  const modal = src("./components/AiModal.tsx");
+  expect(modal).toMatch(/<progress className="ai-bar"/);
+  // every gate's busy button says the same thing
+  expect(modal).toContain('busy ? "Running…"');
+  // reduced motion: an explicit, still, striped bar — not the global rule
+  // freezing a stripe mid-slide
+  expect(about).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.ai-bar:indeterminate \{ animation:none; background:repeating-linear-gradient/);
+  // no opacity animation left on the map's "working" text
+  expect(map).not.toMatch(/notePulse|mapNoteGen[^}]*animation/);
+  expect(src("./components/CodeMapView.tsx")).toContain("<RunBar run={mapRun.state}");
+});
+
+// N6/N7: the Assist rails' rows are one line, and their AI button sits on that
+// line and grows with the panel text, rather than a 20px box that sat high.
+test("an Assist rail row is one line, and its AI button is sized from the text", () => {
+  const css = src("./styles/browse.css");
+  expect(css).toMatch(/\.nLens \.rowRun \{[^}]*height:1lh/);
+  expect(css).toMatch(/\.nLens \.rowRun svg \{ width:1em; height:1em; \}/);
+  expect(css).toMatch(/\.nLens \.cnt \{ line-height:1lh; \}/);
+  expect(css).not.toMatch(/\.nLens \.cnt \{ align-self:center/);
+  // Contextualize's last-read date is in the row's title and the button's name, not a second line
+  const assist = src("./components/AssistView.tsx");
+  expect(assist).not.toContain('className="nWhen"');
+  expect(assist).toMatch(/aria-label=\{`Contextualize \$\{p\}, with OpenAI · \$\{last\(p\) \? `last read/);
 });

@@ -4,7 +4,7 @@
 // silence; the first receipt draft then said "the rest was not sent" while one
 // request was still on the wire. These pin what each request is called.
 import { describe, expect, it } from "vitest";
-import { planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
+import { clock, planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
 
 const N: [string, string] = ["candidate coding", "candidate codings"];
 
@@ -67,10 +67,18 @@ describe("run receipts", () => {
   });
   it("says where a run is, by request, and what it has landed", () => {
     const noun: [string, string] = ["candidate coding", "candidate codings"];
-    expect(progressLine(["done", "inflight", "never"], 1, noun)).toBe("Request 2 of 3 · 1 candidate coding so far");
+    expect(progressLine(["done", "inflight", "never"], 1, noun)).toBe("Request 2 of 3 sent · 1 candidate coding so far");
     // a Try again resends 3 after 1 and 2 are done: it is still request 3
-    expect(progressLine(["done", "done", "inflight"], 4, noun)).toBe("Request 3 of 3 · 4 candidate codings so far");
-    expect(progressLine(["inflight"], 0, noun)).toBe("Waiting for the answer…");
+    expect(progressLine(["done", "done", "inflight"], 4, noun)).toBe("Request 3 of 3 sent · 4 candidate codings so far");
+    // N2: the line says the request has LEFT, when, and what the run is doing;
+    // the transcript a request covers is named, not just its number
+    const at = "2026-12-20T14:02:00";
+    const t = clock(at);
+    expect(progressLine(["inflight"], 0, noun, { doing: "Scanning", sentAt: at }))
+      .toBe(`Scanning · Sent to OpenAI at ${t} · waiting for the answer`);
+    expect(progressLine(["done", "inflight", "never", "never", "never"], 3, noun,
+      { doing: "Searching", sentAt: at, label: (i) => `P0${i + 1}` }))
+      .toBe(`Searching · Request 2 of 5 (P02) sent at ${t} · 3 candidate codings so far`);
   });
   it("never reads a stopped run as run, and says when one last finished", () => {
     const day = (iso: string) => iso.slice(0, 10);

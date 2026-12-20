@@ -10,7 +10,7 @@ import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, hashLine
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { planNow, progressLine, runReadout } from "../ai/run";
+import { planNow, runReadout } from "../ai/run";
 import { localDay } from "../format";
 
 // The consent gate. Choose what to look for (lenses) and whose speech to scan
@@ -311,8 +311,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                 <button className="btn" onClick={onClose}>Close</button>
               </div>
             ) : (
-              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} busyLabel="Scanning…"
-                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} doing="Scanning"
+                run={runState} noun={noun}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>

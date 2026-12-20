@@ -293,6 +293,28 @@
 /* the run's one progress line; empty (and no height) when nothing is out */
 .ai-status { flex-shrink:0; margin:8px 0 0; color:var(--muted); }
 .ai-status:empty { margin:0; }
+/* A run in flight (RunBar): the bar and the clock, right above Stop. The bar
+   moves by POSITION, never by fading — quiet by colour, never by opacity. */
+.ai-run { display:flex; align-items:center; gap:10px; margin:10px 0 0; flex-shrink:0; }
+.ai-bar { flex:1; min-width:0; height:.5em; appearance:none; border:1px solid var(--line);
+  border-radius:99px; background:var(--panel); overflow:hidden; color:var(--accent); }
+.ai-bar::-webkit-progress-bar { background:var(--panel); }
+.ai-bar::-webkit-progress-value { background:var(--accent); }
+.ai-bar::-moz-progress-bar { background:var(--accent); }
+/* one request has nothing to count: an accent stripe slides along the track */
+@keyframes ai-bar-slide { from { background-position:-40% 0 } to { background-position:140% 0 } }
+.ai-bar:indeterminate { background:linear-gradient(90deg, var(--accent), var(--accent)) no-repeat var(--panel);
+  background-size:30% 100%; animation:ai-bar-slide 1.6s ease-in-out infinite; }
+.ai-bar:indeterminate::-webkit-progress-bar { background:transparent; }
+.ai-bar:indeterminate::-moz-progress-bar { background:transparent; }
+/* reduced motion: still, striped across the whole track (the global rule would
+   freeze the stripe mid-slide, which reads as stuck); the clock carries "still
+   going", as text */
+@media (prefers-reduced-motion: reduce) {
+  .ai-bar:indeterminate { animation:none; background:repeating-linear-gradient(-45deg,
+    var(--accent) 0 .35em, color-mix(in srgb, var(--accent) 35%, var(--panel)) .35em .7em); }
+}
+.ai-elapsed { color:var(--muted); font-variant-numeric:tabular-nums; flex:none; }
 .ai-readout { margin:-4px 0 12px; color:var(--muted); font-size:.92em; }
 /* the receipt: how a run ended, in the gate it ran from */
 /* room above the heading for its focus ring, which the scrolling body clips */

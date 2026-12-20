@@ -33,7 +33,7 @@ import { CodeCounts } from "./CodeCounts";
 import { Icon, countIconSize } from "./Icon";
 import { ReconcileModal } from "./ReconcileModal";
 import { GroupModal } from "./GroupModal";
-import { MapAiGate } from "./AiModal";
+import { MapAiGate, RunBar } from "./AiModal";
 import { useAiRun, type RunSpec } from "./useAiRun";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
@@ -739,7 +739,8 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
         <div className="mapCardGlimpse">
           <span className="mapNoteWho">AI glimpse{stale && <span className="mapGlimpseStale" title="The group's members changed after this was written — re-run “Describe this group” for a fresh one">may be outdated</span>}</span>
           {data.gen
-            ? <div className="mapNoteGen">Reading the codes and their excerpts…</div>
+            ? <div className="mapNoteGen">Reading the codes and their excerpts…
+                <div className="ai-run"><progress className="ai-bar" aria-label="Describing this group" /></div></div>
             : <><Provenance model={c.descModel} at={c.descAt} /><div>{c.desc}</div></>}
         </div>
       )}
@@ -3194,6 +3195,7 @@ function MapInner() {
                 {mapRun.busy
                   ? <>
                       <span className="mapNoteGen" title={mapJob.progress}>{mapJob.progress}</span>
+                      <RunBar run={mapRun.state} name={mapJob.name} />
                       <button className="btn" onClick={mapRun.stop} aria-label={`Stop: ${mapJob.name}`}>Stop</button>
                     </>
                   : <>

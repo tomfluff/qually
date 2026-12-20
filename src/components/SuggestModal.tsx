@@ -16,7 +16,7 @@ import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { chunksOf, renderSuggestChunk, estimateSuggestTokens, suggestChunk, overlapsExisting,
   SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
-import { progressLine, runReadout } from "../ai/run";
+import { runReadout } from "../ai/run";
 import { reviewRun } from "../reviewRun";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
@@ -428,8 +428,8 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                 <button className="btn" onClick={onClose}>Close</button>
               </div>
             ) : (
-              <SendFooter busy={busy} requests={chunks.length} busyLabel="Suggesting…"
-                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+              <SendFooter busy={busy} requests={chunks.length} doing="Suggesting"
+                run={runState} noun={noun}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>

@@ -225,9 +225,11 @@
   display:flex; align-items:center; gap:8px; }
 .mapGlimpseStale { color:var(--muted); font-weight:600; letter-spacing:0;
   border:1px solid var(--line); border-radius:99px; padding:0 .55em; }
-@keyframes notePulse { 0%,100% { opacity:.45 } 50% { opacity:1 } }
-.mapNoteGen { color:var(--muted); font-style:italic; animation:notePulse 1.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .mapNoteGen { animation:none } }
+/* a map request in flight: muted text with the gates' own bar (RunBar), not
+   the opacity pulse it had — quiet by colour, never by opacity */
+.mapNoteGen { color:var(--muted); font-style:italic; }
+.mapNoteGen .ai-run { margin:4px 0 0; min-width:8em; }
+.mapFocusNote .ai-run { margin:0; flex:1 1 8em; }
 /* the one-line AI confirm */
 .mapAiConfirm { max-width:46ch; padding:8px 4px 2px; max-height:calc(100vh - 16px); overflow-y:auto; }
 .mapAiConfirmText { padding:0 10px 4px; line-height:1.4; }

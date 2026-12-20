@@ -13,7 +13,6 @@ import { dedupeCodes, renderMergePayload, estimateMergeTokens, MERGE_EXEMPLARS,
   type MergeCodeInput } from "../ai/dedupe";
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
-import { progressLine } from "../ai/run";
 import { pairKey, refusedPairs } from "../sweep";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
@@ -149,8 +148,8 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <SendFooter busy={busy} requests={1} busyLabel="Checking…"
-                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+              <SendFooter busy={busy} requests={1} doing="Finding duplicates"
+                run={runState} noun={noun}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>

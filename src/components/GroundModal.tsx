@@ -16,7 +16,7 @@ import { chunksOfItems, renderGroundChunk, estimateGroundTokens, groundChunk, gr
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { planNow, progressLine, runReadout } from "../ai/run";
+import { planNow, runReadout } from "../ai/run";
 import { localDay } from "../format";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
@@ -305,8 +305,8 @@ export function GroundModal({ initial, onClose }: {
             {todo.length === 0 ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} busyLabel="Grounding…"
-                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} doing="Grounding"
+                run={runState} noun={noun}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>

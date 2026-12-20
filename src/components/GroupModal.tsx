@@ -13,7 +13,6 @@ import { MERGE_EXEMPLARS, renderMergePayload, type MergeCodeInput } from "../ai/
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { clusterCodes, estimateClusterTokens, type ClusterGroup } from "../ai/cluster";
-import { progressLine } from "../ai/run";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
@@ -186,8 +185,8 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <SendFooter busy={busy} requests={1} busyLabel="Grouping…"
-                status={progressLine(runState.statuses, runState.tally.landed, noun)}
+              <SendFooter busy={busy} requests={1} doing="Grouping"
+                run={runState} noun={noun}
                 disabled={replacing && !replaceOk}
                 blockedLabel={`Tick “Replace…” to send`}
                 onSend={() => { landedAt.current = null; runner.start(spec); }} onStop={busy ? runner.stop : onClose} />

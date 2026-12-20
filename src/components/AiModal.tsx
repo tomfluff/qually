@@ -8,6 +8,8 @@ import { MODELS, modelOf, costOf } from "../ai/openai";
 import { getKey, onKeyChange } from "../ai/key";
 import { termsInPlain, travelSummary, type TravelField } from "../ai/travels";
 import { announce, cancelAnnouncements } from "../announce";
+import { progressLine } from "../ai/run";
+import type { RunState } from "./useAiRun";
 import { guarded } from "../runGuard";
 import { useStore } from "../state/store";
 import { useDialogFocus } from "../useDialogFocus";
@@ -165,18 +167,59 @@ export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; s
   );
 }
 
+/** Seconds since `since`, as "0:12", ticking once a second. Plain text, never
+    in a live region: a clock read out every second drowns everything else. */
+function Elapsed({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
+  return (
+    <span className="ai-elapsed" title="Time since you sent it">
+      <span className="sr-only">Elapsed </span>{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+    </span>
+  );
+}
+
+/** A run in flight, seen: a bar and a clock. Several requests fill the bar as
+    they are answered; one request has nothing to count, so its bar is
+    indeterminate — a stripe that moves by position, never by fading (quiet by
+    colour, never by opacity), and stands still, striped, under reduced motion,
+    where the clock alone says it is still going. Shared by every gate's footer
+    and the map's AI requests. */
+export function RunBar({ run, name }: { run: RunState; name: string }) {
+  const n = run.statuses.length;
+  const done = run.statuses.filter((s) => s === "done").length;
+  return (
+    <div className="ai-run">
+      {/* no value at all for one request: value={0} would be a determinate empty bar */}
+      <progress className="ai-bar" aria-label={name} {...(n > 1 ? { max: n, value: done } : {})} />
+      {run.since && <Elapsed since={run.since} />}
+    </div>
+  );
+}
+
 /** The pinned footer every gate shares: the consent sentence, then Send and
     Cancel / Stop. With no key set, Send reads "Add your OpenAI key to send" and
     opens Settings → AI — the missing key used to surface only after Send. The
     same button element in both states, so closing Settings hands focus back to
     it and it is Send by then. */
-export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend, status }: {
-  busy: boolean; requests: number; busyLabel: string; onSend: () => void; onStop: () => void;
+export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend, run, noun, label }: {
+  busy: boolean; requests: number; onSend: () => void; onStop: () => void;
+  /** what the run is doing, said in its state line ("Scanning"); the busy
+      button itself reads "Running…" in every gate */
+  doing: string;
   disabled?: boolean; blockedLabel?: string; title?: string; stopRef?: RefObject<HTMLButtonElement | null>; hideSend?: boolean;
-  /** the run's one progress line (useAiRun gates): in the dialog, where focus
-      is, instead of the app-wide live region that outlived the run. Such a
-      gate ends in a receipt, which says "Stopped" itself. */
-  status?: string;
+  /** the run (useAiRun): its bar, its clock and its one state line, in the
+      dialog, where focus is, instead of the app-wide live region that
+      outlived the run. Such a gate ends in a receipt, which says "Stopped". */
+  run?: RunState;
+  /** what lands, for "3 marks so far" */
+  noun?: [string, string];
+  /** what request i covers ("P02"), from the run's spec */
+  label?: (i: number) => string;
 }) {
   const hasKey = useHasKey();
   // Send disables itself (and the fieldset locks the body) the instant it is
@@ -190,22 +233,26 @@ export function SendFooter({ busy, requests, busyLabel, onSend, onStop, disabled
   // what happened instead. Here, not on unmount — a gate that closes itself
   // on success (Ask) is not stopped.
   const stopNow = () => {
-    if (busy && status === undefined) { cancelAnnouncements(); announce("Stopped. Nothing more will be sent."); }
+    if (busy && run === undefined) { cancelAnnouncements(); announce("Stopped. Nothing more will be sent."); }
     onStop();
   };
+  const status = run && progressLine(run.statuses, run.tally.landed, noun ?? ["result", "results"],
+    { doing, sentAt: run.sentAt, label });
   const send = `Send ${requests} request${requests === 1 ? "" : "s"} to OpenAI`;
   return (
     <>
       {!hideSend && <p className="ai-consent">{CONSENT}</p>}
+      {/* right above Stop, where focus is during a run */}
+      {busy && run && <RunBar run={run} name={doing} />}
       {/* always mounted, so the first line is spoken: a live region that
           appears with its text in it is often not */}
-      {status !== undefined && <p className="ai-status" role="status">{busy ? status : ""}</p>}
+      {run && <p className="ai-status" role="status">{busy ? status : ""}</p>}
       <div className="imp-actions">
         {!hideSend && (
           <button className="btn primary" disabled={busy || (hasKey && disabled)}
             title={hasKey ? title : "Settings → AI"}
             onClick={hasKey ? onSend : openAiSettings}>
-            {busy ? busyLabel : !hasKey ? "Add your OpenAI key to send" : disabled && blockedLabel ? blockedLabel : send}
+            {busy ? "Running…" : !hasKey ? "Add your OpenAI key to send" : disabled && blockedLabel ? blockedLabel : send}
           </button>
         )}
         <button ref={stop} className="btn" onClick={stopNow}>

@@ -18,7 +18,7 @@ import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine, runReadout } from "../ai/run";
+import { runReadout } from "../ai/run";
 import { localDay } from "../format";
 import { openSummary } from "./SummaryView";
 import { refocusSoon } from "../useDialogFocus";
@@ -304,8 +304,8 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                 summarize one transcript at a time.
               </div>
             )}
-            <SendFooter busy={busy} requests={1} busyLabel="Drafting…" onSend={() => runner.start(spec)} disabled={tooBig}
-              status={progressLine(runState.statuses, runState.tally.landed, noun)}
+            <SendFooter busy={busy} requests={1} doing="Drafting" onSend={() => runner.start(spec)} disabled={tooBig}
+              run={runState} noun={noun}
               onStop={busy ? runner.stop : onClose} />
             </>
           )}

@@ -40,7 +40,6 @@ import { lineSize, WINDOW_PACK, codedLines } from "../ai/pack";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine } from "../ai/run";
 import { reviewRun } from "../reviewRun";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
@@ -661,8 +660,8 @@ export function FindModal({ initialCodes = [], onClose }: {
             </div>
           )}
 
-          <SendFooter busy={busy} requests={requests} busyLabel="Searching…"
-            status={progressLine(runState.statuses, runState.tally.landed, noun)}
+          <SendFooter busy={busy} requests={requests} doing="Searching" label={spec.label}
+            run={runState} noun={noun}
             onSend={() => runner.start(spec)} disabled={!ready}
             blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
               : mode === "question" && !named ? "Name it and describe it"

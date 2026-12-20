@@ -15,7 +15,6 @@ import { buildCorpus, type AskScope } from "../askCorpus";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine } from "../ai/run";
 
 // Beyond this the payload is too big to answer well, whatever the context window
 // allows: past it the ask is really "read my study", and the honest move is to
@@ -154,8 +153,8 @@ export function AskModal({ question, scope, onAsked, onClose }: {
         ]} />
       </AiBody>
 
-      <SendFooter busy={busy} requests={1} busyLabel="Asking…" onSend={() => runner.start(spec)}
-        status={progressLine(runState.statuses, runState.tally.landed, noun)}
+      <SendFooter busy={busy} requests={1} doing="Asking" onSend={() => runner.start(spec)}
+        run={runState} noun={noun}
         disabled={!items || tooBig} title={items ? undefined : "Nothing in scope to answer from"}
         onStop={busy ? runner.stop : onClose} />
       </>)}

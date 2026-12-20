@@ -22,7 +22,7 @@ import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { progressLine, runReadout } from "../ai/run";
+import { runReadout } from "../ai/run";
 import { localDay } from "../format";
 
 type Voice = "rewrite" | "context" | "exclude";
@@ -342,8 +342,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
           </AiBody>
 
-          <SendFooter busy={busy} requests={1} busyLabel="Reading the whole transcript…" hideSend={!ready}
-            status={progressLine(runState.statuses, runState.tally.landed, noun)}
+          <SendFooter busy={busy} requests={1} doing="Reading the whole transcript" hideSend={!ready}
+            run={runState} noun={noun}
             onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>
       )}

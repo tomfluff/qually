@@ -11,7 +11,6 @@ import { AiError, costOf, estimateTokens, modelOf } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { estimateSimilarTokens, findSimilarWithAi, similarPayload, type SemanticMatch } from "../ai/similar";
 import type { MergeCodeInput } from "../ai/dedupe";
-import { progressLine } from "../ai/run";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
@@ -106,8 +105,8 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
           {!ready ? (
             <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
           ) : (
-            <SendFooter busy={busy} requests={1} busyLabel="Finding matches…"
-              status={progressLine(runState.statuses, runState.tally.landed, noun)}
+            <SendFooter busy={busy} requests={1} doing="Finding matches"
+              run={runState} noun={noun}
               onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
           )}
         </>

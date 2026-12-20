@@ -83,15 +83,26 @@ export function requestStory(statuses: ReqStatus[], end: RunEnd, landed: number,
   return out;
 }
 
-/** The dialog's one status line while a run is out: where it is, and what has
-    landed so far. Spoken politely, once per request — not a ticking counter. */
-export function progressLine(statuses: ReqStatus[], landed: number, noun: [string, string]): string {
+/** The dialog's one status line while a run is out: what it is doing, that
+    the request has LEFT (and when), and what has landed so far. "Waiting…"
+    alone did not say whether anything had been sent at all. Spoken politely,
+    once per request — not a ticking counter; the clock is beside it, outside
+    the live region. `doing` is the feature's verb ("Scanning"), `sentAt` when
+    the request in flight left, `label` what request i covers ("P02"). */
+export function progressLine(statuses: ReqStatus[], landed: number, noun: [string, string],
+  { doing, sentAt, label }: { doing?: string; sentAt?: string; label?: (i: number) => string } = {}): string {
   const n = statuses.length;
-  if (n === 1) return "Waiting for the answer…"; // nothing lands before it
   const k = statuses.indexOf("inflight");
-  const where = `Request ${k < 0 ? indicesWhere(statuses, "done").length : k + 1} of ${n}`;
-  return `${where} · ${landed} ${landed === 1 ? noun[0] : noun[1]} so far`;
+  const at = sentAt && k >= 0 ? ` at ${clock(sentAt)}` : "";
+  const head = doing ? `${doing} · ` : "";
+  // nothing lands before a single request's answer, so there is no tally to give
+  if (n === 1) return `${head}${k >= 0 ? `Sent to OpenAI${at} · waiting for the answer` : "Sending to OpenAI"}`;
+  const i = k < 0 ? Math.max(0, indicesWhere(statuses, "done").length - 1) : k;
+  const where = `Request ${i + 1} of ${n}${label && i >= 0 ? ` (${label(i)})` : ""}${k >= 0 ? ` sent${at}` : ""}`;
+  return `${head}${where} · ${landed} ${landed === 1 ? noun[0] : noun[1]} so far`;
 }
+/** "14:02", in the reader's own clock */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 /** Try again resends only what never completed, and only for the inputs that
     were approved: a gate whose inputs changed since is a different request, and

@@ -45,6 +45,10 @@ export interface RunState {
   fingerprint: string;
   /** when the run started, for "from the run at 01:31" */
   at: string;
+  /** when this attempt (Send or Try again) started, for the gate's clock */
+  since?: string;
+  /** when the request in flight left the device, for "Sent to OpenAI at 14:02" */
+  sentAt?: string;
 }
 
 const IDLE: RunState = { phase: "idle", runId: "", statuses: [], tally: emptyTally(), end: null, fingerprint: "", at: "" };
@@ -68,7 +72,7 @@ export function useAiRun() {
     // whichever project is open when it arrives (src/state/projects.ts)
     const release = holdAi();
     const put = (patch: Partial<RunState>) => { if (alive.current) setState((s) => ({ ...s, ...patch })); };
-    put({ ...base, phase: "running", statuses: [...statuses], end: null });
+    put({ ...base, phase: "running", statuses: [...statuses], end: null, since: new Date().toISOString() });
     earcon.aiStart();
     let i = -1;
     let mark = "";
@@ -78,7 +82,7 @@ export function useAiRun() {
         if (ctl.signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
         i = k;
         statuses[k] = "inflight";
-        put({ statuses: [...statuses] });
+        put({ statuses: [...statuses], sentAt: new Date().toISOString() });
         const call = { ...spec.call(k), runId: base.runId };
         mark = markInflight(activeKey(), call);
         const { got, usage } = await spec.send(k, { signal: ctl.signal, runId: base.runId });
