@@ -8,6 +8,8 @@
 // places. The receipt is built from this, so it cannot round a stopped run off
 // to "the rest was not sent" while a request was still on the wire.
 
+import type { Line } from "../state/store";
+
 export type ReqStatus = "never" | "inflight" | "done";
 
 /** What a run landed. `skipped`: proposals dropped because the item was already
@@ -53,7 +55,7 @@ export function spanWords(idx: number[]): string {
 const reqs = (idx: number[], total: number, label?: (i: number) => string) =>
   total === 1 ? "The request"
     : idx.length === 1 ? `Request ${idx[0] + 1}${label ? ` (${label(idx[0])})` : ""}`
-      : `Requests ${spanWords(idx)}`;
+      : `Requests ${spanWords(idx)}` + (label ? ` (${[...new Set(idx.map(label))].join(", ")})` : "");
 
 export const indicesWhere = (s: ReqStatus[], v: ReqStatus) =>
   s.flatMap((x, i) => (x === v ? [i] : []));
@@ -149,4 +151,58 @@ export function runReadout(rows: readonly { at: string; outcome?: string; runId?
   if (last.ended === "done") return `last run ${day(last.at)}`;
   const done = all.filter((r) => r.ended === "done").at(-1);
   return `last run ${day(last.at)}, ${last.ended}` + (done ? ` · last finished ${day(done.at)}` : " · never finished");
+}
+
+export type LineJob = { pid: string; lines: Line[] };
+
+function briefFor(briefs: Record<string, string>, pid: string) {
+  return Object.hasOwn(briefs, pid) ? briefs[pid] : briefs[""] ?? "";
+}
+
+export function transcriptJobs(pids: string[], read: (pid: string) => Line[],
+  briefs: Record<string, string> = {}, excluded = new Set<string>()) {
+  return pids.map((pid) => ({
+    pid, brief: briefFor(briefs, pid),
+    lines: excluded.size ? read(pid).filter((l) => !excluded.has(l.speaker.trim())) : read(pid),
+  }));
+}
+
+export function windowJobs(sources: LineJob[], pack: (lines: Line[]) => Line[][],
+  selection?: { pid: string | null; lines: Set<number> }, context?: Set<string>) {
+  return sources.flatMap(({ pid, lines }) => {
+    const ids = selection?.pid === pid ? selection.lines : null;
+    const omitted = ids ? new Set(lines.filter((l) => !ids.has(l.id)).map((l) => l.id)) : undefined;
+    return pack(ids ? lines.filter((l) => ids.has(l.id)) : lines)
+      .filter((chunk) => !context || chunk.some((l) => !context.has(l.speaker.trim())))
+      .map((chunk) => ({ pid, lines: chunk, omitted }));
+  });
+}
+
+export function speakerCounts(sources: LineJob[]) {
+  const counts = new Map<string, number>();
+  for (const { lines } of sources) for (const l of lines) {
+    const name = l.speaker.trim();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts];
+}
+
+export function jobFingerprint<T extends { pid: string }>(jobs: T[], settings: unknown, inputs: (job: T) => unknown) {
+  return JSON.stringify([settings, jobs.map((j) => [j.pid, inputs(j)])]);
+}
+
+// A run-only draft can hide a change to the saved brief between attempts.
+export const lineInputs = (j: LineJob & { brief?: string }, saved?: Record<string, string>) =>
+  [j.brief, saved && briefFor(saved, j.pid), j.lines.map((l) => [l.id, l.speaker, l.text])];
+
+// Scan's live queue shrinks as flags land. Resolve the frozen IDs within
+// their own transcript, including every occurrence of a duplicate ID.
+export function scanFingerprint(jobs: LineJob[], read: (pid: string) => Line[], settings: unknown) {
+  const byPid = new Map<string, Line[][]>();
+  for (const { pid, lines } of jobs) {
+    if (!byPid.has(pid)) byPid.set(pid, []);
+    byPid.get(pid)!.push(lines);
+  }
+  return jobFingerprint([...byPid].map(([pid, chunks]) => ({ pid, chunks })), settings,
+    ({ pid, chunks }) => planNow(chunks, read(pid), (l) => l.id, (l) => [l.speaker, l.text]));
 }

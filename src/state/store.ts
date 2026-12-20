@@ -2081,9 +2081,9 @@ export const useStore = create<State>()(
         // the per-transcript brief override follows its transcript — left keyed
         // to the old name it would silently fall back to the study default
         const studyBrief = { ...s.studyBrief };
-        if (from in studyBrief) { studyBrief[to] = studyBrief[from]; delete studyBrief[from]; }
+        if (Object.hasOwn(studyBrief, from)) { studyBrief[to] = studyBrief[from]; delete studyBrief[from]; }
         const substBrief = { ...s.substBrief };
-        if (from in substBrief) { substBrief[to] = substBrief[from]; delete substBrief[from]; }
+        if (Object.hasOwn(substBrief, from)) { substBrief[to] = substBrief[from]; delete substBrief[from]; }
         set({
           transcripts,
           segments: s.segments.map((x) => x.pid === from ? { ...x, pid: to } : x),

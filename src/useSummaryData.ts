@@ -5,7 +5,7 @@
 // tab's detailed timeline, and the AI summary's payload — and they must agree, or
 // the consent preview would show a different session than the screen does.
 import { useMemo } from "react";
-import { linesOf, useStore, type Segment } from "./state/store";
+import { linesOf, useStore, type Line, type Segment } from "./state/store";
 import { payloadSections } from "./stretches";
 import { useMarkers } from "./useMarkers";
 import { fmtLike, markerKey, type Marker } from "./markers";
@@ -22,24 +22,7 @@ export function useSummaryData(pid: string) {
   const transcripts = useStore((s) => s.transcripts);
   const lang = useStore((s) => s.ui.lang);
 
-  const accepted = useMemo(() =>
-    segments.filter((s) => s.pid === pid && s.status === "accepted" && transcripts[pid])
-      .sort((a, b) => a.start - b.start || a.end - b.end),
-    [segments, pid, transcripts]);
-
-  const rows = useMemo(() => accepted.map((seg) => {
-    const ls = linesOf(transcripts, lang, pid);
-    // an excerpt is anchored by TIME, like everything else on this axis — the
-    // segment's first and last line timecodes, as the CSV wrote them (one
-    // timestamp when they coincide). Untimed lines fall back to line ids.
-    const a = ls.find((l) => l.id === seg.start)?.ts.trim() ?? "";
-    const b = ls.find((l) => l.id === seg.end)?.ts.trim() ?? "";
-    const time = a ? (b && b !== a ? `${a}–${b}` : a) : "";
-    return {
-      seg, time,
-      excerpt: segExcerpt(seg, ls).excerpt,
-    };
-  }), [accepted, transcripts, lang, pid]);
+  const rows = useMemo(() => summaryRows(pid, linesOf(transcripts, lang, pid), segments), [pid, transcripts, lang, segments]);
 
   // one axis: an event sorts before the line it's anchored before (that's what the
   // anchor MEANS), a segment at its start line; tail events (past the last line) go
@@ -63,31 +46,49 @@ export function useSummaryData(pid: string) {
     });
   }, [list, rows, anchor]);
 
-  // the same material, shaped for the AI payload
-  const events = useMemo<SummaryEvent[]>(() => list.map((m) => ({
-    time: fmtLike(m.t - offset, tsSample), type: markerKey(m), text: m.label,
-  })), [list, offset, tsSample]);
-  // the ref the model quotes back in Highlights — the time the researcher can
-  // actually seek to, not an internal line id (which falls in only when untimed)
-  const excerpts = useMemo<SummaryExcerpt[]>(() => rows.map(({ seg, excerpt, time }) => ({
-    code: seg.code,
-    ref: time ? `${pid} ${time}` : `${pid}:${seg.start}${seg.end !== seg.start ? `-${seg.end}` : ""}`,
-    excerpt,
-  })), [rows, pid]);
+  return { items, lineOf, offset, tsSample };
+}
 
-  // the parts of THIS session the researcher marked out, in the order they run.
-  // Times where the transcript has them, because the rest of this payload is
-  // anchored by time and a line id would be the odd one out.
-  const stretches = useStore((s) => s.stretches);
-  const sections = useMemo<SummarySection[]>(() => {
-    const ls = linesOf(transcripts, lang, pid);
-    const at = (id: number) => ls.find((l) => l.id === id)?.ts.trim() ?? "";
-    return payloadSections(stretches, [pid]).map((x) => {
-      const a = at(x.start), b = at(x.end);
-      return { dim: x.dim, value: x.value,
-        time: a ? (b && b !== a ? `${a}–${b}` : a) : "" };
+function summaryRows(pid: string, ls: Line[], segments: Segment[]) {
+  return segments.filter((s) => s.pid === pid && s.status === "accepted")
+    .sort((a, b) => a.start - b.start || a.end - b.end)
+    .map((seg) => {
+      // an excerpt is anchored by TIME, like everything else on this axis — the
+      // segment's first and last line timecodes, as the CSV wrote them (one
+      // timestamp when they coincide). Untimed lines fall back to line ids.
+      const a = ls.find((l) => l.id === seg.start)?.ts.trim() ?? "";
+      const b = ls.find((l) => l.id === seg.end)?.ts.trim() ?? "";
+      const time = a ? (b && b !== a ? `${a}–${b}` : a) : "";
+      return {
+        seg, time,
+        excerpt: segExcerpt(seg, ls).excerpt,
+      };
     });
-  }, [stretches, transcripts, lang, pid]);
+}
 
-  return { items, events, excerpts, sections, lineOf, offset, tsSample };
+export function useSummaryMaterials(pids: string[]) {
+  const segments = useStore((s) => s.segments);
+  const transcripts = useStore((s) => s.transcripts);
+  const lang = useStore((s) => s.ui.lang);
+  const markers = useStore((s) => s.markers);
+  const video = useStore((s) => s.video);
+  const stretches = useStore((s) => s.stretches);
+  return useMemo(() => pids.map((pid) => {
+    const ls = linesOf(transcripts, lang, pid);
+    const offset = video[pid]?.offset ?? 0;
+    const tsSample = ls.find((l) => l.ts.trim())?.ts;
+    const events: SummaryEvent[] = markers.filter((m) => m.pid === pid).sort((a, b) => a.t - b.t)
+      .map((m) => ({ time: fmtLike(m.t - offset, tsSample), type: markerKey(m), text: m.label }));
+    const excerpts: SummaryExcerpt[] = summaryRows(pid, ls, segments).map(({ seg, excerpt, time }) => ({
+      code: seg.code,
+      ref: time ? `${pid} ${time}` : `${pid}:${seg.start}${seg.end !== seg.start ? `-${seg.end}` : ""}`,
+      excerpt,
+    }));
+    const at = (id: number) => ls.find((l) => l.id === id)?.ts.trim() ?? "";
+    const sections: SummarySection[] = payloadSections(stretches, [pid]).map((x) => {
+      const a = at(x.start), b = at(x.end);
+      return { dim: x.dim, value: x.value, time: a ? (b && b !== a ? `${a}–${b}` : a) : "" };
+    });
+    return { pid, events, excerpts, sections };
+  }), [pids, segments, transcripts, lang, markers, video, stretches]);
 }

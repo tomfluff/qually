@@ -40,6 +40,9 @@ export interface RunState {
   phase: "idle" | "running" | "ended";
   runId: string;
   statuses: ReqStatus[];
+  // A receipt describes the approved windows even if an edit has repacked them.
+  labels?: string[];
+  byPid?: Map<string, number>;
   tally: RunTally;
   end: RunEnd | null;
   fingerprint: string;
@@ -66,6 +69,7 @@ export function useAiRun() {
   const loop = useCallback(async (spec: RunSpec, base: RunState, which: number[]) => {
     const statuses = [...base.statuses];
     let tally = base.tally;
+    const byPid = new Map(base.byPid);
     const ctl = new AbortController();
     abort.current = ctl;
     // the whole run holds the project, not each request: an answer lands in
@@ -106,7 +110,9 @@ export function useAiRun() {
         statuses[k] = "done";
         tally = addTally(tally, { ...got, costUsd: usage.costUsd });
         i = -1;
-        put({ statuses: [...statuses], tally });
+        const pid = base.labels?.[k];
+        if (pid) byPid.set(pid, (byPid.get(pid) ?? 0) + (got.landed ?? 0));
+        put({ statuses: [...statuses], tally, byPid: new Map(byPid) });
       }
       earcon.aiDone();
       put({ phase: "ended", end: { kind: "done" }, statuses: [...statuses], tally });
@@ -143,6 +149,7 @@ export function useAiRun() {
       phase: "running", runId: `run_${crypto.randomUUID()}`, at: new Date().toISOString(),
       statuses: Array<ReqStatus>(spec.requests).fill("never"), tally: emptyTally(), end: null,
       fingerprint: spec.fingerprint(),
+      labels: spec.label && Array.from({ length: spec.requests }, (_, i) => spec.label!(i)),
     };
     spec.onAttempt?.("start");
     void loop(spec, base, base.statuses.map((_, k) => k));
@@ -176,13 +183,16 @@ export function useAiRun() {
 
   /** What every gate's RunReceipt takes from the run: its state, Try again
       (when the approved inputs are unchanged) and the way back to the gate. */
+  const { labels, byPid } = state;
+  const label = labels && ((i: number) => labels[i]);
   const receipt = (spec: RunSpec) => {
     const which = retryable(spec);
     return {
-      state, onBack: back, label: spec.label,
+      state, onBack: back, label,
       retry: which && { which, onRetry: () => retry(spec) },
     };
   };
 
-  return { state, start, retry, retryable, stop, reset, receipt, busy: state.phase === "running" };
+  const where = byPid && [...byPid].map(([p, n]) => byPid.size === 1 ? p : `${p} (${n})`).join(", ");
+  return { state, label, where, start, retry, retryable, stop, reset, receipt, busy: state.phase === "running" };
 }

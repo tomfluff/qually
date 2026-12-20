@@ -8,8 +8,8 @@
 // speaker control, because "context only" is exactly what the interviewer's
 // lines are here: read to follow the exchange, never rewritten.
 import { focusSoon } from "../useDialogFocus";
-import { useEffect, useMemo, useState } from "react";
-import { guessQuiet, linesOf, useStore } from "../state/store";
+import { useMemo, useState } from "react";
+import { linesOf, useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
@@ -20,9 +20,10 @@ import { SUBST_LENS, hashLine, spanLens } from "../ai/flag";
 import { isEvidence } from "../stretches";
 import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { BriefNote, RequestPreview, TranscriptList, tokenLimit, useRunBrief, useTranscriptPick, useSpeech } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
-import { runReadout } from "../ai/run";
+import { jobFingerprint, lineInputs, transcriptJobs, speakerCounts, runReadout } from "../ai/run";
 import { localDay } from "../format";
 
 type Voice = "rewrite" | "context" | "exclude";
@@ -31,72 +32,20 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
   pid?: string; choose?: boolean; onClose: () => void;
 }) {
   const transcripts = useStore((s) => s.transcripts);
-  const tabs = useStore((s) => s.tabs);
+  const { all, picked, setPicked, pid } = useTranscriptPick(initial, choose);
   const aiLog = useStore((s) => s.aiLog);
   const aiFlags = useStore((s) => s.aiFlags);
   const stretches = useStore((s) => s.stretches);
   const substBrief = useStore((s) => s.substBrief);
   const ai = useStore((s) => s.ai);
-  const [picked, setPicked] = useState(initial ?? "");
-  const pid = picked;
-  // the reading decides which text is rewritten — the translation under an
-  // English reading, the spoken line otherwise — exactly as replace and the
-  // transcription repair do (see replaceInTranscript)
   const lang = useStore((s) => s.ui.lang);
-  const allLines = useMemo(() => linesOf(transcripts, lang, pid), [transcripts, lang, pid]);
   const allMarkers = useStore((s) => s.markers);
-  const markers = useMemo(() => allMarkers.filter((m) => m.pid === pid), [allMarkers, pid]);
-  const offset = useStore((s) => s.video[pid]?.offset ?? 0);
-  // only what the researcher has settled: a candidate section is not evidence
-  // of which condition a line is in, and a rejected one is evidence against
-  const sections = useMemo(() => stretches.filter((x) => x.pid === pid && isEvidence(x)), [stretches, pid]);
-
-  // Speakers, three ways — and reset with the transcript, since labels are
-  // per file. The interviewer defaults to context by the same guess the
-  // speaker map makes; a choice already made is never overwritten.
-  const speakers = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const l of allLines) m.set(l.speaker.trim(), (m.get(l.speaker.trim()) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [allLines]);
-  const [voice, setVoice] = useState<Record<string, Voice>>({});
-  useEffect(() => {
-    const quiet = new Set(guessQuiet(speakers.map(([s]) => s)));
-    setVoice((cur) => {
-      const next = { ...cur };
-      let changed = false;
-      for (const [s] of speakers) {
-        if (next[s]) continue;
-        next[s] = quiet.has(s) ? "context" : "rewrite";
-        changed = true;
-      }
-      return changed ? next : cur;
-    });
-  }, [speakers]);
-  const pick = (p: string) => { setPicked(p); setVoice({}); };
-  const context = useMemo(
-    () => new Set(Object.entries(voice).filter(([, v]) => v === "context").map(([s]) => s)), [voice]);
-  const excluded = useMemo(
-    () => new Set(Object.entries(voice).filter(([, v]) => v === "exclude").map(([s]) => s)), [voice]);
-  const lines = useMemo(() => allLines.filter((l) => !excluded.has(l.speaker.trim())), [allLines, excluded]);
-  const rewritable = useMemo(() => lines.filter((l) => !context.has(l.speaker.trim())).length, [lines, context]);
-
-  // The brief: this transcript's override, else the default. Edits apply to
-  // THIS RUN only; the Save buttons are the only things that persist them.
-  const saved = substBrief[pid] ?? substBrief[""] ?? "";
-  const [brief, setBrief] = useState(saved);
-  const [briefFor, setBriefFor] = useState(pid);
-  useEffect(() => {
-    if (briefFor === pid) return;
-    if (brief === (substBrief[briefFor] ?? substBrief[""] ?? ""))
-      setBrief(substBrief[pid] ?? substBrief[""] ?? "");
-    setBriefFor(pid);
-  }, [pid, briefFor, brief, substBrief]);
-  const dirty = brief !== saved;
-  const hasOwn = !!pid && pid in substBrief;
-  // no vocabulary, no run: a brief that names no [term] gives the model
-  // nothing it is allowed to write, and the sanitizer would drop every reply
-  const terms = useMemo(() => briefTerms(brief), [brief]);
+  const video = useStore((s) => s.video);
+  const { brief, setBrief, briefs, dirty, hasOwn, resetDraft } = useRunBrief(pid, substBrief);
+  const { sources, context, excluded, setRole } = useSpeech(all);
+  const speakers = useMemo(() => speakerCounts(sources.filter((s) => picked.has(s.pid)))
+    .sort((a, b) => b[1] - a[1]), [sources, picked]);
+  const terms = briefTerms(brief);
 
   const runner = useAiRun();
   const { state: runState, busy } = runner;
@@ -105,49 +54,39 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
   const model = modelOf(modelId);
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
 
-  const inTok = useMemo(
-    () => (lines.length && terms.length ? estimateContextTokens(lines, brief, red, context, sections, markers, offset) : 0),
-    [lines, brief, red, context, sections, markers, offset, terms.length]);
-  const tooBig = inTok > CONTEXT_TOKEN_CAP;
-  const redactions = useMemo(
-    () => lines.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0)
-      + proseRedactions(brief, red) // the [terms] go plain — see redactProse
-      + markers.reduce((n, m) => n + eventRedactions(m, red), 0),
-    [lines, red, brief, markers]);
-  // Priced against a true ceiling, not a guess: proposals on one line cannot
-  // overlap (sanitizeSubs) and each takes at least a word, so a run can yield
-  // at most as many as the rewritable lines have words — or the schema cap,
-  // whichever is smaller. Overstates for a five-line test, never understates.
-  const most = useMemo(() => Math.min(SUBS_MAX, lines.reduce((n, l) =>
-    n + (context.has(l.speaker.trim()) ? 0 : l.text.split(/\s+/).filter(Boolean).length), 0)), [lines, context]);
-  const estCost = costOf(model, inTok, most * SUB_OUT_TOKENS);
-  const preview = lines.length && terms.length
-    ? renderContext(lines, brief, red, context, sections, markers, offset, 6) : "";
-
-  const choices = useMemo(() => {
-    if (!choose) return [];
-    const pids = [...tabs, ...Object.keys(transcripts).filter((p) => !tabs.includes(p))];
-    return pids.filter((p) => transcripts[p]).map((p) => {
-      const runs = aiLog.filter((c) => c.task === "contextualize" && c.pid === p);
-      let pending = 0;
-      for (const l of linesOf(transcripts, lang, p)) {
-        const f = aiFlags[`${p}:${l.id}`];
-        if (!f || f.hash !== hashLine(l.text)) continue;
-        pending += f.spans.filter((sp) => spanLens(sp) === SUBST_LENS).length;
-      }
-      return { pid: p, n: transcripts[p].lines.length, readout: runReadout(runs, localDay), pending };
-    });
-  }, [choose, tabs, transcripts, lang, aiLog, aiFlags]);
-
-  const ready = !!pid && lines.length > 0 && rewritable > 0 && terms.length > 0 && !tooBig;
+  const rows = useMemo(() => transcriptJobs(all, (p) => linesOf(transcripts, lang, p), briefs, excluded)
+    .map(({ pid, lines, brief }) => {
+      const markers = allMarkers.filter((m) => m.pid === pid);
+      const offset = video[pid]?.offset ?? 0;
+      const sections = stretches.filter((x) => x.pid === pid && isEvidence(x));
+      const terms = briefTerms(brief);
+      const inTok = estimateContextTokens(lines, brief, red, context, sections, markers, offset);
+      const redactions = lines.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0)
+        + proseRedactions(brief, red) + markers.reduce((n, m) => n + eventRedactions(m, red), 0);
+      const rewrite = lines.filter((l) => !context.has(l.speaker.trim()));
+      // The reply ceiling applies separately to each session.
+      const most = Math.min(SUBS_MAX, rewrite.reduce((n, l) => n + l.text.split(/\s+/).filter(Boolean).length, 0));
+      return { pid, lines, brief, markers, offset, sections, terms, rewritable: rewrite.length, most, inTok, redactions };
+    }), [all, transcripts, lang, briefs, allMarkers, video, stretches, red, context, excluded]);
+  const jobs = rows.filter((j) => picked.has(j.pid));
+  const lines = jobs.flatMap((j) => j.lines);
+  const markers = jobs.flatMap((j) => j.markers);
+  const inTok = jobs.reduce((n, j) => n + j.inTok, 0);
+  const redactions = jobs.reduce((n, j) => n + j.redactions, 0);
+  const tooBig = jobs.some((j) => j.inTok > CONTEXT_TOKEN_CAP);
+  const ready = jobs.length > 0 && !tooBig && jobs.every((j) => j.lines.length && j.terms.length && j.rewritable);
+  const usesDefault = jobs.some((j) => !Object.hasOwn(substBrief, j.pid));
+  const sections = jobs.flatMap((j) => j.sections);
+  const estCost = costOf(model, inTok, jobs.reduce((n, j) => n + j.most * SUB_OUT_TOKENS, 0));
 
   const noun: [string, string] = ["substitution", "substitutions"];
   const spec: RunSpec = {
-    requests: 1,
-    fingerprint: () => JSON.stringify([pid, model.id, brief, lines.map((l) => [l.id, l.speaker, l.text]),
-      [...context].sort(), sections, markers, offset, ai.redactTerms]),
-    call: () => ({ model: model.id, task: "contextualize", pid, lines: lines.length, redactions }),
-    send: async (_i, { signal, runId }) => {
+    requests: jobs.length, label: (i) => jobs[i].pid,
+    fingerprint: () => jobFingerprint(jobs, [model.id, ai.redactTerms, speakers.filter(([s]) => context.has(s)).map(([s]) => s).sort()],
+      (j) => [lineInputs(j, substBrief), j.markers, j.offset, j.lines.map((l) => l.ts), j.sections]),
+    call: (i) => ({ model: model.id, task: "contextualize", pid: jobs[i].pid, lines: jobs[i].lines.length, redactions: jobs[i].redactions }),
+    send: async (i, { signal, runId }) => {
+      const { pid, lines, brief, markers, offset, sections } = jobs[i];
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { flags, dropped, usage } = await contextualize({
@@ -184,7 +123,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
     <AiModal title={pid ? <>Contextualize “{pid}”</> : <>Contextualize</>} busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
         <RunReceipt decided="substitutions you had rejected on these lines" unusableWhy="a quote not found once in its line, or a term not in your brief" name="Contextualize" noun={noun} {...runner.receipt(spec)}
-          where={<>marked in {pid}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
+          where={<>marked in {runner.where}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
             you write it in</>}
           reviewLabel="Review in Assist → Contextualize" onReview={review} undo="flags" onClose={onClose}>
           {runState.tally.landed > 0 && (
@@ -200,34 +139,39 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
         <>
           <AiBody busy={busy}>
             <p className="about-lede">
-              The AI reads {pid ? <b>{pid}</b> : "one transcript"} whole and proposes where “the first
+              The AI reads {pid ? <b>{pid}</b> : "each selected transcript"} whole and proposes where “the first
               one”, “the second system” or a bare “it” should read as a condition's name — written{" "}
               <b>[in brackets]</b>, the convention for words the researcher put in. It may use only
               the terms you write below, and every proposal waits for you to write it in.
             </p>
             {ready && (
               <p className="ai-sends">
-                <b>This sends {lines.length} line{lines.length === 1 ? "" : "s"} of “{pid}”
-                {markers.length > 0 && <> and its {markers.length} session event{markers.length === 1 ? "" : "s"}</>}
-                {" "}in one request.</b>
+                <b>This sends {lines.length} line{lines.length === 1 ? "" : "s"} {pid ? `of “${pid}”` : `from ${jobs.length} transcripts`}
+                {markers.length > 0 && <> and {pid && "its "}{markers.length} session event{markers.length === 1 ? "" : "s"}</>}
+                {" "}{pid ? "in one request." : "in one request per transcript."}</b>
               </p>
             )}
 
             {choose && (
               <>
-                <div className="ai-sec">Transcript <span className="ai-sec-hint">the run reads this one, start to end</span></div>
-                <div className="ai-tlist" role="radiogroup" aria-label="Transcript to contextualize">
-                  {choices.map((c) => (
-                    <label key={c.pid} className={"ai-trow" + (picked === c.pid ? " on" : "")}>
-                      <input type="radio" name="context-pid" checked={picked === c.pid}
-                        onChange={() => pick(c.pid)} disabled={busy} />
-                      <span className="tName">{c.pid}</span>
-                      <em>{c.n} lines
-                        {c.pending > 0 && <> · {c.pending} awaiting review</>}
-                        {` · ${c.readout}`}</em>
-                    </label>
-                  ))}
-                </div>
+                <div className="ai-sec">Transcripts</div>
+                <TranscriptList rows={rows} picked={picked} setPicked={setPicked} label="Transcripts to contextualize"
+                  blocked={tokenLimit(CONTEXT_TOKEN_CAP)} meta={(j) => {
+                    const p = j.pid;
+                    const runs = aiLog.filter((c) => c.task === "contextualize" && c.pid === p);
+                    let pending = 0;
+                    for (const l of linesOf(transcripts, lang, p)) {
+                      const f = aiFlags[`${p}:${l.id}`];
+                      if (f?.hash === hashLine(l.text)) pending += f.spans.filter((sp) => spanLens(sp) === SUBST_LENS).length;
+                    }
+                    return <>{transcripts[p].lines.length} lines
+                      {pending > 0 && <> · {pending} awaiting review</>}
+                      {" · "}{runReadout(runs, localDay)} · {j.inTok.toLocaleString()} tokens
+                      {Object.hasOwn(substBrief, p) && " · own brief"}
+                      {picked.has(p) && !j.terms.length && " · no terms declared"}
+                      {picked.has(p) && !j.rewritable && " · no lines to rewrite"}
+                    </>;
+                  }} />
               </>
             )}
 
@@ -237,11 +181,12 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                 {hasOwn ? `an override for ${pid}` : "the study default"} — edits below apply to this run only
               </span>
             </div>
+            {jobs.length > 1 && <BriefNote />}
             <textarea className="ai-brief" value={brief} rows={6} disabled={busy}
               aria-label="What the conditions are called, in square brackets, and how to tell which one is being discussed"
               placeholder={"Two systems, counterbalanced. Write [Beacon] for the system with the glowing legend and [Harbor] for the one with the side panel.\nP3 saw Harbor first. The moderator names the system before each task."}
               onChange={(e) => setBrief(e.target.value)} />
-            {terms.length > 0 ? (
+            {jobs.length > 1 && !usesDefault ? null : terms.length > 0 ? (
               <div className="ai-vocab" role="status">
                 <b>These terms, and no others:</b> {terms.join(", ")}
               </div>
@@ -254,18 +199,18 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
             )}
             <div className="ai-briefsave">
               <button className="btn" disabled={busy || brief === (substBrief[""] ?? "")}
-                onClick={() => { useStore.getState().setSubstBrief("", brief); announce("Saved as the study default"); }}>
+                onClick={() => { useStore.getState().setSubstBrief("", brief); if (!hasOwn) resetDraft(); announce("Saved as the study default"); }}>
                 Save as the study default
               </button>
               <button className="btn" disabled={busy || !dirty || !pid}
-                onClick={() => { useStore.getState().setSubstBrief(pid, brief); announce(`Saved for ${pid}`); }}>
+                onClick={() => { useStore.getState().setSubstBrief(pid, brief); resetDraft(); announce(`Saved for ${pid}`); }}>
                 Save for {pid || "this transcript"}
               </button>
               {hasOwn && (
                 <button className="btn" disabled={busy}
                   onClick={() => {
                     useStore.getState().clearSubstBrief(pid);
-                    setBrief(useStore.getState().substBrief[""] ?? "");
+                    resetDraft();
                     announce("Using the study default again");
                   }}>
                   Use the study default again
@@ -278,12 +223,12 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                 <div className="ai-sec">Whose speech <span className="ai-sec-hint">only “rewrite” lines get proposals; “context only” is read, never changed</span></div>
                 <div className="ai-voices">
                   {speakers.map(([s, n]) => (
-                    <label key={s} className={"voice " + (voice[s] === "rewrite" ? "code" : voice[s] ?? "code")}>
+                    <label key={s} className={"voice " + (excluded.has(s) ? "exclude" : context.has(s) ? "context" : "code")}>
                       <span className="vName">{s}</span>
                       <span className="vN">{n} lines</span>
-                      <select value={voice[s] ?? "rewrite"} disabled={busy}
+                      <select value={excluded.has(s) ? "exclude" : context.has(s) ? "context" : "rewrite"} disabled={busy}
                         aria-label={`What to do with ${s}'s speech`}
-                        onChange={(e) => setVoice((v) => ({ ...v, [s]: e.target.value as Voice }))}>
+                        onChange={(e) => setRole(s, e.target.value as Voice)}>
                         <option value="rewrite">rewrite</option>
                         <option value="context">context only</option>
                         <option value="exclude">not sent</option>
@@ -307,34 +252,31 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
             {ready ? (
               <>
-                <div className="ai-payload">
-                  <div className="ai-payload-head">
-                    <span className="eyebrow">The first lines, in the form they leave your device</span>
-                    <span className="ai-model">{model.id}</span>
-                  </div>
-                  <pre className="nicescroll">{preview}{lines.length > 6 ? "\n…" : ""}</pre>
-                </div>
+                <RequestPreview jobs={jobs} model={model.id} singleTitle="The first lines, in the form they leave your device"
+                  render={(j, multi) => renderContext(j.lines, j.brief, red, context, j.sections, j.markers, j.offset, multi ? 0 : 6)
+                    + (!multi && j.lines.length > 6 ? "\n…" : "")} />
                 <div className="ai-facts">
                   <span>lines <b>{lines.length}</b></span>
                   {sections.length > 0 && <span>sections <b>{sections.length}</b></span>}
                   {markers.length > 0 && <span>events <b>{markers.length}</b></span>}
-                  <span>terms <b>{terms.length}</b></span>
-                  <span>requests <b>1</b></span>
+                  <span>terms <b>{jobs.reduce((n, j) => n + j.terms.length, 0)}</b></span>
+                  <span>requests <b>{jobs.length}</b></span>
                   <span>redacted <b>{redactions}</b></span>
                   <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
                   <span>≈ <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 <TravelsAsWritten fields={[
-                  { what: "[term]", plural: "[terms]", values: terms },
+                  { what: "[term]", plural: "[terms]", values: jobs.flatMap((j) => j.terms) },
                   { what: "section label", plural: "section labels", values: sections.map((x) => `${x.dim}: ${x.value}`) },
                 ]} />
               </>
             ) : (
               <p className="about-lede" style={{ marginTop: 10 }}>
-                {!pid ? "Pick a transcript above and the payload, the token count and the price appear here."
+                {jobs.length > 1 ? "Check each ticked transcript above. Each needs a condition in [brackets] and a speaker set to “rewrite”."
+                  : !pid ? "Pick a transcript above and the payload, the token count and the price appear here."
                   : !lines.length ? "This transcript has no lines to read."
-                    : !rewritable ? "Set at least one speaker to “rewrite”."
+                    : !jobs[0]?.rewritable ? "Set at least one speaker to “rewrite”."
                       : tooBig ? "Too long for one request — see above."
                         : "Name at least one condition in [brackets] above, and the payload, the token count and the price appear here."}
               </p>
@@ -342,8 +284,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
           </AiBody>
 
-          <SendFooter busy={busy} requests={1} doing="Reading the whole transcript" hideSend={!ready}
-            run={runState} noun={noun}
+          <SendFooter busy={busy} requests={jobs.length} doing="Reading the whole transcript" hideSend={!ready}
+            run={runState} noun={noun} label={runner.label}
             onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>
       )}

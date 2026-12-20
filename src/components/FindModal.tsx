@@ -38,6 +38,7 @@ import { chunksOf, estimateSuggestTokens, renderSuggestChunk, suggestChunk,
 import { findChunksOf, estimateFindTokens, renderFindChunk, findChunk } from "../ai/find";
 import { lineSize, WINDOW_PACK, codedLines } from "../ai/pack";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { TranscriptList, RequestPreview } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
 import { reviewRun } from "../reviewRun";
@@ -274,12 +275,6 @@ export function FindModal({ initialCodes = [], onClose }: {
     x.lines.filter((l) => lineSize(l, red, context) > WINDOW_PACK.hardCap)
       .map((l) => `${x.pid}:${l.id}`)), [perPid, red, context]);
 
-  const first = perPid.find((x) => x.chunks.length);
-  const preview = !first ? ""
-    : mode === "codes"
-      ? renderSuggestChunk(first.chunks[0].slice(0, 6), codes, red, context)
-      : renderFindChunk(first.chunks[0].slice(0, 6), question, red, context);
-
   // Every live code with what it rests on. Counts come from ACCEPTED segments
   // in loaded transcripts, the same basis the Draft-definitions list uses, so
   // the two dialogs cannot disagree about how big a code is.
@@ -319,6 +314,7 @@ export function FindModal({ initialCodes = [], onClose }: {
   // one request per window of each transcript, in order
   const jobs = useMemo(() => perPid.flatMap((t) => t.chunks.map((chunk) => ({ pid: t.pid, chunk, omitted: t.omitted }))),
     [perPid]);
+  const sentCount = new Set(jobs.map((j) => j.pid)).size;
   // what was approved, as one string: Try again resends only if this is unchanged
   const fingerprint = () => JSON.stringify([mode, model.id,
     jobs.map((j) => [j.pid, j.chunk.map((l) => [l.id, l.speaker, l.text, l.coded ?? null]), [...j.omitted]]),
@@ -422,8 +418,8 @@ export function FindModal({ initialCodes = [], onClose }: {
           <AiBody busy={busy}>
             {sentLines > 0 && (
               <p className="ai-sends">
-                <b>This sends {sentLines.toLocaleString()} lines from {chosen.length} transcript
-                {chosen.length === 1 ? "" : "s"}.</b>
+                <b>This sends {sentLines.toLocaleString()} lines from {sentCount} transcript
+                {sentCount === 1 ? "" : "s"}.</b>
               </p>
             )}
 
@@ -554,35 +550,12 @@ export function FindModal({ initialCodes = [], onClose }: {
                 leave the device, and a hit cannot span one.
               </p>
             )}
-            <div className="ai-tlist" role="group" aria-label="Transcripts to search">
-              {all.map((p) => {
-                const row = perPid.find((x) => x.pid === p);
-                return (
-                <label key={p} className={"ai-trow" + (pids.has(p) ? " on" : "")}>
-                  <input type="checkbox" checked={pids.has(p)} disabled={busy}
-                    onChange={() => setPids((s) => {
-                      const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n;
-                    })} />
-                  <span className="tName">{p}</span>
-                  {/* per transcript, not just a total: this is the one run that
-                      can span a study, and one number hides which file is dear */}
-                  <span className="tMeta">
-                    {row?.chunks.length
-                      ? <>{row.chunks.length} request{row.chunks.length === 1 ? "" : "s"} ·{" "}
-                        {row.tok.toLocaleString()} tokens</>
-                      /* every speaker in it is context-only or withheld, so the
-                         guard would drop any hit — sending it would cost money
-                         for an answer that cannot be used */
-                      : <em>{scope === "coded" && !row?.lines.length ? "no coded excerpts" : "nothing to search"}</em>}
-                  </span>
-                </label>
-                );
-              })}
-            </div>
-            <div className="ai-rowbtns">
-              <button className="btn" disabled={busy} onClick={() => setPids(new Set(all))}>All</button>
-              <button className="btn" disabled={busy} onClick={() => setPids(new Set())}>None</button>
-            </div>
+            <TranscriptList rows={all.map((pid) => ({ pid }))} picked={pids} setPicked={setPids} label="Transcripts to search" meta={({ pid: p }) => {
+              const row = perPid.find((x) => x.pid === p);
+              return row?.chunks.length
+                ? <>{row.chunks.length} request{row.chunks.length === 1 ? "" : "s"} · {row.tok.toLocaleString()} tokens</>
+                : <em>{scope === "coded" && !row?.lines.length ? "no coded excerpts" : "nothing to search"}</em>;
+            }} />
 
             {voices.length > 0 && (
               <>
@@ -615,17 +588,13 @@ export function FindModal({ initialCodes = [], onClose }: {
 
             {requests > 0 && (
               <>
-                <div className="ai-payload">
-                  <div className="ai-payload-head">
-                    <span className="eyebrow">Exactly what leaves your device</span>
-                    <span className="ai-model">{model.id}</span>
-                  </div>
-                  <pre className="nicescroll">{preview}{"\n…"}</pre>
-                  <p className="ai-payload-more">
-                    First of <b>{requests}</b> request{requests === 1 ? "" : "s"} across{" "}
-                    <b>{chosen.length}</b> transcript{chosen.length === 1 ? "" : "s"}.
-                  </p>
-                </div>
+                <RequestPreview jobs={jobs} model={model.id}
+                  singleNote={<p className="ai-payload-more">First of <b>{requests}</b> request{requests === 1 ? "" : "s"} across <b>{sentCount}</b> transcript.</p>}
+                  render={({ chunk }, multi) => {
+                    const lines = multi ? chunk : chunk.slice(0, 6);
+                    return (mode === "codes" ? renderSuggestChunk(lines, codes, red, context)
+                      : renderFindChunk(lines, question, red, context)) + (multi ? "" : "\n…");
+                  }} />
                 <div className="ai-facts">
                   <span>lines <b>{sentLines.toLocaleString()}</b></span>
                   <span>requests <b>{requests}</b></span>
@@ -655,8 +624,8 @@ export function FindModal({ initialCodes = [], onClose }: {
             </div>
           )}
 
-          <SendFooter busy={busy} requests={requests} doing="Searching" label={spec.label}
-            run={runState} noun={noun}
+          <SendFooter busy={busy} requests={requests} doing="Searching"
+            run={runState} noun={noun} label={runner.label}
             onSend={() => runner.start(spec)} disabled={!ready}
             blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
               : mode === "question" && !named ? "Name it and describe it"

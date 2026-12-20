@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 // Consent gate for the code-suggestion run (F3 of AI-ASSIST.md) — same contract
-// as the scan/ground/merge modals. Scope: ONE transcript, chunked into windows,
+// as the scan/ground/merge modals. Scope: each transcript chunked into windows,
 // each sent with the codebook (name + def + a couple of exemplars).
 // Applies proposals as CANDIDATE segments (proposedBy "AI · <model>") for review;
 // skips any range already carrying that code (accepted or rejected).
@@ -9,16 +9,17 @@
 // transcript (its menu says "AI for this transcript"), while the Assist tab passes
 // `choose` and picks from the corpus in here — Assist has no active transcript.
 import { useMemo, useRef, useState } from "react";
-import { AI_PROPOSED_BY_PREFIX, guessQuiet, linesOf, liveCodes, useStore } from "../state/store";
+import { AI_PROPOSED_BY_PREFIX, linesOf, liveCodes, useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { chunksOf, renderSuggestChunk, estimateSuggestTokens, suggestChunk, overlapsExisting,
   SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
-import { runReadout } from "../ai/run";
+import { windowJobs, jobFingerprint, lineInputs, runReadout } from "../ai/run";
 import { reviewRun } from "../reviewRun";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { RequestPreview, TranscriptList, useSpeech, useTranscriptPick } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
@@ -30,48 +31,13 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
 }) {
   const transcripts = useStore((s) => s.transcripts);
   const lang = useStore((s) => s.ui.lang);
-  const tabs = useStore((s) => s.tabs);
+  const { all, picked, setPicked, pids, pid } = useTranscriptPick(initial, choose);
+  const { sources, speakers, context, setRole } = useSpeech(pids);
   const aiLog = useStore((s) => s.aiLog);
-  // `choose` shows the picker (Assist); without it the scope is whatever the caller
-  // passed and can't be changed here. "" means nothing picked yet.
-  const [picked, setPicked] = useState(initial ?? "");
-  const pid = picked;
-  const allLines = useMemo(() => linesOf(transcripts, lang, pid), [transcripts, lang, pid]);
-  // Lines the researcher had selected on THIS transcript, if any. Scoping a run to
-  // a passage is the point of the selection they already made; the toggle lives in
-  // the gate so the payload preview, the token count and the price answer to it.
   const selection = useStore((s) => s.selection);
-  const selIds = useMemo(
-    () => (selection.pid === pid && selection.lines.size ? selection.lines : null),
-    [selection, pid]);
+  const selIds = selection.pid && pids.includes(selection.pid) && selection.lines.size ? selection.lines : null;
   const [onlySel, setOnlySel] = useState(true);
   const scoped = !!selIds && onlySel;
-  const lines = useMemo(
-    () => (scoped ? allLines.filter((l) => selIds!.has(l.id)) : allLines),
-    [allLines, scoped, selIds]);
-
-  // Whose speech may CARRY a code. Every line is still sent (the exchange needs
-  // its questions), but unticked speakers ride as [context] — never coded, and a
-  // proposal landing only on them is dropped (sanitizeSuggestReply). Defaults to
-  // the researcher unticked, by the same whole-label guess the speaker map uses;
-  // per transcript, so a change of pid recomputes rather than carrying names over.
-  const speakers = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const l of allLines) m.set(l.speaker.trim(), (m.get(l.speaker.trim()) ?? 0) + 1);
-    return [...m.entries()];
-  }, [allLines]);
-  const [context, setContext] = useState<Set<string>>(() => new Set(guessQuiet([...new Set(allLines.map((l) => l.speaker.trim()))])));
-  const pickPid = (p: string) => {
-    setPicked(p);
-    const ls = linesOf(transcripts, lang, p);
-    setContext(new Set(guessQuiet([...new Set(ls.map((l) => l.speaker.trim()))])));
-  };
-  const toggleSpeaker = (sp: string) =>
-    setContext((prev) => {
-      const n = new Set(prev);
-      n.has(sp) ? n.delete(sp) : n.add(sp);
-      return n;
-    });
   const segments = useStore((s) => s.segments);
   const codebook = useStore((s) => s.codebook);
   const ai = useStore((s) => s.ai);
@@ -162,8 +128,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
   const choices = useMemo(() => {
     if (!choose) return [];
     const findRuns = new Set(aiLog.flatMap((c) => (c.task === "find" && c.runId ? [c.runId] : [])));
-    const pids = [...tabs, ...Object.keys(transcripts).filter((p) => !tabs.includes(p))];
-    return pids.filter((p) => transcripts[p]).map((p) => {
+    return all.map((p) => {
       const runs = aiLog.filter((c) => c.task === "suggest" && c.pid === p);
       const waiting = segments.filter((s) => s.pid === p && s.status === "candidate");
       return {
@@ -171,7 +136,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
         cands: waiting.length, fromFind: waiting.filter((s) => s.runId && findRuns.has(s.runId)).length,
       };
     });
-  }, [choose, tabs, transcripts, aiLog, segments]);
+  }, [choose, all, transcripts, aiLog, segments]);
 
   // A discontiguous selection leaves gaps, and a proposal must never bridge one
   // — the model would be answering across lines it was never shown. That used to
@@ -180,47 +145,48 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
   // in a 300-line transcript meant 150 requests, each repeating the system
   // prompt and the whole codebook. The rule lives in sanitizeSuggestReply now
   // (`omitted`), so the selection packs normally.
-  const chunks = useMemo(() => chunksOf(lines, red, context), [lines, red, context]);
-  const omitted = useMemo(() => (scoped
-    ? new Set(allLines.filter((l) => !selIds!.has(l.id)).map((l) => l.id))
-    : undefined), [scoped, allLines, selIds]);
-  const inTok = useMemo(() => chunks.reduce((n, c) => n + estimateSuggestTokens(c, chosen, red, context), 0), [chunks, chosen, red, context]);
+  const jobs = useMemo(() => windowJobs(sources, (ls) => chunksOf(ls, red, context), scoped ? selection : undefined, context),
+    [sources, red, context, scoped, selection]);
+  const lines = useMemo(() => jobs.flatMap((j) => j.lines), [jobs]);
+  const inTok = useMemo(() => jobs.reduce((n, j) => n + estimateSuggestTokens(j.lines, chosen, red, context), 0), [jobs, chosen, red, context]);
   const redactions = useMemo(() => {
     const perBook = chosen.reduce((n, c) => n + red.count(c.def) + c.excerpts.reduce((m, e) => m + red.count(e), 0), 0);
     const win = lines.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0);
-    return perBook * chunks.length + win; // the codebook rides every chunk
-  }, [chosen, lines, red, chunks.length]);
+    return perBook * jobs.length + win; // the codebook rides every chunk
+  }, [chosen, lines, red, jobs.length]);
   const estCost = costOf(model, inTok, estimateTokens(" ".repeat(lines.length * 6)));
-  const preview = chunks.length ? renderSuggestChunk(chunks[0].slice(0, 8), chosen, red, context) : "";
   const ready = chosen.length > 0 && lines.length > 0;
 
   const exampleFrom = [...new Set(chosen.flatMap((c) => [...(from.get(c.name) ?? [])]))].sort();
   // what was approved, as one string: Try again resends only if this is unchanged
-  const fingerprint = () => JSON.stringify([pid, model.id, chunks.map((c) => c.map((l) => [l.id, l.speaker, l.text])),
-    chosen, [...context].sort(), [...(omitted ?? [])], ai.redactTerms]);
+  const fingerprint = () => jobFingerprint(jobs, [model.id, chosen, [...context].sort(), ai.redactTerms],
+    (j) => [lineInputs(j), [...(j.omitted ?? [])]]);
+  const sentPids = [...new Set(jobs.map((j) => j.pid))];
+  const selectedOnly = scoped && sentPids.length === 1 && sentPids[0] === selection.pid;
   const noun: [string, string] = ["candidate coding", "candidate codings"];
   const spec: RunSpec = {
-    requests: chunks.length, fingerprint,
+    requests: jobs.length, fingerprint, label: (i) => jobs[i].pid,
     onAttempt: () => { undoFor.current = ""; },
     call: (i) => ({
-      model: model.id, task: "suggest", pid,
+      model: model.id, task: "suggest", pid: jobs[i].pid,
       // text AND speaker, plus the codebook that rides every chunk — count
       // what the renderer actually replaces; the same count on a failure row
-      lines: chunks[i].length,
-      redactions: chunks[i].reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0)
+      lines: jobs[i].lines.length,
+      redactions: jobs[i].lines.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0)
         + chosen.reduce((n, c) => n + red.count(c.def) + c.excerpts.reduce((m, x) => m + red.count(x), 0), 0),
     }),
     send: async (i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      const { pid, omitted } = jobs[i];
       const { proposals, rejected, usage } = await suggestChunk({
-        key, model: model.id, lines: chunks[i], codes: chosen, redaction: red, context, omitted,
+        key, model: model.id, lines: jobs[i].lines, codes: chosen, redaction: red, context, omitted,
         // only across a run of more than one request: a cache write bills at
         // 1.25x, so asking on a single request costs more than not asking.
         // Keyed on the run so its windows reach the same machine — and
         // OPAQUE: this is a request field, and it once carried the pid, which
         // is a filename the researcher chose and often a participant ID.
-        cacheKey: chunks.length > 1 ? runId : undefined,
+        cacheKey: jobs.length > 1 ? runId : undefined,
         signal,
       });
       // an answer that lands after Stop is ignored: the receipt says so
@@ -261,13 +227,13 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
 
         {runState.phase === "ended" ? (
           <RunReceipt unusableWhy="it named a line or a code that was not sent" name="Suggest codes" noun={noun}
-            where={<>waiting in <b>Assist → Suggest codes</b>, and striped in {pid}</>}
+            where={<>waiting in <b>Assist → Suggest codes</b>, and striped in {runner.where}</>}
             {...runner.receipt(spec)} reviewLabel="Review in Assist → Suggest codes" onReview={review} undo="segments" onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>
               <p className="about-lede">
-                The AI reads {pid ? <b>{pid}</b> : "one transcript"} against your codebook and
+                The AI reads {pid ? <b>{pid}</b> : "each selected transcript"} against your codebook and
                 proposes where each existing code might apply. They arrive as <b>candidate
                 codings</b> for you to accept or reject — it never invents a code.
               </p>
@@ -276,36 +242,30 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   scrolled out of view while Send stayed visible and enabled. */}
               {ready && (
                 <p className="ai-sends">
-                  <b>This sends {lines.length} {scoped ? "selected " : ""}line{lines.length === 1 ? "" : "s"} of “{pid}” plus your{" "}
+                  <b>This sends {lines.length} {selectedOnly ? "selected " : ""}line{lines.length === 1 ? "" : "s"}{" "}
+                  {sentPids.length === 1 ? `of “${sentPids[0]}”` : `from ${sentPids.length} transcripts`} plus your{" "}
                   {chosen.length}-code codebook (with every request).</b>
                 </p>
               )}
               {choose && (
                 <>
-                  {/* Nothing is preselected when the caller didn't name a transcript: the
-                      primary button stays disabled until you pick, so a reflex click can't
-                      spend money sending the wrong participant's speech. */}
-                  <div className="ai-sec">Transcript <span className="ai-sec-hint">the run reads this one, start to end</span></div>
-                  <div className="ai-tlist" role="radiogroup" aria-label="Transcript to suggest codes for">
-                    {choices.map((c) => (
-                      <label key={c.pid} className={"ai-trow" + (picked === c.pid ? " on" : "")}>
-                        <input type="radio" name="suggest-pid" checked={picked === c.pid}
-                          onChange={() => pickPid(c.pid)} disabled={busy} />
-                        <span className="tName">{c.pid}</span>
-                        <em>{c.n} lines
-                          {` · ${c.readout}`}
-                          {c.cands > 0 ? ` · ${c.cands} waiting${c.fromFind ? ` (${c.fromFind} from Find)` : ""}` : ""}</em>
-                      </label>
-                    ))}
-                  </div>
+                  <div className="ai-sec">Transcripts</div>
+                  <TranscriptList rows={choices} picked={picked} setPicked={setPicked} label="Transcripts to suggest codes for" meta={(c) => (
+                    <>{c.n} lines
+                      {picked.has(c.pid) && !sentPids.includes(c.pid) && (
+                        c.n && context.size ? " · nothing to code: every speaker is context only" : " · nothing to code"
+                      )}
+                      {` · ${c.readout}`}
+                      {c.cands > 0 ? ` · ${c.cands} waiting${c.fromFind ? ` (${c.fromFind} from Find)` : ""}` : ""}</>
+                  )} />
                 </>
               )}
               {selIds && (
                 <label className="ai-spk" style={{ margin: "8px 0" }}>
                   <input type="checkbox" checked={onlySel} disabled={busy}
                       onChange={() => setOnlySel((v) => !v)} />
-                  <span>Only the {selIds.size} line{selIds.size === 1 ? "" : "s"} you selected{" "}
-                  <em>suggestions land only there, and the rest of {pid} is not sent, apart from any codebook examples taken from it</em></span>
+                  <span>Only the {selIds.size} line{selIds.size === 1 ? "" : "s"} you selected{pids.length > 1 && ` in ${selection.pid} (other transcripts are unaffected)`}{" "}
+                  <em>suggestions land only there, and the rest of {selection.pid} is not sent, apart from any codebook examples taken from it</em></span>
                 </label>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
@@ -350,14 +310,14 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
               )}
               {/* every line still goes (the exchange needs its questions); unticking
                   only stops a speaker's lines from CARRYING a code */}
-              {pid && speakers.length > 1 && (
+              {(speakers.length > 1 || context.size > 0) && pids.length > 0 && (
                 <>
                   <div className="ai-sec">Whose speech gets coded{" "}
                     <span className="ai-sec-hint">unticked speakers are sent as context, never coded</span></div>
                   <div className="ai-spks">
                     {speakers.map(([sp, n]) => (
                       <label key={sp} className="ai-spk">
-                        <input type="checkbox" checked={!context.has(sp)} onChange={() => toggleSpeaker(sp)} disabled={busy} />
+                        <input type="checkbox" checked={!context.has(sp)} onChange={() => setRole(sp, context.has(sp) ? "rewrite" : "context")} disabled={busy} />
                         <span>{sp} <em>{n}</em></span>
                       </label>
                     ))}
@@ -368,34 +328,25 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                 <p className="about-lede" style={{ marginTop: 10 }}>
                   {book.length === 0
                     ? "Your codebook is empty — add some codes first, and the AI can suggest where they apply."
-                    : !pid
+                    : !pids.length
                       ? "Pick a transcript above and the payload, the token count and the price appear here."
                       // the codes are all unticked: a run with nothing to propose
                       // FROM is not a transcript with nothing in it, and saying
                       // the latter sends you looking in the wrong place
                       : chosen.length === 0
                         ? "No codes ticked — tick at least one above."
-                        : "This transcript has no lines to read."}
+                        : context.size ? "Nothing to code. Tick a speaker to code their lines."
+                          : "This transcript has no lines to read."}
                 </p>
               ) : (
                 <>
-                  <div className="ai-payload">
-                    <div className="ai-payload-head">
-                      <span className="eyebrow">Exactly what leaves your device</span>
-                      <span className="ai-model">{model.id}</span>
-                    </div>
-                    <pre className="nicescroll">{preview}{chunks[0].length > 8 || chunks.length > 1 ? "\n…" : ""}</pre>
-                    {/* the box is headed "exactly what leaves your device" and shows
-                        ONE request; with variable packing two singleton chunks used to
-                        render with no ellipsis and no hint that more was going */}
-                    {chunks.length > 1 && (
-                      <p className="ai-payload-more">First of <b>{chunks.length}</b> requests — the rest carry the same shape.</p>
-                    )}
-                  </div>
+                  <RequestPreview jobs={jobs} model={model.id} render={({ lines }, multi) =>
+                    renderSuggestChunk(multi ? lines : lines.slice(0, 8), chosen, red, context)
+                    + (!multi && (lines.length > 8 || jobs.length > 1) ? "\n…" : "")} />
                   <div className="ai-facts">
                     <span>lines <b>{lines.length}</b></span>
                     <span>codes <b>{chosen.length}</b></span>
-                    <span>requests <b>{chunks.length}</b></span>
+                    <span>requests <b>{jobs.length}</b></span>
                     <span>redacted <b>{redactions}</b></span>
                     <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
                     <span>≈ <b>${estCost.toFixed(4)}</b></span>
@@ -417,12 +368,12 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
 
             {!ready ? (
               <div className="imp-actions">
-                {chosen.length > 0 && !pid && <button className="btn primary" disabled>Pick a transcript</button>}
+                {chosen.length > 0 && !pids.length && <button className="btn primary" disabled>Pick a transcript</button>}
                 <button className="btn" onClick={onClose}>Close</button>
               </div>
             ) : (
-              <SendFooter busy={busy} requests={chunks.length} doing="Suggesting"
-                run={runState} noun={noun}
+              <SendFooter busy={busy} requests={jobs.length} doing="Suggesting"
+                run={runState} noun={noun} label={runner.label}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>
