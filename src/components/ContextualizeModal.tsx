@@ -147,7 +147,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
     fingerprint: () => JSON.stringify([pid, model.id, brief, lines.map((l) => [l.id, l.speaker, l.text]),
       [...context].sort(), sections, markers, offset, ai.redactTerms]),
     call: () => ({ model: model.id, task: "contextualize", pid, lines: lines.length, redactions }),
-    send: async (_i, { signal }) => {
+    send: async (_i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { flags, dropped, usage } = await contextualize({
@@ -166,7 +166,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
         return n + fs.filter((f) => rec.rejected!.some((r) => r.lens === SUBST_LENS && r.quote === f.quote && r.fix === f.fix)).length;
       }, 0);
       st.addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
-        { rescan: true, model: model.id });
+        { rescan: true, model: model.id, runId });
       const added = Object.values(flags).reduce((n, f) => n + f.length, 0) - refused;
       return { got: { landed: added, unusable: dropped, skipped: refused }, usage };
     },
@@ -186,7 +186,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
         <RunReceipt decided="substitutions you had rejected on these lines" unusableWhy="a quote not found once in its line, or a term not in your brief" name="Contextualize" noun={noun} {...runner.receipt(spec)}
           where={<>marked in {pid}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
             you write it in</>}
-          reviewLabel="Review in Assist → Contextualize" onReview={review} onClose={onClose}>
+          reviewLabel="Review in Assist → Contextualize" onReview={review} undo="flags" onClose={onClose}>
           {runState.tally.landed > 0 && (
             <p className="about-lede">In the transcript, select a marked line and press <kbd>M</kbd> (or click the mark) to
               read the evidence and write it in.</p>

@@ -255,13 +255,6 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
     st.setActive("assist");
     onClose();
   };
-  // one undo step of its own, and a Decisions row like Clear candidates; the
-  // receipt has nothing left to describe, so the gate closes
-  const undoRun = () => {
-    useStore.getState().deleteSegmentsBy({ status: "candidate", runId: runState.runId });
-    onClose();
-  };
-
 
   return (
     <AiModal title={pid ? <>Suggest codes for “{pid}”</> : <>Suggest codes</>} busy={busy} onClose={onClose}>
@@ -269,7 +262,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
         {runState.phase === "ended" ? (
           <RunReceipt unusableWhy="it named a line or a code that was not sent" name="Suggest codes" noun={noun}
             where={<>waiting in <b>Assist → Suggest codes</b>, and striped in {pid}</>}
-            {...runner.receipt(spec)} onReview={review} onUndo={undoRun} onClose={onClose} />
+            {...runner.receipt(spec)} reviewLabel="Review in Assist → Suggest codes" onReview={review} undo="segments" onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>

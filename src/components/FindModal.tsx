@@ -399,18 +399,13 @@ export function FindModal({ initialCodes = [], onClose }: {
     st.setActive("assist");
     onClose();
   };
-  const undoRun = () => {
-    useStore.getState().deleteSegmentsBy({ status: "candidate", runId: runState.runId });
-    onClose();
-  };
-
 
   return (
     <AiModal title="Find passages" busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
         <RunReceipt unusableWhy="it named a line or a code that was not sent" name="Find passages" noun={noun}
           where={<>waiting in <b>Assist → Suggest codes</b></>}
-          {...runner.receipt(spec)} onReview={review} onUndo={undoRun} onClose={onClose}>
+          {...runner.receipt(spec)} reviewLabel="Review in Assist → Suggest codes" onReview={review} undo="segments" onClose={onClose}>
           {/* naming before seeing evidence is the cost of this mode; undoing
               that has to be one gesture from here, not a hunt in the codebook */}
           {made && runState.tally.landed === 0 && Object.hasOwn(useStore.getState().codebook, made) && (

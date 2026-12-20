@@ -111,15 +111,27 @@ export interface Segment {
 export const AI_PROPOSED_BY_PREFIX = "AI · ";
 const isAiProposed = (proposedBy?: string): proposedBy is string =>
   proposedBy?.startsWith(AI_PROPOSED_BY_PREFIX) ?? false;
-export interface CodeGroup { name: string; codes: string[]; rationale?: string }
+export interface CodeGroup { runId?: string; name: string; codes: string[]; rationale?: string }
+// Follow a proposal through immutable copies and Ctrl+Z, without serializing
+// an undo history into the project or autosave.
+const displaced = Symbol("displaced proposals");
+type PendingPair = MergeProposal & { flipped?: boolean; at?: string; runId?: string; [displaced]?: PendingPair };
+interface PriorPlan {
+  actions: CodePlanAction[];
+  clusters: CodeCluster[];
+  proposed: Set<string>;
+  layout?: { positions: StageLayout["reconcile"]; islands: StageLayout["reconcile"] };
+}
+
 // a pending reconciliation proposal (Code map): reviewed one verdict at a time
 interface CodePlanAction {
+  [displaced]?: PriorPlan;
   code: string; action: "rename" | "merge" | "remove";
   newName?: string; into?: string; rationale: string;
   // where the proposal came from, so the ledger row it eventually writes can
   // say so. Absent on proposals made before this existed, and on hand-made
   // ones, which are the researcher's by definition.
-  source?: DecisionSource; model?: string; at?: string;
+  source?: DecisionSource; model?: string; at?: string; runId?: string;
 }
 // a pending merge-CLUSTER: 2+ member codes proposed as ONE concept. survivor is
 // one of the members; newName optionally renames the merged concept. Persisted
@@ -135,7 +147,24 @@ export type MapStage = "reconcile" | "themes" | "areas";
 type StageLayout = Record<MapStage, Record<string, { x: number; y: number }>>;
 const emptyLayout = (): StageLayout => ({ reconcile: {}, themes: {}, areas: {} });
 
+export const ownsGroups = (groups: CodeGroup[], runId: string) =>
+  groups.length > 0 && groups.every((g) => g.runId === runId);
+
+// Landing clears the stage. Positions added since then take precedence.
+function restoreLayout(s: State, stage: MapStage, positions: StageLayout[MapStage], islands: StageLayout[MapStage]) {
+  return {
+    mapPositions: { ...s.mapPositions, [stage]: { ...positions, ...s.mapPositions[stage] } },
+    mapIslandPos: { ...s.mapIslandPos, [stage]: { ...islands, ...s.mapIslandPos[stage] } },
+  };
+}
+export interface GroupRun {
+  runId: string; row: number;
+  before: { codeAreas: CodeGroup[]; codeAreasFp: string }
+    | { codeGroups: CodeGroup[]; positions: StageLayout["themes"]; islands: StageLayout["themes"] };
+}
+
 interface CodeCluster {
+  [displaced]?: PriorPlan;
   // A capsule's IDENTITY, and the only stable thing about it. The map keys a
   // hand-placed capsule's position by this, because the list index is not
   // identity: accept or dismiss one proposal and every later capsule would
@@ -144,7 +173,7 @@ interface CodeCluster {
   cid?: number;
   survivor: string; codes: string[]; newName?: string; rationale: string;
   // same as CodePlanAction: whose idea this merge was (see Decision)
-  source?: DecisionSource; model?: string; at?: string;
+  source?: DecisionSource; model?: string; at?: string; runId?: string;
   // an AI-generated glimpse of what this group means (halo menu), persisted,
   // with the membership it described — a drifted membership marks it stale
   desc?: string;
@@ -360,6 +389,8 @@ export interface Ai {
 // `lenses` records which scans this line has been checked under at that hash: a line
 // already scanned under every requested lens isn't re-sent (or re-billed).
 export interface LineFlags { hash: string; lenses?: string[]; spans: Flag[];
+  /** Last run to read each lens, even when it found no marks. */
+  lensRun?: Record<string, string>;
   /** marks the researcher rejected on this text (D2): a re-scan or a re-read
       does not bring them back. Keyed to `hash` like the spans, so an edited
       line forgets them and may be proposed again. */
@@ -487,6 +518,8 @@ const sectionDecisionLabels = (items: Pick<Stretch, "dim" | "value">[]) =>
     the saved workspace hold it with the codebook. A draft never touches `def`:
     only an accept writes (see acceptDefDraft). */
 export interface DefDraft {
+  [displaced]?: DefDraft;
+  runId?: string;
   text: string;        // what the model drafted, placeholders restored
   // the definition it was drafted against, maybe "". When the code's definition
   // no longer equals this, the draft answers a question nobody is asking any
@@ -576,7 +609,7 @@ export interface State {
   // the review can continue after a reload. `flipped` is the researcher's
   // choice of which code survives. A rejected pair is not kept here: its
   // "dismiss" row in Decisions is the memory both finders read (refusedPairs).
-  mergeProposals: (MergeProposal & { flipped?: boolean; at?: string })[];
+  mergeProposals: PendingPair[];
   // Code map layout positions (session-only: ride the undo history, never the
   // project file). Keys: chip name or island/orbit node id.
   // Reconcile and Themes are different stages showing different structures
@@ -687,10 +720,12 @@ export interface State {
     rescan?: boolean;
     /** the model that proposed these, for the "AI · model · date" each mark shows */
     model?: string;
+    runId?: string;
   }) => Flag[];
+  undoFlagRun: (runId: string) => void;
   addGrounds: (recs: Record<number, GroundRec>) => void;
   /** put grounding records back as they were before a run: null = none */
-  restoreGrounds: (before: Record<number, GroundRec | null>) => void;
+  restoreGrounds: (before: Record<number, GroundRec | null>, runId?: string) => void;
   /** a run's own way back (Ground's or a summary's) took effect: its row stays, marked */
   markDecisionUndone: (at: number) => void;
   /** D2 Reject on a mark: it goes, is remembered on its line so no re-scan or
@@ -745,13 +780,13 @@ export interface State {
       by one ("all except these"). */
   applyFixes: (pid: string, lens: string, lang?: Lang, skip?: (f: Flag) => boolean) => number;
   /** a whole run's proposals, as ONE undoable gesture. Returns how many landed. */
-  landSections: (pid: string, proposals: SectionProposal[], proposedBy: string) => number;
+  landSections: (pid: string, proposals: SectionProposal[], proposedBy: string, runId?: string) => number;
   setStretchStatus: (i: number, status: StretchStatus) => void;
   /** every candidate on this transcript accepted at once — one gesture */
   acceptSections: (pid: string) => number;
   /** the way out of a run nobody wanted (cf. deleteSegmentsBy). Deleting a
       REJECTED stretch also forgets it, so a re-run may propose it again. */
-  deleteStretchesBy: (opts: { pid?: string; status: StretchStatus }) => number;
+  deleteStretchesBy: (opts: { pid?: string; status: StretchStatus; runId?: string }) => number;
   setStretchColor: (value: string, color: string) => void;
   setCodePlan: (plan: CodePlanAction[]) => void;
   setCodeClusters: (clusters: CodeCluster[]) => void;
@@ -759,9 +794,10 @@ export interface State {
   setClusterNote: (cid: number, note: ClusterNote) => void;
   /** turn a merge proposal down — the record wants the noes as much as the yeses */
   dismissCluster: (ci: number) => void;
+  undoProposalRun: (runId: string) => void;
   /** a Find duplicates run lands: its proposals join the waiting ones (a pair
       already waiting is replaced by the fresh answer), one undo step */
-  setMergeProposals: (ps: MergeProposal[]) => void;
+  setMergeProposals: (ps: MergeProposal[], runId?: string) => void;
   /** Merge: the proposal's pair merges (survivor per `flipped`), one undo step with it */
   acceptMergeProposal: (key: string) => void;
   /** Reject: undoable, recorded, and the pair is not proposed again by either finder */
@@ -796,9 +832,10 @@ export interface State {
   // returns how many of the given clusters/actions it had to drop (see the
   // landing rule inside), so a receipt can count what actually landed
   applyReconcilePlan: (clusters: CodeCluster[], actions: CodePlanAction[], resetLayout: boolean,
-    source?: DecisionSource, model?: string) => { clusters: number; actions: number; stale?: number; staleClusters?: number };
+    source?: DecisionSource, model?: string, runId?: string) => { clusters: number; actions: number; stale?: number; staleClusters?: number };
   // a Themes grouping run landing: islands + fresh layout, ONE entry
   applyThemeGroups: (groups: CodeGroup[]) => void;
+  undoGroupRun: (run: GroupRun) => void;
   // wipe every hand-placed position: the packer lays the stage out fresh (one entry)
   resetMapLayout: (stage: MapStage) => boolean;
   // the whole cluster is applied as ONE undoable step
@@ -860,7 +897,7 @@ export interface State {
       what the receipt has to say: the codes now waiting, the drafts not kept
       because they matched the definition already there, and the drafts not
       brought back because you had rejected that very text before. */
-  landDefDrafts: (drafts: { code: string; def: string }[], model: { id: string; name: string }) =>
+  landDefDrafts: (drafts: { code: string; def: string }[], model: { id: string; name: string }, runId?: string) =>
     { waiting: string[]; same: number; rejected: number };
   /** write a waiting draft as the definition; `edited` is the text after
       "Edit, then accept" (yours, unless it is the draft word for word) */
@@ -942,7 +979,23 @@ interface LineSnap { kind: "line"; pid: string; id: number; line: Line; flags: L
 // Same payload as a line entry, a list of them — the full snapshot cannot
 // serve here, because it deliberately does not carry transcripts.
 interface LinesSnap { kind: "lines"; pid: string; entries: LineSnap[] }
-type UndoEntry = Snap | LineSnap | LinesSnap;
+interface FlagsSnap { kind: "flags"; runId?: string; records: Record<string, LineFlags | null> }
+type UndoEntry = Snap | LineSnap | LinesSnap | FlagsSnap;
+
+// Consecutive requests share the state before the FIRST read of each line.
+// The receipt's undo has no runId here: it is a separate gesture.
+function flagHistory(s: State, keys: string[], runId?: string) {
+  const stack = [...s.undoStack];
+  const top = stack.at(-1);
+  const records: FlagsSnap["records"] = {};
+  for (const key of keys) records[key] = s.aiFlags[key] ?? null;
+  if (runId && top?.kind === "flags" && top.runId === runId) {
+    stack.pop();
+    Object.assign(records, top.records);
+  }
+  stack.push({ kind: "flags", runId, records });
+  return { undoStack: stack.slice(-UNDO_CAP), selRun: false };
+}
 // Every snapshot gets the next number; setNotes records, per sid, the number of
 // the newest snapshot at the time of typing (see restore). Session-only, like
 // the history itself.
@@ -1031,10 +1084,12 @@ function restoreMark(get: () => State, set: (p: Partial<State>) => void, pid: st
   }
   if (lo.ledgerLen !== undefined) set({ ledger: ledgerAt(get().ledger, lo.ledgerLen, lo.ledgerUndone) });
 }
-// The two halves of a history step, for all three entry kinds: what the CURRENT
+// The two halves of a history step, for every entry kind: what the CURRENT
 // state would have to be restored to (the entry that goes on the other stack),
 // and putting an entry's state back.
 function inverse(s: State, o: UndoEntry): UndoEntry {
+  if (o.kind === "flags") return { ...o, records: Object.fromEntries(
+    Object.keys(o.records).map((key) => [key, s.aiFlags[key] ?? null])) };
   if (o.kind === "line") {
     const back = lineEntry(s, o.pid, o.id) ?? o;
     return o.ledgerLen === undefined ? back
@@ -1060,7 +1115,13 @@ function ledgerAt(ledger: Decision[], len: number, undoneFlags?: boolean[]): Dec
 function applyEntry(get: () => State, set: (p: Partial<State>) => void, o: UndoEntry) {
   if (o.kind === "line") restoreLine(get, set, o);
   else if (o.kind === "lines") for (const e of o.entries) restoreLine(get, set, e);
-  else restore(get, set, o);
+  else if (o.kind === "flags") {
+    const aiFlags = { ...get().aiFlags };
+    for (const [key, rec] of Object.entries(o.records)) {
+      if (rec) aiFlags[key] = rec; else delete aiFlags[key];
+    }
+    set({ aiFlags });
+  } else restore(get, set, o);
 }
 
 // The survivor auto-picks itself: the member with the most accepted excerpts
@@ -2160,6 +2221,7 @@ export const useStore = create<State>()(
       // line already held, is not among them, and a receipt must not count it.
       addFlags: (pid, flags, lines, scanned, opts = {}) => {
         const next = { ...get().aiFlags };
+        const touched: string[] = [];
         const landed: Flag[] = [];
         const lensOf = (s: Flag) => s.lens ?? "transcription";
         for (const l of lines) {
@@ -2175,26 +2237,55 @@ export const useStore = create<State>()(
             && (r.fix === undefined || r.fix === s.fix));
           const at = new Date().toISOString();
           const fresh = (flags[l.id] ?? []).filter((s) => (!had.includes(lensOf(s)) || redo.includes(lensOf(s))) && !refused(s))
-            .map((s) => (opts.model ? { ...s, model: opts.model, at } : s));
+            .map((s) => ({ ...s, ...(opts.model ? { model: opts.model, at } : {}),
+              ...(opts.runId ? { runId: opts.runId } : {}) }));
+          if (!redo.length && !fresh.length) continue;
+          touched.push(key);
+          const lensRun = { ...prev?.lensRun };
+          for (const lens of redo) {
+            if (opts.runId) lensRun[lens] = opts.runId; else delete lensRun[lens];
+          }
           landed.push(...fresh);
           next[key] = {
             hash,
             lenses: [...new Set([...had, ...redo])],
             spans: [...kept, ...fresh],
+            ...(Object.keys(lensRun).length ? { lensRun } : {}),
             ...(rejected.length ? { rejected } : {}),
           };
         }
-        set({ aiFlags: next, redoStack: [] }); // line-entry redo snapshots hold flags — invalidate
+        // Line-entry redo snapshots hold flags too, even for callers without a run id.
+        set({ aiFlags: next, redoStack: [],
+          ...(opts.runId && touched.length ? flagHistory(get(), touched, opts.runId) : {}) });
         return landed;
+      },
+      undoFlagRun: (runId) => {
+        const s = get();
+        const aiFlags = { ...s.aiFlags };
+        const touched: string[] = [];
+        for (const [key, rec] of Object.entries(s.aiFlags)) {
+          const spans = rec.spans.filter((sp) => sp.runId !== runId);
+          const { lensRun = {}, ...rest } = rec;
+          if (spans.length === rec.spans.length && !Object.values(lensRun).includes(runId)) continue;
+          touched.push(key);
+          const lenses = (rec.lenses ?? ["transcription"]).filter((lens) => lensRun[lens] !== runId);
+          const kept = Object.entries(lensRun).filter(([, id]) => id !== runId);
+          if (!lenses.length && !spans.length && !rec.rejected?.length) delete aiFlags[key];
+          else aiFlags[key] = { ...rest, lenses, spans, ...(kept.length ? { lensRun: Object.fromEntries(kept) } : {}) };
+        }
+        if (touched.length) set({ aiFlags, redoStack: [], ...flagHistory(s, touched) });
       },
       // grounding results merge in; a deleted segment's record goes with it (below)
       addGrounds: (recs) => set({ aiGrounds: { ...get().aiGrounds, ...recs } }),
       // Ground's "Undo this run": record by record, so it works even after
       // other steps were taken since (the run's own undo step, pushed before
       // its first landing, is what Ctrl+Z takes back)
-      restoreGrounds: (before) => {
+      restoreGrounds: (before, runId) => {
         const next = { ...get().aiGrounds };
-        for (const [sid, rec] of Object.entries(before)) {
+        const restore = Object.entries(before).filter(([sid]) => !runId || (next[+sid]?.runId === runId && next[+sid].hash));
+        if (!restore.length) return;
+        if (runId) get().pushUndo();
+        for (const [sid, rec] of restore) {
           if (rec) next[+sid] = rec; else delete next[+sid];
         }
         set({ aiGrounds: next });
@@ -2919,12 +3010,12 @@ export const useStore = create<State>()(
       // pushUndo, so looping it over thirty proposals would leave thirty undo
       // entries and thirty presses of Ctrl+Z to take a run back — F3 settled
       // this shape already (one push per run; addSegment pushes nothing).
-      landSections: (pid, proposals, proposedBy) => {
+      landSections: (pid, proposals, proposedBy, runId) => {
         if (!proposals.length) return 0;
         get().pushUndo();
         set({ stretches: [...get().stretches, ...proposals.map((p) => ({
           pid, start: p.start, end: p.end, dim: p.dim, value: p.value,
-          status: "candidate" as const, proposedBy, why: p.why,
+          status: "candidate" as const, proposedBy, why: p.why, ...(runId ? { runId } : {}),
         }))] });
         return proposals.length;
       },
@@ -2973,9 +3064,10 @@ export const useStore = create<State>()(
       // Discarding is not rejecting: a rejected stretch is KEPT as memory so a
       // re-run does not propose it again, while a deleted one is forgotten and
       // may come back. Both are offered; the buttons say which is which.
-      deleteStretchesBy: ({ pid, status }) => {
+      deleteStretchesBy: ({ pid, status, runId }) => {
         const cur = get().stretches;
-        const doomed = cur.filter((x) => x.status === status && (!pid || x.pid === pid));
+        const doomed = cur.filter((x) => x.status === status && (!pid || x.pid === pid)
+          && (!runId || x.runId === runId));
         if (!doomed.length) return 0;
         get().pushUndo();
         const gone = new Set(doomed);
@@ -3030,6 +3122,16 @@ export const useStore = create<State>()(
         announce("Map laid out fresh");
         return true;
       },
+      undoGroupRun: ({ runId, before, row }) => {
+        const s = get();
+        if (!ownsGroups("codeAreas" in before ? s.codeAreas : s.codeGroups, runId)) return;
+        s.pushUndo();
+        set("codeAreas" in before ? before : {
+          codeGroups: before.codeGroups,
+          ...restoreLayout(s, "themes", before.positions, before.islands),
+        });
+        s.markDecisionUndone(row);
+      },
       applyThemeGroups: (groups) => {
         get().pushUndo();
         set({
@@ -3039,7 +3141,7 @@ export const useStore = create<State>()(
           mapIslandPos: { ...get().mapIslandPos, themes: {} },
         });
       },
-      applyReconcilePlan: (clusters, actions, resetLayout, source, model) => {
+      applyReconcilePlan: (clusters, actions, resetLayout, source, model, runId) => {
         const at = new Date().toISOString();
         // stamp where these came from ONCE, here, where a run lands — the
         // ledger row is written much later, when the researcher accepts, and
@@ -3051,7 +3153,7 @@ export const useStore = create<State>()(
         // `fresh`: only this run's own proposals — an unstamped pending one
         // (a project saved before stamping) is not this run's to claim either
         const from = <T extends { source?: DecisionSource; model?: string; at?: string }>(x: T, fresh: boolean): T =>
-          source && fresh && !x.source ? { ...x, source, ...(model ? { model } : {}), at } : x;
+          source && fresh && !x.source ? { ...x, source, ...(model ? { model } : {}), ...(runId ? { runId } : {}), at } : x;
         // The answer lands in the codebook as it is NOW, not as it was sent:
         // a code renamed or deleted while the request ran is a member of
         // nothing, and an action naming it would act on nothing (or on a
@@ -3088,7 +3190,6 @@ export const useStore = create<State>()(
         // clear the pending work (and its placements) while saying nothing landed
         if (resetLayout && droppedC + dropped.actions > 0 && !actions.length
           && !clusters.some((c) => c.codes.length >= 2)) return dropped;
-        get().pushUndo();
         const kept = actions.filter((a) => live(a.code)
           && (a.action !== "merge" || live(a.into))
           && (a.action !== "rename" || !taken(a.code, a.newName)));
@@ -3133,8 +3234,30 @@ export const useStore = create<State>()(
           names.add(norm(name));
           return name === c.newName ? c : { ...c, newName: name };
         };
+        const landed = stampCids(keptClusters.map(named).map((c) => from(c, c.cid === undefined)));
+        if (runId) {
+          const s = get();
+          const fresh = [...landed, ...plan].filter((p) => p.runId === runId);
+          // No replacement survived validation, so there would be nothing
+          // on the receipt to undo a layout reset or a displaced proposal.
+          if (!fresh.length && resetLayout) return dropped;
+          const carried = new Set(landed.map((c) => c.cid));
+          const prior: PriorPlan = {
+            actions: s.codePlan.filter((a) => !plan.includes(a)),
+            clusters: s.codeClusters.filter((c) => !carried.has(c.cid)),
+            proposed: new Set(),
+            ...(resetLayout ? { layout: { positions: s.mapPositions.reconcile, islands: s.mapIslandPos.reconcile } } : {}),
+          };
+          // A rerun can replace a cluster with actions or vice versa. Track
+          // which codes got replacements, including ones later decided.
+          for (const item of fresh) {
+            item[displaced] = prior;
+            for (const code of "codes" in item ? item.codes : [item.code]) prior.proposed.add(code);
+          }
+        }
+        get().pushUndo();
         set({
-          codeClusters: stampCids(keptClusters.map(named).map((c) => from(c, c.cid === undefined))),
+          codeClusters: landed,
           codePlan: plan,
           ...(resetLayout ? {
             mapPositions: { ...get().mapPositions, reconcile: {} },
@@ -3322,11 +3445,50 @@ export const useStore = create<State>()(
         const refused = refusedPairs(get().ledger);
         set({ mergeProposals: get().mergeProposals.filter((p) => !refused.has(pairKey(p.from, p.into))) });
       },
-      setMergeProposals: (ps) => {
+      undoProposalRun: (runId) => {
+        const s = get();
+        const codebook = { ...s.codebook };
+        let removed = false;
+        for (const [code, entry] of Object.entries(codebook)) {
+          if (entry.defDraft?.runId !== runId || !draftWaiting(entry)) continue;
+          const { defDraft, ...rest } = entry;
+          const old = defDraft[displaced];
+          codebook[code] = old ? { ...rest, defDraft: old } : rest;
+          removed = true;
+        }
+        const pairs = s.mergeProposals.some((p) => p.runId === runId);
+        const current = [...s.codeClusters, ...s.codePlan].filter((p) => p.runId === runId);
+        if (!removed && !pairs && !current.length) return;
+        const patch: Partial<State> = {};
+        if (removed) patch.codebook = codebook;
+        if (pairs) patch.mergeProposals = s.mergeProposals.flatMap((p) =>
+          p.runId !== runId ? p : p[displaced] ?? []);
+        if (current.length) {
+          const clusters = s.codeClusters.filter((p) => p.runId !== runId);
+          const plan = s.codePlan.filter((p) => p.runId !== runId);
+          const prior = current[0][displaced];
+          if (prior) {
+            const waiting = new Set(current.flatMap((p) => "codes" in p ? p.codes : [p.code]));
+            const occupied = new Set([...clusters.flatMap((c) => c.codes), ...plan.map((a) => a.code)]);
+            const available = (code: string) => Object.hasOwn(s.codebook, code) && !occupied.has(code)
+              && (!prior.proposed.has(code) || waiting.has(code));
+            clusters.push(...prior.clusters.filter((c) => c.codes.every(available)));
+            plan.push(...prior.actions.filter((a) => available(a.code) && (!a.into || Object.hasOwn(s.codebook, a.into))));
+            if (prior.layout) Object.assign(patch, restoreLayout(s, "reconcile", prior.layout.positions, prior.layout.islands));
+          }
+          patch.codeClusters = clusters;
+          patch.codePlan = plan;
+        }
+        s.pushUndo();
+        set(patch);
+      },
+      setMergeProposals: (ps, runId) => {
         get().pushUndo();
         const at = new Date().toISOString();
         const fresh = new Set(ps.map((p) => pairKey(p.from, p.into)));
-        set({ mergeProposals: [...ps.map((p) => ({ ...p, at })),
+        const previous = new Map(get().mergeProposals.map((p) => [pairKey(p.from, p.into), p]));
+        set({ mergeProposals: [...ps.map((p) => ({ ...p, at,
+          ...(runId ? { runId, [displaced]: previous.get(pairKey(p.from, p.into)) } : {}) })),
           ...get().mergeProposals.filter((p) => !fresh.has(pairKey(p.from, p.into)))] });
       },
       acceptMergeProposal: (key) => {
@@ -3453,7 +3615,7 @@ export const useStore = create<State>()(
       // its code until you accept, edit or reject it, as every other codebook run
       // in the app already does. Landing is still one undo step, like
       // landSections: the run is one thing that happened.
-      landDefDrafts: (drafts, model) => {
+      landDefDrafts: (drafts, model, runId) => {
         const next = { ...get().codebook };
         const waiting: string[] = [];
         let same = 0, rejected = 0;
@@ -3472,7 +3634,7 @@ export const useStore = create<State>()(
           const old = cur.defDraft;
           if (old?.status === "rejected" && old.text === text && old.prev === cur.def) { rejected++; continue; }
           next[d.code] = { ...cur, defDraft: {
-            text, prev: cur.def, model: model.id, modelName: model.name, at, status: "waiting" } };
+            text, prev: cur.def, ...(runId ? { runId, [displaced]: old } : {}), model: model.id, modelName: model.name, at, status: "waiting" } };
           waiting.push(d.code);
         }
         if (waiting.length) {
@@ -3737,8 +3899,8 @@ export const useStore = create<State>()(
         set({ selRun: true });  // ...so claim it after
       },
       endSelGesture: () => set({ selRun: false }),
-      // Two entry kinds on one stack: full snapshots (coding edits) and targeted
-      // line entries (text edits). The opposite stack gets the SAME kind, capturing
+      // Full snapshots and targeted line or flag entries share one stack.
+      // The opposite stack gets the SAME kind, capturing
       // the same slice of state, so undo/redo round-trips whichever kind it meets.
       undo: () => {
         const s = get();

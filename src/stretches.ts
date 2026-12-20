@@ -21,6 +21,7 @@ export interface Stretch {
   // ── set only on a stretch an AI proposed (F7). Absent = the researcher's
   // own mark, which is what every stretch written before F7 is.
   status?: StretchStatus;
+  runId?: string;
   proposedBy?: string;   // "AI · Terra"
   /** the model's one sentence of evidence, restored from redaction. KEPT after
       accepting: a candidate outlives its run (a reload, a project file), and a

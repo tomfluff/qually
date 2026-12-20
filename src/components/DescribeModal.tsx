@@ -8,7 +8,7 @@
 // codebook run does. The review happens in that panel, not in this dialog: a
 // stack of textareas here was a worse editor than the panel, and it made a paid
 // run discardable by a stray click.
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { draftWaiting, linesOf, useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
@@ -47,13 +47,6 @@ export function DescribeModal({ initial, onClose }: {
   const ai = useStore((s) => s.ai);
   const runner = useAiRun();
   const { state: runState, busy } = runner;
-  // the undo depth right after the drafts landed: Undo this run is that step
-  // the run's own undo entry, by identity: at the undo cap a later push
-  // leaves the stack's length unchanged, so a length would name the wrong step
-  const landedAt = useRef<unknown>(null);
-  // offered only while it is still the newest step: after another change,
-  // Ctrl+Z and the Decisions panel are the way back
-  const undoTop = useStore((s) => s.undoStack.at(-1));
   const [checked, setChecked] = useState<Set<string> | null>(initial ? new Set(initial) : null); // null = every code
   const [sortBy, setSortBy] = useState<SortBy>("name");
 
@@ -131,9 +124,8 @@ export function DescribeModal({ initial, onClose }: {
   const spec: RunSpec = {
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, sent, ai.redactTerms]),
-    onAttempt: () => { landedAt.current = null; },
     call: () => ({ model: model.id, task: "describe", pid: "(codebook)", lines: sent.length, redactions }),
-    send: async (_i, { signal }) => {
+    send: async (_i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { drafts, unusable, usage } = await describeCodes({ key, model: model.id, codes: sent, redaction: red, signal });
@@ -142,8 +134,7 @@ export function DescribeModal({ initial, onClose }: {
       // panel. The counts are what was KEPT, not what came back: a draft
       // identical to the stored definition proposes nothing.
       const r = useStore.getState().landDefDrafts(
-        drafts.map((d) => ({ code: d.code, def: d.definition })), { id: model.id, name: model.name });
-      if (r.waiting.length) landedAt.current = useStore.getState().undoStack.at(-1);
+        drafts.map((d) => ({ code: d.code, def: d.definition })), { id: model.id, name: model.name }, runId);
       return { got: { landed: r.waiting.length, skipped: r.same + r.rejected, unusable }, usage };
     },
   };
@@ -156,10 +147,6 @@ export function DescribeModal({ initial, onClose }: {
     // filter hides them (the panel then says so)
     refocusSoon(".defDraft .nActs button", ".bSideHead");
   };
-  const undoRun = () => {
-    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
-    onClose();
-  };
 
   return (
     <AiModal title="Draft definitions" busy={busy} onClose={onClose}>
@@ -169,7 +156,7 @@ export function DescribeModal({ initial, onClose }: {
             for you to accept, edit or reject it</>}
           decided="matching your current definition, or one you had already rejected"
           reviewLabel="Review in Assist → Definitions"
-          onReview={review} onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined} onClose={onClose} />
+          onReview={review} undo="proposals" onClose={onClose} />
       ) : (
         <>
           <AiBody busy={busy}>

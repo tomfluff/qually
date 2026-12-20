@@ -6,9 +6,11 @@
 // straight onto Try again or Undo, which a stray Enter would then press.
 import { useEffect, useRef, type ReactNode } from "react";
 import { requestStory, spanWords, yieldOf } from "../ai/run";
+import { hashLine } from "../ai/flag";
+import { draftWaiting, linesOf, useStore } from "../state/store";
 import type { RunState } from "./useAiRun";
 
-export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, decided, unusableWhy, canUndo, reviewLabel, children }: {
+export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, decided, unusableWhy, undo, reviewLabel, children }: {
   /** the feature's stable name, e.g. "Suggest codes" */
   name: string;
   state: RunState;
@@ -27,10 +29,8 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   /** why this feature throws an answer away, in brackets after "unusable";
       a reason that starts "it …" becomes "they …" for more than one */
   unusableWhy?: string;
-  /** offer Undo this run even when nothing countable landed (a run that
-      replaced earlier results with nothing still changed something) */
-  canUndo?: boolean;
-  /** the Review button's words, where "Review" alone says too little */
+  undo?: "flags" | "segments" | "sections" | "proposals";
+  /** Map gates review in place. Other gates name the panel they open. */
   reviewLabel?: string;
   /** what request i covered ("P02"), from the run's spec */
   label?: (i: number) => string;
@@ -40,7 +40,34 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
 }) {
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus(); }, [state.end]);
-  const { tally, end, statuses } = state;
+  const { tally, end, statuses, runId } = state;
+  // The tally describes the run. Only work still waiting belongs to its receipt.
+  const pending = useStore((s) => {
+    switch (undo) {
+      case "flags": return Object.keys(s.transcripts).some((pid) =>
+        linesOf(s.transcripts, s.ui.lang, pid).some((line) => {
+          const r = s.aiFlags[`${pid}:${line.id}`];
+          return r && (r.spans.some((sp) => sp.runId === runId)
+            || (!tally.landed && Object.values(r.lensRun ?? {}).includes(runId))) && r.hash === hashLine(line.text);
+        }));
+      case "segments": return s.segments.some((x) => x.runId === runId && x.status === "candidate");
+      case "sections": return s.stretches.some((x) => x.runId === runId && x.status === "candidate");
+      case "proposals": return s.mergeProposals.some((p) => p.runId === runId)
+        || s.codeClusters.some((p) => p.runId === runId) || s.codePlan.some((p) => p.runId === runId)
+        || Object.values(s.codebook).some((e) => e.defDraft?.runId === runId && draftWaiting(e));
+      default: return false;
+    }
+  });
+  const undoRun = () => {
+    const s = useStore.getState();
+    switch (undo) {
+      case "flags": s.undoFlagRun(runId); break;
+      case "segments": s.deleteSegmentsBy({ status: "candidate", runId }); break;
+      case "sections": s.deleteStretchesBy({ status: "candidate", runId }); break;
+      case "proposals": s.undoProposalRun(runId); break;
+    }
+    onClose();
+  };
   if (!end) return null;
   const n = (k: number, [one, many]: [string, string]) => `${k} ${k === 1 ? one : many}`;
   const y = yieldOf(tally);
@@ -90,7 +117,7 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
         <div className="imp-stats"><div>Cost: <b>${tally.costUsd.toFixed(4)}</b> · every request is in the AI log</div></div>
       </div>
       <div className="imp-actions">
-        {landed && onReview && <button className="btn primary" onClick={onReview}>{reviewLabel ?? `Review${end.kind === "done" ? "" : ` ${tally.landed}`}`}</button>}
+        {landed && onReview && <button className="btn primary" onClick={onReview}>{reviewLabel ?? "Review on the map"}</button>}
         {retry && (
           <button className={"btn" + (landed && onReview ? "" : " primary")} onClick={retry.onRetry}>
             {statuses.length === 1 ? "Try again"
@@ -102,7 +129,7 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
         {end.kind !== "done" && onBack && (
           <button className={"btn" + ((landed && onReview) || retry ? "" : " primary")} onClick={onBack}>Change the request…</button>
         )}
-        {(landed || canUndo) && onUndo && <button className="btn" onClick={onUndo}>Undo this run</button>}
+        {(pending || onUndo) && <button className="btn" onClick={onUndo ?? undoRun}>Undo this run</button>}
         <button className={"btn" + ((landed && onReview) || retry || (end.kind !== "done" && onBack) ? "" : " primary")}
           onClick={onClose}>Close</button>
       </div>

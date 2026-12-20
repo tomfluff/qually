@@ -3303,7 +3303,7 @@ function MapInner() {
           onClose={() => setTopicAiOpen(false)}
           onReconcileInstead={() => { setTopicAiOpen(false); switchView("reconcile"); }}
           onGroups={(groups) => {
-            useStore.getState().setCodeAreas(groups.map((g) => ({ name: g.name, codes: g.codes })), codebookFp);
+            useStore.getState().setCodeAreas(groups.map(({ name, codes, runId }) => ({ name, codes, runId })), codebookFp);
             setViewOverride("areas");
             // wait for the AREAS layout to land in React Flow — one frame
             // framed whatever view was on screen before
@@ -3358,11 +3358,11 @@ function MapInner() {
             const had = new Set(st.codeClusters.map((c) => c.cid));
             let dropped;
             if (scope === "all") {
-              dropped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model);
+              dropped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model, meta?.runId);
             } else if (typeof scope === "object") {
               // focus run: the modal already merged into the pending state
               // (replace-intersecting incl. fresh context targets)
-              dropped = st.applyReconcilePlan(p.clusters, p.actions, false, "ai", model);
+              dropped = st.applyReconcilePlan(p.clusters, p.actions, false, "ai", model, meta?.runId);
             } else {
               // island-scoped refinement merges into the pending state: pending
               // clusters intersecting the subset are replaced (doc rule)
@@ -3370,7 +3370,7 @@ function MapInner() {
               dropped = st.applyReconcilePlan(
                 mergeScopedClusters(st.codeClusters, subset, p.clusters),
                 [...st.codePlan.filter((a) => !subset.has(a.code)), ...p.actions],
-                false, "ai", model);
+                false, "ai", model, meta?.runId);
             }
             landedHalos.current = useStore.getState().codeClusters
               .filter((c) => !had.has(c.cid)).map((c) => `halo:${c.cid}`);

@@ -4,7 +4,7 @@
 // as the scan/ground modals: see exactly what leaves the device before sending.
 // Scope: every code that has at least one accepted segment, with up to
 // MERGE_EXEMPLARS sample excerpts each. Proposes pairs; applies nothing.
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
@@ -53,7 +53,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms]),
     call: () => ({ model: model.id, task: "merge", pid: "(codebook)", lines: codes.length, redactions }),
-    send: async (_i, { signal }) => {
+    send: async (_i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { proposals, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
@@ -61,23 +61,11 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
       // D3: a pair you rejected here or in Consolidate is not proposed again
       const refused = refusedPairs(useStore.getState().ledger);
       const fresh = proposals.filter((x) => !refused.has(pairKey(x.from, x.into)));
-      landedAt.current = null;
       if (fresh.length) {
-        useStore.getState().setMergeProposals(fresh.map((x) => ({ ...x, model: model.id })));
-        landedAt.current = useStore.getState().undoStack.at(-1);
+        useStore.getState().setMergeProposals(fresh.map((x) => ({ ...x, model: model.id })), runId);
       }
       return { got: { landed: fresh.length, skipped: proposals.length - fresh.length }, usage };
     },
-  };
-  // the run's own undo entry, by identity: at the undo cap a later push
-  // leaves the stack's length unchanged, so a length would name the wrong step
-  const landedAt = useRef<unknown>(null);
-  // offered only while it is still the newest step: after another change,
-  // Ctrl+Z and the Decisions panel are the way back
-  const undoTop = useStore((s) => s.undoStack.at(-1));
-  const undoRun = () => {
-    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
-    onClose();
   };
   // the proposals are already in the list behind this dialog: Review is
   // closing it, with focus on the first of them
@@ -93,7 +81,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
           <RunReceipt name="Find duplicates" noun={noun} {...runner.receipt(spec)}
             where={<>waiting in <b>Assist → Merge duplicates</b>. Nothing has changed yet: you merge or reject each one</>}
             decided="pairs you had rejected before, here or in Consolidate"
-            onReview={review} onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined} onClose={onClose} />
+            reviewLabel="Review in Assist → Merge duplicates" onReview={review} undo="proposals" onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>

@@ -19,7 +19,7 @@
 // what colour each one is, is a fact about the STUDY, not a display preference — a
 // colleague opening the file should see the same people marked the same way. Optional,
 // so a v1 file written before this existed still loads (openProject re-guesses).
-import type { Ai, AiCall, Answer, Decision, DecisionSource, DefDraft, Line, LineFlags, Segment, SpeakerWeight } from "./state/store";
+import type { Ai, AiCall, Answer, CodeGroup, Decision, DecisionSource, DefDraft, Line, LineFlags, Segment, SpeakerWeight } from "./state/store";
 import type { GroundRec } from "./ai/ground";
 import { isRepair } from "./ai/flag";
 import type { Marker } from "./markers";
@@ -84,10 +84,10 @@ export interface Project {
   // the project memo document (Notes tab) — optional: absent before it existed
   projectNotes?: string;
   projectName?: string;
-  codeGroups?: { name: string; codes: string[]; rationale?: string }[];
+  codeGroups?: CodeGroup[];
   // the Code map's AI "areas" view, plus the codebook signature it was worked
   // out from — an AI pass is worth carrying with the project
-  codeAreas?: { name: string; codes: string[]; rationale?: string }[];
+  codeAreas?: CodeGroup[];
   codeAreasFp?: string;
   // labelled spans of transcript (dimension:value), e.g. which condition a
   // stretch of a within-subject session came from — study data
@@ -97,24 +97,24 @@ export interface Project {
   // object spread — this file refuses accidental schema coupling on purpose.
   stretches?: {
     pid: string; start: number; end: number; dim: string; value: string;
-    status?: "candidate" | "accepted" | "rejected"; proposedBy?: string; why?: string;
+    status?: "candidate" | "accepted" | "rejected"; proposedBy?: string; why?: string; runId?: string;
   }[];
   /** the F7 study brief: "" is the project default, a pid key overrides it */
   studyBrief?: Record<string, string>;
   /** the F9 contextualize brief, same keying */
   substBrief?: Record<string, string>;
-  codePlan?: { code: string; action: "rename" | "merge" | "remove"; newName?: string; into?: string; rationale: string }[];
+  codePlan?: { runId?: string; code: string; action: "rename" | "merge" | "remove"; newName?: string; into?: string; rationale: string }[];
   // the full cluster shape, declared: it round-trips verbatim, and a type that
   // lists half the fields tells the next reader the other half is not saved
   codeClusters?: {
     cid?: number; survivor: string; codes: string[]; newName?: string; rationale: string;
-    source?: DecisionSource; model?: string; at?: string;
+    source?: DecisionSource; model?: string; at?: string; runId?: string;
     desc?: string; descCodes?: string[]; descModel?: string; descAt?: string;
     against?: string; againstWeak?: boolean; againstCodes?: string[]; againstModel?: string; againstAt?: string;
   }[];
   // Find duplicates' waiting pairs (D3) — optional: absent in older files
   mergeProposals?: { from: string; into: string; rationale: string; tier: "duplicate" | "overlap";
-    model?: string; flipped?: boolean; at?: string }[];
+    model?: string; flipped?: boolean; at?: string; runId?: string }[];
   // answers to questions asked of the coded material, each with the scope and
   // model it came from — optional: absent in files written before Ask existed
   answers?: Answer[];
@@ -317,6 +317,7 @@ function cleanDefDraft(v: unknown): DefDraft | undefined {
   if (typeof d.text !== "string" || !d.text.trim() || typeof d.prev !== "string") return undefined;
   if (d.status !== "waiting" && d.status !== "rejected") return undefined;
   return { text: d.text, prev: d.prev, status: d.status,
+    ...(typeof d.runId === "string" ? { runId: d.runId } : {}),
     model: typeof d.model === "string" ? d.model : "",
     modelName: typeof d.modelName === "string" ? d.modelName : "",
     at: typeof d.at === "string" ? d.at : "" };
@@ -347,7 +348,7 @@ export function cleanHotbar(h: Project["hotbar"] | undefined): Project["hotbar"]
 // Its id keys the map's cards and the paid notes kept through undo, so two
 // capsules may not share one, and a huge one would poison the next id given.
 type Cluster = NonNullable<Project["codeClusters"]>[number];
-const CLUSTER_TEXT = ["newName", "model", "at", "desc", "descModel", "descAt",
+const CLUSTER_TEXT = ["runId", "newName", "model", "at", "desc", "descModel", "descAt",
   "against", "againstModel", "againstAt"] as const;
 function cleanCluster(c: Cluster, seen: Set<unknown>): Cluster {
   const out: Record<string, unknown> = { ...c, rationale: typeof c.rationale === "string" ? c.rationale : "" };
@@ -369,7 +370,7 @@ const cleanClusters = (list: Cluster[]) => { const seen = new Set<unknown>(); re
 type PlanAction = NonNullable<Project["codePlan"]>[number];
 const cleanPlan = (a: PlanAction): PlanAction => {
   const out: Record<string, unknown> = { ...a, rationale: typeof a.rationale === "string" ? a.rationale : "" };
-  for (const k of ["newName", "into", "model", "at"] as const) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
+  for (const k of ["newName", "into", "model", "at", "runId"] as const) if (out[k] !== undefined && typeof out[k] !== "string") delete out[k];
   if (out.source !== undefined && !["you", "wording", "ai"].includes(out.source as string)) delete out.source;
   return out as unknown as PlanAction;
 };
@@ -462,11 +463,11 @@ export function parseProject(text: string): Project {
     projectNotes: typeof p.projectNotes === "string" ? p.projectNotes : "",
     projectName: typeof p.projectName === "string" ? p.projectName : "",
     codeGroups: Array.isArray(p.codeGroups)
-      ? p.codeGroups.filter((g): g is { name: string; codes: string[]; rationale?: string } =>
+      ? p.codeGroups.filter((g): g is CodeGroup =>
           !!g && typeof g.name === "string" && Array.isArray(g.codes) && g.codes.every((c: unknown) => typeof c === "string"))
       : [],
     codeAreas: Array.isArray(p.codeAreas)
-      ? p.codeAreas.filter((g): g is { name: string; codes: string[]; rationale?: string } =>
+      ? p.codeAreas.filter((g): g is CodeGroup =>
           !!g && typeof g.name === "string" && Array.isArray(g.codes) && g.codes.every((c: unknown) => typeof c === "string"))
       : [],
     codeAreasFp: typeof p.codeAreasFp === "string" ? p.codeAreasFp : "",
@@ -500,6 +501,7 @@ export function parseProject(text: string): Project {
           // is visible, reviewable, and counts nowhere.
           if (st.status !== undefined && !["candidate", "accepted", "rejected"].includes(st.status))
             st.status = "candidate";
+          if (typeof st.runId !== "string") delete st.runId;
           if (typeof st.proposedBy !== "string") delete st.proposedBy;
           if (typeof st.why !== "string") delete st.why;
           return [st];
@@ -533,6 +535,7 @@ export function parseProject(text: string): Project {
       .map((x) => ({ from: x.from, into: x.into, rationale: x.rationale,
         tier: x.tier === "duplicate" ? "duplicate" as const : "overlap" as const,
         ...(typeof x.model === "string" ? { model: x.model } : {}),
+        ...(typeof x.runId === "string" ? { runId: x.runId } : {}),
         ...(x.flipped === true ? { flipped: true } : {}),
         ...(typeof x.at === "string" ? { at: x.at } : {}) })),
     // hand-editable like everything else here: openProject maps over these and

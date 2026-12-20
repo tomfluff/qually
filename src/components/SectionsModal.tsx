@@ -9,7 +9,7 @@
 // Two callers, two scopes, as everywhere: a transcript's own sidebar locks the
 // scope to that transcript; the Assist tab passes `choose` and picks in here.
 import { focusSoon } from "../useDialogFocus";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { linesOf, AI_PROPOSED_BY_PREFIX, useStore } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, costOf, AiError } from "../ai/openai";
@@ -73,13 +73,6 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
 
   const runner = useAiRun();
   const { state: runState, busy } = runner;
-  // the undo depth right after the sections landed: Undo this run is that step
-  // the run's own undo entry, by identity: at the undo cap a later push
-  // leaves the stack's length unchanged, so a length would name the wrong step
-  const landedAt = useRef<unknown>(null);
-  // offered only while it is still the newest step: after another change,
-  // Ctrl+Z and the Decisions panel are the way back
-  const undoTop = useStore((s) => s.undoStack.at(-1));
 
   const [modelId, setModelId] = useState(ai.model);
   const model = modelOf(modelId);
@@ -140,12 +133,11 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     requests: 1,
     fingerprint: () => JSON.stringify([pid, model.id, brief, vocab, lines.map((l) => [l.id, l.speaker, l.text]),
       markers, offset, ai.redactTerms]),
-    onAttempt: () => { landedAt.current = null; },
     // logged whether or not anything came back: a run that proposed nothing is
     // a result — the session did not have the shape the brief expected — and
     // the methods appendix should be able to say it was asked
     call: () => ({ model: model.id, task: "sections", pid, lines: lines.length, redactions }),
-    send: async (_i, { signal }) => {
+    send: async (_i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { sections, usage, unusable, decided } = await proposeSections({
@@ -153,8 +145,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
         existing: useStore.getState().stretches, pid, signal,
       });
       if (signal.aborted) return { got: {}, usage };
-      const added = useStore.getState().landSections(pid, sections, AI_PROPOSED_BY_PREFIX + model.name);
-      if (added) landedAt.current = useStore.getState().undoStack.at(-1);
+      const added = useStore.getState().landSections(pid, sections, AI_PROPOSED_BY_PREFIX + model.name, runId);
       return { got: { landed: added, unusable, skipped: decided }, usage };
     },
   };
@@ -166,10 +157,6 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     // opened from the transcript sidebar, neither its opener nor its owner is left
     focusSoon(".bSideHead");
   };
-  const undoRun = () => {
-    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
-    onClose();
-  };
 
   return (
     <AiModal title={pid ? <>Find sections in “{pid}”</> : <>Find sections</>} busy={busy} onClose={onClose}>
@@ -179,7 +166,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
             towards your analysis until you accept it</>}
           decided="sections already here: marked, waiting for review, or rejected before"
           unusableWhy="a label not in your brief, lines outside this transcript, a repeat, or past the limit per run"
-          reviewLabel="Review in Assist → Sections" onReview={review} onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined} onClose={onClose}>
+          reviewLabel="Review in Assist → Sections" onReview={review} undo="sections" onClose={onClose}>
           {runState.tally.landed > 0 && (
             <p className="about-lede">In the transcript, select a line inside one and press <kbd>Shift</kbd>+<kbd>F10</kbd> (or
               right-click it) to read why it was proposed and accept or reject it.</p>

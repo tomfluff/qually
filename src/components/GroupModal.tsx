@@ -4,15 +4,15 @@
 // the merge/scan modals: see exactly what leaves the device before sending.
 // Scope: every code with at least one accepted segment (same payload as the
 // merge scan). Proposes a grouping; the map is where you reshape it.
-import { useMemo, useRef, useState } from "react";
-import { useStore, logRunDecision } from "../state/store";
+import { useMemo, useState } from "react";
+import { useStore, logRunDecision, ownsGroups, type CodeGroup, type GroupRun } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { MERGE_EXEMPLARS, renderMergePayload, type MergeCodeInput } from "../ai/dedupe";
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
-import { clusterCodes, estimateClusterTokens, type ClusterGroup } from "../ai/cluster";
+import { clusterCodes, estimateClusterTokens } from "../ai/cluster";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
@@ -22,7 +22,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
   // transient: the result is the map's AREAS (Sort into areas), not theme
   // islands. Areas are project data too: saved, undoable, and in the file.
   transient?: boolean;
-  onGroups: (g: ClusterGroup[]) => void;
+  onGroups: (g: CodeGroup[]) => void;
   onReconcileInstead: () => void;
   onClose: () => void;
 }) {
@@ -45,14 +45,10 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
   const replaces = { sets, placed };
   const [replaceOk, setReplaceOk] = useState(false);
   const replacing = replaces.sets > 0 || replaces.placed > 0;
-  // the undo depth right after this run landed: Undo this run is offered only
-  // while the newest step is still the run's own
-  // the run's own undo entry, by identity: at the undo cap a later push
-  // leaves the stack's length unchanged, so a length would name the wrong step
-  const landedAt = useRef<unknown>(null);
-  // offered only while it is still the newest step: after another change,
-  // Ctrl+Z and the Decisions panel are the way back
-  const undoTop = useStore((s) => s.undoStack.at(-1));
+
+  const [landing, setLanding] = useState<GroupRun | null>(null);
+  const current = useStore((s) => transient ? s.codeAreas : s.codeGroups);
+  const canUndo = landing?.runId === runState.runId && ownsGroups(current, landing.runId);
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   const [modelId, setModelId] = useState(ai.model);
@@ -79,7 +75,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms, transient]),
     call: () => ({ model: model.id, task: "group", pid: "(codebook)", lines: codes.length, redactions }),
-    send: async (_i, { signal }) => {
+    send: async (_i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { groups, usage } = await clusterCodes({
@@ -91,8 +87,12 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
       // D9: an empty answer keeps the layout you have, rather than wiping it
       const kept = groups.filter((g) => g.codes.length > 0);
       if (kept.length) {
-        onGroups(kept);
-        landedAt.current = useStore.getState().undoStack.at(-1);
+        const { codeAreas, codeAreasFp, codeGroups, mapPositions, mapIslandPos } = useStore.getState();
+        onGroups(kept.map((g) => ({ ...g, runId })));
+        const st = useStore.getState();
+        setLanding({ runId, row: st.ledger.length,
+          before: transient ? { codeAreas, codeAreasFp }
+            : { codeGroups, positions: mapPositions.themes, islands: mapIslandPos.themes } });
         // after the change and its undo step: Undo this run then marks the row
         logRunDecision(transient ? "areas" : "group",
           { codes: [...new Set(kept.flatMap((g) => g.codes))], moved: kept.length, model: model.id });
@@ -101,7 +101,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     },
   };
   const undoRun = () => {
-    if (landedAt.current && useStore.getState().undoStack.at(-1) === landedAt.current) useStore.getState().undo();
+    if (landing) useStore.getState().undoGroupRun(landing);
     onClose();
   };
 
@@ -109,7 +109,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     <AiModal title={transient ? "Sort into areas" : "Group into themes"} busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name={name} noun={noun} {...runner.receipt(spec)} onClose={onClose}
-            onUndo={landedAt.current !== null && undoTop === landedAt.current ? undoRun : undefined}
+            onReview={onClose} onUndo={canUndo ? undoRun : undefined}
             where={transient
               ? <>laid out on the map: shelves for finding codes worth regrouping. No code was renamed, merged or removed</>
               : <>laid out as islands on the map, for you to reshape. The codes themselves are untouched</>}>
@@ -189,7 +189,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                 run={runState} noun={noun}
                 disabled={replacing && !replaceOk}
                 blockedLabel={`Tick “Replace…” to send`}
-                onSend={() => { landedAt.current = null; runner.start(spec); }} onStop={busy ? runner.stop : onClose} />
+                onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}
           </>
         )}

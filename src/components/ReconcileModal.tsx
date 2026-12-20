@@ -30,7 +30,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   /** codes selected on the map when this opened — the scope choice is about these */
   selected?: string[];
   onPlan: (plan: ReconcilePlan, scope: ReconcileScope,
-    meta?: { replaced: number; unreviewed: string[]; model?: string }) =>
+    meta?: { runId: string; replaced: number; unreviewed: string[]; model?: string }) =>
     /** what the landing dropped: refused pairs (clusters, actions), and this
         run's own proposals the codebook as it is now could not take */
     { clusters: number; actions: number; stale?: number; staleClusters?: number } | void;
@@ -108,7 +108,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, codes, contextCodes, asks, scope, ai.redactTerms]),
     call: () => ({ model: model.id, task: "reconcile", pid: logPid, lines: codes.length + contextCodes.length, redactions }),
-    send: async (_i, { signal }) => {
+    send: async (_i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       let plan: ReconcilePlan; let usage: Usage;
@@ -146,7 +146,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       // back empty keeps what is pending (and where you placed it) rather than
       // clearing it: "Nothing landed" must stay true
       // D3: proposals that touched a pair you had rejected, as the store dropped them
-      const drop = ((meta || nC + nA > 0) ? onPlan(plan, scope, meta ?? { replaced: 0, unreviewed: [], model: model.id }) : null)
+      const drop = ((meta || nC + nA > 0) ? onPlan(plan, scope, { runId, ...(meta ?? { replaced: 0, unreviewed: [], model: model.id }) }) : null)
         || { clusters: 0, actions: 0 };
       // what is waiting is what the store kept, so the breakdown and the total
       // agree: less what a code renamed or deleted while the request ran took
@@ -166,7 +166,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
               changed yet, and “remove” only rejects a code's excerpts — the data stays in the file</>}
             decided="proposals naming a pair you had rejected, here or in Find duplicates (any such member was left out)"
             unusableWhy="it named a code renamed or deleted while it ran, or renamed one onto a name another code holds"
-            onReview={onClose} onClose={onClose}>
+            onReview={onClose} undo="proposals" onClose={onClose}>
             {done?.replaced != null && done.replaced > 0 && (
               <div className="settings-note">Replaced {done.replaced} pending proposal{done.replaced === 1 ? "" : "s"} that touched the reviewed codes.</div>
             )}

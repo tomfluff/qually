@@ -35,7 +35,7 @@ export function hashLine(text: string): string {
 export interface Flag { quote: string; reason: string; lens: string; fix?: string;
   /** who proposed this mark, and when ("AI · Luna · date"): per mark, since
       two runs by two models can mark the same line */
-  model?: string; at?: string }
+  model?: string; at?: string; runId?: string }
 
 // Where a mark lying wholly inside a written span [from, to) of `was` sits in
 // its replacement `fix`, or -1. Only words the replacement carries through at

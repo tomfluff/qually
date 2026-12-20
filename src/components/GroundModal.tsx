@@ -135,7 +135,7 @@ export function GroundModal({ initial, onClose }: {
       }
     },
     call: (i) => ({ model: model.id, task: "ground", pid: pids.join("+"), lines: plan.current[i].length, redactions: redOf(plan.current[i]) }),
-    send: async (i, { signal }) => {
+    send: async (i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { recs, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
@@ -150,7 +150,7 @@ export function GroundModal({ initial, onClose }: {
         if (r.quotes.length) grounded++;
         else { empty++; if (st.aiGrounds[+sid]?.quotes.length) emptied++; }
       }
-      st.addGrounds(recs);
+      st.addGrounds(Object.fromEntries(Object.entries(recs).map(([sid, r]) => [sid, { ...r, runId }])));
       setCounts((c) => ({ grounded: c.grounded + grounded, empty: c.empty + empty, emptied: c.emptied + emptied }));
       // a segment with no single span standing out is a finding, not a failure
       return { got: { landed: grounded }, usage };
@@ -173,7 +173,7 @@ export function GroundModal({ initial, onClose }: {
     logged.current = useStore.getState().ledger.length - 1;
   }, [runState.phase, runState.tally.landed, counts.emptied, model.id]);
   const undoRun = () => {
-    useStore.getState().restoreGrounds(before.current);
+    useStore.getState().restoreGrounds(before.current, runState.runId);
     if (logged.current >= 0) useStore.getState().markDecisionUndone(logged.current);
     announce("This run's grounding is undone; each segment has its earlier grounding back");
     onClose();
@@ -184,7 +184,7 @@ export function GroundModal({ initial, onClose }: {
         {runState.phase === "ended" ? (
           <RunReceipt name="Ground codes" noun={noun} {...runner.receipt(spec)}
             where={<>with their grounding words marked, in the excerpts here and in each segment's popover</>}
-            onUndo={undoRun} canUndo={counts.emptied > 0} onClose={onClose}>
+            onUndo={Object.values(aiGrounds).some((r) => r.hash && r.runId === runState.runId) ? undoRun : undefined} onClose={onClose}>
             {counts.emptied > 0 && (
               <p className="about-lede">{counts.emptied} earlier grounding{counts.emptied === 1 ? " was" : "s were"} replaced
                 with none: the model found no span standing out this time. Undo this run brings {counts.emptied === 1 ? "it" : "them"} back.</p>

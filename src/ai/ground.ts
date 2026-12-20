@@ -11,7 +11,7 @@ import { packChunks, ITEM_PACK } from "./pack";
 // A segment's grounding is valid only while its code AND its excerpt text are
 // what the model saw — recode, merge, resize, or a line edit all change the
 // hash and the record silently drops out (same trick as the scan marks).
-export interface GroundRec { hash: string; quotes: string[] }
+export interface GroundRec { runId?: string; hash: string; quotes: string[] }
 export const groundHash = (code: string, excerpt: string) => hashLine(code + "\u0000" + excerpt);
 
 export interface GroundItem { sid: number; code: string; def: string; excerpt: string }

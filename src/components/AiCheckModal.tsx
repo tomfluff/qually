@@ -143,7 +143,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       if (kind === "start") { setSentTodo(todo); plan.current = chunks; setCounts({ errors: 0, notices: 0 }); }
     },
     call: (i) => ({ model: model.id, task, pid, lines: plan.current[i].length, redactions: lineRed(plan.current[i]) }),
-    send: async (i, { signal }) => {
+    send: async (i, { signal, runId }) => {
       const key = getKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const c = plan.current[i];
@@ -156,7 +156,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       const landed = c.filter((l) => !droppedIds.has(l.id));
       // counted from what actually landed: a mark you rejected, repeated by the
       // model, is already decided, not new
-      const kept = useStore.getState().addFlags(pid, flags, landed, lenses, { model: model.id });
+      const kept = useStore.getState().addFlags(pid, flags, landed, lenses, { model: model.id, runId });
       const sent = landed.reduce((n, l) => n + (flags[l.id]?.length ?? 0), 0);
       let errors = 0, notices = 0;
       for (const sp of kept) sp.lens === "transcription" ? errors++ : notices++;
@@ -178,7 +178,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
         {runState.phase === "ended" ? (
           <RunReceipt decided="marks you had rejected on these lines, or under a lens they were already read for" unusableWhy="it quoted words that are not in the line, or a line that was not sent" name="Scan for observations" noun={noun} {...runner.receipt(spec)}
             where={<>in {pid}, and in <b>Assist → Observations</b></>}
-            reviewLabel="Review in Assist → Observations" onReview={review} onClose={onClose}>
+            reviewLabel="Review in Assist → Observations" onReview={review} undo="flags" onClose={onClose}>
             {counts.errors > 0 && (
               <p className="about-lede"><b>{counts.errors} possible transcription error{counts.errors === 1 ? "" : "s"}</b> (amber,
                 dotted): select the line and press <kbd>M</kbd> to read the fix, or double-click it to correct it against the audio.</p>
