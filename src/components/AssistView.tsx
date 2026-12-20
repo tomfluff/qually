@@ -1703,12 +1703,13 @@ function ContextSide({ onRun }: { onRun: (pid: string) => void }) {
       {pids.length === 0 ? (
         <div className="bSideNote">No transcripts yet. Import one and its references can be resolved.</div>
       ) : pids.map((p) => (
-        <div key={p} className={"nLens still" + (last(p) ? "" : " none")}>
-          <span className="nName">{p}
-            <em className="nWhen">{last(p) ? `read ${last(p)}` : "not read yet"}</em>
-          </span>
+        // one line, like Sections: when it was last read is in the row's title,
+        // the button's name, and the gate's picker, not a second line here
+        <div key={p} className={"nLens still" + (last(p) ? "" : " none")}
+          title={`${p} · ${last(p) ? `last read ${last(p)}` : "not read yet"}`}>
+          <span className="nName">{p}</span>
           <span className="cnt" title={n(p) ? `${n(p)} awaiting review` : "nothing awaiting review"}>{n(p) || "—"}</span>
-          <button className="rowRun" aria-label={`Contextualize ${p}, with OpenAI`}
+          <button className="rowRun" aria-label={`Contextualize ${p}, with OpenAI · ${last(p) ? `last read ${last(p)}` : "not read yet"}`}
             title={`Contextualize ${p}${last(p) ? ` · last read ${last(p)}` : " · not read yet"}`} onClick={() => onRun(p)}>
             <Icon name="sparkle" size={14} />
           </button>

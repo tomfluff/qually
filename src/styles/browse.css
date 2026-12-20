@@ -144,15 +144,23 @@ button.bCtxChip:hover { color:var(--fg); border-color:var(--muted); }
 .nDot { display:inline-block; vertical-align:middle; width:.75em; height:.75em;
   border-radius:.22em; flex-shrink:0;}
 .nName { flex:1; font-weight:500; }
-/* a second, quieter line under a row's name: when it was last read */
-.nName .nWhen { display:block; font-weight:400; font-size:.85em; color:var(--muted); font-style:normal; }
-.nLens .cnt { align-self:center; }
-/* per-transcript run button in the Suggest sidebar. Always rendered, never
+/* the count is .9em, so a line of its own is shorter than the name's: lh in
+   line-height is the PARENT's, which makes its one line exactly the name's
+   first line, centred on it like the dot and the run button */
+.nLens .cnt { line-height:1lh; }
+/* per-transcript run button in the Assist rails. Always rendered, never
    hover-revealed: a control that appears on hover is unfindable at magnification
-   and unreachable by keyboard. */
+   and unreachable by keyboard. Sized from the row's own text and one line tall,
+   so it sits on the first line beside the name and the count (all flex-start)
+   and grows with the panel text setting; a px box stayed put while the text
+   grew, and sat high. ::after keeps a 24px target when the line is shorter. */
 .nLens .rowRun { display:inline-flex; align-items:center; flex:none; margin-left:2px;
   border:1px solid var(--line); background:var(--bg); color:var(--muted);
-  border-radius:6px; padding:2px 6px; cursor:pointer; }
+  border-radius:.4em; padding:0 .4em; cursor:pointer; position:relative;
+  font:inherit; height:1lh; }
+.nLens .rowRun svg { width:1em; height:1em; }
+.nLens .rowRun::after { content:""; position:absolute; left:0; right:0; top:50%;
+  height:max(100%, 24px); translate:0 -50%; }
 .nLens .rowRun:hover:not(:disabled) { color:var(--accent); border-color:var(--accent); }
 .nLens .rowRun:disabled { cursor:default; color:var(--muted); } /* muted, not faded — see .ctxmenu */
 
