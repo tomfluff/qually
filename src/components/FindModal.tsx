@@ -27,7 +27,7 @@
 // (the worklist, accept/reject, rejection memory, undo, exports, the ledger)
 // works without knowing this feature happened.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { linesOf, liveCodes, parkedCodes, useStore, guessQuiet, type Line } from "../state/store";
+import { linesOf, parkedCodes, useStore, guessQuiet, type Line } from "../state/store";
 import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor, type Redaction } from "../ai/redact";
@@ -112,9 +112,9 @@ export function FindModal({ initialCodes = [], onClose }: {
   const [focus, setFocus] = useState<Set<string>>(() => new Set(initialCodes));
   // Set-aside codes are out of the working codebook, and out of this list by
   // default — but "take everything I set aside and look for more of it" is a
-  // real question, so they can be let in. On by default when the caller opened
-  // this ON a set-aside code, or every code it named would read as "removed".
-  const [withParked, setWithParked] = useState(() => initialCodes.some((c) => codebook[c]?.parked));
+  // real question, so they can be shown. Showing is all this does: what is
+  // ticked is the selection (see codesInList).
+  const [withParked, setWithParked] = useState(false);
   // Where in a transcript to read: the whole of it, or only the lines already
   // inside an accepted excerpt — sent once each, whatever they carry, with
   // their codes named — for "what else applies to what I have coded?"
@@ -200,9 +200,10 @@ export function FindModal({ initialCodes = [], onClose }: {
   // with no definition and no exemplars, and every proposal it produced was
   // then thrown away by the hasOwn guard. Money spent, nothing added, counts
   // wrong. Only live names are sent; the ones that vanished are named below.
-  const live = useMemo(() => new Set(withParked ? Object.keys(codebook) : liveCodes(codebook)), [codebook, withParked]);
+  const live = useMemo(() => codesInList(codebook, focus, withParked), [codebook, focus, withParked]);
   const parked = useMemo(() => parkedCodes(codebook), [codebook]);
   const picked = useMemo(() => [...focus].filter((c) => live.has(c)), [focus, live]);
+  const pickedParked = picked.filter((c) => codebook[c]?.parked).length;
   const stale = useMemo(() => [...focus].filter((c) => !Object.hasOwn(codebook, c)), [focus, codebook]);
 
   const codes = useMemo<SuggestCode[]>(() => (mode === "codes"
@@ -322,7 +323,7 @@ export function FindModal({ initialCodes = [], onClose }: {
   // what was approved, as one string: Try again resends only if this is unchanged
   const fingerprint = () => JSON.stringify([mode, model.id,
     jobs.map((j) => [j.pid, j.chunk.map((l) => [l.id, l.speaker, l.text, l.coded ?? null]), [...j.omitted]]),
-    mode === "codes" ? codes : question, [...context].sort(), withParked, ai.redactTerms]);
+    mode === "codes" ? codes : question, [...context].sort(), ai.redactTerms]);
   const noun: [string, string] = ["candidate coding", "candidate codings"];
   // whether this attempt has pushed its undo step; reset on Send and Try again
   const pushed = useRef(false);
@@ -377,9 +378,11 @@ export function FindModal({ initialCodes = [], onClose }: {
         // hasOwn, not truthiness: a code legitimately named "toString" or
         // "constructor" still resolves through Object.prototype after it is
         // deleted, so the check passed and a candidate landed for a code
-        // that is no longer in the book. Parked counts as gone too — a
-        // proposal for a code you set aside is one you asked not to see.
-        if (!Object.hasOwn(st.codebook, p.code) || (!withParked && st.codebook[p.code]?.parked)) { skipped++; continue; } // renamed or deleted mid-run
+        // that is no longer in the book. A set-aside code that was SENT was
+        // asked for; one set aside since Send was not, and its proposals are
+        // ones you asked not to see.
+        if (!Object.hasOwn(st.codebook, p.code)
+          || (st.codebook[p.code]?.parked && !codes.some((c) => c.name === p.code))) { skipped++; continue; } // renamed or deleted mid-run
         if (overlapsExisting(st.segments, pid, p)) { skipped++; continue; }
         if (!pushed.current) { st.pushUndo(); pushed.current = true; } // one undo entry for the whole run
         st.addSegment(pid, p.startLine, p.endLine, p.code, by, "candidate", "", runId);
@@ -480,14 +483,17 @@ export function FindModal({ initialCodes = [], onClose }: {
                       { label: "None", run: () => setFocus(new Set()) },
                     ]}>
                       {picked.length > 0 && <span className="tMeta">{picked.length} picked
-                        <span className="sr-only"> codes</span></span>}
+                        <span className="sr-only"> codes</span>
+                        {pickedParked > 0 && <> · {pickedParked} set aside</>}</span>}
                     </CodePickBar>
+                    {/* "Show", not "Include": this changes the list, never the
+                        selection — a ticked set-aside code is listed either way */}
                     {parked.length > 0 && (
                       <label className="ai-spk" style={{ margin: "4px 0 6px" }}>
                         <input type="checkbox" checked={withParked} disabled={busy}
                           onChange={() => setWithParked((v) => !v)} />
-                        <span>Include the {parked.length} set-aside code{parked.length === 1 ? "" : "s"}{" "}
-                          <em>hits land under them as candidates, still set aside</em></span>
+                        <span>Show the {parked.length === 1 ? "1 set-aside code" : `${parked.length} set-aside codes`} in this list{" "}
+                          <em>tick {parked.length === 1 ? "it" : "one"} to look for it; hits land as candidates, still set aside</em></span>
                       </label>
                     )}
                   <div className="ai-cbox" role="group" aria-label="Codes to look for">
@@ -498,7 +504,7 @@ export function FindModal({ initialCodes = [], onClose }: {
                     )}
                     {shown.map((c) => (
                       <CodePickRow key={c.name} code={c} color={codebook[c.name]?.color ?? ""}
-                        on={focus.has(c.name)} disabled={busy} onToggle={() => setFocus((f) => {
+                        parked={!!codebook[c.name]?.parked} on={focus.has(c.name)} disabled={busy} onToggle={() => setFocus((f) => {
                           const n = new Set(f); n.has(c.name) ? n.delete(c.name) : n.add(c.name); return n;
                         })} />
                     ))}
@@ -673,4 +679,11 @@ export function FindModal({ initialCodes = [], onClose }: {
 }
 
 const requestCount = (per: { chunks: unknown[] }[]) => per.reduce((n, x) => n + x.chunks.length, 0);
+
+/** The codes Find lists: every live one, the set-aside ones when shown, and a
+    ticked set-aside code always — showing changes the list, never the
+    selection, so hiding the set-aside codes cannot untick one. */
+export function codesInList(codebook: Record<string, { parked?: boolean }>, focus: Set<string>, showParked: boolean): Set<string> {
+  return new Set(Object.keys(codebook).filter((c) => !codebook[c]?.parked || showParked || focus.has(c)));
+}
 

@@ -354,7 +354,7 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 .cpickRow { display:flex; align-items:center; gap:7px; padding:4px 6px; border-radius:6px;
   cursor:pointer; }
 .cpickRow:hover { background:var(--panel); }
-.cpickRow input { margin:0; flex:none; }
+.cpickRow input { margin:0; flex:none; accent-color:var(--accent); }
 .cpickName { font-weight:600; flex:none; }
 .cpickDef { color:var(--muted); font-size:.85em; overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap; flex:1; }

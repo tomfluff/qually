@@ -47,8 +47,10 @@ export function CodePickBar({ sortBy, onSort, onPick, disabled, live, children }
   );
 }
 
-export function CodePickRow({ code, color, on, disabled, onToggle }: {
+export function CodePickRow({ code, color, on, disabled, onToggle, parked }: {
   code: CodePick; color: string; on: boolean; disabled?: boolean; onToggle: () => void;
+  /** a set-aside code, shown on request: said in words, not left to look like the rest */
+  parked?: boolean;
 }) {
   const n = `${code.segs} excerpt${code.segs === 1 ? "" : "s"} in ${code.pids} transcript${code.pids === 1 ? "" : "s"}`;
   return (
@@ -60,6 +62,7 @@ export function CodePickRow({ code, color, on, disabled, onToggle }: {
       <input type="checkbox" checked={on} disabled={disabled} onChange={onToggle} />
       <span className="mSw" style={{ background: color || "#999" }} />
       <span className="cpickName">{code.name}</span>
+      {parked && <span className="defTag">set aside</span>}
       {code.def
         ? <span className="cpickDef" title={code.def}>{code.def}</span>
         : <span className="cpickDef none">no definition yet</span>}

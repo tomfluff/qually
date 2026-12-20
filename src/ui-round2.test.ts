@@ -4,6 +4,7 @@
 // reads them: the behaviour is a string or a rule, so the test is too.
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { codesInList } from "./components/FindModal";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 // comments may keep the old name for history; what is SHOWN or SPOKEN may not
@@ -29,4 +30,19 @@ test("an Assist rail row is one line, and its AI button is sized from the text",
   const assist = src("./components/AssistView.tsx");
   expect(assist).not.toContain('className="nWhen"');
   expect(assist).toMatch(/aria-label=\{`Contextualize \$\{p\}, with OpenAI · \$\{last\(p\) \? `last read/);
+});
+
+// N4: "Include the 1 set-aside code" filtered the SELECTION — untick it and a
+// ticked set-aside code silently left the run, tick it and it came back.
+test("Find's set-aside toggle changes the list, never the selection", () => {
+  const book = { a: {}, b: {}, gone: { parked: true }, other: { parked: true } };
+  const ticked = new Set(["a", "gone"]);
+  // hidden: a ticked set-aside code stays listed (and so stays picked)
+  expect([...codesInList(book, ticked, false)].sort()).toEqual(["a", "b", "gone"]);
+  // shown: every set-aside code is listed
+  expect([...codesInList(book, ticked, true)].sort()).toEqual(["a", "b", "gone", "other"]);
+  // nothing ticked, hidden: the working codebook only
+  expect([...codesInList(book, new Set(), false)].sort()).toEqual(["a", "b"]);
+  // the code-picker ticks wear the app's accent like every other gate checkbox
+  expect(src("./styles/browse.css")).toMatch(/\.cpickRow input \{[^}]*accent-color:var\(--accent\)/);
 });
