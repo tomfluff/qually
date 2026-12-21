@@ -145,11 +145,14 @@ test("a resize starts from the width on screen, so a click with no move never wr
 
 test("the level comes from the dock's width and font size alone", () => {
   const tsx = src("./components/VideoDock.tsx");
-  expect(tsx).toMatch(/const width = mode === "shut" \? window\.innerWidth - 16 : el\.getBoundingClientRect\(\)\.width;/);
+  // collapsed, the room left of its right-edge anchor (a bar dragged near the
+  // window's left edge has less than the window's width), re-fit when it moves
+  expect(tsx).toMatch(/const width = mode === "shut" \? Math\.min\(box\.right, window\.innerWidth - 8\) - 8 : box\.width;/);
+  expect(tsx).toMatch(/useLayoutEffect\(\(\) => \{ fit\(\); \},\s*\[[^\]]*\bgeom,/);
   expect(tsx).toMatch(/const n = vdockLevel\(width, parseFloat\(getComputedStyle\(el\)\.fontSize\), mode\);/);
   // nothing measures the rows any more
   expect(tsx).not.toMatch(/levelWidths|chooseLevel|style\.width = "max-content"|qually-debug-fit/);
-  // one writer, from the observer, the content effect and the window's resize
+  // one writer, from the observer and the render effect (a window resize renders)
   expect(tsx).toMatch(/new ResizeObserver\(\(\) => \{[^}]*setDockH\(el\.offsetHeight\);[^}]*fit\(\);\s*\}\)/);
   expect(tsx).toMatch(/useLayoutEffect\(\(\) => \{ fit\(\); \}/);
   expect(tsx.match(/dataset\.fit = /g)).toHaveLength(1);
@@ -289,7 +292,8 @@ test("the video divider saves only a real change, never 0 from a drag, and a dou
 
 test("a wider window re-fits a collapsed floating dock, and blocked storage can't break a fit", () => {
   const tsx = src("./components/VideoDock.tsx");
-  expect(tsx).toMatch(/const onResize = \(\) => \{ setGeom\(\(g\) => \(\{ \.\.\.g \}\)\); fit\(\); \};/);
+  // the new geom re-runs the fit effect, after the render's clamp has moved the bar
+  expect(tsx).toMatch(/const onResize = \(\) => setGeom\(\(g\) => \(\{ \.\.\.g \}\)\);/);
   // and a fit reads no storage at all now
   expect(tsx).not.toMatch(/debugFit/);
 });

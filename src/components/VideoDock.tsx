@@ -257,7 +257,7 @@ export function VideoDock() {
   const menuFocus = useRef<string | undefined>(undefined);
   // The ONE writer of data-fit and of `level` (which only the portaled ⋯ menu
   // reads), from the dock's width alone (vdockLevel). A collapsed floating dock
-  // is as wide as its controls, so its room is the window's.
+  // is as wide as its controls, so its room is the window's left of it.
   // A focused control that a step hides hands focus to the ⋯ now holding it,
   // rather than dropping it to <body>.
   const fit = useCallback(() => {
@@ -270,8 +270,10 @@ export function VideoDock() {
       ? document.activeElement.dataset.act : undefined;
     const before = el.dataset.fit ?? "";
     const mode = el.classList.contains("docked") ? "docked" : el.classList.contains("collapsed") ? "shut" : "float";
-    // ponytail: the window less a margin, not the room left of its anchor
-    const width = mode === "shut" ? window.innerWidth - 16 : el.getBoundingClientRect().width;
+    // collapsed: the room left of its right edge (the anchor it grows leftward
+    // from, which the level doesn't move), 8px inside the window on both sides
+    const box = el.getBoundingClientRect();
+    const width = mode === "shut" ? Math.min(box.right, window.innerWidth - 8) - 8 : box.width;
     const n = vdockLevel(width, parseFloat(getComputedStyle(el).fontSize), mode);
     el.dataset.fit = fitTokens(n);
     setLevel(n);
@@ -442,14 +444,15 @@ export function VideoDock() {
   // offscreen with no way to grab it back. Nudge state so the clamp gets to do its job.
   // MUST live above the early return below: hooks cannot be conditional, and this one
   // sitting after it meant the Browse tab ran 20 hooks and a transcript tab 21.
-  // And re-fit: a collapsed floating dock is as wide as its controls, and its
-  // room is the window's — a wider window doesn't resize it, so its observer
-  // alone would leave it stepped down for good.
+  // The new geom object re-fits too (the fit effect below): a collapsed
+  // floating dock is as wide as its controls and its room is the window's left
+  // of it — a wider window doesn't resize it, so its observer alone would leave
+  // it stepped down for good, and the room is read after this clamp moved it.
   useEffect(() => {
-    const onResize = () => { setGeom((g) => ({ ...g })); fit(); };
+    const onResize = () => setGeom((g) => ({ ...g }));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [fit]);
+  }, []);
 
   // Space: play/pause. [ / ]: step the playback speed down/up. Global — but not
   // while typing (the line editor, any input), not on a focused control (Space
@@ -516,10 +519,11 @@ export function VideoDock() {
     focusToggle.current = false;
     rootEl.current?.querySelector<HTMLElement>(".vdocktoggle")?.focus();
   });
-  // the mode (docked, collapsed) or text size changed, maybe not the dock's box
+  // the mode (docked, collapsed), text size, position (collapsed, its room) or
+  // window (a resize renders a new geom) changed, maybe not the dock's box
   const hourClock = time >= 3600;
   useLayoutEffect(() => { fit(); },
-    [fit, docked, canDock, fs, geom.collapsed, geom.rate, cur?.url, onTranscript, vidPid, pid, hourClock]);
+    [fit, docked, canDock, fs, geom, cur?.url, onTranscript, vidPid, pid, hourClock]);
 
   if (!onTranscript && !(pip && cur) && !(pid === "notes" && cur)) return null;
   // One flag for "show only the pill": collapsed by choice, or showing a video
