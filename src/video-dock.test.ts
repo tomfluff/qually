@@ -6,7 +6,7 @@
 import { test, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { fitLevels } from "./fitLevels";
-import { loadGeom, VDOCK_LEVELS, widthBounds, menuPlace } from "./components/VideoDock";
+import { loadGeom, VDOCK_LEVELS, VDOCK_ROWS, widthBounds, menuPlace } from "./components/VideoDock";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 let stored: string | null = null;
@@ -139,11 +139,31 @@ test("on a short window the picture gives way before the code list, and nothing 
   expect(layout).toMatch(/#sidebar \.codeList \{[^}]*min-height:6em/);
   expect(layout).toMatch(/#sidebar \{[^}]*overflow-y:auto/);
   expect(css).toMatch(/\.vdock\.docked \{[^}]*flex:0 100 auto/);
-  expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \{ display:grid; grid-template-rows:auto auto minmax\(0, auto\) auto; min-height:0; \}/);
+  expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \{ display:grid; grid-template-rows:auto minmax\(0, auto\) auto; min-height:0;\s*grid-template-columns:minmax\(0, 1fr\); \}/);
   expect(src("./components/VideoDock.tsx")).toMatch(/height: shut \? 0 : docked \? "100%" : "auto"/);
 });
 
 test("a resize starts from the width on screen, so a click with no move never writes a stored under-minimum width", () => {
   const m = readFileSync(new URL("./components/VideoDock.tsx", import.meta.url), "utf8");
   expect(m).toMatch(/const b0 = widthBounds\(window\.innerWidth\);\s*const x0 = e\.clientX, w0 = Math\.min\(Math\.max\(geom\.w, b0\.min\), b0\.max\);/);
+});
+
+test("each row of controls is measured on its own, not the dock that also holds the video", () => {
+  expect(VDOCK_ROWS).toBe(".vctrl, .vhead, .evhead");
+  expect(src("./components/VideoDock.tsx")).toMatch(/fitLevels\(el, VDOCK_LEVELS, \(\) => el\.querySelectorAll\(VDOCK_ROWS\)\)/);
+});
+
+test("docked, every control is in one centred row of compact buttons under the picture", () => {
+  const tsx = src("./components/VideoDock.tsx"), css = src("./styles/video.css");
+  // no top strip docked; its two actions join the bar, and ⋯ ends it
+  expect(tsx).toMatch(/\{!shut && !docked && \(\s*<div className="vctrl"/);
+  expect(tsx).toMatch(/\{\(shut \|\| docked\) && owning && \(/);
+  expect(tsx).toMatch(/\{docked && owning && moreButton\}/);
+  expect(css).toMatch(/\.vdock\.docked \.vhead \{[^}]*justify-content:center/);
+  expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \.vhead \.vmorebtn \{ display:inline-flex; \}/);
+  // compact, but never under the 24px target size
+  expect(css).toMatch(/\.vdock\.docked \.vhead \.vbtn \{ height:max\(24px, 1\.9em\)/);
+  expect(css).toMatch(/\.vdock\.docked \.vhead :is\(\.vbtn\.icononly, \.vbtn\.playbtn\) \{ width:max\(24px, 1\.9em\); \}/);
+  // ⋯ holds the actions only once they've left the row
+  expect(tsx).toMatch(/const short = shut \|\| \(docked && !!rootEl\.current\?\.matches\('\[data-fit~="3"\]'\)\);/);
 });

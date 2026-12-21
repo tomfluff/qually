@@ -27,8 +27,11 @@ const MIN_W = 300;
 const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 1, docked: true };
 // Collapse steps, measured (see fitLevels) so no row of controls ever wraps:
 // 1, the labelled actions (Transcript, Mark) go icon-only; 2, Offset and change
-// media move into a ⋯ menu; 3, the collapsed bar's go-to-line and Mark do too.
+// media move into a ⋯ menu; 3, the collapsed (or docked) bar's go-to-line and
+// Mark do too.
 export const VDOCK_LEVELS = 3;
+// the rows that must each stay one line (fitLevels measures every one)
+export const VDOCK_ROWS = ".vctrl, .vhead, .evhead";
 // Where an untouched dock rests: bottom right of the transcript surface, clear of
 // the minimap and to the LEFT of the focus button's column (the dock is
 // bottom-anchored and covers whatever it lands on at z 74, so the default has to
@@ -58,7 +61,7 @@ export const widthBounds = (vw: number) => {
 // above than below, and never taller than that room (`maxH`, scrolled) —
 // docked at a 36px sidebar text size the ten speeds are taller than a
 // 600px window.
-type MenuAt = { x: number; y: number; up: boolean; maxH: number; for: string };
+type MenuAt = { x: number; y: number; up: boolean; maxH: number; for: string; short?: boolean };
 export function menuPlace(r: { top: number; bottom: number; right: number }, rows: number, fs: number, vh: number) {
   // ~1.9em per row + padding; 6px from the button, 8px from the window edge
   const want = rows * fs * 1.9 + 16;
@@ -210,7 +213,12 @@ export function VideoDock() {
   // resize drag, the sidebar's width) and on the renders that change what the
   // rows hold (below).
   const rootEl = useRef<HTMLDivElement | null>(null);
-  const fit = useCallback(() => { if (rootEl.current) fitLevels(rootEl.current, VDOCK_LEVELS); }, []);
+  // each row of controls is measured, not the dock: the dock's own overflow
+  // also counts the <video>, and that let a clipped strip pass as fitting
+  const fit = useCallback(() => {
+    const el = rootEl.current;
+    if (el) fitLevels(el, VDOCK_LEVELS, () => el.querySelectorAll(VDOCK_ROWS));
+  }, []);
   const dockRef = useCallback((el: HTMLDivElement | null) => {
     rootEl.current = el;
     if (!el) return;
@@ -661,10 +669,17 @@ export function VideoDock() {
       <button onClick={() => setOffset(offset + 1)} title="+1s" aria-label="Increase offset by 1 second">+</button>
     </div>
   );
-  // ⋯, in whichever row is out of room: the top strip (level 2) or the collapsed bar (3)
+  // ⋯, in whichever row is out of room: the top strip (level 2) or the collapsed bar (3);
+  // docked and expanded, always, holding Offset and change media (and the row's
+  // two transcript actions once they leave it, level 3)
   const moreButton = (
     <button className="vbtn icononly vmorebtn" ref={moreBtn}
-      onClick={(e) => { const a = anchor(e, 2); setMoreMenu((m) => (m ? null : a)); }}
+      onClick={(e) => {
+        // the row's actions are in here only once they've left it (level 3)
+        const short = shut || (docked && !!rootEl.current?.matches('[data-fit~="3"]'));
+        const a = { ...anchor(e, (short ? 2 : 0) + (shut ? 0 : 2)), short };
+        setMoreMenu((m) => (m ? null : a));
+      }}
       title="More video controls" aria-label="More video controls"
       aria-haspopup="dialog" aria-expanded={moreMenu !== null}>
       <Icon name="dots" size={fs + 2} />
@@ -710,8 +725,10 @@ export function VideoDock() {
       )}
       {cur ? (
         <div className="vbody">
-          {!shut && (
-            <div className="vctrl" onMouseDown={docked ? undefined : startDrag}>
+          {/* docked, there is no top strip: its actions join the one row below
+              the picture, and Offset and change media live in ⋯ */}
+          {!shut && !docked && (
+            <div className="vctrl" onMouseDown={startDrag}>
               {/* top control: find the current playback position in the transcript.
                   Floating, the strip is also a drag handle (like vhead) — buttons/inputs opt out. */}
               <button className="vbtn vlab" onClick={syncToLine} title={syncTitle}
@@ -779,10 +796,11 @@ export function VideoDock() {
         <span className="vspacer" />
         {cur && (
           <>
-            {/* minimised: the two transcript actions ride along as icon-only
-                buttons (their labelled forms live in the expanded control strip),
-                left of play, behind the same owning-transcript guard as up there */}
-            {shut && owning && (
+            {/* minimised, or docked: the two transcript actions ride along as
+                icon-only buttons (floating and expanded, their labelled forms
+                live in the top strip), left of play, behind the same
+                owning-transcript guard as up there. Docked, ⋯ ends the row. */}
+            {(shut || docked) && owning && (
               <>
                 <button className="vbtn icononly vshort" onClick={syncToLine} title={syncTitle}
                   aria-label="Go to the transcript line playing now">
@@ -792,7 +810,7 @@ export function VideoDock() {
                   title={markTitle} aria-label="Add a session event at the playhead">
                   <Icon name="bookmark" size={fs + 2} />
                 </button>
-                {moreButton}
+                {!docked && moreButton}
               </>
             )}
             <button className="vbtn playbtn" onClick={togglePlay} title="Play / pause"
@@ -830,6 +848,7 @@ export function VideoDock() {
                   ))}
                 </div>, document.body)}
             </div>
+            {docked && owning && moreButton}
           </>
         )}
         {!docked && dockToggle}
@@ -848,11 +867,11 @@ export function VideoDock() {
       </div>
       )}
       {moreMenu && createPortal(
-        // collapsed, the bar's transcript actions; expanded, the strip's offset and media
+        // the row's transcript actions once they've left it; expanded, offset and media
         <div ref={moreRef} className={"vspeedmenu vmore" + (moreMenu.up ? "" : " down")}
           role="dialog" aria-label="More video controls" onKeyDown={moreArrows}
           style={{ left: moreMenu.x, top: moreMenu.y, maxHeight: moreMenu.maxH, fontSize: fs }}>
-          {shut ? (
+          {moreMenu.short && (
             <>
               <button className="vspeeditem" onClick={() => { setMoreMenu(null); syncToLine(); }} title={syncTitle}>
                 <Icon name="target" size={fs + 2} /> Go to the line playing now
@@ -862,7 +881,8 @@ export function VideoDock() {
                 <Icon name="bookmark" size={fs + 2} /> Mark an event here
               </button>
             </>
-          ) : (
+          )}
+          {!shut && (
             <>
               <div className="vmorerow">
                 <span className="vlabel">Offset</span>{stepper}<span className="unit">s</span>

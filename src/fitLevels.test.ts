@@ -64,3 +64,25 @@ test("the toolbar's step before the scroll makes the project name icon-only, nam
   const el = row([900, 900, 900, 900, 900, 900, 900, 470, 470]);
   expect(fitLevels(el, max)).toBe(max - 1);
 });
+
+// The video dock holds a <video> and three rows. Its own scrollWidth said
+// "fits" while the top strip ran past its right edge, so the strip was clipped.
+test("a box of several rows steps until EVERY row fits, whatever the box itself reports", () => {
+  const level = (el: HTMLElement) => (el.dataset.fit ? el.dataset.fit.split(" ").length : 0);
+  const box = { dataset: {} as DOMStringMap, clientWidth: 400, scrollWidth: 400, scrollLeft: 0 } as unknown as HTMLElement;
+  const strip = { clientWidth: 400, get scrollWidth() { return [430, 410, 390][level(box)]; } } as Element;
+  const bar = { clientWidth: 400, scrollWidth: 380 } as Element;
+  expect(fitLevels(box, 3, () => [bar, strip])).toBe(2);
+  expect(box.dataset.fit).toBe("1 2");
+  // and the same width measured again lands on the same level: no flapping
+  expect(fitLevels(box, 3, () => [bar, strip])).toBe(2);
+});
+
+// docked, the row sat in a grid track that grew to fit its buttons: no overflow
+// inside the row, but the row itself ran past the sidebar
+test("a row wider than its box counts as not fitting", () => {
+  const level = (el: HTMLElement) => (el.dataset.fit ? el.dataset.fit.split(" ").length : 0);
+  const box = { dataset: {} as DOMStringMap, clientWidth: 300, scrollWidth: 300, scrollLeft: 0 } as unknown as HTMLElement;
+  const row = { get clientWidth() { return [340, 310, 290][level(box)]; }, get scrollWidth() { return this.clientWidth; } } as Element;
+  expect(fitLevels(box, 3, () => [row])).toBe(2);
+});

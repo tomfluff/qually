@@ -143,8 +143,8 @@
 /* Fit levels (VideoDock's VDOCK_LEVELS, measured by fitLevels): no row of
    controls ever wraps. 1: Transcript and Mark go icon-only (their names stay
    as the accessible name and tooltip). 2: Offset and change media move into ⋯.
-   3: the collapsed bar's go-to-line and Mark move into ⋯ as well, and its
-   gaps tighten. */
+   3: the collapsed (or docked) bar's go-to-line and Mark move into ⋯ as
+   well, and its gaps tighten. Each row is measured on its own. */
 .vdock[data-fit~="1"] .vlbl { display:none; }
 .vdock[data-fit~="1"] .vbtn.vlab { width:2.35em; padding:0; justify-content:center; }
 .vdock:not([data-fit~="2"]) .vctrl .vmorebtn, .vdock[data-fit~="2"] .vminor { display:none; }
@@ -163,25 +163,35 @@
 .vdock.docked { position:static; z-index:auto; flex:0 100 auto; display:flex; flex-direction:column;
   max-height:none; margin-top:8px; padding-top:8px; border:none; border-top:1px solid var(--line);
   border-radius:0; background:none; box-shadow:none; overflow:visible; will-change:auto; }
-.vdock.docked .vctrl, .vdock.docked .vhead { cursor:default; padding:.5em 0; }
-.vdock.docked .vhead { padding-bottom:0; }
-.vdock.docked .vctrl:hover, .vdock.docked .vhead:hover { background:none; }
+/* Docked, ONE centred row under the picture holds every control: go-to-line,
+   Mark, play, PiP, speed and ⋯ (Offset and change media; the top strip isn't
+   rendered docked). Centred, so the row sits under the picture's middle at any
+   sidebar width; the levels still step it down rather than let it wrap. */
+.vdock.docked .vhead { cursor:default; padding:.4em 0 0; justify-content:center; gap:.35em; }
+.vdock.docked .vhead:hover { background:none; }
 /* floating, the bar's spacer pushes the transport to the corner the collapse
-   button holds; docked, the row reads from the left like the header above it
-   (and stays clear of the centred hotbar on a wide sidebar) */
+   button holds; docked, the row is centred instead */
 .vhead .vspacer { flex:1; }
 .vdock.docked .vhead .vspacer { display:none; }
+/* ⋯ ends the docked row whenever the player is open: it holds Offset and change media */
+.vdock.docked:not(.collapsed) .vhead .vmorebtn { display:inline-flex; }
+/* Compact docked controls: a sidebar row, not the floating card's toolbar —
+   1.9em rather than 2.35em, never under the 24px target size (WCAG 2.5.8) */
+.vdock.docked .vhead .vbtn { height:max(24px, 1.9em); }
+.vdock.docked .vhead :is(.vbtn.icononly, .vbtn.playbtn) { width:max(24px, 1.9em); }
+.vdock.docked .vhead .vspeedwrap .vbtn.speed { min-width:2.9em; padding:0 .45em; }
 /* Expanded, a grid whose picture row alone can shrink, to nothing if it must
-   (minmax(0, auto)); the header and both strips keep their height. The body
-   wrapper steps aside so the strips and the picture are the grid's rows. */
+   (minmax(0, auto)); the header and the control row keep their height. The
+   body wrapper steps aside so the picture is a grid row of its own. */
 /* min-height:0, because a block size has no "min-content" smaller than the
-   laid-out one: auto would hold the section at its full picture. The strips
+   laid-out one: auto would hold the section at its full picture. The rows
    still can't be squeezed: auto rows never go below their content, and if
    even they don't fit, they spill into the sidebar's scroll (layout.css). */
-.vdock.docked:not(.collapsed) { display:grid; grid-template-rows:auto auto minmax(0, auto) auto; min-height:0; }
+.vdock.docked:not(.collapsed) { display:grid; grid-template-rows:auto minmax(0, auto) auto; min-height:0;
+  grid-template-columns:minmax(0, 1fr); } /* not auto: an auto track grows to the row's buttons, and the row is clipped instead of stepping down */
 .vdock.docked:not(.collapsed) > .vbody { display:contents; }
 /* the picture: the sidebar's row radius, and a cap so a tall video can't take
    the whole panel even when there is room */
 .vdock.docked video { border-radius:6px; max-height:40vh; min-height:0; }
 /* the undock button sits in the header at the height of Events' order chip */
-.vdock.docked .evhead .vdocktoggle { width:1.9em; height:1.9em; }
+.vdock.docked .evhead .vdocktoggle { width:max(24px, 1.9em); height:max(24px, 1.9em); }
