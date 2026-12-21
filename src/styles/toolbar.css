@@ -4,14 +4,14 @@
 #toolbar { display:flex; flex-wrap:nowrap; align-items:center; gap:8px; padding:6px 10px;
   /* one row, never a wrap: a second row pushed Settings under the logo and moved
      the whole app down. Toolbar.tsx measures the row and collapses it in steps
-     (data-fit, rules below) until it fits; at the last step, around 400% zoom,
+     (data-fit, rules below) until it fits; at the last step, below about 480px,
      it scrolls sideways rather than clip the right cluster — Settings, Help, the
      very controls a magnified reader needs */
   border-top:3px solid var(--accent);
   border-bottom:1px solid var(--line); font-size:12px; background:var(--panel); }
 /* nothing squeezes: a shrinking control would hide the overflow the measure looks for */
 #toolbar > * { flex-shrink:0; }
-#toolbar[data-fit~="7"] { overflow-x:auto; overflow-y:hidden; }
+#toolbar[data-fit~="8"] { overflow-x:auto; overflow-y:hidden; }
 
 /* wordmark + tagline, left end of the toolbar */
 .brand { display:inline-flex; align-items:center; gap:8px; user-select:none; }
@@ -56,6 +56,10 @@
    coding into: where the labels collapse it stays on screen, just shorter
    (full name in the tooltip) */
 #toolbar[data-fit~="3"] .project-trigger .pname { max-width:14ch; }
+/* step 7: the name goes too, the folder icon stays (the button's aria-label and
+   tooltip still carry the full name), and the row packs tighter */
+#toolbar[data-fit~="7"] .project-trigger .pname { display:none; }
+#toolbar[data-fit~="7"] { gap:4px; padding-inline:6px; }
 #toolbar .project-trigger svg { flex-shrink:0; }
 /* Unset is a data problem, not a preference: an unsigned export can't be told from a
    second coder's. Loud enough to answer, not so loud it reads as an error. */

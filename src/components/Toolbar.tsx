@@ -19,9 +19,10 @@ import { fitLevels } from "../fitLevels";
 const GITHUB = "https://github.com/tomfluff/qually";
 // The collapse steps, in order (toolbar.css has one [data-fit~=N] rule per step):
 // 1 tagline, 2 button labels, 3 a shorter project name, 4 the Import and Export
-// labels, 5 GitHub, File format and Help into More, 6 the wordmark,
-// 7 the row scrolls — the last resort, around 400% zoom, still never a wrap.
-const TOOLBAR_LEVELS = 7;
+// labels, 5 GitHub, File format and Help into More, 6 the wordmark, 7 the
+// project name (icon only) and tighter gaps, 8 the row scrolls — the last
+// resort, below about 480px, still never a wrap.
+const TOOLBAR_LEVELS = 8;
 
 const countPending = (s: { pendingImports: unknown[]; pendingProject: unknown }) =>
   s.pendingImports.length + (s.pendingProject ? 1 : 0);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { fitLevels } from "./fitLevels";
 
 // a row whose content width at each collapse level is given; 500px of room.
@@ -44,4 +45,22 @@ test("when nothing fits it stops at the last level, never past it", () => {
   const el = row([900, 900, 900, 900]);
   expect(fitLevels(el, 3)).toBe(3);
   expect(el.dataset.fit).toBe("1 2 3");
+});
+
+// The toolbar scrolled from about 640px down. Its last step before the scroll
+// makes the project name icon-only and tightens the gaps, so it fits to ~480px;
+// the button keeps the full name as its accessible name and tooltip.
+test("the toolbar's step before the scroll makes the project name icon-only, name kept", () => {
+  const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+  const max = Number(src("./components/Toolbar.tsx").match(/const TOOLBAR_LEVELS = (\d+);/)?.[1]);
+  const css = src("./styles/toolbar.css");
+  expect(css).toMatch(new RegExp(`#toolbar\\[data-fit~="${max}"\\] \\{[^}]*overflow-x:auto`));
+  expect(css).toMatch(new RegExp(`#toolbar\\[data-fit~="${max - 1}"\\] \\.project-trigger \\.pname \\{[^}]*display:none`));
+  expect(css).toMatch(new RegExp(`#toolbar\\[data-fit~="${max - 1}"\\] \\{[^}]*gap:4px`));
+  const trigger = src("./components/ProjectMenu.tsx").match(/<button className="btn iconlabel project-trigger"[^>]*>/)?.[0] ?? "";
+  expect(trigger).toMatch(/aria-label=\{`[^`]*\$\{name\}`\}/);
+  expect(trigger).toMatch(/title=\{`[^`]*\$\{name\}`\}/);
+  // and a row that fits only at that step stops there, short of scrolling
+  const el = row([900, 900, 900, 900, 900, 900, 900, 470, 470]);
+  expect(fitLevels(el, max)).toBe(max - 1);
 });
