@@ -29,7 +29,7 @@ import { Icon } from "./components/Icon";
 import { speakerGroupedText } from "./format";
 import { accentFor } from "./palettes";
 import { LENSES, SUBST, isRepair, spanLens } from "./ai/flag";
-import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useDismiss, OVERLAY_SELECTOR, overlayOpen } from "./usePopover";
 import { hasVideo, playheadSecFor } from "./video/seek";
@@ -37,18 +37,8 @@ import { announce } from "./announce";
 import { saveBlob } from "./download";
 import { onProjectSwap } from "./sessionReset";
 import { useDialogFocus } from "./useDialogFocus";
+import { useNarrow } from "./narrow";
 
-// Below this width the code sidebar leaves the row and becomes a drawer over the
-// transcript (layout.css carries the same number). A media query, so browser zoom
-// trips it too: 200% on a 1280 screen is a 640 CSS px viewport, where a docked
-// sidebar plus the minimap left the reading column about 90px wide.
-const NARROW = "(width < 960px)";
-const subscribeNarrow = (cb: () => void) => {
-  const m = window.matchMedia(NARROW);
-  m.addEventListener("change", cb);
-  return () => m.removeEventListener("change", cb);
-};
-const isNarrow = () => window.matchMedia(NARROW).matches;
 
 // Show/hide the AI noticing highlights — the blind-reading control. Only appears
 // once the active transcript actually has notices, so it costs no chrome before.
@@ -164,7 +154,7 @@ export function App() {
   // render; widening the window or leaving the transcript drops a stale "open",
   // so it never springs back by itself later (state set during render, the
   // React-sanctioned way to follow a changed input).
-  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
+  const narrow = useNarrow();
   const canDrawer = narrow && hasData && onTranscript;
   const [drawer, setDrawer] = useState(false);
   if (drawer && !canDrawer) setDrawer(false);
