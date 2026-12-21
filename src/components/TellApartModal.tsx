@@ -64,6 +64,10 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
   // Enter is deliberately not a submit here: the answer is a sentence, and a
   // sentence that ends when a finger slips is not an answer.
   const written = sentence.trim();
+  // the name the capsule was renamed to, already held by a third code: the
+  // merge folds that one in too (as accepting it on the map would), so the
+  // button that does it says so rather than doing it out of view
+  const third = newName ? Object.keys(codebook).find((k) => k !== a && k !== b && norm(k) === norm(newName)) : undefined;
   const keepBoth = () => {
     // one act: the sentence is the line between them, and it only means
     // anything read from either side
@@ -141,6 +145,10 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
             </label>
           )}
         </div>
+        {!done && third && (
+          <p className="about-lede">This merge was proposed under the name “{newName}”, which “{third}” already
+            holds: merging folds both codes into “{third}”, with its {readOf(third).length} excerpt{readOf(third).length === 1 ? "" : "s"}.</p>
+        )}
         {done ? (
           <div className="taActs"><button className="btn primary" onClick={onClose}>Close</button></div>
         ) : (
@@ -152,8 +160,10 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
               That is the difference — keep both
             </button>
             <button className="btn" onClick={merge}
-              title="Fold them together, recording that no sentence separated them">
-              I cannot separate them — merge
+              title={third
+                ? `Fold them together, and into “${third}”, which already holds the name this merge was proposed under`
+                : "Fold them together, recording that no sentence separated them"}>
+              {third ? <>I cannot separate them — merge both into “{third}”</> : "I cannot separate them — merge"}
             </button>
           </div>
         )}

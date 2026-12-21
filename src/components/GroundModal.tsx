@@ -4,7 +4,7 @@
 // scan modal: see exactly what leaves the device before anything is sent.
 // Scope: every ACCEPTED segment of every loaded transcript that doesn't already
 // hold a valid grounding (hash — recode/resize/edit invalidates).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { linesOf, useStore, logRunDecision, reviseRunDecision } from "../state/store";
 import { announce } from "../announce";
 import { hasTranslation } from "../lineText";
@@ -43,6 +43,7 @@ export function GroundModal({ initial, onClose }: {
   const [counts, setCounts] = useState({ grounded: 0, empty: 0, emptied: 0 });
   const pushed = useRef(false);
   const logged = useRef(-1);
+  const moved = useRef(0); // codings this run highlighted or cleared, Try again included
 
   const red = useMemo(() => redactor(ai.redactTerms), [ai.redactTerms]);
   // per-run model override — starts at the Settings default, changes THIS run only
@@ -118,7 +119,10 @@ export function GroundModal({ initial, onClose }: {
   const pids = useMemo(() => [...new Set(todo.map((it) =>
     segments.find((s) => s.sid === it.sid)?.pid ?? ""))].filter(Boolean), [todo, segments]);
 
-  const noun: [string, string] = ["grounded segment", "grounded segments"];
+  // a grounding cleared (an earlier highlight replaced with none) is a change
+  // as much as one written: both count, so a run that only cleared does not
+  // read "Nothing found" over evidence it overwrote
+  const noun: [string, string] = ["grounding updated", "groundings updated"];
   const redOf = (c: GroundItem[]) => c.reduce((n, it) => n + red.count(it.excerpt) + red.count(it.def), 0);
   const spec: RunSpec = {
     requests: chunks.length,
@@ -130,7 +134,7 @@ export function GroundModal({ initial, onClose }: {
         (it) => [it.code, it.def, it.excerpt])]),
     onAttempt: (kind) => {
       if (kind === "start") {
-        plan.current = chunks; before.current = {}; pushed.current = false; logged.current = -1;
+        plan.current = chunks; before.current = {}; pushed.current = false; logged.current = -1; moved.current = 0;
         setCounts({ grounded: 0, empty: 0, emptied: 0 });
       }
     },
@@ -152,26 +156,28 @@ export function GroundModal({ initial, onClose }: {
       }
       st.addGrounds(Object.fromEntries(Object.entries(recs).map(([sid, r]) => [sid, { ...r, runId }])));
       setCounts((c) => ({ grounded: c.grounded + grounded, empty: c.empty + empty, emptied: c.emptied + emptied }));
+      moved.current += grounded + emptied;
+      record();
       // a segment with no single span standing out is a finding, not a failure
-      return { got: { landed: grounded }, usage };
+      return { got: { landed: grounded + emptied }, usage };
     },
   };
-  // One Decisions row per run, written once it ends with something applied
-  // (a stopped run keeps what landed, so it is recorded too); Try again
-  // revises that row to the whole run's count rather than adding a second
-  // (a run that only cleared earlier highlights changed the study too, so it
-  // is recorded, counting the segments it changed either way)
-  useEffect(() => {
-    const moved = runState.tally.landed + counts.emptied;
-    if (runState.phase !== "ended" || !moved) return;
+  // One Decisions row per run, written as its first change lands (after the
+  // run's undo step) and revised as each later request lands: groundings are
+  // in the project the moment they land, so a reload mid-run must not leave
+  // them there with no row saying where they came from. Try again revises the
+  // same row. A run that only cleared earlier highlights changed the study
+  // too, so it is recorded, counting the segments it changed either way.
+  function record() {
+    if (!moved.current) return;
     const st = useStore.getState();
     const sids = new Set(Object.keys(before.current).map(Number)
       .filter((sid) => st.aiGrounds[sid]?.quotes.length || before.current[sid]?.quotes.length));
     const codes = [...new Set(st.segments.filter((s) => sids.has(s.sid)).map((s) => s.code))];
-    if (logged.current >= 0) { reviseRunDecision(logged.current, { codes, moved }); return; }
-    logRunDecision("ground", { codes, moved, model: model.id });
+    if (logged.current >= 0) { reviseRunDecision(logged.current, { codes, moved: moved.current }); return; }
+    logRunDecision("ground", { codes, moved: moved.current, model: model.id });
     logged.current = useStore.getState().ledger.length - 1;
-  }, [runState.phase, runState.tally.landed, counts.emptied, model.id]);
+  }
   const undoRun = () => {
     useStore.getState().restoreGrounds(before.current, runState.runId);
     if (logged.current >= 0) useStore.getState().markDecisionUndone(logged.current);
@@ -183,7 +189,7 @@ export function GroundModal({ initial, onClose }: {
     <AiModal title="Ground codes" busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name="Ground codes" noun={noun} {...runner.receipt(spec)}
-            where={<>with their grounding words marked, in the excerpts here and in each segment's popover</>}
+            where={<>in the excerpts here and in each segment's popover</>}
             onUndo={Object.values(aiGrounds).some((r) => r.hash && r.runId === runState.runId) ? undoRun : undefined} onClose={onClose}>
             {counts.emptied > 0 && (
               <p className="about-lede">{counts.emptied} earlier grounding{counts.emptied === 1 ? " was" : "s were"} replaced

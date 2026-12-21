@@ -54,7 +54,7 @@ import { openTailQueue } from "./TailQueue";
 import { TellApartModal } from "./TellApartModal";
 import { DescribeModal } from "./DescribeModal";
 import { estimateSimilarTokens, type SemanticMatch } from "../ai/similar";
-import { mergeScopedClusters, dropAction, estimateGlimpseTokens, glimpseCluster, argueAgainst, estimateAgainstTokens, reconcileFocus, mergeFocusResults, estimateFocusTokens, haloIdsFor, renameTaken, nameArea, estimateNameAreaTokens, renderFocusPayload, type CodeAction, type ReconcilePlan } from "../ai/reconcile";
+import { gateIndex, mergeScopedClusters, dropAction, estimateGlimpseTokens, glimpseCluster, argueAgainst, estimateAgainstTokens, reconcileFocus, mergeFocusResults, estimateFocusTokens, haloIdsFor, renameTaken, nameArea, estimateNameAreaTokens, renderFocusPayload, type CodeAction, type ReconcilePlan } from "../ai/reconcile";
 import { useMenuArrows, useMenuToggleFocus } from "../usePopover";
 import { SimilarModal } from "./SimilarModal";
 import { CodeMenu } from "./CodeMenu";
@@ -162,6 +162,7 @@ type MapNode = ChipNodeT | IslandNodeT | HaloNodeT | CardNodeT | SimilarNodeT | 
 // whose caption is its one focusable part. Not the card the answer lands in:
 // the card's first control is "Accept merge", and a stray Enter must not merge.
 const haloIdOf = (cid?: number): string[] => (cid === undefined ? [] : [`halo:${cid}`]);
+
 
 const labelOf = (n: MapNode): string =>
   n.type === "chip" ? n.data.code
@@ -1154,7 +1155,7 @@ function MapInner() {
   // one cost gate, two questions: describing the group and arguing against it
   // send the same payload and differ only in what they ask of it
   const [confirmAi, setConfirmAi] = useState<
-    { ci: number; x: number; y: number; ask: "describe" | "against" } | null>(null);
+    { cid?: number; codes: string[]; x: number; y: number; ask: "describe" | "against" } | null>(null);
   const aiConfirmRef = useKeepOnScreen<HTMLDivElement>([confirmAi]);
   // "where do these belong": the same one-line consent the group description
   // uses. The full modal was the wrong weight for a question you ask often.
@@ -1795,6 +1796,9 @@ function MapInner() {
   // were selected), else the selection, else the canvas. Only when focus is
   // lost, so an answer landing never pulls someone who has moved on. A few
   // frames of retry, because a view switch renders the nodes late.
+  // where focusMapSoon last put the keyboard: a failed run may take focus
+  // from there (Send left it there), never from a control the researcher moved to
+  const mapLanded = useRef<Element | null>(null);
   const focusMapSoon = useCallback((ids: string[] = [], first?: string) => {
     let tries = 0;
     // a chip is focusable itself; a capsule or area only through its caption
@@ -1808,7 +1812,9 @@ function MapInner() {
         ?? ids.map((id) => into(canvas?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)))
           .find(Boolean);
       if (!hit && ids.length && tries++ < 12) { requestAnimationFrame(go); return; }
-      (hit ?? into(canvas?.querySelector<HTMLElement>(".react-flow__node.selected")) ?? canvas)?.focus();
+      const to = hit ?? into(canvas?.querySelector<HTMLElement>(".react-flow__node.selected")) ?? canvas;
+      to?.focus();
+      mapLanded.current = to ?? null;
     };
     requestAnimationFrame(go);
   }, []);
@@ -2058,6 +2064,15 @@ function MapInner() {
       name, def: st.codebook[name]?.def ?? "", excerpts: byCode.get(name) ?? [],
     }));
   }, []);
+  // the capsule under an open describe/argue gate went, or changed, while it
+  // was open: what was on screen is no longer what Send would send
+  const gateGone = !!confirmAi && gateIndex(clusters, confirmAi) < 0;
+  useEffect(() => {
+    if (!gateGone) return;
+    setConfirmAi(null);
+    announce("That group changed while its request was open, so nothing was sent. Open it again from the group's menu.", { assertive: true });
+    focusMapSoon();
+  }, [gateGone, focusMapSoon]);
   // A card's note: the same payload, two questions (what the group means, the
   // case against merging it). It lands on the card by the capsule's id, outside
   // undo (setClusterNote), and only if the capsule still stands: a description
@@ -2416,14 +2431,13 @@ function MapInner() {
     }
     announce(mapEnd.kind === "stopped" ? `${job.name} stopped. Nothing was written.`
       : `${job.name} failed: ${mapEnd.error}`, { assertive: mapEnd.kind === "failed" });
-    // to the strip's first button (Try again, else Dismiss) from wherever Send
-    // left the keyboard on the map, or from nowhere; not from another control
+    // to the strip's first button (Try again, else Dismiss) from where Send
+    // left the keyboard on the map, or from nowhere; never from a control the
+    // researcher has moved to since (Accept merge on another node, a caption
+    // being renamed): an Enter meant for it would resend a paid request
     requestAnimationFrame(() => {
       const a = document.activeElement;
-      // never out of a field being typed in (a caption rename): a stray Enter
-      // on Try again would resend a paid request
-      if (a && a !== document.body && a.isConnected
-        && (!a.closest(".react-flow__node") || a.matches("input, textarea, [contenteditable]"))) return;
+      if (a && a !== document.body && a.isConnected && a !== mapLanded.current) return;
       document.querySelector<HTMLElement>(".mapFocusNote:not(.mapSkipNote) button")?.focus();
     });
   }, [mapEnd, focusMapSoon]);
@@ -3596,10 +3610,10 @@ function MapInner() {
           </div>
         </div>
       )}
-      {confirmAi && (() => {
+      {confirmAi && gateIndex(clusters, confirmAi) >= 0 && (() => {
         const st = useStore.getState();
         const red = redactor(st.ai.redactTerms);
-        const inputs = glimpseInputs(confirmAi.ci);
+        const inputs = glimpseInputs(gateIndex(clusters, confirmAi));
         const against = confirmAi.ask === "against";
         return (
           <div ref={aiConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog"
@@ -3617,13 +3631,13 @@ function MapInner() {
               outcome={against ? "Writes a note on this merge card. Your codes don't change."
                 : "Writes a note on this group. Your codes don't change."}
               onSend={(model) => {
-                const { ci, ask } = confirmAi;
+                const ci = gateIndex(useStore.getState().codeClusters, confirmAi);
                 setConfirmAi(null);
-                focusMapSoon(haloIdOf(useStore.getState().codeClusters[ci]?.cid));
-                startCardNote(ci, ask, model);
+                focusMapSoon(haloIdOf(confirmAi.cid));
+                if (ci >= 0) startCardNote(ci, confirmAi.ask, model);
               }}
               onCancel={() => {
-                focusMapSoon(haloIdOf(useStore.getState().codeClusters[confirmAi.ci]?.cid));
+                focusMapSoon(haloIdOf(confirmAi.cid));
                 setConfirmAi(null);
               }} />
           </div>
@@ -3643,13 +3657,13 @@ function MapInner() {
               aria-hidden, so the accessible name has to carry it in words —
               an off-device, paid action must not read like a local one */}
           <button role="menuitem" aria-label="Describe this group with AI"
-            onClick={() => { setConfirmAi({ ci: menu.halo!.ci, x: menu.x, y: menu.y, ask: "describe" }); setMenu(null); }}>
+            onClick={() => { setConfirmAi({ cid: clusters[menu.halo!.ci]?.cid, codes: clusters[menu.halo!.ci]?.codes ?? [], x: menu.x, y: menu.y, ask: "describe" }); setMenu(null); }}>
             <Icon name="sparkle" size={16} /> Describe this group…
           </button>
           {/* the same model, the opposite job: the researcher proposed this
               merge and is asking for the strongest case that they are wrong */}
           <button role="menuitem" aria-label="Ask the AI to argue against this merge"
-            onClick={() => { setConfirmAi({ ci: menu.halo!.ci, x: menu.x, y: menu.y, ask: "against" }); setMenu(null); }}>
+            onClick={() => { setConfirmAi({ cid: clusters[menu.halo!.ci]?.cid, codes: clusters[menu.halo!.ci]?.codes ?? [], x: menu.x, y: menu.y, ask: "against" }); setMenu(null); }}>
             <Icon name="sparkle" size={16} /> Argue against this merge…
           </button>
         </div>

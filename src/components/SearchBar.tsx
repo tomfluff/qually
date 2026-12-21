@@ -136,6 +136,13 @@ export function SearchBar() {
     { kind: "head" as const, pid: g.pid, total: g.total, first: k === 0 },
     ...g.hits.map((h) => ({ kind: "hit" as const, pid: g.pid, line: h.line, text: h.text })),
   ]), [allResults]);
+  // the hit holding focus stays mounted when it scrolls out of view: the
+  // Virtualizer would otherwise unmount it and drop the caret to <body>
+  const [focusHit, setFocusHit] = useState<string | null>(null);
+  const keepHit = useMemo(() => {
+    const i = focusHit === null ? -1 : allRows.findIndex((r) => r.kind === "hit" && `${r.pid}:${r.line}` === focusHit);
+    return i < 0 ? undefined : [i];
+  }, [allRows, focusHit]);
 
   // Flags <html data-search-tall> while the bar reaches down into the row of
   // floating controls along the transcript's bottom ("return", the reading
@@ -375,12 +382,14 @@ export function SearchBar() {
             : (
               // the Virtualizer scrolls with its parent, so the box keeps its
               // max-height and only the rows near the viewport exist
-              <Virtualizer data={allRows}>
+              <Virtualizer data={allRows} keepMounted={keepHit}>
                 {(r) => r.kind === "head"
                   ? <div key={`h:${r.pid}`} className={"searchgrouphead" + (r.first ? "" : " later")}>{r.pid} <span className="cnt">{r.total}</span></div>
                   : (
                     // focusable like the Browse rows: Tab reaches a hit, Enter/Space jumps
                     <div key={`${r.pid}:${r.line}`} className="searchhit" role="button" tabIndex={0}
+                      onFocus={() => setFocusHit(`${r.pid}:${r.line}`)}
+                      onBlur={() => setFocusHit((k) => (k === `${r.pid}:${r.line}` ? null : k))}
                       onClick={() => jumpTo(r.pid, r.line)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpTo(r.pid, r.line); }

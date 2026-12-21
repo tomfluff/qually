@@ -58,8 +58,10 @@ export function TranscriptList<T extends { pid: string }>({ rows, picked, setPic
 export const tokenLimit = (limit: number) => ({ inTok }: { inTok: number }) =>
   inTok > limit ? `over the ${limit.toLocaleString()} token limit` : undefined;
 
-export function RequestPreview<T extends { pid: string }>({ jobs, model, render, singleTitle, singleNote }: {
-  jobs: T[]; model: string; render: (job: T, multi: boolean) => string; singleTitle?: string; singleNote?: ReactNode;
+// Every request is shown whole, one at a time: under "Exactly what leaves
+// your device", a sample of a single request's lines was a claim it did not keep.
+export function RequestPreview<T extends { pid: string }>({ jobs, model, render, singleNote }: {
+  jobs: T[]; model: string; render: (job: T) => string; singleNote?: ReactNode;
 }) {
   const [index, setIndex] = useState(0);
   const count = new Set(jobs.map((j) => j.pid)).size;
@@ -68,7 +70,7 @@ export function RequestPreview<T extends { pid: string }>({ jobs, model, render,
   return (
     <div className="ai-payload">
       <div className="ai-payload-head">
-        <span className="eyebrow">{!multi && singleTitle ? singleTitle : "Exactly what leaves your device"}</span>
+        <span className="eyebrow">Exactly what leaves your device</span>
         <span className="ai-model">{model}</span>
       </div>
       {multi && <p className="ai-payload-more">
@@ -78,7 +80,7 @@ export function RequestPreview<T extends { pid: string }>({ jobs, model, render,
           {jobs.map((j, k) => <option key={k} value={k}>{j.pid} · request {k + 1}</option>)}
         </select>
       </p>}
-      <pre className="nicescroll">{render(jobs[i], multi)}</pre>
+      <pre className="nicescroll">{render(jobs[i])}</pre>
       {!multi && singleNote}
     </div>
   );

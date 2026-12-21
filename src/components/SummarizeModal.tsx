@@ -46,9 +46,14 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const runner = useAiRun();
   const { state: runState, busy } = runner;
   const [drafts, setDrafts] = useState(new Map<string, string>());
-  const [saves, setSaves] = useState(new Map<string, { prev: string | null; row: number }>());
+  // Per transcript: the summary a save replaced, kept across attempts (Change
+  // the request… and Send again) until restored or the dialog closes —
+  // summaries are outside Ctrl+Z, so this is the only copy. `text` is what
+  // was saved, so a new draft is not taken for one already saved.
+  const [saves, setSaves] = useState(new Map<string, { prev: string | null; rows: number[]; text: string }>());
   const draft = drafts.get(pid);
-  const saved = saves.get(pid);
+  const kept = saves.get(pid);
+  const saved = kept && kept.text === draft ? kept : undefined;
   const savedHead = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (saved) savedHead.current?.focus(); }, [saved]);
   // the run ends in the draft, reviewed here: focus on its heading, never on Use
@@ -84,7 +89,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     requests: jobs.length, label: (i) => jobs[i].pid,
     fingerprint: () => jobFingerprint(jobs, [model.id, context, ai.redactTerms], (j) => [j.evSel, j.exSel, j.sections]),
     onAttempt: (kind) => {
-      if (kind === "start") { setDrafts(new Map()); setSaves(new Map()); }
+      if (kind === "start") setDrafts(new Map());
     },
     call: (i) => ({ model: model.id, task: "summary", pid: jobs[i].pid,
       lines: jobs[i].evSel.length + jobs[i].exSel.length, redactions: jobs[i].redactions }),
@@ -105,18 +110,21 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   // result here that overwrites your own words, so the way back is offered
   // where it happened, not left to Ctrl+Z (summaries are not undo steps)
   const saveDraft = (pid: string) => {
-    const prev = useStore.getState().summaries[pid]?.trim() ? useStore.getState().summaries[pid] : null;
-    useStore.getState().setSummary(pid, drafts.get(pid)!);
+    const was = saves.get(pid);
+    // the summary before this dialog's first save, not an earlier attempt's draft
+    const prev = was ? was.prev : useStore.getState().summaries[pid]?.trim() ? useStore.getState().summaries[pid] : null;
+    const text = drafts.get(pid)!;
+    useStore.getState().setSummary(pid, text);
     logRunDecision("summary", { codes: [], model: model.id, pid });
-    const row = useStore.getState().ledger.length - 1;
-    setSaves((s) => new Map(s).set(pid, { prev, row }));
+    const rows = [...(was?.rows ?? []), useStore.getState().ledger.length - 1];
+    setSaves((s) => new Map(s).set(pid, { prev, rows, text }));
     if (jobs.length > 1) announce(`Saved the summary for ${pid}.`);
   };
   const restore = (pid: string) => {
     const saved = saves.get(pid);
     if (!saved) return;
     useStore.getState().setSummary(pid, saved.prev ?? "");
-    useStore.getState().markDecisionUndone(saved.row);
+    for (const row of saved.rows) useStore.getState().markDecisionUndone(row);
     announce(`Your previous summary for ${pid} is back.`);
     if (jobs.length === 1) onClose();
     else setSaves((s) => { const next = new Map(s); next.delete(pid); return next; });
@@ -150,26 +158,31 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
       ) : runState.phase === "ended" && !(runState.end?.kind === "done" && draft) ? (
         <RunReceipt name="Summarize session" noun={noun} {...runner.receipt(spec)}
           where={<>ready</>} onClose={onClose}>
-          {jobs.length > 1 && [...drafts].map(([p, text]) => (
-            <section key={p} aria-label={`Summary for ${p}`}>
-              <h4 tabIndex={-1}>{p}</h4>
-              <div className="ai-payload"><pre className="nicescroll sumDraft">{text}</pre></div>
-              {saves.has(p) ? (
-                <p className="about-lede">Saved in the Summary tab.{" "}
-                  {saves.get(p)?.prev != null &&
-                    <button className="btn" aria-label={`Restore my previous summary for ${p}`}
-                      onClick={(e) => { e.currentTarget.closest("section")?.querySelector("h4")?.focus(); restore(p); }}>
-                      Restore my previous summary
-                    </button>}
-                </p>
-              ) : (
-                <button className="btn primary" aria-label={`${summaries[p]?.trim() ? "Replace my summary" : "Use this summary"} for ${p}`}
-                  onClick={(e) => { e.currentTarget.closest("section")?.querySelector("h4")?.focus(); saveDraft(p); }}>
-                  {summaries[p]?.trim() ? "Replace my summary" : "Use this summary"}
-                </button>
-              )}
-            </section>
-          ))}
+          {/* this attempt's drafts, and any summary an earlier attempt saved
+              over yours: its way back stays until you close this */}
+          {jobs.length > 1 && [...new Map([...[...saves].map(([p, x]) => [p, x.text] as const), ...drafts])].map(([p, text]) => {
+            const back = saves.get(p)?.prev != null && (
+              <button className="btn" aria-label={`Restore my previous summary for ${p}`}
+                onClick={(e) => { e.currentTarget.closest("section")?.querySelector("h4")?.focus(); restore(p); }}>
+                Restore my previous summary
+              </button>);
+            return (
+              <section key={p} aria-label={`Summary for ${p}`}>
+                <h4 tabIndex={-1}>{p}</h4>
+                <div className="ai-payload"><pre className="nicescroll sumDraft">{text}</pre></div>
+                {saves.get(p)?.text === text ? (
+                  <p className="about-lede">Saved in the Summary tab.{" "}{back}</p>
+                ) : (
+                  <p className="about-lede">
+                    <button className="btn primary" aria-label={`${summaries[p]?.trim() ? "Replace my summary" : "Use this summary"} for ${p}`}
+                      onClick={(e) => { e.currentTarget.closest("section")?.querySelector("h4")?.focus(); saveDraft(p); }}>
+                      {summaries[p]?.trim() ? "Replace my summary" : "Use this summary"}
+                    </button>{" "}{back}
+                  </p>
+                )}
+              </section>
+            );
+          })}
         </RunReceipt>
       ) : runState.phase === "ended" && draft ? (
         <>
@@ -194,6 +207,8 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             <button className="btn primary" onClick={() => saveDraft(pid)}>
               {overwriting ? "Replace my summary" : "Use this summary"}
             </button>
+            {/* an earlier attempt in this dialog saved over your summary */}
+            {kept?.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my previous summary</button>}
             <button className="btn" onClick={onClose}>Discard</button>
           </div>
         </>

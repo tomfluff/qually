@@ -7,7 +7,7 @@
 import { create } from "zustand";
 import { onProjectSwap } from "./sessionReset";
 
-export interface ReviewRun { panel: "suggest"; runId: string; at: string }
+export interface ReviewRun { panel: "suggest" | "observations"; runId: string; at: string }
 
 export const useReviewRun = create<{ run: ReviewRun | null }>(() => ({ run: null }));
 export const reviewRun = (r: ReviewRun) => useReviewRun.setState({ run: r });

@@ -307,7 +307,7 @@ export function AssistView() {
     [runRev, candidates]);
   // leaving the panel, or the Assist tab altogether, ends the review: coming
   // back shows the list as you left it, not the run's slice of it
-  useEffect(() => { if (panel !== "suggest") clearReviewRun(); }, [panel]);
+  useEffect(() => { if (useReviewRun.getState().run?.panel !== panel) clearReviewRun(); }, [panel]);
   useEffect(() => clearReviewRun, []);
   const rightRef = useRef<HTMLDivElement | null>(null);
   // arriving from the receipt: focus the first result still waiting
@@ -375,7 +375,11 @@ export function AssistView() {
   // away, and a selection pointing at it would empty the pane with no row lit
   const obsKeys = obsBy === "lens" ? LENSES.map((l) => l.id) : allPids;
   const liveObsSel = obsSel !== null && obsKeys.includes(obsSel) ? obsSel : null;
-  const shownNotices = liveObsSel == null ? notices
+  // a Scan's Review: that run's marks, whatever the list's own filters were
+  // left on (a transcript, a lens, Only uncoded), which stay underneath
+  const obsRev = panel === "observations" && reviewing?.panel === "observations" ? reviewing : null;
+  const shownNotices = obsRev ? notices.filter((n) => n.runId === obsRev.runId)
+    : liveObsSel == null ? notices
     : notices.filter((n) => (obsBy === "lens" ? n.lens : n.pid) === liveObsSel);
 
   return (
@@ -701,13 +705,22 @@ export function AssistView() {
           <DecisionsList />
         ) : panel === "observations" ? (
           hasNotices ? (
-            <NoticeList
-              notices={shownNotices}
-              groupBy={obsBy === "lens" ? "transcript" : "lens"}
-              pidOrder={allPids}
-              onlyUncoded={onlyUncoded}
-              setOnlyUncoded={setOnlyUncoded}
-            />
+            <>
+              {obsRev && (
+                <div className="runFilter">
+                  Showing the {shownNotices.length} mark{shownNotices.length === 1 ? "" : "s"} still here from the scan at{" "}
+                  {new Date(obsRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.
+                  {" "}<button className="nBtn" onClick={clearReviewRun}>Show all</button>
+                </div>
+              )}
+              <NoticeList
+                notices={shownNotices}
+                groupBy={obsBy === "lens" ? "transcript" : "lens"}
+                pidOrder={allPids}
+                onlyUncoded={obsRev ? false : onlyUncoded}
+                setOnlyUncoded={(v) => { clearReviewRun(); setOnlyUncoded(v); }}
+              />
+            </>
           ) : (
             <div className="empty">
               Nothing to review yet. Run <b>Scan for observations</b> on a transcript — the button
@@ -859,15 +872,16 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
   total: number;                         // codes the scope holds
   onClear: () => void;
 }) {
-  // D8: Accept all over the drafts shown; flagged are those that overwrite a
-  // definition you wrote, or one that changed since the draft was made
-  const waiting = codes.filter((c) => draftWaiting(codebook[c]));
-  const defFlags = waiting.flatMap((c) => {
-    const e = codebook[c], d = e.defDraft!;
-    if (e.def.trim() && e.def !== d.prev) return [{ c, why: "your definition changed since this was drafted." }];
-    if (e.def.trim() && !e.defAi) return [{ c, why: "it replaces a definition you wrote." }];
-    return [];
+  // D8: Accept all over the drafts shown, except one open in its editor (what
+  // is typed there is the researcher's, and the bulk verdict would take the
+  // stored draft over it and close the editor); flagged are those that
+  // overwrite a definition you wrote, or one that changed since the draft was made
+  const [inEdit, setInEdit] = useState<ReadonlySet<string>>(new Set());
+  const editDraft = (c: string, on: boolean) => setInEdit((s) => {
+    const n = new Set(s); if (on) n.add(c); else n.delete(c); return n;
   });
+  const waiting = codes.filter((c) => draftWaiting(codebook[c]) && !inEdit.has(c));
+  const defFlags = draftFlags(codebook, waiting);
   const [askAll, setAskAll] = useState<HTMLElement | null>(null);
   if (!Object.keys(codebook).length) {
     return (
@@ -952,7 +966,7 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
                     onEditing={(on) => onEditing(c, on)} />
                   {draftWaiting(codebook[c]) && (
                     <DraftProposal code={c} draft={codebook[c].defDraft!} current={codebook[c].def}
-                      color={codebook[c].color} onEditing={(on) => onEditing(c, on)} />
+                      color={codebook[c].color} onEditing={(on) => { onEditing(c, on); editDraft(c, on); }} />
                   )}
                 </div>
               </div>
@@ -962,6 +976,19 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
       )}
     </>
   );
+}
+
+/** The drafts Accept all must ask about: one that replaces a definition the
+    researcher wrote, or one drafted against a definition that has changed
+    since — cleared included, which the card itself already calls out of date. */
+export function draftFlags(codebook: State["codebook"], waiting: string[]): { c: string; why: string }[] {
+  return waiting.flatMap((c) => {
+    const e = codebook[c], d = e.defDraft!;
+    if (e.def !== d.prev) return [{ c, why: e.def.trim() ? "your definition changed since this was drafted."
+      : "your definition was cleared since this was drafted." }];
+    if (e.def.trim() && !e.defAi) return [{ c, why: "it replaces a definition you wrote." }];
+    return [];
+  });
 }
 
 // One AI-drafted definition waiting on its code (decision D1). The codebook,
@@ -976,6 +1003,11 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
   const [editing, setEditing] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
+  // a card that goes (filtered away, decided elsewhere) while its editor is
+  // open is no longer being edited
+  const onEditingNow = useRef(onEditing);
+  useEffect(() => { onEditingNow.current = onEditing; });
+  useEffect(() => { if (editing) return () => onEditingNow.current(false); }, [editing]);
   // drafted against a definition you have since changed: still acceptable,
   // but it answers an older question, and that has to be visible in words
   const stale = current !== draft.prev;

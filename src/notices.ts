@@ -20,7 +20,7 @@ export interface Notice {
       and on scans made before the field existed */
   fix?: string;
   /** the mark's provenance */
-  model?: string; at?: string;
+  model?: string; at?: string; runId?: string;
 }
 
 /** Every live mark across `pids`, in pid + line order, hashed against the
@@ -53,7 +53,8 @@ export function collectNotices(
         const covering = repair ? undefined : cover!(l.id);
         out.push({ pid, id: l.id, speaker: l.speaker, text: l.text, quote: sp.quote, reason: sp.reason, lens,
           codedAs: covering?.code ?? null, ...(repair && sp.fix ? { fix: sp.fix } : {}),
-          ...(sp.model ? { model: sp.model } : {}), ...(sp.at ? { at: sp.at } : {}) });
+          ...(sp.model ? { model: sp.model } : {}), ...(sp.at ? { at: sp.at } : {}),
+          ...(sp.runId ? { runId: sp.runId } : {}) });
       }
     }
   }

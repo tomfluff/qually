@@ -322,6 +322,7 @@ export function FindModal({ initialCodes = [], onClose }: {
   const noun: [string, string] = ["candidate coding", "candidate codings"];
   // whether this attempt has pushed its undo step; reset on Send and Try again
   const pushed = useRef(false);
+  const parkedAtSend = useRef(new Set<string>());
   // the code a question-mode run lands on: made at Send, before the model reads
   // a line, and reused by a Try again (createDefined returns the canonical name)
   const labelRef = useRef<string | null>(null);
@@ -331,6 +332,9 @@ export function FindModal({ initialCodes = [], onClose }: {
     onAttempt: (kind) => {
       pushed.current = false;
       if (kind !== "start") return;
+      // the set-aside codes that were ticked AS set aside: those were asked for
+      const cb = useStore.getState().codebook;
+      parkedAtSend.current = new Set(codes.filter((c) => cb[c.name]?.parked).map((c) => c.name));
       labelRef.current = null;
       if (mode === "question") {
         // Up front, not on the first hit: the claim this feature rests on is
@@ -377,7 +381,7 @@ export function FindModal({ initialCodes = [], onClose }: {
         // asked for; one set aside since Send was not, and its proposals are
         // ones you asked not to see.
         if (!Object.hasOwn(st.codebook, p.code)
-          || (st.codebook[p.code]?.parked && !codes.some((c) => c.name === p.code))) { skipped++; continue; } // renamed or deleted mid-run
+          || (st.codebook[p.code]?.parked && !parkedAtSend.current.has(p.code))) { skipped++; continue; } // renamed or deleted mid-run
         if (overlapsExisting(st.segments, pid, p)) { skipped++; continue; }
         if (!pushed.current) { st.pushUndo(); pushed.current = true; } // one undo entry for the whole run
         st.addSegment(pid, p.startLine, p.endLine, p.code, by, "candidate", "", runId);
@@ -590,11 +594,8 @@ export function FindModal({ initialCodes = [], onClose }: {
               <>
                 <RequestPreview jobs={jobs} model={model.id}
                   singleNote={<p className="ai-payload-more">First of <b>{requests}</b> request{requests === 1 ? "" : "s"} across <b>{sentCount}</b> transcript.</p>}
-                  render={({ chunk }, multi) => {
-                    const lines = multi ? chunk : chunk.slice(0, 6);
-                    return (mode === "codes" ? renderSuggestChunk(lines, codes, red, context)
-                      : renderFindChunk(lines, question, red, context)) + (multi ? "" : "\n…");
-                  }} />
+                  render={({ chunk }) => mode === "codes" ? renderSuggestChunk(chunk, codes, red, context)
+                    : renderFindChunk(chunk, question, red, context)} />
                 <div className="ai-facts">
                   <span>lines <b>{sentLines.toLocaleString()}</b></span>
                   <span>requests <b>{requests}</b></span>

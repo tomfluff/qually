@@ -153,11 +153,13 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
           is a different sitting from "which thin codes need a verdict", and it
           was previously only answerable by scrolling the Codebook */}
       <div className="aByLabel" id="tailScopeLabel">Look at</div>
+      {/* named by what they show (speech input says the visible words); the
+          longer wording is the description */}
       <div className="segmented" role="group" aria-labelledby="tailScopeLabel">
         {([["all", "All of them", "Every code with few excerpts"],
            ["parked", "Set aside", "Only the codes you set aside"]] as const).map(([id, label, said]) => (
           <button key={id} className={"seg" + (scope === id ? " on" : "")}
-            aria-pressed={scope === id} aria-label={said} title={said}
+            aria-pressed={scope === id} title={said}
             onClick={() => setUi({ tailScope: id })}>{label}</button>
         ))}
       </div>
@@ -166,7 +168,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
         <div className="segmented" role="group" aria-labelledby="tailLimitLabel">
           {TAIL_LIMITS.map((t) => (
             <button key={t.id} className={"seg" + (limit === t.id ? " on" : "")}
-              aria-pressed={limit === t.id} aria-label={t.said} title={t.said}
+              aria-pressed={limit === t.id} title={t.said}
               onClick={() => setLimit(t.id)}>{t.label}</button>
           ))}
         </div>

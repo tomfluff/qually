@@ -13,6 +13,7 @@ import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec } from "./useAiRun";
 import { windowJobs, scanFingerprint, type LineJob, runReadout } from "../ai/run";
 import { localDay } from "../format";
+import { reviewRun } from "../reviewRun";
 
 // The consent gate. Choose what to look for (lenses) and whose speech to scan
 // (speakers — no naming convention assumed), then see the ACTUAL redacted lines
@@ -130,6 +131,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   const review = () => {
     const st = useStore.getState();
     st.setUi({ assistPanel: "observations" });
+    // just what this run landed: the list's own filters may hide all of it
+    reviewRun({ panel: "observations", runId: runState.runId, at: runState.at });
     st.setActive("assist");
     onClose();
     // opened from the transcript sidebar, neither its opener nor its owner is left
@@ -222,9 +225,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                 </p>
               ) : (
                 <>
-                  <RequestPreview jobs={jobs} model={model.id} render={({ lines }, multi) =>
-                    renderChunk(multi ? lines : lines.slice(0, 6), red)
-                    + (!multi && (lines.length > 6 || jobs.length > 1) ? "\n…" : "")} />
+                  <RequestPreview jobs={jobs} model={model.id} render={({ lines }) => renderChunk(lines, red)} />
                   <div className="ai-facts">
                     <span>lines <b>{todo.length}</b></span>
                     <span>requests <b>{jobs.length}</b></span>

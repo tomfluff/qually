@@ -65,7 +65,9 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
       (initial === "container" ? el : head ?? focusables()[0] ?? el).focus();
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
+      // a dialog opened inside another (a gate from the sidebar drawer): the
+      // inner trap has handled this Tab, and the outer one must not move it again
+      if (e.key !== "Tab" || e.defaultPrevented) return;
       const f = focusables();
       if (!f.length) return;
       const first = f[0], last = f[f.length - 1];

@@ -340,9 +340,8 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                 </p>
               ) : (
                 <>
-                  <RequestPreview jobs={jobs} model={model.id} render={({ lines }, multi) =>
-                    renderSuggestChunk(multi ? lines : lines.slice(0, 8), chosen, red, context)
-                    + (!multi && (lines.length > 8 || jobs.length > 1) ? "\n…" : "")} />
+                  <RequestPreview jobs={jobs} model={model.id} render={({ lines }) =>
+                    renderSuggestChunk(lines, chosen, red, context)} />
                   <div className="ai-facts">
                     <span>lines <b>{lines.length}</b></span>
                     <span>codes <b>{chosen.length}</b></span>

@@ -240,9 +240,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
 
             {ready ? (
               <>
-                <RequestPreview jobs={jobs} model={model.id} singleTitle="The first lines, in the form they leave your device"
-                  render={(j, multi) => renderSections(j.lines, j.vocab, j.brief, red, j.markers, j.offset, multi ? 0 : 6, j.settled)
-                    + (!multi && j.lines.length > 6 ? "\n…" : "")} />
+                <RequestPreview jobs={jobs} model={model.id}
+                  render={(j) => renderSections(j.lines, j.vocab, j.brief, red, j.markers, j.offset, 0, j.settled)} />
                 <div className="ai-facts">
                   <span>lines <b>{lines.length}</b></span>
                   {markers.length > 0 && <span>events <b>{markers.length}</b></span>}

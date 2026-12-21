@@ -96,18 +96,15 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
       // every sent, rewritable line is recorded as read at its current text,
       // so an earlier run's leftovers on those lines are replaced, not stacked
       // (a re-read on purpose: the brief may have changed since the last one)
-      // D2: a substitution you rejected on this text is not proposed again
+      // D2: a substitution you rejected on this text is not proposed again.
+      // Counted from what the store landed: its rejection rule (one with no
+      // replacement recorded refuses every replacement of the quote) is the
+      // one that decides, not a copy of it here
       const st = useStore.getState();
-      const refused = Object.entries(flags).reduce((n, [id, fs]) => {
-        const rec = st.aiFlags[`${pid}:${id}`];
-        const line = lines.find((l) => l.id === +id);
-        if (!rec?.rejected || !line || rec.hash !== hashLine(line.text)) return n;
-        return n + fs.filter((f) => rec.rejected!.some((r) => r.lens === SUBST_LENS && r.quote === f.quote && r.fix === f.fix)).length;
-      }, 0);
-      st.addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
+      const landed = st.addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
         { rescan: true, model: model.id, runId });
-      const added = Object.values(flags).reduce((n, f) => n + f.length, 0) - refused;
-      return { got: { landed: added, unusable: dropped, skipped: refused }, usage };
+      const refused = Object.values(flags).reduce((n, f) => n + f.length, 0) - landed.length;
+      return { got: { landed: landed.length, unusable: dropped, skipped: refused }, usage };
     },
   };
   const review = () => {
@@ -252,9 +249,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
             {ready ? (
               <>
-                <RequestPreview jobs={jobs} model={model.id} singleTitle="The first lines, in the form they leave your device"
-                  render={(j, multi) => renderContext(j.lines, j.brief, red, context, j.sections, j.markers, j.offset, multi ? 0 : 6)
-                    + (!multi && j.lines.length > 6 ? "\n…" : "")} />
+                <RequestPreview jobs={jobs} model={model.id}
+                  render={(j) => renderContext(j.lines, j.brief, red, context, j.sections, j.markers, j.offset, 0)} />
                 <div className="ai-facts">
                   <span>lines <b>{lines.length}</b></span>
                   {sections.length > 0 && <span>sections <b>{sections.length}</b></span>}

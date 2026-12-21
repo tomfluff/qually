@@ -227,6 +227,14 @@ export const renameTaken = (codes: string[], a: CodeAction): string | undefined 
   a.action !== "rename" || !a.newName ? undefined
     : codes.find((c) => c !== a.code && norm(c) === norm(a.newName!));
 
+/** Where the capsule a describe/argue gate was opened on is now, by its id: -1
+    once it is gone or its members changed, so Send never goes out for another
+    group than the one approved (a run landing can move capsules around). */
+export const gateIndex = (clusters: { cid?: number; codes: string[] }[], gate: { cid?: number; codes: string[] }) => {
+  const i = gate.cid === undefined ? -1 : clusters.findIndex((c) => c.cid === gate.cid);
+  return i >= 0 && clusters[i].codes.join("\u0000") === gate.codes.join("\u0000") ? i : -1;
+};
+
 // Island-scoped reruns merge into the pending state: pending clusters that
 // intersect the scoped subset are replaced by the new proposals (doc rule).
 export function mergeScopedClusters(
