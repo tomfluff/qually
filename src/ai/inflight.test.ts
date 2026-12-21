@@ -6,7 +6,8 @@ import { clearInflight, dropInflight, markInflight, takeInflight } from "./infli
 const mem = () => {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k) };
+    removeItem: (k: string) => void m.delete(k), key: (i: number) => [...m.keys()][i] ?? null,
+    get length() { return m.size; } };
 };
 const call = { model: "m", task: "suggest", pid: "P01", lines: 3, redactions: 0 };
 
@@ -54,5 +55,42 @@ describe("requests on the wire across a reload", () => {
     vi.stubGlobal("sessionStorage", mem()); // another tab: its own session
     expect(takeInflight("p1")).toEqual([]);
     expect(takeInflight("p1", Date.now() + 16 * 60_000)).toHaveLength(1);
+  });
+
+  it("each request is written on its own, so two tabs never rewrite each other's marks", () => {
+    vi.stubGlobal("localStorage", mem());
+    vi.stubGlobal("sessionStorage", mem());
+    const a = markInflight("p1", call);
+    const writes: string[] = [];
+    const set = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, "setItem").mockImplementation((k: string, v: string) => { writes.push(v); set(k, v); });
+    const b = markInflight("p1", { ...call, pid: "P02" });
+    clearInflight(b);
+    // a read-modify-write of one shared entry carries the other request along
+    expect(writes.some((v) => v.includes(a))).toBe(false);
+    expect(takeInflight("p1").map((x) => x.id)).toEqual([a]);
+  });
+
+  it("a duplicated tab does not take the original's live request; a reload takes its own", async () => {
+    vi.stubGlobal("localStorage", mem());
+    const session = mem();
+    vi.stubGlobal("sessionStorage", session);
+    markInflight("p1", call);
+    // duplicating copies sessionStorage, and with it the tab's id
+    const copy = mem();
+    for (let i = 0; i < session.length; i++) copy.setItem(session.key(i)!, session.getItem(session.key(i)!)!);
+    vi.stubGlobal("sessionStorage", copy);
+    vi.resetModules();
+    const dup = await import("./inflight");
+    expect(dup.takeInflight("p1")).toEqual([]);
+    // the original reloads: its page went away first
+    vi.stubGlobal("sessionStorage", session);
+    vi.resetModules();
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i)!;
+      if (k.startsWith("qually-ai-alive:")) localStorage.removeItem(k);
+    }
+    const reloaded = await import("./inflight");
+    expect(reloaded.takeInflight("p1")).toHaveLength(1);
   });
 });

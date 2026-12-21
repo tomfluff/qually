@@ -9,6 +9,7 @@
 // ended; the gate supplies what one request does, and renders RunReceipt.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AiError, holdAi, type Usage } from "../ai/openai";
+import { getKey } from "../ai/key";
 import { clearInflight, markInflight, type InflightCall } from "../ai/inflight";
 import { addTally, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
 import { earcon } from "../earcons";
@@ -61,6 +62,10 @@ export function useAiRun() {
   const live = useRef(false);               // the synchronous re-entry guard
   const abort = useRef<AbortController | null>(null);
   const alive = useRef(true);
+  // The key the run was approved under. Every gate reads getKey() as a request
+  // leaves; another tab replacing the remembered key mid-run would otherwise
+  // send the rest of the transcripts to a different account, unasked.
+  const bound = useRef("");
   useEffect(() => {
     alive.current = true; // StrictMode mounts twice: the second mount is alive
     return () => { alive.current = false; abort.current?.abort(); };
@@ -85,6 +90,8 @@ export function useAiRun() {
         // Stop between requests: nothing more is sent, and the next one never left
         if (ctl.signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
         i = k;
+        if (bound.current && getKey() !== bound.current) throw Object.assign(new AiError(
+          "The OpenAI key changed during this run, so nothing more was sent. Send it again to approve it under the new key."), { notSent: true });
         statuses[k] = "inflight";
         put({ statuses: [...statuses], sentAt: new Date().toISOString() });
         const call = { ...spec.call(k), runId: base.runId };
@@ -151,13 +158,17 @@ export function useAiRun() {
       fingerprint: spec.fingerprint(),
       labels: spec.label && Array.from({ length: spec.requests }, (_, i) => spec.label!(i)),
     };
+    bound.current = getKey();
     spec.onAttempt?.("start");
     void loop(spec, base, base.statuses.map((_, k) => k));
   }, [loop]);
 
   /** Which requests Try again would send, or null when the inputs changed. */
+  // Try again is the approval it was given, under the key it was given with;
+  // a run that never had one (it failed for want of it) takes the one added since
+  const keyMoved = () => !!bound.current && getKey() !== bound.current;
   const retryable = (spec: RunSpec) =>
-    state.phase === "ended" && state.end?.kind !== "done"
+    state.phase === "ended" && state.end?.kind !== "done" && !keyMoved()
       ? retryPlan(state.statuses, state.fingerprint, spec.fingerprint()) : null;
 
   /** Resend what never completed, under the same run. */
@@ -166,6 +177,7 @@ export function useAiRun() {
     const which = retryPlan(state.statuses, state.fingerprint, spec.fingerprint());
     if (!which) return;
     live.current = true;
+    bound.current ||= getKey();
     const statuses = state.statuses.map((s) => (s === "done" ? s : "never" as const));
     spec.onAttempt?.("retry");
     void loop(spec, { ...state, statuses }, which);

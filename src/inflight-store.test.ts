@@ -8,7 +8,8 @@ import { beforeAll, expect, it } from "vitest";
 const mem = () => {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k), clear: () => m.clear(), key: () => null, length: 0 } as Storage;
+    removeItem: (k: string) => void m.delete(k), clear: () => m.clear(),
+    key: (i: number) => [...m.keys()][i] ?? null, get length() { return m.size; } } as Storage;
 };
 let store: typeof import("./state/store");
 let inflight: typeof import("./ai/inflight");
