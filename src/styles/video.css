@@ -6,7 +6,9 @@
    another edge control, so nothing on that surface may cover it. Still under the
    transient overlays that own the keyboard while open (ctxmenu 75, backdrops 90/95,
    colour picker 120, tooltip 200). */
-.vdock { position:fixed; z-index:74; background:var(--panel); border:1px solid var(--line);
+/* the accent border is how you find the dock: a --line border let it melt into
+   the transcript behind it */
+.vdock { position:fixed; z-index:74; background:var(--panel); border:2px solid var(--accent);
   border-radius:12px; box-shadow:0 10px 34px rgba(0,0,0,.3); overflow:hidden;
   /* NO min-width here: MIN_W in VideoDock.tsx is the ONLY width floor (a px
      literal here silently overrode it — the "can't change the width" trap) */
@@ -127,7 +129,8 @@
 .vresize { position:absolute; left:0; bottom:0; width:16px; height:16px;
   cursor:ew-resize; background:linear-gradient(225deg, transparent 50%, var(--muted) 50%); }
 /* it takes focus now (arrows resize), so it needs a ring that clears the corner */
-.vresize:focus-visible { outline:2px solid var(--accent); outline-offset:1px; border-radius:3px; }
+/* --fg, not --accent: the ring sits against the dock's accent border */
+.vresize:focus-visible { outline:2px solid var(--fg); outline-offset:1px; border-radius:3px; }
 
 /* Narrow dock: under 320px the offset controls come off — the transport is what
    matters at that size (the filename stays and ellipsises instead, see .vtitle).
