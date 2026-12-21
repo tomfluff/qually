@@ -90,7 +90,7 @@
    Anchored to the button's top-right corner, growing up-left. It is PORTALED to
    body, so it takes the dock's 16px inline too. */
 .vspeedmenu { position:fixed; transform:translate(-100%, -100%); z-index:76; /* clears its own dock (74) */
-  display:flex; flex-direction:column; padding:.3em; min-width:5em;
+  display:flex; flex-direction:column; overflow-y:auto; /* maxHeight inline: the room it opens into */ padding:.3em; min-width:5em;
   background:var(--bg); border:1px solid var(--line); border-radius:.6em;
   box-shadow:0 8px 26px rgba(0,0,0,.28); }
 .vspeedmenu.down { transform:translate(-100%, 0); } /* dock near the window top */
@@ -158,7 +158,9 @@
 /* Docked: a section of the sidebar under Events, not a card. Events' divider
    and spacing (events.css shares its header rules with .vdock.docked), the
    sidebar's background, no accent border, no shadow, no drag cursor. */
-.vdock.docked { position:static; z-index:auto; flex:none; display:flex; flex-direction:column;
+/* flex-shrink 100: on a short window the docked player is what gives way
+   first (its picture, below), not the code list or Events. */
+.vdock.docked { position:static; z-index:auto; flex:0 100 auto; display:flex; flex-direction:column;
   max-height:none; margin-top:8px; padding-top:8px; border:none; border-top:1px solid var(--line);
   border-radius:0; background:none; box-shadow:none; overflow:visible; will-change:auto; }
 .vdock.docked .vctrl, .vdock.docked .vhead { cursor:default; padding:.5em 0; }
@@ -169,8 +171,17 @@
    (and stays clear of the centred hotbar on a wide sidebar) */
 .vhead .vspacer { flex:1; }
 .vdock.docked .vhead .vspacer { display:none; }
-/* the picture: the sidebar's row radius, and a cap so it can't push the codes
-   list out of the panel on a tall video */
-.vdock.docked video { border-radius:6px; max-height:40vh; }
+/* Expanded, a grid whose picture row alone can shrink, to nothing if it must
+   (minmax(0, auto)); the header and both strips keep their height. The body
+   wrapper steps aside so the strips and the picture are the grid's rows. */
+/* min-height:0, because a block size has no "min-content" smaller than the
+   laid-out one: auto would hold the section at its full picture. The strips
+   still can't be squeezed: auto rows never go below their content, and if
+   even they don't fit, they spill into the sidebar's scroll (layout.css). */
+.vdock.docked:not(.collapsed) { display:grid; grid-template-rows:auto auto minmax(0, auto) auto; min-height:0; }
+.vdock.docked:not(.collapsed) > .vbody { display:contents; }
+/* the picture: the sidebar's row radius, and a cap so a tall video can't take
+   the whole panel even when there is room */
+.vdock.docked video { border-radius:6px; max-height:40vh; min-height:0; }
 /* the undock button sits in the header at the height of Events' order chip */
 .vdock.docked .evhead .vdocktoggle { width:1.9em; height:1.9em; }

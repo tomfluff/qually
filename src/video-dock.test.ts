@@ -6,7 +6,7 @@
 import { test, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { fitLevels } from "./fitLevels";
-import { loadGeom, VDOCK_LEVELS } from "./components/VideoDock";
+import { loadGeom, VDOCK_LEVELS, widthBounds, menuPlace } from "./components/VideoDock";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 let stored: string | null = null;
@@ -92,4 +92,53 @@ test("docked, the floating card's machinery stays off", () => {
   expect(tsx).toMatch(/\{cur && !shut && !docked && \(\s*<div className="vresize"/);
   const css = src("./styles/video.css");
   expect(css).toMatch(/\.vdock\.docked \{[^}]*border:none;[^}]*box-shadow:none/);
+});
+
+test("on a window narrower than the minimum, the resize range is the window's, never inverted", () => {
+  expect(widthBounds(1440)).toEqual({ min: 300, max: 1392 });
+  // 320px: the dock renders 272px wide, so that is both ends — Home and End agree with the screen
+  expect(widthBounds(320)).toEqual({ min: 272, max: 272 });
+  for (const vw of [0, 100, 347, 348, 349, 2000]) {
+    const b = widthBounds(vw);
+    expect(b.min).toBeLessThanOrEqual(b.max);
+  }
+});
+
+test("a popover opens toward the larger room and is never taller than it", () => {
+  // the ten speeds at a 36px sidebar text size, from a button at the bottom of a 600px window
+  const low = menuPlace({ top: 516, bottom: 600, right: 480 }, 10, 36, 600);
+  expect(low).toMatchObject({ up: true, y: 510, maxH: 502, x: 480 });
+  // near the top, more room below: down, capped at what is below
+  const high = menuPlace({ top: 40, bottom: 70, right: 300 }, 10, 36, 600);
+  expect(high).toMatchObject({ up: false, y: 76, maxH: 516 });
+  // a small menu with room above still opens upward, as before
+  expect(menuPlace({ top: 500, bottom: 530, right: 10 }, 2, 12.4, 900).up).toBe(true);
+  // both menus wear the cap and scroll inside it
+  const tsx = src("./components/VideoDock.tsx");
+  expect(tsx).toMatch(/top: speedMenu\.y, maxHeight: speedMenu\.maxH/);
+  expect(tsx).toMatch(/top: moreMenu\.y, maxHeight: moreMenu\.maxH/);
+  expect(src("./styles/video.css")).toMatch(/\.vspeedmenu \{[^}]*overflow-y:auto/);
+});
+
+test("the popovers close when the view they were opened in changes, by keyboard or project swap", () => {
+  const tsx = src("./components/VideoDock.tsx");
+  expect(tsx).toMatch(/const menuFor = `\$\{pid\}\|\$\{vidPid\}\|/);
+  expect(tsx).toMatch(/if \(moreMenu && moreMenu\.for !== menuFor\) setMoreMenu\(null\);/);
+  expect(tsx).toMatch(/if \(speedMenu && speedMenu\.for !== menuFor\) setSpeedMenu\(null\);/);
+  expect(tsx).toMatch(/onProjectSwap\(\(\) => \{[\s\S]*?setSpeedMenu\(null\); setMoreMenu\(null\);/);
+});
+
+test("leaving the sidebar never puts the player back into the slot being removed", () => {
+  // the live slot, checked for being in the document — not the rendered slotEl,
+  // which still names the old slot in the commit that removes it
+  expect(src("./components/VideoDock.tsx")).toMatch(/const to = docked && slot\?\.isConnected \? slot : home;/);
+});
+
+test("on a short window the picture gives way before the code list, and nothing is clipped", () => {
+  const css = src("./styles/video.css"), layout = src("./styles/layout.css");
+  expect(layout).toMatch(/#sidebar \.codeList \{[^}]*min-height:6em/);
+  expect(layout).toMatch(/#sidebar \{[^}]*overflow-y:auto/);
+  expect(css).toMatch(/\.vdock\.docked \{[^}]*flex:0 100 auto/);
+  expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \{ display:grid; grid-template-rows:auto auto minmax\(0, auto\) auto; min-height:0; \}/);
+  expect(src("./components/VideoDock.tsx")).toMatch(/height: shut \? 0 : docked \? "100%" : "auto"/);
 });

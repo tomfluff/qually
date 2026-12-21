@@ -45,6 +45,28 @@ const DEFAULT_RIGHT = "var(--dock-r, calc(var(--mm-w) + 84px))";
 const DOCK_FS = 12.4; // the dock's base size — video.css is em-based off this one number
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
+// The floating dock's width range in a window `vw` wide: MIN_W, unless the
+// window itself is narrower (a 320px phone), where both ends are the window's
+// room — so the resize slider's range is never inverted.
+export const widthBounds = (vw: number) => {
+  const max = Math.max(0, vw - 48);
+  return { min: Math.min(MIN_W, max), max };
+};
+
+// Where a popover opens from its button `r`: anchored at the button's
+// top-right corner, upward when its `rows` fit above or there is more room
+// above than below, and never taller than that room (`maxH`, scrolled) —
+// docked at a 36px sidebar text size the ten speeds are taller than a
+// 600px window.
+type MenuAt = { x: number; y: number; up: boolean; maxH: number; for: string };
+export function menuPlace(r: { top: number; bottom: number; right: number }, rows: number, fs: number, vh: number) {
+  // ~1.9em per row + padding; 6px from the button, 8px from the window edge
+  const want = rows * fs * 1.9 + 16;
+  const above = r.top - 14, below = vh - r.bottom - 14;
+  const up = above >= want || above >= below;
+  return { x: r.right, y: up ? r.top - 6 : r.bottom + 6, up, maxH: Math.max(0, Math.floor(up ? above : below)) };
+}
+
 export function loadGeom(): Geom {
   try {
     // pick known keys only (a blind spread carried the obsolete left-edge `x`
@@ -175,7 +197,7 @@ export function VideoDock() {
   // corner because .vdock's overflow:hidden would clip a child that pokes above it.
   // `up` picks the growth direction — a dock dragged near the top of the window
   // would push an upward menu offscreen.
-  const [speedMenu, setSpeedMenu] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  const [speedMenu, setSpeedMenu] = useState<MenuAt | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const speedRef = useRef<HTMLDivElement>(null);
@@ -203,7 +225,7 @@ export function VideoDock() {
   useDismiss(speedRef, closeSpeedMenu, { enabled: speedMenu !== null, ignore: inSpeedMenu });
   // ⋯ holds what a narrow dock moved out of its rows (fit levels 2 and 3).
   // Portaled and anchored like the speed menu, for the same reasons.
-  const [moreMenu, setMoreMenu] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  const [moreMenu, setMoreMenu] = useState<MenuAt | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const moreBtn = useRef<HTMLButtonElement>(null);
   const onMoreBtn = useCallback((e: MouseEvent) => !!moreBtn.current?.contains(e.target as Node), []);
@@ -237,7 +259,7 @@ export function VideoDock() {
     for (const m of Object.values(media)) URL.revokeObjectURL(m.url);
     lastTime.current = {}; lastTab.current = ""; vidPidRef.current = "";
     switching.current = true;
-    setMedia({}); setPlaying(false); setTime(0); setPip(false); setPipPid(""); setSpeedMenu(null);
+    setMedia({}); setPlaying(false); setTime(0); setPip(false); setPipPid(""); setSpeedMenu(null); setMoreMenu(null);
   }), [media]);
 
   // Debounced: geom changes on every mousemove of a drag, and localStorage.setItem is
@@ -380,10 +402,22 @@ export function VideoDock() {
   // work in the Codebook, Summary or Assist tab.
   // Notes is the one reserved view that keeps the dock: its whole point is a
   // thought mid-playback — audio keeps going, and the Stamp keeps its playhead
+  // A popover belongs to the view it was opened in. A keyboard tab change
+  // (Tab to another transcript, Enter) never reaches the dismiss hook's
+  // mousedown, and an Offset editor left up would then edit the NEW
+  // transcript's offset with no media and no trigger on screen. Closed during
+  // render, the sanctioned way to follow a changed input.
+  const menuFor = `${pid}|${vidPid}|${geom.collapsed}|${docked}`;
+  if (moreMenu && moreMenu.for !== menuFor) setMoreMenu(null);
+  if (speedMenu && speedMenu.for !== menuFor) setSpeedMenu(null);
   // Carry the host to where the dock lives now. Every render: it is one parent
   // check, and the slot can come and go (the sidebar remounts on a project swap).
+  // The LIVE slot, not the rendered slotEl: in the commit that unmounts the
+  // sidebar (a tab change to Notes, or with PiP up), slotEl still names the slot
+  // being removed — its ref cleanup has just carried the host out, and moving it
+  // back in would take the video out of the document until the next render.
   useLayoutEffect(() => {
-    const to = docked ? slotEl : home;
+    const to = docked && slot?.isConnected ? slot : home;
     if (to) moveInto(to, host);
   });
   // After a dock or undock, focus goes to the toggle in its new place (the one
@@ -478,7 +512,8 @@ export function VideoDock() {
     let w = w0, raf = 0;
     const move = (ev: MouseEvent) => {
       // right edge is the anchor, so the handle rides the LEFT edge: drag left = wider
-      w = Math.max(MIN_W, Math.min(w0 - (ev.clientX - x0), window.innerWidth - 40));
+      const b = widthBounds(window.innerWidth);
+      w = Math.max(b.min, Math.min(w0 - (ev.clientX - x0), b.max));
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; el.style.width = `${w}px`; });
     };
     const up = () => {
@@ -493,20 +528,14 @@ export function VideoDock() {
 
   const setDocked = (d: boolean) => {
     focusToggle.current = true;
-    setMoreMenu(null);
     setGeom((g) => ({ ...g, docked: d }));
     announce(d ? "Video docked in the sidebar, under Events." : "Video floating over the transcript.");
   };
-  // a popover's anchor: the button's top-right corner, opening upward unless
-  // there's no room for `rows` rows above it
-  const anchor = (e: React.MouseEvent, rows: number) => {
-    // rect BEFORE setState: React nulls currentTarget after dispatch,
-    // and the functional updater may run later than the handler
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    // ~1.9em per row + padding: enough headroom above, or open downward
-    const up = r.top - 6 - (rows * fs * 1.9 + 16) > 8;
-    return { x: r.right, y: up ? r.top - 6 : r.bottom + 6, up };
-  };
+  // a popover's anchor (menuPlace), tagged with the view it belongs to.
+  // The rect BEFORE setState: React nulls currentTarget after dispatch, and
+  // the functional updater may run later than the handler.
+  const anchor = (e: React.MouseEvent, rows: number): MenuAt =>
+    ({ ...menuPlace((e.currentTarget as HTMLElement).getBoundingClientRect(), rows, fs, window.innerHeight), for: menuFor });
   const toggleShut = () => setGeom((g) => ({ ...g, collapsed: !g.collapsed }));
   const togglePlay = () => { const v = videoRef.current; if (!v) return; v.paused ? void v.play() : v.pause(); };
   const setRate = (rate: number) => setGeom((g) => ({ ...g, rate }));
@@ -595,6 +624,9 @@ export function VideoDock() {
   // (legitimate negative r) that then collapses to ~150px would otherwise sit
   // entirely offscreen, persisted, with nothing left to grab
   const effW = shut ? 150 : geom.w;
+  // the expanded width: the one on screen, the slider's value, inside its range
+  const wb = widthBounds(window.innerWidth);
+  const renderedW = Math.min(Math.max(cur ? geom.w : MIN_W, wb.min), wb.max);
   const pos = geom.r !== null && geom.bottom !== null
     ? {
         right: 0, bottom: 0, left: "auto" as const, top: "auto" as const,
@@ -659,8 +691,7 @@ export function VideoDock() {
         // a minimised dock shouldn't cost a filename's width of screen.
         // expanded: floor the width by the text size — magnified chrome in a 380px
         // dock wraps into a three-row jumble. A dragged width wins above the floor.
-        width: shut ? "auto"
-          : Math.min(Math.max(cur ? geom.w : MIN_W, MIN_W), window.innerWidth - 48),
+        width: shut ? "auto" : renderedW,
         fontSize: fs, ...pos,
       }}>
       {docked && (
@@ -712,7 +743,8 @@ export function VideoDock() {
           <video ref={videoRef} src={cur.url} controls aria-label={cur.name}
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
             onTimeUpdate={onTimeUpdate} onLoadedMetadata={onLoaded}
-            style={{ width: shut ? 0 : "100%", height: shut ? 0 : "auto", display: "block", background: "#000" }} />
+            // docked, 100% of its grid row, which gives way first on a short sidebar (video.css)
+            style={{ width: shut ? 0 : "100%", height: shut ? 0 : docked ? "100%" : "auto", display: "block", background: "#000" }} />
         </div>
       ) : (!shut && (
         <div className="vbody">
@@ -784,7 +816,7 @@ export function VideoDock() {
               {speedMenu && createPortal(
                 <div className={"vspeedmenu" + (speedMenu.up ? "" : " down")}
                   role="menu" aria-label="Playback speed"
-                  style={{ left: speedMenu.x, top: speedMenu.y, fontSize: fs }}>
+                  style={{ left: speedMenu.x, top: speedMenu.y, maxHeight: speedMenu.maxH, fontSize: fs }}>
                   {SPEEDS.map((s) => (
                     <button key={s} role="menuitemradio" aria-checked={geom.rate === s}
                       className={"vspeeditem" + (geom.rate === s ? " on" : "")}
@@ -816,7 +848,7 @@ export function VideoDock() {
         // collapsed, the bar's transcript actions; expanded, the strip's offset and media
         <div ref={moreRef} className={"vspeedmenu vmore" + (moreMenu.up ? "" : " down")}
           role="dialog" aria-label="More video controls" onKeyDown={moreArrows}
-          style={{ left: moreMenu.x, top: moreMenu.y, fontSize: fs }}>
+          style={{ left: moreMenu.x, top: moreMenu.y, maxHeight: moreMenu.maxH, fontSize: fs }}>
           {shut ? (
             <>
               <button className="vspeeditem" onClick={() => { setMoreMenu(null); syncToLine(); }} title={syncTitle}>
@@ -846,19 +878,19 @@ export function VideoDock() {
       {cur && !shut && !docked && (
         <div className="vresize" onMouseDown={startResize} title="Resize"
           role="slider" tabIndex={0} aria-label="Video dock width"
-          aria-valuemin={MIN_W} aria-valuemax={Math.round(window.innerWidth - 40)}
-          aria-valuenow={Math.round(geom.w)}
+          aria-valuemin={Math.round(wb.min)} aria-valuemax={Math.round(wb.max)}
+          aria-valuenow={Math.round(renderedW)}
           onKeyDown={(e) => {
             const step = e.shiftKey ? 80 : 20;
-            const max = window.innerWidth - 40;
             const to = (w: number) => {
               e.preventDefault();
-              setGeom((g) => ({ ...g, w: Math.max(MIN_W, Math.min(w, max)) }));
+              setGeom((g) => ({ ...g, w: Math.max(wb.min, Math.min(w, wb.max)) }));
             };
-            if (e.key === "ArrowLeft" || e.key === "ArrowUp") to(geom.w + step);
-            else if (e.key === "ArrowRight" || e.key === "ArrowDown") to(geom.w - step);
-            else if (e.key === "Home") to(MIN_W);
-            else if (e.key === "End") to(max);
+            // from the width on screen, so a step always moves what you see
+            if (e.key === "ArrowLeft" || e.key === "ArrowUp") to(renderedW + step);
+            else if (e.key === "ArrowRight" || e.key === "ArrowDown") to(renderedW - step);
+            else if (e.key === "Home") to(wb.min);
+            else if (e.key === "End") to(wb.max);
           }} />
       )}
       <input ref={fileRef} type="file" accept="video/*,audio/*" style={{ display: "none" }}
