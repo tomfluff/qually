@@ -9,7 +9,7 @@
 // list's height persist; which groups you had folded does not — that belongs to the
 // transcript you were reading, not to the next study.
 import { useMemo, useRef, useState } from "react";
-import { clampEventHeight, useStore } from "../state/store";
+import { clampEventHeight, EVENT_H, useStore } from "../state/store";
 import { useMarkers } from "../useMarkers";
 import { fmtLike, markerColor, markerKey, type Marker } from "../markers";
 import { openColorPicker } from "../colorPicker";
@@ -71,7 +71,7 @@ export function EventList({ pid }: { pid: string }) {
     <div className="eventList" style={open ? { height: clampEventHeight(height) } : undefined}>
       {/* drag to resize, above the header so it reads as the boundary between the
           codes and the events — same gesture as the sidebar's own edge */}
-      {open && <HeightGrip height={height} clamp={clampEventHeight} room={eventsRoom}
+      {open && <HeightGrip height={height} {...EVENT_H} room={eventsRoom}
           onHeight={(h) => setUi({ eventListHeight: clampEventHeight(h) })} />}
       <div className="evhead">
         <button className="evheadmain" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -183,16 +183,23 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
 // `ui` on every pixel. That was survivable behind the transcript's list and not
 // behind the Codebook, which recomputes code counts and the excerpt pane on each
 // one, so the set-aside shelf dragged in steps while the events list looked fine.
-// `clamp` bounds the preview too, so the panel never overshoots and snap back.
+// `min`/`max` bound the preview too, so the panel never overshoots and snaps
+// back, and they are the separator's announced range.
 // `target` is the box the grip sizes (its parent, unless told otherwise) and
 // `preview` how a drag shows it before the commit. `room` is how much taller it
 // may grow right now (the code list's slack, docked under a video): checked
 // on each drag and key press, since it changes as the panels around it do.
+// Nothing is saved unless the height actually changed: a click, or an arrow
+// with no room, must not pin the height on screen (a video at its natural
+// height, or one a short window has squeezed). `onReset` (double-click) gives
+// the panel back its natural size, where it has one.
 export function HeightGrip({ height, onHeight, label = "Resize the events list",
-  clamp = (h: number) => h, target = (g) => g.parentElement as HTMLElement, preview, room }: {
-  height: number; onHeight: (h: number) => void; label?: string; clamp?: (h: number) => number;
+  min, max, target = (g) => g.parentElement as HTMLElement, preview, room, onReset }: {
+  height: number; onHeight: (h: number) => void; label?: string; min: number; max: number;
   target?: (grip: HTMLElement) => HTMLElement; preview?: (h: number) => void; room?: () => number;
+  onReset?: () => void;
 }) {
+  const clamp = (h: number) => Math.max(min, Math.min(max, h));
   const down = (e: React.MouseEvent) => {
     e.preventDefault();
     const panel = target(e.currentTarget as HTMLElement);
@@ -211,7 +218,7 @@ export function HeightGrip({ height, onHeight, label = "Resize the events list",
       document.removeEventListener("mousemove", move);
       document.removeEventListener("mouseup", up);
       document.body.style.cursor = "";
-      onHeight(last); // one store write per drag
+      if (last !== startH) onHeight(last); // one store write per drag, none for a click
     };
     document.body.style.cursor = "row-resize";
     document.addEventListener("mousemove", move);
@@ -219,7 +226,8 @@ export function HeightGrip({ height, onHeight, label = "Resize the events list",
   };
   return (
     <div className="evgrip" role="separator" aria-orientation="horizontal" tabIndex={0}
-      aria-label={label} aria-valuenow={Math.round(height)} onMouseDown={down}
+      aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={Math.round(clamp(height))}
+      onMouseDown={down} onDoubleClick={onReset}
       onKeyDown={(e) => {
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
         // the divider's arrow, not the transcript's: App's window handler
@@ -227,7 +235,10 @@ export function HeightGrip({ height, onHeight, label = "Resize the events list",
         e.preventDefault(); e.stopPropagation();
         // from the height on screen (a natural-height video has no stored one)
         const now = target(e.currentTarget as HTMLElement).getBoundingClientRect().height;
-        onHeight(e.key === "ArrowUp" ? Math.min(now + 16, now + (room?.() ?? Infinity)) : now - 16);
+        const grow = e.key === "ArrowUp" ? Math.min(16, room?.() ?? Infinity) : -16;
+        if (grow <= 0 && e.key === "ArrowUp") return; // no room: nothing to save
+        const to = clamp(now + grow);
+        if (Math.round(to) !== Math.round(now)) onHeight(to);
       }} />
   );
 }

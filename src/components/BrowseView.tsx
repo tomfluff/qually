@@ -5,7 +5,7 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch,
   type FocusEvent, type ReactNode, type SetStateAction } from "react";
 import { Virtualizer, type VirtualizerHandle } from "virtua";
-import { linesOf, useStore, liveCodes, parkedCodes, clampEventHeight, type Segment, type Line } from "../state/store";
+import { linesOf, useStore, liveCodes, parkedCodes, clampEventHeight, EVENT_H, type Segment, type Line } from "../state/store";
 import type { Lang } from "../lineText";
 import { stretchesAt, stretchColorOf } from "../stretches";
 import { norm } from "../contract/segments";
@@ -358,7 +358,7 @@ export function BrowseView() {
              the same drag-to-resize grip, and a fold that keeps its count on
              screen — a shut shelf must never be mistaken for an empty one. */
           <div className="parkList" style={parkOpen ? { height: clampEventHeight(parkHeight) } : undefined}>
-            {parkOpen && <HeightGrip height={parkHeight} label="Resize the set-aside list" clamp={clampEventHeight}
+            {parkOpen && <HeightGrip height={parkHeight} label="Resize the set-aside list" {...EVENT_H}
               onHeight={(h) => setUi({ parkListHeight: clampEventHeight(h) })} />}
             <button className="codeHead cbParkHead" aria-expanded={parkOpen}
               onClick={() => setParkOpen((v) => !v)}

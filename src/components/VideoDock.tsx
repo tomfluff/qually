@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { useStore, isTranscriptView, clampVideoHeight } from "../state/store";
+import { useStore, isTranscriptView, VIDEO_H } from "../state/store";
 import { registerVideo, tsToSec, isLooping, playheadSec } from "../video/seek";
 import { useDismiss, overlayOpen, useMenuToggleFocus, useMenuArrows } from "../usePopover";
 import { Icon } from "./Icon";
@@ -55,6 +55,9 @@ const DOCK_FS = 12.4; // the dock's base size — video.css is em-based off this
 // on the picture itself (0 leaves both to the natural height)
 const dockVars = (h: number) => (h > 0
   ? { "--vdock-h": `${h}px`, "--vdock-cap": "none" } : { "--vdock-h": "", "--vdock-cap": "" }) as React.CSSProperties;
+// opt-in log of each level change (localStorage "qually-debug-fit" = "1");
+// guarded like the geometry's own storage reads — blocked storage throws
+const debugFit = () => { try { return localStorage.getItem("qually-debug-fit") === "1"; } catch { return false; } };
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
 // The floating dock's width range in a window `vw` wide: MIN_W, unless the
@@ -258,7 +261,7 @@ export function VideoDock() {
     const n = chooseLevel(need, room, cur, resized ? VDOCK_HYST : 0);
     el.dataset.fit = fitTokens(n);
     setLevel(n);
-    if (n !== cur && localStorage.getItem("qually-debug-fit") === "1")
+    if (n !== cur && debugFit())
       console.log(`[qually fit] level ${cur} -> ${n}, room ${room.toFixed(2)}px, needs ${need.map((w) => w.toFixed(2)).join(" / ")}`
         + (resized ? "" : " (content change)"));
     // only a step that changed the level can take an item away
@@ -428,11 +431,14 @@ export function VideoDock() {
   // offscreen with no way to grab it back. Nudge state so the clamp gets to do its job.
   // MUST live above the early return below: hooks cannot be conditional, and this one
   // sitting after it meant the Browse tab ran 20 hooks and a transcript tab 21.
+  // And re-fit: a collapsed floating dock is as wide as its controls, and its
+  // room is the window's — a wider window doesn't resize it, so its observer
+  // alone would leave it stepped down for good.
   useEffect(() => {
-    const onResize = () => setGeom((g) => ({ ...g }));
+    const onResize = () => { setGeom((g) => ({ ...g })); fit(true); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [fit]);
 
   // Space: play/pause. [ / ]: step the playback speed down/up. Global — but not
   // while typing (the line editor, any input), not on a focused control (Space
@@ -763,7 +769,8 @@ export function VideoDock() {
         + (docked ? " docked" : geom.r === null || geom.bottom === null ? " atrest" : "")}
       role={docked ? "region" : undefined} aria-label={docked ? "Video" : undefined}
       // docked: the picture row's height (video.css), when one was dragged
-      style={docked ? dockVars(vidH) : {
+      // (not without media: the "Choose video/audio" prompt takes its own height)
+      style={docked ? dockVars(cur ? vidH : 0) : {
         // collapsed: shrink to the controls (grip + transport + expand), no title —
         // a minimised dock shouldn't cost a filename's width of screen.
         // expanded: floor the width by the text size — magnified chrome in a 380px
@@ -774,10 +781,11 @@ export function VideoDock() {
       {/* docked and open: the divider between Events and the video, which sets
           the picture's height — the codes give the room, never Events */}
       {docked && !shut && cur && (
-        <HeightGrip height={vidH || picH} label="Resize the video" clamp={clampVideoHeight} room={codesRoom}
+        <HeightGrip height={picH} label="Resize the video" {...VIDEO_H} room={codesRoom}
+          onReset={() => useStore.getState().setUi({ videoDockHeight: 0 })}
           target={(g) => g.parentElement!.querySelector("video")!}
           preview={(h) => { for (const [k, v] of Object.entries(dockVars(h))) rootEl.current?.style.setProperty(k, v); }}
-          onHeight={(h) => useStore.getState().setUi({ videoDockHeight: clampVideoHeight(h) })} />
+          onHeight={(h) => useStore.getState().setUi({ videoDockHeight: h })} />
       )}
       {docked && (
         <div className="evhead">

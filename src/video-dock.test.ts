@@ -78,7 +78,7 @@ test("changing mode moves one element rather than rendering a second one", () =>
 
 test("docked, the floating card's machinery stays off", () => {
   const tsx = src("./components/VideoDock.tsx");
-  expect(tsx).toMatch(/style=\{docked \? dockVars\(vidH\) : \{/); // no width, position or --dock-* vars, only the picture height
+  expect(tsx).toMatch(/style=\{docked \? dockVars\(cur \? vidH : 0\) : \{/); // no width, position or --dock-* vars, only the picture height
   expect(tsx).toMatch(/\(docked \? " docked" : geom\.r === null \|\| geom\.bottom === null \? " atrest" : ""\)/);
   expect(tsx).toMatch(/onMouseDown=\{docked \? undefined : startDrag\}/);
   expect(tsx).toMatch(/\{cur && !shut && !docked && \(\s*<div className="vresize"/);
@@ -200,12 +200,12 @@ test("docked and open, the video has its own divider, and the Events divider nev
   const tsx = src("./components/VideoDock.tsx"), ev = src("./components/EventList.tsx");
   const css = src("./styles/video.css"), evcss = src("./styles/events.css");
   // the same grip as Events: a separator with a value, sized by the codes' slack only
-  expect(tsx).toMatch(/\{docked && !shut && cur && \(\s*<HeightGrip height=\{vidH \|\| picH\} label="Resize the video" clamp=\{clampVideoHeight\} room=\{codesRoom\}/);
-  expect(tsx).toMatch(/onHeight=\{\(h\) => useStore\.getState\(\)\.setUi\(\{ videoDockHeight: clampVideoHeight\(h\) \}\)\}/);
-  expect(ev).toMatch(/role="separator" aria-orientation="horizontal" tabIndex=\{0\}\s*aria-label=\{label\} aria-valuenow=\{Math\.round\(height\)\}/);
+  // its value is the picture as drawn (a squeezed one too), in a declared range
+  expect(tsx).toMatch(/\{docked && !shut && cur && \(\s*<HeightGrip height=\{picH\} label="Resize the video" \{\.\.\.VIDEO_H\} room=\{codesRoom\}/);
+  expect(ev).toMatch(/role="separator" aria-orientation="horizontal" tabIndex=\{0\}\s*aria-label=\{label\} aria-valuemin=\{min\} aria-valuemax=\{max\} aria-valuenow=\{Math\.round\(clamp\(height\)\)\}/);
   // Events grows into the codes' slack only while a docked video is open
   expect(ev).toMatch(/const eventsRoom = \(\) => \(document\.querySelector\("\.vdock\.docked:not\(\.collapsed\)"\) \? codesRoom\(\) : Infinity\);/);
-  expect(ev).toMatch(/<HeightGrip height=\{height\} clamp=\{clampEventHeight\} room=\{eventsRoom\}/);
+  expect(ev).toMatch(/<HeightGrip height=\{height\} \{\.\.\.EVENT_H\} room=\{eventsRoom\}/);
   expect(ev).toMatch(/const most = startH \+ \(room\?\.\(\) \?\? Infinity\);/);
   // the height caps the picture's row (floor 0: a short window still shrinks it first)
   expect(css).toMatch(/\.vdock\.docked video \{[^}]*max-height:var\(--vdock-cap, 40vh\)/);
@@ -222,4 +222,29 @@ test("the video height is kept like the Events height, and a garbled one falls b
   expect(clampVideoHeight(260)).toBe(260);
   expect(clampVideoHeight(5000)).toBe(900);
   expect(src("./state/store.ts")).toMatch(/s\.ui\.videoDockHeight = clampVideoHeight\(s\.ui\.videoDockHeight \?\? 0\);/);
+});
+
+test("the video divider saves only a real change, never 0 from a drag, and a double-click gives back the natural height", async () => {
+  const tsx = src("./components/VideoDock.tsx"), ev = src("./components/EventList.tsx");
+  const { VIDEO_H, EVENT_H, clampVideoHeight } = await import("./state/store");
+  // a drag clamps to the range itself: down past the picture stops at the floor, not at "natural"
+  expect(ev).toMatch(/const clamp = \(h: number\) => Math\.max\(min, Math\.min\(max, h\)\);/);
+  expect(VIDEO_H.min).toBeGreaterThan(0);
+  expect(clampVideoHeight(VIDEO_H.min)).toBe(VIDEO_H.min);
+  expect(EVENT_H).toEqual({ min: 72, max: 720 });
+  expect(tsx).toMatch(/onHeight=\{\(h\) => useStore\.getState\(\)\.setUi\(\{ videoDockHeight: h \}\)\}/);
+  // a click, or an arrow with no room, saves nothing
+  expect(ev).toMatch(/if \(last !== startH\) onHeight\(last\);/);
+  expect(ev).toMatch(/if \(grow <= 0 && e\.key === "ArrowUp"\) return; \/\/ no room: nothing to save/);
+  expect(ev).toMatch(/if \(Math\.round\(to\) !== Math\.round\(now\)\) onHeight\(to\);/);
+  // the way back to natural
+  expect(ev).toMatch(/onDoubleClick=\{onReset\}/);
+  expect(tsx).toMatch(/onReset=\{\(\) => useStore\.getState\(\)\.setUi\(\{ videoDockHeight: 0 \}\)\}/);
+});
+
+test("a wider window re-fits a collapsed floating dock, and blocked storage can't break a fit", () => {
+  const tsx = src("./components/VideoDock.tsx");
+  expect(tsx).toMatch(/const onResize = \(\) => \{ setGeom\(\(g\) => \(\{ \.\.\.g \}\)\); fit\(true\); \};/);
+  expect(tsx).toMatch(/const debugFit = \(\) => \{ try \{ return localStorage\.getItem\("qually-debug-fit"\) === "1"; \} catch \{ return false; \} \};/);
+  expect(tsx).toMatch(/if \(n !== cur && debugFit\(\)\)/);
 });

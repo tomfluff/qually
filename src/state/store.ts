@@ -348,11 +348,15 @@ const UNDO_CAP = 80; // one cap for BOTH push sites (pushUndo and editLine)
 export const clampMinimapWidth = (w: number) =>
   Number.isFinite(w) ? Math.max(64, Math.min(256, w)) : 66; // NaN slips through ?? — catch it here
 // events list height bounds — the drag handle and the rehydrate default share them
+// the dragged heights' bounds: the clamps below, and the dividers' aria range
+export const EVENT_H = { min: 72, max: 720 };
+export const VIDEO_H = { min: 48, max: 900 }; // a dragged picture keeps a sliver
 export const clampEventHeight = (h: number) =>
-  Number.isFinite(h) ? Math.max(72, Math.min(720, h)) : 200;
-// 0 stays 0 (natural height); a dragged height keeps a sliver of picture
+  Number.isFinite(h) ? Math.max(EVENT_H.min, Math.min(EVENT_H.max, h)) : 200;
+// for a SAVED height: 0 (natural, the default) and garbage stay natural. A
+// drag never makes 0 — its grip clamps to VIDEO_H itself.
 export const clampVideoHeight = (h: number) =>
-  Number.isFinite(h) && h > 0 ? Math.max(48, Math.min(900, h)) : 0;
+  Number.isFinite(h) && h > 0 ? Math.max(VIDEO_H.min, Math.min(VIDEO_H.max, h)) : 0;
 // summary split bounds — neither pane may vanish under the drag
 export const clampSummarySplit = (f: number) =>
   Number.isFinite(f) ? Math.max(0.05, Math.min(0.95, f)) : 0.5;
