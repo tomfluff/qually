@@ -135,6 +135,10 @@ through the project file, where they ride with everything else.
 - **Round-trip:** re-importing an exported `coded-segments.csv` (with the same
   transcripts loaded) restores the segments; rows for transcripts you haven't
   loaded pass through untouched on the next export.
+- **Formula guard:** an exported cell that starts with `=`, `+`, `-`, `@`, a
+  tab, a carriage return or `'` gets a leading `'`, so a spreadsheet shows it as
+  text instead of running it (plain numbers like `-3.5` are left alone). Import
+  removes that one `'` again; the project file is never altered.
 - **Multiple transcripts:** import several CSVs — each becomes a tab; the Browse
   tab reads codes across all of them.
 - **Session events:** ride in the project file, and export as `events.csv`

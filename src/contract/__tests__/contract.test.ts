@@ -21,6 +21,24 @@ test("a single-column empty value round-trips; blank lines still drop", () => {
   expect(parseCSV('a\r\n""\r\n\r\nx\r\n')).toEqual([{ a: "" }, { a: "x" }]); // quoted "" kept, blank skipped
 });
 
+// An AI rationale like "=HYPERLINK(...)" in decisions.csv ran as a formula when
+// the file was opened in Excel. Export guards it with a leading '; the app's own
+// import takes the guard back off, so the round trip stays exact.
+test("CSV cells that would run as formulas are guarded on export and restored on import", () => {
+  const risky = ["=HYPERLINK(\"http://x\",\"y\")", "+1+2", "-sum(a1)", "@cmd", "\tlead", "\rlead"];
+  const csv = toCSV(risky.map((why) => ({ why })), ["why"]);
+  for (const line of csv.split("\r\n").slice(1, -1)) expect(line).toMatch(/^"?'/);
+  expect(parseCSV(csv).map((r) => r.why)).toEqual(risky);
+});
+
+test("a value that really starts with an apostrophe survives the guard, and plain numbers are not guarded", () => {
+  const vals = ["'", "'tis", "''", "'=x", "''=x", "'-5", "-5", "-3.25", "+7", "it's", ""];
+  expect(parseCSV(toCSV(vals.map((v) => ({ v })), ["v"])).map((r) => r.v)).toEqual(vals);
+  expect(toCSV([{ n: -5 }, { n: "-3.25" }], ["n"])).toBe("n\r\n-5\r\n-3.25\r\n");
+  // a hand-written CSV's leading apostrophe before an ordinary letter is kept
+  expect(parseCSV("a\r\n'Cause I said so\r\n")).toEqual([{ a: "'Cause I said so" }]);
+});
+
 test("parseCSV drops fully-empty lines, keeps header trimming", () => {
   const rows = parseCSV(" a , b \r\n1,2\r\n\r\n3,4\r\n");
   expect(rows).toEqual([{ a: "1", b: "2" }, { a: "3", b: "4" }]);
