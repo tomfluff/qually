@@ -18,10 +18,6 @@
      happens on the compositor thread, AFTER the drop's JS task, where flushSync can't
      reach. One small always-on layer is the cheaper price. */
   will-change:transform; }
-/* Only the EXPANDED dock is a size container (its width is always explicit).
-   inline-size containment on the collapsed pill would break its width:auto —
-   containment makes width ignore content, and the pill collapsed to nothing. */
-.vdock:not(.collapsed) { container-type:inline-size; } /* queried at the END of this file */
 /* The dock's font-size comes inline from VideoDock's DOCK_FS (16px, the general
    interface size — same call as the Settings modal). Everything below is em, so
    that one number sizes the whole panel. */
@@ -44,7 +40,7 @@
 .vdock.collapsed { min-width:0; }
 .vbody { position:relative; }
 /* The expanded dock never outgrows the window: a portrait (9:16) video at the
-   230px minimum width wants ~405px by itself, and on a short window the
+   old 230px minimum width wanted ~405px by itself, and on a short window the
    control strips above and below went off-screen with nothing to grab. The
    dock caps at the window, and the video — the only flexible part — shrinks,
    letterboxed (contain), while both strips keep their height. */
@@ -104,25 +100,29 @@
 .vspeeditem.on { background:var(--accent); color:#fff; }
 [data-theme=dark] .vspeeditem.on { color:#12161a; }
 
-/* top control strip: the Jump-to-line action, offset stepper, change-media */
-.vctrl { display:flex; flex-wrap:wrap; gap:.65em; padding:.65em; align-items:center;
+/* top control strip: the Jump-to-line action, offset stepper, change-media.
+   One line, never wrapped: a narrow dock collapses it in measured steps
+   (VDOCK_LEVELS, rules at the end of this file) instead. */
+.vctrl { display:flex; flex-wrap:nowrap; gap:.65em; padding:.65em; align-items:center;
   color:var(--muted);
   cursor:move; user-select:none; } /* also a drag handle; its buttons/inputs opt out in startDrag */
 .vctrl:hover { background:var(--sel); } /* same "grab me" cue as .vhead — the two handles read alike */
 .vctrl button, .vctrl input { cursor:pointer; }
-.vctrl .stepper input { cursor:text; }
-.vctrl .vlabel { color:var(--fg); font-weight:600; }
-.vctrl .stepper { display:flex; align-items:center; border:1px solid var(--line);
+.vctrl .stepper input, .vmore .stepper input { cursor:text; }
+.vctrl .vlabel, .vmore .vlabel { color:var(--fg); font-weight:600; }
+.vminor { display:flex; align-items:center; gap:.65em; flex-shrink:0; }
+.vlbl { white-space:nowrap; }
+:is(.vctrl, .vmore) .stepper { display:flex; align-items:center; border:1px solid var(--line);
   border-radius:.6em; overflow:hidden; background:var(--bg); height:2.35em; }
-.vctrl .stepper button { border:none; background:transparent; color:var(--fg);
+:is(.vctrl, .vmore) .stepper button { border:none; background:transparent; color:var(--fg);
   width:2em; height:100%; cursor:pointer; font-size:1.25em; line-height:1; padding:0; }
-.vctrl .stepper button:hover { background:var(--sel); }
-.vctrl .stepper input { width:2.8em; height:100%; text-align:center; color:var(--fg);
+:is(.vctrl, .vmore) .stepper button:hover { background:var(--sel); }
+:is(.vctrl, .vmore) .stepper input { width:2.8em; height:100%; text-align:center; color:var(--fg);
   background:transparent; border:none; border-left:1px solid var(--line);
   border-right:1px solid var(--line); font-family:inherit; font-size:1em;
   -moz-appearance:textfield; }
-.vctrl .stepper input::-webkit-inner-spin-button,
-.vctrl .stepper input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+:is(.vctrl, .vmore) .stepper input::-webkit-inner-spin-button,
+:is(.vctrl, .vmore) .stepper input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
 .vempty { padding:1.2em; text-align:center; font-size:1em; color:var(--muted); }
 /* bottom-LEFT: the right edge is the anchor, so the left edge is the one that
    moves when resizing — the handle rides it */
@@ -132,13 +132,45 @@
 /* --fg, not --accent: the ring sits against the dock's accent border */
 .vresize:focus-visible { outline:2px solid var(--fg); outline-offset:1px; border-radius:3px; }
 
-/* Narrow dock: under 320px the offset controls come off — the transport is what
-   matters at that size (the filename stays and ellipsises instead, see .vtitle).
-   A container query, not a JS flag: the resize drag writes width imperatively
-   per frame, so only CSS reacts live. (The collapsed pill isn't a container, so
-   its "Video" label is untouched.)
-   LAST in the file: these tie the base rules on specificity, so order decides. */
-@container (max-width: 319px) {
-  /* the filename stays — it just ellipsises as far as it must (see .vtitle) */
-  .vctrl .vlabel, .vctrl .stepper, .vctrl .unit { display:none; }
-}
+/* ⋯'s popover: the speed menu's box, holding the offset stepper and change
+   media (or, collapsed, the bar's two transcript actions) */
+.vmore { min-width:0; gap:.2em; }
+.vmore .vmorerow { display:flex; align-items:center; gap:.5em; padding:.3em .5em; white-space:nowrap; }
+.vmore .vspeeditem { display:flex; align-items:center; gap:.5em; text-align:left; white-space:nowrap; }
+.vmore .vspeeditem:disabled { color:var(--muted); cursor:default; background:none; }
+.vmore .unit { color:var(--muted); }
+
+/* Fit levels (VideoDock's VDOCK_LEVELS, measured by fitLevels): no row of
+   controls ever wraps. 1: Transcript and Mark go icon-only (their names stay
+   as the accessible name and tooltip). 2: Offset and change media move into ⋯.
+   3: the collapsed bar's go-to-line and Mark move into ⋯ as well, and its
+   gaps tighten. */
+.vdock[data-fit~="1"] .vlbl { display:none; }
+.vdock[data-fit~="1"] .vbtn.vlab { width:2.35em; padding:0; justify-content:center; }
+.vdock:not([data-fit~="2"]) .vctrl .vmorebtn, .vdock[data-fit~="2"] .vminor { display:none; }
+.vdock:not([data-fit~="3"]) .vhead .vmorebtn, .vdock[data-fit~="3"] .vshort { display:none; }
+.vdock[data-fit~="3"] .vhead { gap:.3em; }
+
+/* The host the dock is portaled into, and the sidebar's slot it moves to:
+   neither is a box of its own (VideoDock, "ONE tree around ONE <video>") */
+.vhost, .vslot { display:contents; }
+
+/* Docked: a section of the sidebar under Events, not a card. Events' divider
+   and spacing (events.css shares its header rules with .vdock.docked), the
+   sidebar's background, no accent border, no shadow, no drag cursor. */
+.vdock.docked { position:static; z-index:auto; flex:none; display:flex; flex-direction:column;
+  max-height:none; margin-top:8px; padding-top:8px; border:none; border-top:1px solid var(--line);
+  border-radius:0; background:none; box-shadow:none; overflow:visible; will-change:auto; }
+.vdock.docked .vctrl, .vdock.docked .vhead { cursor:default; padding:.5em 0; }
+.vdock.docked .vhead { padding-bottom:0; }
+.vdock.docked .vctrl:hover, .vdock.docked .vhead:hover { background:none; }
+/* floating, the bar's spacer pushes the transport to the corner the collapse
+   button holds; docked, the row reads from the left like the header above it
+   (and stays clear of the centred hotbar on a wide sidebar) */
+.vhead .vspacer { flex:1; }
+.vdock.docked .vhead .vspacer { display:none; }
+/* the picture: the sidebar's row radius, and a cap so it can't push the codes
+   list out of the panel on a tall video */
+.vdock.docked video { border-radius:6px; max-height:40vh; }
+/* the undock button sits in the header at the height of Events' order chip */
+.vdock.docked .evhead .vdocktoggle { width:1.9em; height:1.9em; }

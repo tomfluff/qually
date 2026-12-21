@@ -12,6 +12,7 @@ import { SectionsModal } from "./SectionsModal";
 import { ContextualizeModal } from "./ContextualizeModal";
 import { SummarizeModal } from "./SummarizeModal";
 import { EventList } from "./EventList";
+import { VideoSlot } from "./VideoDock";
 import { openColorPicker } from "../colorPicker";
 import { useToggleMenu } from "../usePopover";
 import { Icon, countIconSize } from "./Icon";
@@ -169,6 +170,8 @@ export function CodeSidebar({ drawerRef }: { drawerRef?: Ref<HTMLDivElement> }) 
       {/* below the codes: this transcript's session events, if it has any (see
           EventList — it renders nothing at all when there are none) */}
       <EventList pid={active} />
+      {/* and under the events, the video when it is docked (VideoDock owns it) */}
+      <VideoSlot />
       {menu && <CodeMenu code={menu.code} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
       {aiOpen && <AiCheckModal pid={active} onClose={() => setAiOpen(false)} />}
       {suggestOpen && <SuggestModal pid={active} onClose={() => setSuggestOpen(false)} />}

@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Yotam Sechayk
+// The video dock's two modes: docked in the code sidebar under Events (the
+// default), or floating over the transcript. And its rows of controls, which
+// collapse in measured steps rather than wrap.
+import { test, expect, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { fitLevels } from "./fitLevels";
+import { loadGeom, VDOCK_LEVELS } from "./components/VideoDock";
+
+const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+let stored: string | null = null;
+beforeEach(() => {
+  stored = null;
+  Object.assign(globalThis, {
+    localStorage: { getItem: () => stored, setItem: (_k: string, v: string) => { stored = v; } },
+    window: { innerWidth: 1440 },
+  });
+});
+
+test("a first visit docks the video in the sidebar", () => {
+  expect(loadGeom().docked).toBe(true);
+});
+
+test("the mode is kept with the dock's other settings, and a garbled one falls back to docked", () => {
+  stored = JSON.stringify({ w: 400, collapsed: false, rate: 1.5, docked: false });
+  expect(loadGeom()).toMatchObject({ docked: false, w: 400, rate: 1.5 });
+  stored = JSON.stringify({ w: 400, docked: true });
+  expect(loadGeom().docked).toBe(true);
+  // settings saved before the mode existed, or hand-edited into nonsense
+  stored = JSON.stringify({ w: 400, collapsed: true, rate: 1 });
+  expect(loadGeom().docked).toBe(true);
+  stored = JSON.stringify({ docked: "no" });
+  expect(loadGeom().docked).toBe(true);
+});
+
+test("the mode is saved under the same key as the rest of the dock", () => {
+  // persisted as the whole geom object, so the docked flag rides along
+  expect(src("./components/VideoDock.tsx")).toMatch(/localStorage\.setItem\("coding-app-dock", JSON\.stringify\(geom\)\)/);
+});
+
+// a dock whose content width at each level is given, in a box `room` wide
+const dock = (widths: number[], room: number) => {
+  const el = { dataset: {} as DOMStringMap, clientWidth: room, scrollLeft: 0,
+    get scrollWidth() { const f = el.dataset.fit ?? ""; return widths[f ? f.split(" ").length : 0]; } };
+  return el as unknown as HTMLElement & { dataset: DOMStringMap };
+};
+
+test("a narrow dock goes icon-only first, then moves Offset into the ⋯ menu, never wrapping", () => {
+  const css = src("./styles/video.css");
+  // the strips never wrap, and nothing hides Offset outright any more
+  expect(css).toMatch(/\.vctrl \{[^}]*flex-wrap:nowrap/);
+  expect(css).not.toMatch(/@container/);
+  // 1: labels go; 2: the offset group goes and ⋯ comes; 3: the collapsed bar's actions join it
+  expect(css).toMatch(/\.vdock\[data-fit~="1"\] \.vlbl \{[^}]*display:none/);
+  expect(css).toMatch(/\.vdock:not\(\[data-fit~="2"\]\) \.vctrl \.vmorebtn, \.vdock\[data-fit~="2"\] \.vminor \{[^}]*display:none/);
+  expect(css).toMatch(/\.vdock:not\(\[data-fit~="3"\]\) \.vhead \.vmorebtn, \.vdock\[data-fit~="3"\] \.vshort \{[^}]*display:none/);
+  expect(VDOCK_LEVELS).toBe(3);
+  // Offset is still reachable from ⋯: the menu renders the same stepper
+  const tsx = src("./components/VideoDock.tsx");
+  expect(tsx).toMatch(/className="vmorerow">\s*<span className="vlabel">Offset<\/span>\{stepper\}/);
+  expect(tsx).toMatch(/<div className="vminor">[\s\S]*?\{stepper\}/);
+  // the labelled buttons keep their names when the labels go
+  expect(tsx).toMatch(/className="vbtn vlab" [^>]*aria-label="Go to the transcript line playing now"/);
+  expect(tsx).toMatch(/className="vbtn vlab accentline" [^>]*aria-label="Add a session event at the playhead"/);
+
+  // measured, so a wide dock keeps everything and a narrow one steps only as far as it must
+  expect(fitLevels(dock([480, 300, 150, 140], 540), VDOCK_LEVELS)).toBe(0);
+  expect(fitLevels(dock([480, 300, 150, 140], 300), VDOCK_LEVELS)).toBe(1);
+  expect(fitLevels(dock([480, 300, 150, 140], 162), VDOCK_LEVELS)).toBe(2);
+  const d = dock([480, 300, 200, 150], 162);
+  expect(fitLevels(d, VDOCK_LEVELS)).toBe(3);
+  expect(d.dataset.fit).toBe("1 2 3");
+});
+
+test("changing mode moves one element rather than rendering a second one", () => {
+  const tsx = src("./components/VideoDock.tsx");
+  // one portal into one host, which moves between the floating home and the slot
+  expect(tsx.match(/createPortal\(tree, host\)/g)).toHaveLength(1);
+  expect(tsx.match(/<video /g)).toHaveLength(1);
+  // the slot's ref is module-level: an inline one would detach and re-attach on
+  // every sidebar render, carrying the player out and back each time
+  expect(tsx).toMatch(/return <div className="vslot" ref=\{slotRef\} \/>/);
+  expect(src("./components/CodeSidebar.tsx")).toMatch(/<EventList pid=\{active\} \/>[\s\S]*?<VideoSlot \/>/);
+});
+
+test("docked, the floating card's machinery stays off", () => {
+  const tsx = src("./components/VideoDock.tsx");
+  expect(tsx).toMatch(/style=\{docked \? undefined : \{/); // no width, position or --dock-* vars
+  expect(tsx).toMatch(/\(docked \? " docked" : geom\.r === null \|\| geom\.bottom === null \? " atrest" : ""\)/);
+  expect(tsx).toMatch(/onMouseDown=\{docked \? undefined : startDrag\}/);
+  expect(tsx).toMatch(/\{cur && !shut && !docked && \(\s*<div className="vresize"/);
+  const css = src("./styles/video.css");
+  expect(css).toMatch(/\.vdock\.docked \{[^}]*border:none;[^}]*box-shadow:none/);
+});

@@ -7,6 +7,9 @@ const PATHS: Record<string, { d: string[]; fill?: boolean }> = {
   "chevron-up": { d: ["M6 15l6 -6l6 6"] },
   "chevron-down": { d: ["M6 9l6 6l6 -6"] },
   check: { d: ["M5 12l5 5l10 -10"] },
+  // the video's dock toggle: the arrow points INTO the sidebar to dock, OUT of it to float
+  "dock-in": { d: ["M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z", "M9 4v16", "M15 10l-2 2l2 2"] },
+  "dock-out": { d: ["M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z", "M9 4v16", "M14 10l2 2l-2 2"] },
   plus: { d: ["M12 5v14", "M5 12h14"] },
   "chevron-left": { d: ["M15 6l-6 6l6 6"] },
   "chevron-right": { d: ["M9 6l6 6l-6 6"] },

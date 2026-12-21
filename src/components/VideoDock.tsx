@@ -1,21 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useStore, isTranscriptView } from "../state/store";
 import { registerVideo, tsToSec, isLooping, playheadSec } from "../video/seek";
-import { useDismiss, overlayOpen } from "../usePopover";
+import { useDismiss, overlayOpen, useMenuToggleFocus, useMenuArrows } from "../usePopover";
 import { Icon } from "./Icon";
 import { onProjectSwap } from "../sessionReset";
+import { fitLevels } from "../fitLevels";
+import { announce } from "../announce";
+import { useNarrow } from "../narrow";
 
 // bottom-RIGHT-anchored: expanding/collapsing grows upward and LEFTWARD, so the
 // corner holding the expand/collapse button never moves out from under the
 // pointer. `r` is the distance from the window's right edge to the dock's.
 // (An older persisted geom stored the LEFT edge as `x`; it has no `r`, so those
 // users get one reset to the default corner.)
-interface Geom { r: number | null; bottom: number | null; w: number; collapsed: boolean; rate: number; }
-const MIN_W = 230; // expanded minimum (collapsed shrinks to its controls); the ONLY width floor — video.css sets none
-const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 1 };
+// docked: the player sits in the code sidebar under Events instead of floating
+// (the floating geometry is kept for when it floats again). Docked by default:
+// a panel in a known place is found without looking for it.
+interface Geom { r: number | null; bottom: number | null; w: number; collapsed: boolean; rate: number; docked: boolean; }
+// expanded minimum (collapsed shrinks to its controls); the ONLY width floor —
+// video.css sets none. The bar's controls (grip, timecode, play, PiP, speed,
+// dock, collapse) on one line at the dock's text size, with an hour on the clock.
+const MIN_W = 300;
+const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 1, docked: true };
+// Collapse steps, measured (see fitLevels) so no row of controls ever wraps:
+// 1, the labelled actions (Transcript, Mark) go icon-only; 2, Offset and change
+// media move into a ⋯ menu; 3, the collapsed bar's go-to-line and Mark do too.
+export const VDOCK_LEVELS = 3;
 // Where an untouched dock rests: bottom right of the transcript surface, clear of
 // the minimap and to the LEFT of the focus button's column (the dock is
 // bottom-anchored and covers whatever it lands on at z 74, so the default has to
@@ -32,7 +45,7 @@ const DEFAULT_RIGHT = "var(--dock-r, calc(var(--mm-w) + 84px))";
 const DOCK_FS = 12.4; // the dock's base size — video.css is em-based off this one number
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
-function loadGeom(): Geom {
+export function loadGeom(): Geom {
   try {
     // pick known keys only (a blind spread carried the obsolete left-edge `x`
     // forward and re-persisted it forever), validate shapes (localStorage is
@@ -49,17 +62,59 @@ function loadGeom(): Geom {
       bottom: num(p.bottom) ? p.bottom : DEFAULT.bottom,
       collapsed: typeof p.collapsed === "boolean" ? p.collapsed : DEFAULT.collapsed,
       rate: num(p.rate) && p.rate > 0 && p.rate <= 4 ? p.rate : DEFAULT.rate,
+      docked: typeof p.docked === "boolean" ? p.docked : DEFAULT.docked,
     };
   } catch { return DEFAULT; }
+}
+
+// The dock is ONE tree around ONE <video>, portaled into a host element that
+// MOVES between two homes: App's level (floating) and the sidebar's slot under
+// Events (docked). Rendering into a different container would remount the
+// element (a reload: position, play state, speed and picture-in-picture all
+// gone); moving the host keeps it. moveBefore (Chrome 133+) moves without a
+// remove and insert at all; elsewhere appendChild's remove-and-insert inside
+// one task is, by the media spec, not a removal that pauses.
+let slot: HTMLElement | null = null;
+let home: HTMLElement | null = null;
+const slotSubs = new Set<() => void>();
+const subscribeSlot = (cb: () => void) => { slotSubs.add(cb); return () => { slotSubs.delete(cb); }; };
+const getSlot = () => slot;
+function moveInto(parent: HTMLElement, node: Node) {
+  if (node.parentNode === parent) return;
+  const p = parent as HTMLElement & { moveBefore?: (n: Node, ref: Node | null) => void };
+  if (p.moveBefore && node.isConnected && parent.isConnected) {
+    try { p.moveBefore(node, null); return; } catch { /* not movable atomically: plain append */ }
+  }
+  parent.appendChild(node);
+}
+// Module-level, so the ref is stable: an inline callback would detach and
+// re-attach on every sidebar render, carrying the dock out and back each time.
+const slotRef = (el: HTMLDivElement | null) => {
+  if (!el) return;
+  slot = el;
+  slotSubs.forEach((f) => f());
+  return () => {
+    // the sidebar is going (another tab, a project swap): carry the dock out
+    // BEFORE React removes the slot, or the video leaves the document with it
+    if (home && el.firstChild) moveInto(home, el.firstChild);
+    if (slot === el) slot = null;
+    slotSubs.forEach((f) => f());
+  };
+};
+const homeRef = (el: HTMLDivElement | null) => {
+  if (!el) return;
+  home = el;
+  return () => { if (home === el) home = null; };
+};
+// The docked dock's place: under Events in the code sidebar.
+export function VideoSlot() {
+  return <div className="vslot" ref={slotRef} />;
 }
 
 export function VideoDock() {
   const pid = useStore((s) => s.active);
   const hasTranscript = useStore((s) => !!s.transcripts[s.active]);
   const onTranscript = isTranscriptView(pid) && hasTranscript;
-  // Fixed size, not the sidebar setting — DOCK_FS sizes the whole panel: rows,
-  // buttons, the speed menu, and the icons below.
-  const fs = DOCK_FS;
   // WHICH transcript's media the dock's one <video> element is playing.
   //
   // Normally the active transcript (and the last one you were on, while you're
@@ -96,6 +151,23 @@ export function VideoDock() {
     useStore.setState((s) => ({ video: { ...s.video, [vidPid]: { ...s.video[vidPid], offset: v } } }));
 
   const [geom, setGeom] = useState<Geom>(loadGeom);
+  // Docked only where the sidebar is actually in the row: a narrow window turns
+  // it into a drawer (closed most of the time) and zen hides it, and a docked
+  // video must not vanish with it — there it floats, and the toggle hides.
+  const slotEl = useSyncExternalStore(subscribeSlot, getSlot);
+  const narrow = useNarrow();
+  const zen = useStore((s) => s.ui.zen);
+  const canDock = !!slotEl && !narrow && !zen;
+  const docked = geom.docked && canDock;
+  const sidebarFs = useStore((s) => s.ui.sidebarFontSize);
+  const [host] = useState(() => {
+    const el = document.createElement("div");
+    el.className = "vhost";
+    return el;
+  });
+  // Floating: a fixed size, DOCK_FS sizes the whole panel (rows, buttons, the
+  // menus, the icons). Docked: the sidebar's text size, Events' own scale.
+  const fs = docked ? sidebarFs : DOCK_FS;
   const [playing, setPlaying] = useState(false);
   const [pip, setPip] = useState(false); // the video floats in a picture-in-picture window
   const [time, setTime] = useState(0);   // playhead, for the head's timecode
@@ -112,17 +184,41 @@ export function VideoDock() {
   // (568x320) ran its header — grip and collapse button — off the top. Capped
   // below so its top stays 8px inside the window.
   const [dockH, setDockH] = useState(0);
+  // One row per strip, always: re-measured whenever the dock's box changes (a
+  // resize drag, the sidebar's width) and on the renders that change what the
+  // rows hold (below).
+  const rootEl = useRef<HTMLDivElement | null>(null);
+  const fit = useCallback(() => { if (rootEl.current) fitLevels(rootEl.current, VDOCK_LEVELS); }, []);
   const dockRef = useCallback((el: HTMLDivElement | null) => {
+    rootEl.current = el;
     if (!el) return;
-    const ro = new ResizeObserver(() => setDockH(el.offsetHeight));
+    const ro = new ResizeObserver(() => { setDockH(el.offsetHeight); fit(); });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    return () => { ro.disconnect(); rootEl.current = null; };
+  }, [fit]);
   // the menu is portaled out of speedRef (see below), so contains() can't claim
   // it — the ignore predicate keeps a mousedown on the menu from closing it
   const inSpeedMenu = useCallback((e: MouseEvent) => !!(e.target as Element | null)?.closest?.(".vspeedmenu"), []);
   const closeSpeedMenu = useCallback(() => setSpeedMenu(null), []);
   useDismiss(speedRef, closeSpeedMenu, { enabled: speedMenu !== null, ignore: inSpeedMenu });
+  // ⋯ holds what a narrow dock moved out of its rows (fit levels 2 and 3).
+  // Portaled and anchored like the speed menu, for the same reasons.
+  const [moreMenu, setMoreMenu] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const moreBtn = useRef<HTMLButtonElement>(null);
+  const onMoreBtn = useCallback((e: MouseEvent) => !!moreBtn.current?.contains(e.target as Node), []);
+  const closeMoreMenu = useCallback(() => setMoreMenu(null), []);
+  useDismiss(moreRef, closeMoreMenu, { enabled: moreMenu !== null, ignore: onMoreBtn });
+  useMenuToggleFocus(moreMenu !== null, moreRef, moreBtn);
+  const moreArrows = useMenuArrows(moreRef);
+  // it grows leftward from ⋯, and docked at the sidebar's narrowest that ran
+  // off the window's left edge: pulled back inside
+  useLayoutEffect(() => {
+    const el = moreRef.current;
+    if (!moreMenu || !el) return;
+    const over = 8 - el.getBoundingClientRect().left;
+    if (over > 0) el.style.left = `${moreMenu.x + over}px`;
+  }, [moreMenu]);
   // Where each tab's media was last at. One <video> element serves every tab, so switching
   // tabs swaps its src and resets currentTime to 0 — this remembers each tab's position so
   // returning to it resumes where you left off. `switching` guards the reset: on a source
@@ -284,6 +380,25 @@ export function VideoDock() {
   // work in the Codebook, Summary or Assist tab.
   // Notes is the one reserved view that keeps the dock: its whole point is a
   // thought mid-playback — audio keeps going, and the Stamp keeps its playhead
+  // Carry the host to where the dock lives now. Every render: it is one parent
+  // check, and the slot can come and go (the sidebar remounts on a project swap).
+  useLayoutEffect(() => {
+    const to = docked ? slotEl : home;
+    if (to) moveInto(to, host);
+  });
+  // After a dock or undock, focus goes to the toggle in its new place (the one
+  // that was pressed is gone) — so a keyboard user can take it straight back.
+  const focusToggle = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusToggle.current) return;
+    focusToggle.current = false;
+    rootEl.current?.querySelector<HTMLElement>(".vdocktoggle")?.focus();
+  });
+  // what the rows hold changed without the dock's box changing size
+  const hourClock = time >= 3600;
+  useLayoutEffect(() => { fit(); },
+    [fit, docked, canDock, fs, geom.collapsed, geom.rate, cur?.url, onTranscript, vidPid, pid, hourClock]);
+
   if (!onTranscript && !(pip && cur) && !(pid === "notes" && cur)) return null;
   // One flag for "show only the pill": collapsed by choice, or showing a video
   // that isn't this tab's — off a transcript entirely, or floating another
@@ -376,6 +491,23 @@ export function VideoDock() {
     document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
   };
 
+  const setDocked = (d: boolean) => {
+    focusToggle.current = true;
+    setMoreMenu(null);
+    setGeom((g) => ({ ...g, docked: d }));
+    announce(d ? "Video docked in the sidebar, under Events." : "Video floating over the transcript.");
+  };
+  // a popover's anchor: the button's top-right corner, opening upward unless
+  // there's no room for `rows` rows above it
+  const anchor = (e: React.MouseEvent, rows: number) => {
+    // rect BEFORE setState: React nulls currentTarget after dispatch,
+    // and the functional updater may run later than the handler
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    // ~1.9em per row + padding: enough headroom above, or open downward
+    const up = r.top - 6 - (rows * fs * 1.9 + 16) > 8;
+    return { x: r.right, y: up ? r.top - 6 : r.bottom + 6, up };
+  };
+  const toggleShut = () => setGeom((g) => ({ ...g, collapsed: !g.collapsed }));
   const togglePlay = () => { const v = videoRef.current; if (!v) return; v.paused ? void v.play() : v.pause(); };
   const setRate = (rate: number) => setGeom((g) => ({ ...g, rate }));
   // Pop the video into the browser's picture-in-picture window — a real window
@@ -471,9 +603,58 @@ export function VideoDock() {
       }
     : { right: DEFAULT_RIGHT, bottom: `max(0px, min(${DEFAULT_BOTTOM}, calc(100dvh - ${dockH}px - 8px)))` };
 
-  return (
-    <div ref={dockRef} className={"vdock" + (shut ? " collapsed" : "") + (geom.r === null || geom.bottom === null ? " atrest" : "")}
-      style={{
+  // the transcript actions only make sense on the transcript the media is filed
+  // under: an event goes to that transcript, the jump selects one of its lines
+  const owning = onTranscript && vidPid === pid;
+  const markAt = () => {
+    const t = playheadSec();
+    if (t !== null) useStore.getState().setEventAt(t);
+  };
+  // disabled during the pre-roll (offset puts the playhead before the
+  // transcript): a click that silently recorded nothing would lose a live
+  // observation. `time` re-renders on timeupdate, so this tracks.
+  const preRoll = playheadSec() === null;
+  const markTitle = preRoll
+    ? "The playhead is before the transcript starts \u2014 nothing to mark yet"
+    : "Add a session event at the playhead";
+  const syncTitle = "Select the transcript line playing now, and scroll to it";
+  const stepper = (
+    <div className="stepper">
+      <button onClick={() => setOffset(offset - 1)} title="−1s" aria-label="Decrease offset by 1 second">−</button>
+      <input type="number" step={1} value={offset} aria-label="Offset in seconds"
+        onChange={(e) => setOffset(+e.target.value || 0)} />
+      <button onClick={() => setOffset(offset + 1)} title="+1s" aria-label="Increase offset by 1 second">+</button>
+    </div>
+  );
+  // ⋯, in whichever row is out of room: the top strip (level 2) or the collapsed bar (3)
+  const moreButton = (
+    <button className="vbtn icononly vmorebtn" ref={moreBtn}
+      onClick={(e) => { const a = anchor(e, 2); setMoreMenu((m) => (m ? null : a)); }}
+      title="More video controls" aria-label="More video controls"
+      aria-haspopup="dialog" aria-expanded={moreMenu !== null}>
+      <Icon name="dots" size={fs + 2} />
+    </button>
+  );
+  // Dock and undock: one button that moves the whole player between the sidebar
+  // and the floating panel. Offered only where docking can hold (see canDock).
+  const dockToggle = canDock && (
+    <button className="vbtn icononly ghost vdocktoggle" onClick={() => setDocked(!docked)}
+      title={docked ? "Undock: float the video over the transcript" : "Dock the video in the sidebar, under Events"}
+      aria-label={docked ? "Undock the video, float it over the transcript" : "Dock the video in the sidebar"}>
+      <Icon name={docked ? "dock-out" : "dock-in"} size={fs + 2} />
+    </button>
+  );
+
+  const tree = (
+    // Docked: a labelled region in the sidebar, Events' own header pattern, no
+    // card (no accent border, no shadow, no drag, no position). Floating: the
+    // card, accent-bordered so it is found at a glance. ONE element either way,
+    // so the <video> inside is never recreated by a mode change.
+    <div ref={dockRef}
+      className={"vdock" + (shut ? " collapsed" : "")
+        + (docked ? " docked" : geom.r === null || geom.bottom === null ? " atrest" : "")}
+      role={docked ? "region" : undefined} aria-label={docked ? "Video" : undefined}
+      style={docked ? undefined : {
         // collapsed: shrink to the controls (grip + transport + expand), no title —
         // a minimised dock shouldn't cost a filename's width of screen.
         // expanded: floor the width by the text size — magnified chrome in a 380px
@@ -482,47 +663,48 @@ export function VideoDock() {
           : Math.min(Math.max(cur ? geom.w : MIN_W, MIN_W), window.innerWidth - 48),
         fontSize: fs, ...pos,
       }}>
+      {docked && (
+        <div className="evhead">
+          <button className="evheadmain" aria-expanded={!shut} onClick={toggleShut}
+            title={shut ? "Show the video" : "Collapse to audio"}>
+            <Icon name={shut ? "chevron-up" : "chevron-down"} size={fs} />
+            <span className="evtitle">Video</span>
+            {cur && <span className="cnt" title={vidPid === pid ? cur.name : `${vidPid} — ${cur.name}`}>{clock(time)}</span>}
+          </button>
+          {dockToggle}
+        </div>
+      )}
       {cur ? (
         <div className="vbody">
           {!shut && (
-            <div className="vctrl" onMouseDown={startDrag}>
+            <div className="vctrl" onMouseDown={docked ? undefined : startDrag}>
               {/* top control: find the current playback position in the transcript.
-                  The strip is also a drag handle (like vhead) — buttons/inputs opt out. */}
-              <button className="vbtn" onClick={syncToLine}
-                title="Select the transcript line playing now, and scroll to it">
-                <Icon name="target" size={fs + 2} /> Transcript
+                  Floating, the strip is also a drag handle (like vhead) — buttons/inputs opt out. */}
+              <button className="vbtn vlab" onClick={syncToLine} title={syncTitle}
+                aria-label="Go to the transcript line playing now">
+                <Icon name="target" size={fs + 2} /> <span className="vlbl">Transcript</span>
               </button>
               {/* the twin of "Transcript": that one takes the playhead TO the text,
                   this one leaves a note AT the playhead. Only offered while you're
                   on the transcript the media belongs to — an event is filed against
                   that transcript, so marking from another tab would file it wrong. */}
-              {onTranscript && vidPid === pid && (
-                // disabled during the pre-roll (offset puts the playhead before the
-                // transcript): a click that silently recorded nothing would lose a
-                // live observation. `time` re-renders on timeupdate, so this tracks.
-                <button className="vbtn accentline" disabled={playheadSec() === null}
-                  onClick={() => {
-                    const t = playheadSec();
-                    if (t !== null) useStore.getState().setEventAt(t);
-                  }}
-                  title={playheadSec() === null
-                    ? "The playhead is before the transcript starts — nothing to mark yet"
-                    : "Add a session event at the playhead"}>
-                  <Icon name="bookmark" size={fs + 2} /> Mark
+              {owning && (
+                <button className="vbtn vlab accentline" disabled={preRoll} onClick={markAt}
+                  title={markTitle} aria-label="Add a session event at the playhead">
+                  <Icon name="bookmark" size={fs + 2} /> <span className="vlbl">Mark</span>
                 </button>
               )}
               <span style={{ flex: 1 }} />
-              <span className="vlabel">Offset</span>
-              <div className="stepper">
-                <button onClick={() => setOffset(offset - 1)} title="−1s" aria-label="Decrease offset by 1 second">−</button>
-                <input type="number" step={1} value={offset} aria-label="Offset in seconds"
-                  onChange={(e) => setOffset(+e.target.value || 0)} />
-                <button onClick={() => setOffset(offset + 1)} title="+1s" aria-label="Increase offset by 1 second">+</button>
+              <div className="vminor">
+                <span className="vlabel">Offset</span>
+                {stepper}
+                <span className="unit">s</span>
+                <button className="vbtn icononly" onClick={() => fileRef.current?.click()}
+                  title="Change media" aria-label="Change media">
+                  <Icon name="reload" size={fs + 2} />
+                </button>
               </div>
-              <span className="unit">s</span>
-              <button className="vbtn icononly" onClick={() => fileRef.current?.click()} title="Change media">
-                <Icon name="reload" size={fs + 2} />
-              </button>
+              {moreButton}
             </div>
           )}
           {/* stays mounted when collapsed (0x0) so audio keeps playing but the
@@ -541,13 +723,16 @@ export function VideoDock() {
         </div>
       ))}
 
-      <div className="vhead" onMouseDown={startDrag}>
-        <span className="vgrip" aria-hidden="true"><Icon name="grip-horizontal" size={fs + 1} /></span>
+      {/* docked with nothing loaded, the header says it all */}
+      {!(docked && !cur) && (
+      <div className="vhead" onMouseDown={docked ? undefined : startDrag}>
+        {/* docked, the grip, timecode and collapse live in the section header */}
+        {!docked && <span className="vgrip" aria-hidden="true"><Icon name="grip-horizontal" size={fs + 1} /></span>}
         {/* minimised with media: controls only — the timecode returns on expand.
             With media it's the playhead (the filename lives in its tooltip);
             with none, a plain "Video" label — a bare grip and chevron says
             nothing about what it is. */}
-        {!(shut && cur) && (
+        {!docked && !(shut && cur) && (
           <span className={"vtitle" + (cur ? " vclock" : "")}
             // when the picture belongs to another transcript (a floating video
             // held while you work elsewhere), say whose — the filename alone
@@ -556,30 +741,23 @@ export function VideoDock() {
             {cur ? clock(time) : "Video"}
           </span>
         )}
-        <span style={{ flex: 1 }} />
+        <span className="vspacer" />
         {cur && (
           <>
             {/* minimised: the two transcript actions ride along as icon-only
                 buttons (their labelled forms live in the expanded control strip),
                 left of play, behind the same owning-transcript guard as up there */}
-            {shut && onTranscript && vidPid === pid && (
+            {shut && owning && (
               <>
-                <button className="vbtn icononly" onClick={syncToLine}
-                  title="Select the transcript line playing now, and scroll to it"
+                <button className="vbtn icononly vshort" onClick={syncToLine} title={syncTitle}
                   aria-label="Go to the transcript line playing now">
                   <Icon name="target" size={fs + 2} />
                 </button>
-                <button className="vbtn icononly accentline" disabled={playheadSec() === null}
-                  onClick={() => {
-                    const t = playheadSec();
-                    if (t !== null) useStore.getState().setEventAt(t);
-                  }}
-                  title={playheadSec() === null
-                    ? "The playhead is before the transcript starts \u2014 nothing to mark yet"
-                    : "Add a session event at the playhead"}
-                  aria-label="Add a session event at the playhead">
+                <button className="vbtn icononly accentline vshort" disabled={preRoll} onClick={markAt}
+                  title={markTitle} aria-label="Add a session event at the playhead">
                   <Icon name="bookmark" size={fs + 2} />
                 </button>
+                {moreButton}
               </>
             )}
             <button className="vbtn playbtn" onClick={togglePlay} title="Play / pause"
@@ -596,15 +774,8 @@ export function VideoDock() {
             {/* speed lives in a popover now — ten steps would not fit as pills */}
             <div className="vspeedwrap" ref={speedRef}>
               <button className={"vbtn speed" + (speedMenu ? " on" : "")}
-                onClick={(e) => {
-                  // rect BEFORE setState: React nulls currentTarget after dispatch,
-                  // and the functional updater may run later than the handler
-                  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                  // ~1.9em per row + padding: enough headroom above, or open downward
-                  const menuH = SPEEDS.length * fs * 1.9 + 16;
-                  const up = r.top - 6 - menuH > 8;
-                  setSpeedMenu((m) => m ? null : { x: r.right, y: up ? r.top - 6 : r.bottom + 6, up });
-                }} title="Playback speed"
+                onClick={(e) => { const a = anchor(e, SPEEDS.length); setSpeedMenu((m) => (m ? null : a)); }}
+                title="Playback speed"
                 aria-haspopup="menu" aria-expanded={speedMenu !== null}>{geom.rate}×</button>
               {/* PORTALED to body: .vdock is overflow:hidden AND transformed, so a
                   fixed child would position against the dock (not the viewport) and
@@ -626,12 +797,13 @@ export function VideoDock() {
             </div>
           </>
         )}
+        {!docked && dockToggle}
         {/* ghost, not a bordered pill: it's a panel affordance (collapse), and
             looked like a sibling of the speed control when framed the same way.
             Off a transcript the pill can't expand (there's nothing to expand
             INTO), so the chevron would be a button that does nothing — hidden. */}
-        {onTranscript && (
-          <button className="vbtn icononly ghost" onClick={() => setGeom((g) => ({ ...g, collapsed: !g.collapsed }))}
+        {!docked && onTranscript && (
+          <button className="vbtn icononly ghost" onClick={toggleShut}
             title={shut ? "Expand" : "Collapse to audio"}
             aria-label={shut ? "Expand the video dock" : "Collapse the video dock to audio"}
             aria-expanded={!shut}>
@@ -639,11 +811,39 @@ export function VideoDock() {
           </button>
         )}
       </div>
+      )}
+      {moreMenu && createPortal(
+        // collapsed, the bar's transcript actions; expanded, the strip's offset and media
+        <div ref={moreRef} className={"vspeedmenu vmore" + (moreMenu.up ? "" : " down")}
+          role="dialog" aria-label="More video controls" onKeyDown={moreArrows}
+          style={{ left: moreMenu.x, top: moreMenu.y, fontSize: fs }}>
+          {shut ? (
+            <>
+              <button className="vspeeditem" onClick={() => { setMoreMenu(null); syncToLine(); }} title={syncTitle}>
+                <Icon name="target" size={fs + 2} /> Go to the line playing now
+              </button>
+              <button className="vspeeditem" disabled={preRoll} title={markTitle}
+                onClick={() => { setMoreMenu(null); markAt(); }}>
+                <Icon name="bookmark" size={fs + 2} /> Mark an event here
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="vmorerow">
+                <span className="vlabel">Offset</span>{stepper}<span className="unit">s</span>
+              </div>
+              <button className="vspeeditem" onClick={() => { setMoreMenu(null); fileRef.current?.click(); }}>
+                <Icon name="reload" size={fs + 2} /> Change media…
+              </button>
+            </>
+          )}
+        </div>, document.body)}
       {/* Resize lives on the BAR's corner, not over the video picture. A focusable
           slider, not a bare mousedown target: dragging is the only way to size the
           dock, and a drag is exactly what a tremor or a keyboard-only user cannot
-          do. Arrows step, Home/End take the extremes. */}
-      {cur && !shut && (
+          do. Arrows step, Home/End take the extremes. Floating only: docked, the
+          sidebar's own edge sizes it. */}
+      {cur && !shut && !docked && (
         <div className="vresize" onMouseDown={startResize} title="Resize"
           role="slider" tabIndex={0} aria-label="Video dock width"
           aria-valuemin={MIN_W} aria-valuemax={Math.round(window.innerWidth - 40)}
@@ -664,5 +864,12 @@ export function VideoDock() {
       <input ref={fileRef} type="file" accept="video/*,audio/*" style={{ display: "none" }}
         onChange={(e) => { pickMedia(e.target.files?.[0]); e.target.value = ""; }} />
     </div>
+  );
+  // the floating home stays in App's tree, where #app.zen's custom properties reach it
+  return (
+    <>
+      <div ref={homeRef} className="vhost" />
+      {createPortal(tree, host)}
+    </>
   );
 }

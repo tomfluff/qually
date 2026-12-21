@@ -59,14 +59,14 @@
   cursor:row-resize; z-index:2; }
 .eventList .evgrip:hover, .eventList .evgrip:active { background:var(--accent); opacity:.5; }
 .eventList .evgrip:focus-visible { outline:2px solid var(--accent); outline-offset:0; }
-.eventList .evhead { display:flex; align-items:center; gap:4px; }
-.eventList .evheadmain, .eventList .evgrouphead, .eventList .evitem {
+:is(.eventList, .vdock.docked) .evhead { display:flex; align-items:center; gap:4px; }
+.eventList .evheadmain, .vdock.docked .evheadmain, .eventList .evgrouphead, .eventList .evitem {
   display:flex; align-items:center; gap:6px; width:100%; text-align:left;
   background:none; border:none; font:inherit; color:var(--fg); cursor:pointer;
   padding:3px 4px; border-radius:6px; }
-.eventList .evheadmain { font-weight:600; }
-.eventList .evheadmain:hover, .eventList .evgrouphead:hover, .eventList .evitem:hover { background:var(--sel); }
-.eventList .evheadmain svg, .eventList .evgrouphead svg { color:var(--muted); flex-shrink:0; }
+:is(.eventList, .vdock.docked) .evheadmain { font-weight:600; }
+:is(.eventList, .vdock.docked) .evheadmain:hover, .eventList .evgrouphead:hover, .eventList .evitem:hover { background:var(--sel); }
+:is(.eventList, .vdock.docked) .evheadmain svg, .eventList .evgrouphead svg { color:var(--muted); flex-shrink:0; }
 /* the order switch: a quiet chip, because it says what you're looking at as much
    as it offers to change it. Unscoped — the sidebar's code list wears the same
    chip, and two lists in one panel must not order themselves in two vocabularies */
@@ -74,8 +74,8 @@
   border-radius:999px; color:var(--muted); font:inherit; font-size:.85em;
   padding:4px 10px; cursor:pointer; white-space:nowrap; min-height:24px; }
 .sortchip:hover { color:var(--fg); border-color:var(--muted); }
-.eventList .evtitle { flex:1; min-width:0; }
-.eventList .cnt { margin-left:auto; }
+:is(.eventList, .vdock.docked) .evtitle { flex:1; min-width:0; }
+:is(.eventList, .vdock.docked) .evhead .cnt, .eventList .cnt { margin-left:auto; }
 .eventList .evgroups { flex:1; min-height:0; overflow-y:auto; padding-right:4px; }
 .eventList .evgrouphead { font-size:.95em; }
 .eventList .evdot { width:.7em; height:.7em; border-radius:.2em; flex-shrink:0; }
