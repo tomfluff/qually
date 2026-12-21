@@ -4,3 +4,6 @@ dist/
 .claude/
 
 tsconfig.tsbuildinfo
+
+# machine-local files (e.g. sample-data screenshots), never committed
+.local/
