@@ -162,7 +162,8 @@
    sidebar's background, no accent border, no shadow, no drag cursor. */
 /* flex-shrink 100: on a short window the docked player is what gives way
    first (its picture, below), not the code list or Events. */
-.vdock.docked { position:static; z-index:auto; flex:0 100 auto; display:flex; flex-direction:column;
+/* relative: the divider above it (Events' grip, events.css) hangs on its top rule */
+.vdock.docked { position:relative; z-index:auto; flex:0 100 auto; display:flex; flex-direction:column;
   max-height:none; margin-top:8px; padding-top:8px; border:none; border-top:1px solid var(--line);
   border-radius:0; background:none; box-shadow:none; overflow:visible; will-change:auto; }
 /* Docked, ONE centred row under the picture holds every control: go-to-line,
@@ -193,11 +194,14 @@
    laid-out one: auto would hold the section at its full picture. The rows
    still can't be squeezed: auto rows never go below their content, and if
    even they don't fit, they spill into the sidebar's scroll (layout.css). */
-.vdock.docked:not(.collapsed) { display:grid; grid-template-rows:auto minmax(0, auto) auto; min-height:0;
+/* --vdock-h: a dragged picture height (VideoDock's dockVars) caps the picture
+   row; unset, it is the picture's natural height. Either way the row's floor is
+   0, so on a short window the picture still gives way first. */
+.vdock.docked:not(.collapsed) { display:grid; grid-template-rows:auto minmax(0, var(--vdock-h, auto)) auto; min-height:0;
   grid-template-columns:minmax(0, 1fr); } /* not auto: an auto track grows to the row's buttons, and the row is clipped instead of stepping down */
 .vdock.docked:not(.collapsed) > .vbody { display:contents; }
 /* the picture: the sidebar's row radius, and a cap so a tall video can't take
    the whole panel even when there is room */
-.vdock.docked video { border-radius:6px; max-height:40vh; min-height:0; }
+.vdock.docked video { border-radius:6px; max-height:var(--vdock-cap, 40vh); min-height:0; }
 /* the undock button sits in the header at the height of Events' order chip */
 .vdock.docked .evhead .vdocktoggle { width:max(24px, 1.9em); height:max(24px, 1.9em); }

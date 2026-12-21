@@ -5,8 +5,8 @@
 // collapse in measured steps rather than wrap.
 import { test, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
-import { fitLevels } from "./fitLevels";
-import { loadGeom, VDOCK_LEVELS, VDOCK_ROWS, widthBounds, menuPlace } from "./components/VideoDock";
+import { chooseLevel } from "./fitLevels";
+import { loadGeom, VDOCK_LEVELS, VDOCK_ROWS, VDOCK_HYST, widthBounds, menuPlace } from "./components/VideoDock";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 let stored: string | null = null;
@@ -39,13 +39,6 @@ test("the mode is saved under the same key as the rest of the dock", () => {
   expect(src("./components/VideoDock.tsx")).toMatch(/localStorage\.setItem\("coding-app-dock", JSON\.stringify\(geom\)\)/);
 });
 
-// a dock whose content width at each level is given, in a box `room` wide
-const dock = (widths: number[], room: number) => {
-  const el = { dataset: {} as DOMStringMap, clientWidth: room, scrollLeft: 0,
-    get scrollWidth() { const f = el.dataset.fit ?? ""; return widths[f ? f.split(" ").length : 0]; } };
-  return el as unknown as HTMLElement & { dataset: DOMStringMap };
-};
-
 test("a narrow dock goes icon-only first, then moves Offset into the ⋯ menu, never wrapping", () => {
   const css = src("./styles/video.css");
   // the strips never wrap, and nothing hides Offset outright any more
@@ -64,13 +57,12 @@ test("a narrow dock goes icon-only first, then moves Offset into the ⋯ menu, n
   expect(tsx).toMatch(/className="vbtn vlab" [^>]*aria-label="Go to the transcript line playing now"/);
   expect(tsx).toMatch(/className="vbtn vlab accentline" [^>]*aria-label="Add a session event at the playhead"/);
 
-  // measured, so a wide dock keeps everything and a narrow one steps only as far as it must
-  expect(fitLevels(dock([480, 300, 150, 140], 540), VDOCK_LEVELS)).toBe(0);
-  expect(fitLevels(dock([480, 300, 150, 140], 300), VDOCK_LEVELS)).toBe(1);
-  expect(fitLevels(dock([480, 300, 150, 140], 162), VDOCK_LEVELS)).toBe(2);
-  const d = dock([480, 300, 200, 150], 162);
-  expect(fitLevels(d, VDOCK_LEVELS)).toBe(3);
-  expect(d.dataset.fit).toBe("1 2 3");
+  // chosen from the widths, so a wide dock keeps everything and a narrow one steps only as far as it must
+  const need = [480, 300, 150, 140, 120];
+  expect(chooseLevel(need, 540, 0, VDOCK_HYST)).toBe(0);
+  expect(chooseLevel(need, 300, 0, VDOCK_HYST)).toBe(1);
+  expect(chooseLevel(need, 162, 0, VDOCK_HYST)).toBe(2);
+  expect(chooseLevel([480, 300, 200, 150, 120], 162, 0, VDOCK_HYST)).toBe(3);
 });
 
 test("changing mode moves one element rather than rendering a second one", () => {
@@ -86,7 +78,7 @@ test("changing mode moves one element rather than rendering a second one", () =>
 
 test("docked, the floating card's machinery stays off", () => {
   const tsx = src("./components/VideoDock.tsx");
-  expect(tsx).toMatch(/style=\{docked \? undefined : \{/); // no width, position or --dock-* vars
+  expect(tsx).toMatch(/style=\{docked \? dockVars\(vidH\) : \{/); // no width, position or --dock-* vars, only the picture height
   expect(tsx).toMatch(/\(docked \? " docked" : geom\.r === null \|\| geom\.bottom === null \? " atrest" : ""\)/);
   expect(tsx).toMatch(/onMouseDown=\{docked \? undefined : startDrag\}/);
   expect(tsx).toMatch(/\{cur && !shut && !docked && \(\s*<div className="vresize"/);
@@ -139,7 +131,7 @@ test("on a short window the picture gives way before the code list, and nothing 
   expect(layout).toMatch(/#sidebar \.codeList \{[^}]*min-height:6em/);
   expect(layout).toMatch(/#sidebar \{[^}]*overflow-y:auto/);
   expect(css).toMatch(/\.vdock\.docked \{[^}]*flex:0 100 auto/);
-  expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \{ display:grid; grid-template-rows:auto minmax\(0, auto\) auto; min-height:0;\s*grid-template-columns:minmax\(0, 1fr\); \}/);
+  expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \{ display:grid; grid-template-rows:auto minmax\(0, var\(--vdock-h, auto\)\) auto; min-height:0;\s*grid-template-columns:minmax\(0, 1fr\); \}/);
   expect(src("./components/VideoDock.tsx")).toMatch(/height: shut \? 0 : docked \? "100%" : "auto"/);
 });
 
@@ -148,9 +140,19 @@ test("a resize starts from the width on screen, so a click with no move never wr
   expect(m).toMatch(/const b0 = widthBounds\(window\.innerWidth\);\s*const x0 = e\.clientX, w0 = Math\.min\(Math\.max\(geom\.w, b0\.min\), b0\.max\);/);
 });
 
-test("each row of controls is measured on its own, not the dock that also holds the video", () => {
-  expect(VDOCK_ROWS).toBe(".vctrl, .vhead, .evhead");
-  expect(src("./components/VideoDock.tsx")).toMatch(/fitLevels\(el, VDOCK_LEVELS, \(\) => el\.querySelectorAll\(VDOCK_ROWS\)\)/);
+test("the level comes from each row's width per level, never from the level on screen", () => {
+  expect(VDOCK_ROWS).toBe(".vctrl, .vhead");
+  expect(VDOCK_HYST).toBeGreaterThanOrEqual(4);
+  const tsx = src("./components/VideoDock.tsx");
+  expect(tsx).toMatch(/const need = levelWidths\(el, VDOCK_LEVELS, rows\);/);
+  expect(tsx).toMatch(/const n = chooseLevel\(need, room, cur, resized \? VDOCK_HYST : 0\);/);
+  // one writer: the resize path is the hysteresis path, content changes choose afresh
+  expect(tsx).toMatch(/new ResizeObserver\(\(\) => \{[^}]*setDockH\(el\.offsetHeight\);[^}]*fit\(true\);\s*\}\)/);
+  expect(tsx).toMatch(/useLayoutEffect\(\(\) => \{ fit\(false\); \}/);
+  expect(tsx.match(/dataset\.fit = /g)).toHaveLength(1);
+  expect(tsx).not.toMatch(/data-fit=\{/); // React never renders it
+  // opt-in debug log of each change, with the room and the per-level widths
+  expect(tsx).toMatch(/localStorage\.getItem\("qually-debug-fit"\) === "1"/);
 });
 
 test("docked, every control is in one centred row of compact buttons under the picture", () => {
@@ -180,7 +182,7 @@ test("docked at the last level PiP moves into ⋯ too, and a row that still can'
 
 test("a step that hides the focused control hands focus to the ⋯ now holding it", () => {
   const tsx = src("./components/VideoDock.tsx");
-  expect(tsx).toMatch(/const had = el\.contains\(document\.activeElement\)[\s\S]*?setLevel\(fitLevels\([\s\S]*?if \(had && !had\.getClientRects\(\)\.length\)\s*\[\.\.\.el\.querySelectorAll<HTMLElement>\("\.vmorebtn"\)\]\.find\(\(b\) => b\.getClientRects\(\)\.length\)\?\.focus\(\);/);
+  expect(tsx).toMatch(/const had = el\.contains\(document\.activeElement\)[\s\S]*?setLevel\(n\);[\s\S]*?if \(had && !had\.getClientRects\(\)\.length\)\s*\[\.\.\.el\.querySelectorAll<HTMLElement>\("\.vmorebtn"\)\]\.find\(\(b\) => b\.getClientRects\(\)\.length\)\?\.focus\(\);/);
 });
 
 test("a step with the ⋯ menu open keeps focus and keeps the menu on screen", () => {
@@ -192,4 +194,32 @@ test("a step with the ⋯ menu open keeps focus and keeps the menu on screen", (
   expect(tsx).toMatch(/querySelector<HTMLElement>\(`\[data-act="\$\{act\}"\]`\)[\s\S]*?else moreBtn\.current\?\.focus\(\);\s*\}, \[level\]\);/);
   // every action that moves between the row and the menu is tagged in both places
   for (const act of ["sync", "mark", "pip"]) expect(tsx.match(new RegExp(`data-act="${act}"`, "g"))).toHaveLength(2);
+});
+
+test("docked and open, the video has its own divider, and the Events divider never takes from it", () => {
+  const tsx = src("./components/VideoDock.tsx"), ev = src("./components/EventList.tsx");
+  const css = src("./styles/video.css"), evcss = src("./styles/events.css");
+  // the same grip as Events: a separator with a value, sized by the codes' slack only
+  expect(tsx).toMatch(/\{docked && !shut && cur && \(\s*<HeightGrip height=\{vidH \|\| picH\} label="Resize the video" clamp=\{clampVideoHeight\} room=\{codesRoom\}/);
+  expect(tsx).toMatch(/onHeight=\{\(h\) => useStore\.getState\(\)\.setUi\(\{ videoDockHeight: clampVideoHeight\(h\) \}\)\}/);
+  expect(ev).toMatch(/role="separator" aria-orientation="horizontal" tabIndex=\{0\}\s*aria-label=\{label\} aria-valuenow=\{Math\.round\(height\)\}/);
+  // Events grows into the codes' slack only while a docked video is open
+  expect(ev).toMatch(/const eventsRoom = \(\) => \(document\.querySelector\("\.vdock\.docked:not\(\.collapsed\)"\) \? codesRoom\(\) : Infinity\);/);
+  expect(ev).toMatch(/<HeightGrip height=\{height\} clamp=\{clampEventHeight\} room=\{eventsRoom\}/);
+  expect(ev).toMatch(/const most = startH \+ \(room\?\.\(\) \?\? Infinity\);/);
+  // the height caps the picture's row (floor 0: a short window still shrinks it first)
+  expect(css).toMatch(/\.vdock\.docked video \{[^}]*max-height:var\(--vdock-cap, 40vh\)/);
+  expect(evcss).toMatch(/:is\(\.eventList, \.vdock\.docked\) \.evgrip \{ position:absolute;/);
+  expect(css).toMatch(/\.vdock\.docked \{ position:relative;/);
+});
+
+test("the video height is kept like the Events height, and a garbled one falls back to natural", async () => {
+  const { clampVideoHeight } = await import("./state/store");
+  expect(clampVideoHeight(0)).toBe(0);
+  expect(clampVideoHeight(-5)).toBe(0);
+  expect(clampVideoHeight(Number.NaN)).toBe(0);
+  expect(clampVideoHeight(10)).toBe(48);
+  expect(clampVideoHeight(260)).toBe(260);
+  expect(clampVideoHeight(5000)).toBe(900);
+  expect(src("./state/store.ts")).toMatch(/s\.ui\.videoDockHeight = clampVideoHeight\(s\.ui\.videoDockHeight \?\? 0\);/);
 });

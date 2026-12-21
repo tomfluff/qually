@@ -287,6 +287,9 @@ export interface Ui {
   // "type" groups by event/code (what kinds of things happened); "time" is one flat
   // run down the session (what happened next) — the two ways anyone reads a log.
   eventListHeight: number;
+  // the docked video's picture height (px, dragged on the divider above it);
+  // 0 = its natural height, as wide as the sidebar allows
+  videoDockHeight: number;
   eventSort: "type" | "time";
   // the transcript sidebar's code list order — the same three orders the Assist
   // definitions panel offers, so a list of codes reads the same in both places
@@ -321,7 +324,7 @@ const DEFAULT_UI: Ui = {
   lanePattern: false, scrollSpeed: 1, loopEdit: true, loopSpeed: 0.75,
   speakerFocus: {}, stretchView: "show", focusDim: true,
   focusCollapse: false, assistPanel: "observations", tailLimit: 1, tailScope: "all", parkListHeight: 160,
-  stretchBand: "sm", stretchLabel: "md", eventListHeight: 200,
+  stretchBand: "sm", stretchLabel: "md", eventListHeight: 200, videoDockHeight: 0,
   eventSort: "type", codeSort: "name", markerColors: {}, stretchColors: {},
   summaryLayout: "side", summarySplit: 0.5, groundBold: true,
   groundWash: true, groundUnderline: false, speakerColors: {},
@@ -347,6 +350,9 @@ export const clampMinimapWidth = (w: number) =>
 // events list height bounds — the drag handle and the rehydrate default share them
 export const clampEventHeight = (h: number) =>
   Number.isFinite(h) ? Math.max(72, Math.min(720, h)) : 200;
+// 0 stays 0 (natural height); a dragged height keeps a sliver of picture
+export const clampVideoHeight = (h: number) =>
+  Number.isFinite(h) && h > 0 ? Math.max(48, Math.min(900, h)) : 0;
 // summary split bounds — neither pane may vanish under the drag
 export const clampSummarySplit = (f: number) =>
   Number.isFinite(f) ? Math.max(0.05, Math.min(0.95, f)) : 0.5;
@@ -4226,6 +4232,7 @@ function migrateState(s: State) {
   if (!SORTS.some((x) => x.id === s.ui.codeSort)) s.ui.codeSort = "name";
   s.ui.markerColors ??= {};
   s.ui.eventListHeight = clampEventHeight(s.ui.eventListHeight ?? 200);
+  s.ui.videoDockHeight = clampVideoHeight(s.ui.videoDockHeight ?? 0);
   s.summaries ??= {};
   s.projectNotes ??= "";
   s.projectName ??= "";

@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { useStore, isTranscriptView } from "../state/store";
+import { useStore, isTranscriptView, clampVideoHeight } from "../state/store";
 import { registerVideo, tsToSec, isLooping, playheadSec } from "../video/seek";
 import { useDismiss, overlayOpen, useMenuToggleFocus, useMenuArrows } from "../usePopover";
 import { Icon } from "./Icon";
+import { HeightGrip, codesRoom } from "./EventList";
 import { onProjectSwap } from "../sessionReset";
-import { fitLevels } from "../fitLevels";
+import { levelWidths, chooseLevel, fitTokens } from "../fitLevels";
 import { announce } from "../announce";
 import { useNarrow } from "../narrow";
 
@@ -31,8 +32,11 @@ const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 
 // Mark do too; 4, docked, PiP does as well, and a row that still can't fit
 // scrolls rather than clip.
 export const VDOCK_LEVELS = 4;
-// the rows that must each stay one line (fitLevels measures every one)
-export const VDOCK_ROWS = ".vctrl, .vhead, .evhead";
+// the rows the levels step (levelWidths measures every one). Not the docked
+// section header: no level changes it, and its title ellipsises on its own.
+export const VDOCK_ROWS = ".vctrl, .vhead";
+// px of room to spare before a step is undone, so a width at its edge can't flap
+export const VDOCK_HYST = 8;
 // Where an untouched dock rests: bottom right of the transcript surface, clear of
 // the minimap and to the LEFT of the focus button's column (the dock is
 // bottom-anchored and covers whatever it lands on at z 74, so the default has to
@@ -47,6 +51,10 @@ export const VDOCK_ROWS = ".vctrl, .vhead, .evhead";
 const DEFAULT_BOTTOM = "max(var(--dock-b, 0px), var(--float-b, 45px))";
 const DEFAULT_RIGHT = "var(--dock-r, calc(var(--mm-w) + 84px))";
 const DOCK_FS = 12.4; // the dock's base size — video.css is em-based off this one number
+// docked, a dragged picture height: the cap on its grid row, and no 40vh cap
+// on the picture itself (0 leaves both to the natural height)
+const dockVars = (h: number) => (h > 0
+  ? { "--vdock-h": `${h}px`, "--vdock-cap": "none" } : { "--vdock-h": "", "--vdock-cap": "" }) as React.CSSProperties;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
 // The floating dock's width range in a window `vw` wide: MIN_W, unless the
@@ -186,6 +194,8 @@ export function VideoDock() {
   const canDock = !!slotEl && !narrow && !zen;
   const docked = geom.docked && canDock;
   const sidebarFs = useStore((s) => s.ui.sidebarFontSize);
+  // docked, the picture's height: dragged on the divider above the section
+  const vidH = useStore((s) => s.ui.videoDockHeight);
   const [host] = useState(() => {
     const el = document.createElement("div");
     el.className = "vhost";
@@ -210,6 +220,7 @@ export function VideoDock() {
   // (568x320) ran its header — grip and collapse button — off the top. Capped
   // below so its top stays 8px inside the window.
   const [dockH, setDockH] = useState(0);
+  const [picH, setPicH] = useState(0); // the picture as drawn, for the divider's value
   // One row per strip, always: re-measured whenever the dock's box changes (a
   // resize drag, the sidebar's width) and on the renders that change what the
   // rows hold (below).
@@ -218,11 +229,16 @@ export function VideoDock() {
   // ones the row has given up)
   const [level, setLevel] = useState(0);
   const menuFocus = useRef<string | undefined>(undefined);
-  // each row of controls is measured, not the dock: the dock's own overflow
-  // also counts the <video>, and that let a clipped strip pass as fitting.
+  // The level comes from each row's width at every level (levelWidths), set
+  // against the room the rows have — neither depends on the level on screen,
+  // so no choice can feed the next. This is the ONE writer of data-fit and of
+  // `level` (which only the portaled ⋯ menu reads: nothing in the dock's own
+  // box changes with it, so it can't set the ResizeObserver off again).
+  // `resized`: a resize backs a step out only with VDOCK_HYST px to spare; a
+  // change of content (text size, media, mode) chooses afresh.
   // A focused control that a step hides hands focus to the ⋯ now holding it,
   // rather than dropping it to <body>.
-  const fit = useCallback(() => {
+  const fit = useCallback((resized: boolean) => {
     const el = rootEl.current;
     if (!el) return;
     const had = el.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
@@ -230,8 +246,21 @@ export function VideoDock() {
     // (back into the row): the layout effect below finds it a new home
     const act = document.activeElement instanceof HTMLElement && document.activeElement.closest(".vmore")
       ? document.activeElement.dataset.act : undefined;
-    const before = el.dataset.fit;
-    setLevel(fitLevels(el, VDOCK_LEVELS, () => el.querySelectorAll(VDOCK_ROWS)));
+    const before = el.dataset.fit ?? "";
+    const rows = () => el.querySelectorAll<HTMLElement>(VDOCK_ROWS);
+    // the room: the rows stretch across the dock (or the sidebar). A dock as
+    // wide as its controls (floating and collapsed) has the window's.
+    // ponytail: the window less a margin, not the room left of its anchor
+    const room = el.style.width === "auto" ? window.innerWidth - 16
+      : Math.min(...[...rows()].filter((r) => r.getClientRects().length).map((r) => r.getBoundingClientRect().width));
+    const need = levelWidths(el, VDOCK_LEVELS, rows);
+    const cur = before ? before.split(" ").length : 0;
+    const n = chooseLevel(need, room, cur, resized ? VDOCK_HYST : 0);
+    el.dataset.fit = fitTokens(n);
+    setLevel(n);
+    if (n !== cur && localStorage.getItem("qually-debug-fit") === "1")
+      console.log(`[qually fit] level ${cur} -> ${n}, room ${room.toFixed(2)}px, needs ${need.map((w) => w.toFixed(2)).join(" / ")}`
+        + (resized ? "" : " (content change)"));
     // only a step that changed the level can take an item away
     menuFocus.current = act && el.dataset.fit !== before ? act : undefined;
     if (had && !had.getClientRects().length)
@@ -240,7 +269,9 @@ export function VideoDock() {
   const dockRef = useCallback((el: HTMLDivElement | null) => {
     rootEl.current = el;
     if (!el) return;
-    const ro = new ResizeObserver(() => { setDockH(el.offsetHeight); fit(); });
+    const ro = new ResizeObserver(() => {
+      setDockH(el.offsetHeight); setPicH(el.querySelector("video")?.offsetHeight ?? 0); fit(true);
+    });
     ro.observe(el);
     return () => { ro.disconnect(); rootEl.current = null; };
   }, [fit]);
@@ -470,7 +501,7 @@ export function VideoDock() {
   });
   // what the rows hold changed without the dock's box changing size
   const hourClock = time >= 3600;
-  useLayoutEffect(() => { fit(); },
+  useLayoutEffect(() => { fit(false); },
     [fit, docked, canDock, fs, geom.collapsed, geom.rate, cur?.url, onTranscript, vidPid, pid, hourClock]);
 
   if (!onTranscript && !(pip && cur) && !(pid === "notes" && cur)) return null;
@@ -731,7 +762,8 @@ export function VideoDock() {
       className={"vdock" + (shut ? " collapsed" : "")
         + (docked ? " docked" : geom.r === null || geom.bottom === null ? " atrest" : "")}
       role={docked ? "region" : undefined} aria-label={docked ? "Video" : undefined}
-      style={docked ? undefined : {
+      // docked: the picture row's height (video.css), when one was dragged
+      style={docked ? dockVars(vidH) : {
         // collapsed: shrink to the controls (grip + transport + expand), no title —
         // a minimised dock shouldn't cost a filename's width of screen.
         // expanded: floor the width by the text size — magnified chrome in a 380px
@@ -739,6 +771,14 @@ export function VideoDock() {
         width: shut ? "auto" : renderedW,
         fontSize: fs, ...pos,
       }}>
+      {/* docked and open: the divider between Events and the video, which sets
+          the picture's height — the codes give the room, never Events */}
+      {docked && !shut && cur && (
+        <HeightGrip height={vidH || picH} label="Resize the video" clamp={clampVideoHeight} room={codesRoom}
+          target={(g) => g.parentElement!.querySelector("video")!}
+          preview={(h) => { for (const [k, v] of Object.entries(dockVars(h))) rootEl.current?.style.setProperty(k, v); }}
+          onHeight={(h) => useStore.getState().setUi({ videoDockHeight: clampVideoHeight(h) })} />
+      )}
       {docked && (
         <div className="evhead">
           <button className="evheadmain" aria-expanded={!shut} onClick={toggleShut}

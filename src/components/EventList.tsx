@@ -16,6 +16,17 @@ import { openColorPicker } from "../colorPicker";
 import { useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
 import { Icon } from "./Icon";
 
+// How much taller a sidebar panel may grow by taking from the code list: down
+// to its minimum, and no further — past that, the flex layout would take the
+// rest from the docked video's picture (it gives way first, video.css).
+export const codesRoom = () => {
+  const cl = document.querySelector<HTMLElement>("#sidebar .codeList");
+  return cl ? Math.max(0, cl.getBoundingClientRect().height - parseFloat(getComputedStyle(cl).minHeight || "0")) : 0;
+};
+// Events trades only with the codes while a docked video is open (so the video
+// keeps its height); with none, it may grow past them and the sidebar scrolls.
+const eventsRoom = () => (document.querySelector(".vdock.docked:not(.collapsed)") ? codesRoom() : Infinity);
+
 export function EventList({ pid }: { pid: string }) {
   const { list, lineOf, offset, tsSample } = useMarkers(pid);
   const colors = useStore((s) => s.ui.markerColors);
@@ -60,7 +71,7 @@ export function EventList({ pid }: { pid: string }) {
     <div className="eventList" style={open ? { height: clampEventHeight(height) } : undefined}>
       {/* drag to resize, above the header so it reads as the boundary between the
           codes and the events — same gesture as the sidebar's own edge */}
-      {open && <HeightGrip height={height} clamp={clampEventHeight}
+      {open && <HeightGrip height={height} clamp={clampEventHeight} room={eventsRoom}
           onHeight={(h) => setUi({ eventListHeight: clampEventHeight(h) })} />}
       <div className="evhead">
         <button className="evheadmain" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -173,22 +184,28 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
 // behind the Codebook, which recomputes code counts and the excerpt pane on each
 // one, so the set-aside shelf dragged in steps while the events list looked fine.
 // `clamp` bounds the preview too, so the panel never overshoots and snap back.
+// `target` is the box the grip sizes (its parent, unless told otherwise) and
+// `preview` how a drag shows it before the commit. `room` is how much taller it
+// may grow right now (the code list's slack, docked under a video): checked
+// on each drag and key press, since it changes as the panels around it do.
 export function HeightGrip({ height, onHeight, label = "Resize the events list",
-  clamp = (h: number) => h }: {
+  clamp = (h: number) => h, target = (g) => g.parentElement as HTMLElement, preview, room }: {
   height: number; onHeight: (h: number) => void; label?: string; clamp?: (h: number) => number;
+  target?: (grip: HTMLElement) => HTMLElement; preview?: (h: number) => void; room?: () => number;
 }) {
   const down = (e: React.MouseEvent) => {
     e.preventDefault();
-    const panel = e.currentTarget.parentElement as HTMLElement;
+    const panel = target(e.currentTarget as HTMLElement);
     const startY = e.clientY;
     const startH = panel.getBoundingClientRect().height;
+    const most = startH + (room?.() ?? Infinity);
     let last = startH;
     const move = (ev: MouseEvent) => {
       // released outside the window: the mouseup never reached us, so this stray
       // move is the first we hear of it — commit rather than drag on
       if (ev.buttons === 0) { up(); return; }
-      last = clamp(startH - (ev.clientY - startY)); // drag up = taller
-      panel.style.height = `${last}px`;
+      last = Math.min(most, clamp(startH - (ev.clientY - startY))); // drag up = taller
+      if (preview) preview(last); else panel.style.height = `${last}px`;
     };
     const up = () => {
       document.removeEventListener("mousemove", move);
@@ -202,13 +219,15 @@ export function HeightGrip({ height, onHeight, label = "Resize the events list",
   };
   return (
     <div className="evgrip" role="separator" aria-orientation="horizontal" tabIndex={0}
-      aria-label={label} onMouseDown={down}
+      aria-label={label} aria-valuenow={Math.round(height)} onMouseDown={down}
       onKeyDown={(e) => {
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
         // the divider's arrow, not the transcript's: App's window handler
         // would also move the coding selection on the same press
         e.preventDefault(); e.stopPropagation();
-        onHeight(height + (e.key === "ArrowUp" ? 16 : -16));
+        // from the height on screen (a natural-height video has no stored one)
+        const now = target(e.currentTarget as HTMLElement).getBoundingClientRect().height;
+        onHeight(e.key === "ArrowUp" ? Math.min(now + 16, now + (room?.() ?? Infinity)) : now - 16);
       }} />
   );
 }

@@ -55,10 +55,10 @@
 .eventList { flex:none; min-height:0; display:flex; flex-direction:column;
   position:relative; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
 /* the drag handle IS the top border's hit area — 9px tall, straddling the rule */
-.eventList .evgrip { position:absolute; left:0; right:0; top:-5px; height:9px;
+:is(.eventList, .vdock.docked) .evgrip { position:absolute; left:0; right:0; top:-5px; height:9px;
   cursor:row-resize; z-index:2; }
-.eventList .evgrip:hover, .eventList .evgrip:active { background:var(--accent); opacity:.5; }
-.eventList .evgrip:focus-visible { outline:2px solid var(--accent); outline-offset:0; }
+:is(.eventList, .vdock.docked) .evgrip:hover, :is(.eventList, .vdock.docked) .evgrip:active { background:var(--accent); opacity:.5; }
+:is(.eventList, .vdock.docked) .evgrip:focus-visible { outline:2px solid var(--accent); outline-offset:0; }
 :is(.eventList, .vdock.docked) .evhead { display:flex; align-items:center; gap:4px; }
 .eventList .evheadmain, .vdock.docked .evheadmain, .eventList .evgrouphead, .eventList .evitem {
   display:flex; align-items:center; gap:6px; width:100%; text-align:left;

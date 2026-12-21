@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { fitLevels } from "./fitLevels";
+import { fitLevels, levelWidths, chooseLevel } from "./fitLevels";
 
 // a row whose content width at each collapse level is given; 500px of room.
 // Measuring a level that is not a scroller resets the scroll, as the browser does.
@@ -65,35 +65,62 @@ test("the toolbar's step before the scroll makes the project name icon-only, nam
   expect(fitLevels(el, max)).toBe(max - 1);
 });
 
-// The video dock holds a <video> and three rows. Its own scrollWidth said
-// "fits" while the top strip ran past its right edge, so the strip was clipped.
-test("a box of several rows steps until EVERY row fits, whatever the box itself reports", () => {
-  const level = (el: HTMLElement) => (el.dataset.fit ? el.dataset.fit.split(" ").length : 0);
-  const box = { dataset: {} as DOMStringMap, clientWidth: 400, scrollWidth: 400, scrollLeft: 0 } as unknown as HTMLElement;
-  const strip = { clientWidth: 400, get scrollWidth() { return [430, 410, 390][level(box)]; } } as Element;
-  const bar = { clientWidth: 400, scrollWidth: 380 } as Element;
-  expect(fitLevels(box, 3, () => [bar, strip])).toBe(2);
-  expect(box.dataset.fit).toBe("1 2");
-  // and the same width measured again lands on the same level: no flapping
-  expect(fitLevels(box, 3, () => [bar, strip])).toBe(2);
+// ── the video dock: widths per level, and a choice from them ───────────────
+test("the least collapsed level that fits is chosen, strictly, and the last when none does", () => {
+  const need = [400, 350, 300, 280];
+  expect(chooseLevel(need, 400, 0, 8)).toBe(0);
+  expect(chooseLevel(need, 399.5, 0, 8)).toBe(1); // half a pixel over is over
+  expect(chooseLevel(need, 300, 3, 0)).toBe(2);
+  expect(chooseLevel(need, 100, 0, 8)).toBe(3);
 });
 
-// docked, the row sat in a grid track that grew to fit its buttons: no overflow
-// inside the row, but the row itself ran past the sidebar
-test("a row wider than its box counts as not fitting", () => {
-  const level = (el: HTMLElement) => (el.dataset.fit ? el.dataset.fit.split(" ").length : 0);
-  const box = { dataset: {} as DOMStringMap, clientWidth: 300, scrollWidth: 300, scrollLeft: 0 } as unknown as HTMLElement;
-  const row = { get clientWidth() { return [340, 310, 290][level(box)]; }, get scrollWidth() { return this.clientWidth; } } as Element;
-  expect(fitLevels(box, 3, () => [row])).toBe(2);
+test("backing up to a less collapsed level takes the hysteresis to spare", () => {
+  const need = [400, 350, 300];
+  expect(chooseLevel(need, 405, 1, 8)).toBe(1); // fits, but not by 8px
+  expect(chooseLevel(need, 408, 1, 8)).toBe(0);
+  // it steps back only as far as the room allows: 360 is 10 to spare for level 1
+  expect(chooseLevel(need, 360, 2, 8)).toBe(1);
+  // collapsing never waits: a level that doesn't fit is left at once
+  expect(chooseLevel(need, 399, 0, 8)).toBe(1);
 });
 
-// named rows fit strictly: 301px of content in 300px is a clipped pixel, not
-// rounding — the 1px of slack stays for a lone row (the toolbar, the tabs)
-test("a named row one pixel over does not fit; the lone-row slack is unchanged", () => {
-  const level = (el: HTMLElement) => (el.dataset.fit ? el.dataset.fit.split(" ").length : 0);
-  const box = { dataset: {} as DOMStringMap, clientWidth: 300, scrollWidth: 300, scrollLeft: 0 } as unknown as HTMLElement;
-  const row = { clientWidth: 300, get scrollWidth() { return [301, 300][level(box)]; } } as Element;
-  expect(fitLevels(box, 2, () => [row])).toBe(1);
-  const lone = { dataset: {} as DOMStringMap, clientWidth: 300, scrollWidth: 301, scrollLeft: 0 } as unknown as HTMLElement;
-  expect(fitLevels(lone, 2)).toBe(0);
+// A band of widths around a step's edge, wobbling the way a slow drag does:
+// with the level fed back each time, it changes at most once per direction.
+test("over a band of widths the level never flips more than once per direction", () => {
+  const need = [400, 350, 300];
+  const run = (widths: number[], start: number) => {
+    let cur = start; const seen = [cur];
+    for (const w of widths) { cur = chooseLevel(need, w, cur, 8); seen.push(cur); }
+    let changes = 0;
+    for (let i = 1; i < seen.length; i++) if (seen[i] !== seen[i - 1]) changes++;
+    return { changes, seen };
+  };
+  const up: number[] = [], down: number[] = [];
+  for (let w = 380; w <= 420; w += 0.5) up.push(w, w - 1.5, w + 0.7); // creeping up, with wobble
+  for (let w = 420; w >= 380; w -= 0.5) down.push(w, w + 1.5, w - 0.7);
+  const u = run(up, 1), d = run(down, 0);
+  expect(u.changes).toBe(1);
+  expect(d.changes).toBe(1);
+  // and holding still at any width in the band changes nothing after the first answer
+  for (let w = 390; w <= 415; w += 0.25) {
+    for (const start of [0, 1]) {
+      const first = chooseLevel(need, w, start, 8);
+      expect(chooseLevel(need, w, first, 8)).toBe(first);
+    }
+  }
+});
+
+test("levelWidths reads each row's max-content width at every level, and puts the shown level back", () => {
+  const el = { dataset: { fit: "1" } as DOMStringMap } as unknown as HTMLElement;
+  const level = () => (el.dataset.fit ? el.dataset.fit.split(" ").length : 0);
+  const row = (widths: number[]) => {
+    const r = { style: { width: "" }, getClientRects: () => [1],
+      getBoundingClientRect: () => ({ width: r.style.width === "max-content" ? widths[level()] : 123 }) };
+    return r as unknown as HTMLElement;
+  };
+  const hidden = { getClientRects: () => [] } as unknown as HTMLElement;
+  const a = row([410, 360, 300]), b = row([380, 380, 330]);
+  expect(levelWidths(el, 2, () => [a, hidden, b])).toEqual([410, 380, 330]);
+  expect(el.dataset.fit).toBe("1");
+  expect(a.style.width).toBe("");
 });
