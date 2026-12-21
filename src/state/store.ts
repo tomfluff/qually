@@ -15,7 +15,7 @@ import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
 import { pairKey, refusedPairs } from "../sweep";
 import { clearInflight, takeInflight } from "../ai/inflight";
-import { FORMAT, VERSION, SPAN_SLACK, cleanAiFlags, cleanAiLog, cleanHotbar, parseProject, type Project } from "../project";
+import { FORMAT, VERSION, SPAN_SLACK, cleanAiFlags, cleanAiLog, cleanHotbar, onePerPair, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
 import { isMarkerRows, markerIdent, markerKey, markerRows, parseMarkers, type Marker } from "../markers";
@@ -2250,7 +2250,12 @@ export const useStore = create<State>()(
           const prev = cur?.hash === hash ? cur : cur?.prevReading?.hash === hash ? cur.prevReading : undefined;
           // and the one it is not, kept behind it (an edited line's old text too:
           // harmless, since nothing shows a record whose hash matches no text)
-          const other = cur && cur.hash !== hash ? withoutPrev(cur) : cur?.prevReading;
+          // when the line has been edited since, the one whose hash still
+          // matches one of its texts is the other reading, not the stale one
+          const sl = get().transcripts[pid]?.lines.find((x) => x.id === l.id);
+          const liveH = sl ? [sl.text, sl.en].flatMap((t) => (t === undefined ? [] : [hashLine(t)])) : [];
+          const cands = [cur && withoutPrev(cur), cur?.prevReading].filter((r): r is LineFlags => !!r && r.hash !== hash);
+          const other = cands.find((r) => liveH.includes(r.hash)) ?? cands[0];
           const had = prev ? prev.lenses ?? ["transcription"] : [];
           const redo = opts.rescan ? scanned : scanned.filter((x) => !had.includes(x));
           const kept = (prev?.spans ?? []).filter((s) => !redo.includes(spanLens(s)));
@@ -2260,7 +2265,9 @@ export const useStore = create<State>()(
           const fresh = (flags[l.id] ?? []).filter((s) => (!had.includes(spanLens(s)) || redo.includes(spanLens(s))) && !rejectedMark(rejected, s))
             .map((s) => ({ ...s, ...(opts.model ? { model: opts.model, at } : {}),
               ...(opts.runId ? { runId: opts.runId } : {}) }));
-          if (!redo.length && !fresh.length) continue;
+          // nothing new to read, but this reading was behind the other one:
+          // it comes back to the front, marks and rejections as they were
+          if (!redo.length && !fresh.length && (!prev || prev === cur)) continue;
           touched.push(key);
           const lensRun = { ...prev?.lensRun };
           const displaced = { ...prev?.displaced };
@@ -3010,9 +3017,11 @@ export const useStore = create<State>()(
         const accepted = new Map(get().segments.filter((y) => !ids.has(y.sid) && y.status === "accepted").map((y) => [twin(y), y]));
         const drop = take.filter((x) => accepted.has(twin(x)));
         // the candidate's note goes with it into the twin that stays
-        const into = new Map(drop.map((x) => [accepted.get(twin(x))!.sid, x]));
+        // (every one of them, when several share a twin)
+        const into = new Map<number, Segment[]>();
+        for (const x of drop) { const k = accepted.get(twin(x))!.sid; into.set(k, [...into.get(k) ?? [], x]); }
         set({ segments: get().segments.filter((x) => !drop.includes(x))
-          .map((x) => (ids.has(x.sid) ? { ...x, status: "accepted" } : into.has(x.sid) ? withNote(x, into.get(x.sid)!) : x)) });
+          .map((x) => (ids.has(x.sid) ? { ...x, status: "accepted" } : into.has(x.sid) ? into.get(x.sid)!.reduce(withNote, x) : x)) });
         const proposed = take.filter((x) => isAiProposed(x.proposedBy));
         if (proposed.length) {
           get().logDecision({ kind: "accept-coding", codes: [...new Set(proposed.map((x) => x.code))],
@@ -4197,7 +4206,10 @@ function migrateState(s: State) {
   s.aiLog = cleanAiLog(s.aiLog);
   s.aiFlags = cleanAiFlags(s.aiFlags);
   s.aiGrounds ??= {};
-  s.ledger ??= [];
+  // a rename or merge row naming no code (History reads its codes[0]), and a
+  // pair proposed both ways, as parseProject drops them
+  s.ledger = (s.ledger ?? []).filter((d) => d.codes?.length > 0 || (d.kind !== "rename" && d.kind !== "merge"));
+  if (Array.isArray(s.mergeProposals)) s.mergeProposals = onePerPair(s.mergeProposals);
   s.codeClusters = stampCids(s.codeClusters ?? [], { fromFile: true });
   s.mergeProposals ??= [];
   s.ui.assistPanel ??= "observations";

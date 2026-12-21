@@ -430,6 +430,28 @@ describe("focus reconcile boundaries", () => {
     // what goes on to the store carries no context-only merge to land
     expect(out.clusters.every((c) => c.codes.includes("A"))).toBe(true);
   });
+  it("landing: refusal trimming is judged against the focus asked about, reviewed or not", async () => {
+    const { mergeFocusResults } = await import("./reconcile");
+    const { pairKey } = await import("../sweep");
+    const fresh = { clusters: [{ survivor: "B", codes: ["A", "B", "C"], rationale: "" }], actions: [] };
+    // the model did not echo A as reviewed
+    const out = mergeFocusResults([], [], fresh, new Set(), ["A", "B", "C"], new Set([pairKey("A", "B")]), new Set(["A"]));
+    // what the store trims from here is A and B, refused: nothing about C alone
+    expect(out.clusters.map((c) => c.codes)).toEqual([["A", "B"]]);
+  });
+  it("landing: an answer none of which can land evicts nothing, and says it replaced nothing", async () => {
+    const { mergeFocusResults } = await import("./reconcile");
+    const { pairKey } = await import("../sweep");
+    const pendingActions = [{ code: "A", action: "remove" as const, rationale: "" }];
+    // every proposal about a code renamed while it ran
+    const stale = mergeFocusResults([], pendingActions, { clusters: [{ survivor: "B", codes: ["A", "B"], rationale: "" }], actions: [] },
+      new Set(["A"]), ["A", "B2"]);
+    expect([stale.actions.length, stale.replaced]).toEqual([1, 0]);
+    // every proposal refused
+    const refused = mergeFocusResults([], pendingActions, { clusters: [{ survivor: "B", codes: ["A", "B"], rationale: "" }], actions: [] },
+      new Set(["A"]), ["A", "B"], new Set([pairKey("A", "B")]));
+    expect([refused.actions.map((a) => a.code), refused.replaced]).toEqual([["A"], 0]);
+  });
   it("landing: a fresh ACTION also evicts the pending work on its code", async () => {
     const { mergeFocusResults } = await import("./reconcile");
     const pending = [{ survivor: "x", codes: ["x", "y"], rationale: "" }];

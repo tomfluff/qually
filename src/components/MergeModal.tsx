@@ -6,7 +6,6 @@
 // MERGE_EXEMPLARS sample excerpts each. Proposes pairs; applies nothing.
 import { useMemo, useState } from "react";
 import { useStore } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { dedupeCodes, renderMergePayload, estimateMergeTokens, MERGE_EXEMPLARS,
@@ -17,7 +16,7 @@ import { pairKey, refusedPairs } from "../sweep";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
 export function MergeModal({ onClose }: { onClose: () => void }) {
   const segments = useStore((s) => s.segments);
@@ -54,7 +53,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
     fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms]),
     call: () => ({ model: model.id, task: "merge", pid: "(codebook)", lines: codes.length, redactions }),
     send: async (_i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { proposals, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };

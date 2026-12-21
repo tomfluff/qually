@@ -90,7 +90,14 @@ test("a single request's preview shows the whole request", () => {
 });
 
 test("Change the request keeps the way back to the summary a save replaced", () => {
-  expect(code("./components/SummarizeModal.tsx")).not.toMatch(/setSaves\(new Map\(\)\)/);
+  const m = code("./components/SummarizeModal.tsx");
+  expect(m).not.toMatch(/setSaves\(new Map\(\)\)/);
+  // a later attempt about another transcript still offers each earlier one's way back
+  expect(m.match(/\{otherBacks\}/g)?.length).toBe(3);
+});
+
+test("Ground's preview shows every request whole", () => {
+  expect(code("./components/GroundModal.tsx")).not.toMatch(/chunks\[0\]\.slice\(0, 3\)/);
 });
 
 test("Ground writes its Decisions row as the first change lands, and counts a cleared grounding as a change", () => {

@@ -10,7 +10,6 @@
 import { focusSoon } from "../useDialogFocus";
 import { useMemo, useState } from "react";
 import { linesOf, useStore } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { eventRedactions } from "../ai/sections";
@@ -22,7 +21,7 @@ import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { BriefNote, RequestPreview, TranscriptList, tokenLimit, useRunBrief, useTranscriptPick, useSpeech } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { jobFingerprint, lineInputs, transcriptJobs, speakerCounts, runReadout } from "../ai/run";
 import { localDay } from "../format";
 
@@ -87,7 +86,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
     call: (i) => ({ model: model.id, task: "contextualize", pid: jobs[i].pid, lines: jobs[i].lines.length, redactions: jobs[i].redactions }),
     send: async (i, { signal, runId }) => {
       const { pid, lines, brief, markers, offset, sections } = jobs[i];
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { flags, dropped, usage } = await contextualize({
         key, model: model.id, lines, brief, redaction: red, context, sections, markers, offset, signal,

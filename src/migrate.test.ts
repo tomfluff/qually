@@ -37,6 +37,8 @@ beforeAll(async () => {
       // loaded from a hand-edited file before the loader repaired these
       aiFlags: { "P01:1": { hash: "h", spans: [{ quote: "q", reason: "r", lens: "evaluation", model: {} }] } },
       aiLog: [null, { at: 5, task: "find", model: "m", pid: "P01" }],
+      mergeProposals: [{ from: "a", into: "b", rationale: "", tier: "duplicate" }, { from: "b", into: "a", rationale: "", tier: "duplicate" }],
+      ledger: [{ at: "2026-12-01", kind: "rename", codes: [], why: "", source: "you" }],
     },
   });
   ({ useStore } = await import("./state/store"));
@@ -72,4 +74,6 @@ test("a workspace saved with a malformed AI log or mark comes back readable", ()
   expect(s.aiLog).toHaveLength(1);
   expect(s.aiLog[0].at).toBe("");
   expect(s.aiFlags["P01:1"].spans[0]).not.toHaveProperty("model");
+  expect(s.mergeProposals.map((m) => m.from)).toEqual(["a"]);
+  expect(s.ledger).toEqual([]);
 });

@@ -3,14 +3,13 @@
 import { focusSoon } from "../useDialogFocus";
 import { useMemo, useRef, useState } from "react";
 import { linesOf, useStore, type Line } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, hashLine, isRepair } from "../ai/flag";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter } from "./AiModal";
 import { RequestPreview, TranscriptList, useSpeech, useTranscriptPick } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { windowJobs, scanFingerprint, type LineJob, runReadout } from "../ai/run";
 import { localDay } from "../format";
 import { reviewRun } from "../reviewRun";
@@ -108,7 +107,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
     call: (i) => ({ model: model.id, task, pid: plan.current[i].pid,
       lines: plan.current[i].lines.length, redactions: lineRed(plan.current[i].lines) }),
     send: async (i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { pid, lines: c } = plan.current[i];
       const { flags, dropped, droppedIds, usage } = await scanChunk({ key, model: model.id, lines: c, lenses, redaction: red, signal });

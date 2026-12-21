@@ -6,14 +6,13 @@
 // as every other off-device AI action.
 import { useMemo, useState } from "react";
 import { useStore } from "../state/store";
-import { getKey } from "../ai/key";
 import { AiError, costOf, estimateTokens, modelOf } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { estimateSimilarTokens, findSimilarWithAi, similarPayload, type SemanticMatch } from "../ai/similar";
 import type { MergeCodeInput } from "../ai/dedupe";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
 export function SimilarModal({ focus, book, onMatches, onClose }: {
   focus: MergeCodeInput;
@@ -42,7 +41,7 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
       lines: book.length + 1, redactions: payload.redactions,
     }),
     send: async (_i, { signal }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { matches, usage } = await findSimilarWithAi({ key, model: model.id, focus, book, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };

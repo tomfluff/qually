@@ -6,7 +6,6 @@
 // merge scan). Proposes a grouping; the map is where you reshape it.
 import { useMemo, useState } from "react";
 import { useStore, logRunDecision, ownsGroups, type CodeGroup, type GroupRun } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { MERGE_EXEMPLARS, renderMergePayload, type MergeCodeInput } from "../ai/dedupe";
@@ -16,7 +15,7 @@ import { clusterCodes, estimateClusterTokens } from "../ai/cluster";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
 export function GroupModal({ transient = false, onGroups, onReconcileInstead, onClose }: {
   // transient: the result is the map's AREAS (Sort into areas), not theme
@@ -76,7 +75,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms, transient]),
     call: () => ({ model: model.id, task: "group", pid: "(codebook)", lines: codes.length, redactions }),
     send: async (_i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { groups, usage } = await clusterCodes({
         key, model: model.id, codes, redaction: red,

@@ -28,7 +28,6 @@
 // works without knowing this feature happened.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { linesOf, parkedCodes, useStore, guessQuiet, type Line } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor, type Redaction } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
@@ -40,7 +39,7 @@ import { lineSize, WINDOW_PACK, codedLines } from "../ai/pack";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { TranscriptList, RequestPreview } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { reviewRun } from "../reviewRun";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
@@ -354,7 +353,7 @@ export function FindModal({ initialCodes = [], onClose }: {
       redactions: lineRedactions(jobs[i].chunk, red) + askedRedactions,
     }),
     send: async (i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { pid, chunk, omitted } = jobs[i];
       // opaque, and the run's own: see SuggestModal — never researcher data

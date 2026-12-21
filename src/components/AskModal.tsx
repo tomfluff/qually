@@ -7,14 +7,13 @@
 // so there is nothing left for a review step to decide.
 import { useMemo, useState } from "react";
 import { useStore } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { askQuestion, renderAskPayload, estimateAskTokens } from "../ai/ask";
 import { buildCorpus, type AskScope } from "../askCorpus";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
 // Beyond this the payload is too big to answer well, whatever the context window
 // allows: past it the ask is really "read my study", and the honest move is to
@@ -70,7 +69,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
     fingerprint: () => JSON.stringify([model.id, question, corpus, ai.redactTerms]),
     call: () => ({ model: model.id, task: "ask", pid: "(corpus)", lines: items, redactions }),
     send: async (_i, { signal }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { reply, usage } = await askQuestion({ key, model: model.id, question, corpus, redaction: red, signal });
       // an answer written after Stop is one the researcher never agreed to keep

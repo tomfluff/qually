@@ -10,7 +10,6 @@
 // run discardable by a stray click.
 import { useMemo, useState } from "react";
 import { draftWaiting, linesOf, useStore } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
@@ -21,7 +20,7 @@ import { sortCodes, type SortBy } from "../codeStats";
 import { CodePickBar, CodePickRow } from "./CodePicker";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { runReadout } from "../ai/run";
 import { localDay } from "../format";
 
@@ -126,7 +125,7 @@ export function DescribeModal({ initial, onClose }: {
     fingerprint: () => JSON.stringify([model.id, sent, ai.redactTerms]),
     call: () => ({ model: model.id, task: "describe", pid: "(codebook)", lines: sent.length, redactions }),
     send: async (_i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { drafts, unusable, usage } = await describeCodes({ key, model: model.id, codes: sent, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };

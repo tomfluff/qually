@@ -418,7 +418,7 @@ export const cleanAiFlags = (v: unknown): Record<string, LineFlags> => Object.fr
 // One card per pair: acceptance looks a proposal up by the unordered pair, so
 // A → B beside B → A showed two cards and acted on the first either way —
 // deleting the code the researcher chose to keep. The first one written stays.
-function onePerPair<T extends { from: string; into: string }>(list: T[]): T[] {
+export function onePerPair<T extends { from: string; into: string }>(list: T[]): T[] {
   const seen = new Set<string>();
   return list.filter((m) => { const k = pairKey(m.from, m.into); if (seen.has(k)) return false; seen.add(k); return true; });
 }

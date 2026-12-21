@@ -9,7 +9,6 @@
 // as a log entry and nothing else.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore, logRunDecision } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { renderSummaryPayload, estimateSummaryTokens, summarize } from "../ai/summarize";
@@ -18,7 +17,7 @@ import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RequestPreview, TranscriptList, tokenLimit, useTranscriptPick } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { jobFingerprint, runReadout } from "../ai/run";
 import { localDay } from "../format";
 import { openSummary } from "./SummaryView";
@@ -95,7 +94,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
       lines: jobs[i].evSel.length + jobs[i].exSel.length, redactions: jobs[i].redactions }),
     send: async (i, { signal }) => {
       const { pid, evSel, exSel, sections } = jobs[i];
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { summary, usage } = await summarize({
         key, model: model.id, events: evSel, excerpts: exSel, context, redaction: red, sections, signal,
@@ -126,9 +125,14 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     useStore.getState().setSummary(pid, saved.prev ?? "");
     for (const row of saved.rows) useStore.getState().markDecisionUndone(row);
     announce(`Your previous summary for ${pid} is back.`);
-    if (jobs.length === 1) onClose();
+    // closing would drop the way back for another transcript saved earlier
+    if (jobs.length === 1 && ![...saves.keys()].some((p) => p !== pid)) onClose();
     else setSaves((s) => { const next = new Map(s); next.delete(pid); return next; });
   };
+  // an earlier attempt (before Change the request) saved over a summary for
+  // another transcript than this attempt's: its way back stays on every screen
+  const otherBacks = jobs.length === 1 && [...saves].filter(([p, x]) => p !== pid && x.prev != null).map(([p]) => (
+    <button key={p} className="btn" onClick={() => restore(p)}>Restore my previous summary for {p}</button>));
   const open = (pid: string) => {
     onClose();
     openSummary(pid); // land where the text now lives, editable
@@ -152,12 +156,14 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
           <div className="imp-actions">
             <button className="btn primary" onClick={() => open(pid)}>Open in the Summary tab</button>
             {saved.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my previous summary</button>}
+            {otherBacks}
             <button className="btn" onClick={onClose}>Close</button>
           </div>
         </>
       ) : runState.phase === "ended" && !(runState.end?.kind === "done" && draft) ? (
         <RunReceipt name="Summarize session" noun={noun} {...runner.receipt(spec)}
           where={<>ready</>} onClose={onClose}>
+          {otherBacks}
           {/* this attempt's drafts, and any summary an earlier attempt saved
               over yours: its way back stays until you close this */}
           {jobs.length > 1 && [...new Map([...[...saves].map(([p, x]) => [p, x.text] as const), ...drafts])].map(([p, text]) => {
@@ -209,6 +215,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             </button>
             {/* an earlier attempt in this dialog saved over your summary */}
             {kept?.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my previous summary</button>}
+            {otherBacks}
             <button className="btn" onClick={onClose}>Discard</button>
           </div>
         </>

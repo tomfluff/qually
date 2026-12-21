@@ -8,7 +8,6 @@
 // the researcher's dial — more excerpts, better judgments, more tokens.
 import { useMemo, useState } from "react";
 import { useStore, liveCodes, type CodeGroup } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError, type Usage } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { renderMergePayload, type MergeCodeInput } from "../ai/dedupe";
@@ -19,7 +18,7 @@ import { refusedPairs } from "../sweep";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
 type ReconcileScope = number | "all" | { focus: string[] };
 /** how much evidence each code carries into the request (see exN below) */
@@ -109,7 +108,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
     fingerprint: () => JSON.stringify([model.id, codes, contextCodes, asks, scope, ai.redactTerms]),
     call: () => ({ model: model.id, task: "reconcile", pid: logPid, lines: codes.length + contextCodes.length, redactions }),
     send: async (_i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       let plan: ReconcilePlan; let usage: Usage;
       let fresh: { clusters: number; actions: number } | undefined;
@@ -125,7 +124,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
         // only the exactly-once-reviewed set may evict pending work — an
         // omitted code's pending proposal survives the model's oversight
         const merged = mergeFocusResults(st.codeClusters, st.codePlan, r.plan,
-          new Set(r.reviewed), Object.keys(st.codebook), refusedPairs(st.ledger));
+          new Set(r.reviewed), Object.keys(st.codebook), refusedPairs(st.ledger), new Set(codes.map((c) => c.name)));
         fresh = { clusters: merged.fresh.clusters.length, actions: merged.fresh.actions.length };
         // about a code renamed or deleted while the request ran: answered,
         // but nothing the codebook as it is now can take

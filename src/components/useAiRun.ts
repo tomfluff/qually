@@ -16,6 +16,13 @@ import { earcon } from "../earcons";
 import { useStore } from "../state/store";
 import { activeKey } from "../state/persistence";
 
+// The key the request now leaving was approved under. Set only while a
+// request's send() runs its synchronous start, where every gate reads it:
+// the runner's check and the request then use one read, so a key replaced
+// in another tab between them cannot carry participant data elsewhere.
+let dispatching = "";
+export const runKey = () => dispatching;
+
 export interface RunSpec {
   /** how many requests the approved plan sends */
   requests: number;
@@ -96,7 +103,10 @@ export function useAiRun() {
         put({ statuses: [...statuses], sentAt: new Date().toISOString() });
         const call = { ...spec.call(k), runId: base.runId };
         mark = markInflight(activeKey(), call);
-        const { got, usage } = await spec.send(k, { signal: ctl.signal, runId: base.runId });
+        dispatching = bound.current || getKey();
+        const sent = spec.send(k, { signal: ctl.signal, runId: base.runId });
+        dispatching = "";
+        const { got, usage } = await sent;
         useStore.getState().logAiCall({
           at: new Date().toISOString(), ...call,
           inTok: usage.inTok, outTok: usage.outTok, cachedTok: usage.cachedTok, writeTok: usage.writeTok,

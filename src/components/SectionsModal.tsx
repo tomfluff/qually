@@ -11,7 +11,6 @@
 import { focusSoon } from "../useDialogFocus";
 import { useMemo, useState } from "react";
 import { linesOf, AI_PROPOSED_BY_PREFIX, useStore } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { parseBrief, vocabSays, vocabRespelled, briefProse } from "../sections";
@@ -21,7 +20,7 @@ import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { BriefNote, RequestPreview, TranscriptList, tokenLimit, useRunBrief, useTranscriptPick } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { jobFingerprint, lineInputs, transcriptJobs, runReadout } from "../ai/run";
 import { Icon } from "./Icon";
 import { localDay } from "../format";
@@ -85,7 +84,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     call: (i) => ({ model: model.id, task: "sections", pid: jobs[i].pid, lines: jobs[i].lines.length, redactions: jobs[i].redactions }),
     send: async (i, { signal, runId }) => {
       const { pid, lines, brief, markers, offset, vocab } = jobs[i];
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { sections, usage, unusable, decided } = await proposeSections({
         key, model: model.id, lines, vocab, brief, redaction: red, markers, offset,

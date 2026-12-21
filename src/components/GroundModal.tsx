@@ -5,17 +5,17 @@
 // Scope: every ACCEPTED segment of every loaded transcript that doesn't already
 // hold a valid grounding (hash — recode/resize/edit invalidates).
 import { useMemo, useRef, useState } from "react";
+import { RequestPreview } from "./TranscriptList";
 import { linesOf, useStore, logRunDecision, reviseRunDecision } from "../state/store";
 import { announce } from "../announce";
 import { hasTranslation } from "../lineText";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { chunksOfItems, renderGroundChunk, estimateGroundTokens, groundChunk, groundHash, type GroundItem, type GroundRec } from "../ai/ground";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { planNow, runReadout } from "../ai/run";
 import { localDay } from "../format";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
@@ -115,7 +115,8 @@ export function GroundModal({ initial, onClose }: {
   // verdicts are short but EVERY chunk bills its own low-effort reasoning at
   // the OUTPUT rate (see DescribeModal). Overshoot: this sits next to Send.
   const estCost = costOf(model, inTok, estimateTokens(" ".repeat(todo.length * 30)) + chunks.length * 200);
-  const preview = chunks.length ? renderGroundChunk(chunks[0].slice(0, 3), red) : "";
+  // every request, whole, one at a time (the shared preview)
+  const previewJobs = useMemo(() => chunks.map((chunk) => ({ pid: "Ground codes", chunk })), [chunks]);
   const pids = useMemo(() => [...new Set(todo.map((it) =>
     segments.find((s) => s.sid === it.sid)?.pid ?? ""))].filter(Boolean), [todo, segments]);
 
@@ -140,7 +141,7 @@ export function GroundModal({ initial, onClose }: {
     },
     call: (i) => ({ model: model.id, task: "ground", pid: pids.join("+"), lines: plan.current[i].length, redactions: redOf(plan.current[i]) }),
     send: async (i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { recs, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
@@ -276,19 +277,7 @@ export function GroundModal({ initial, onClose }: {
                 </p>
               ) : (
                 <>
-                  <div className="ai-payload">
-                    <div className="ai-payload-head">
-                      <span className="eyebrow">Exactly what leaves your device</span>
-                      <span className="ai-model">{model.id}</span>
-                    </div>
-                    <pre className="nicescroll">{preview}{chunks[0].length > 3 || chunks.length > 1 ? "\n…" : ""}</pre>
-                    {/* the box is headed "exactly what leaves your device" and shows
-                        ONE request; with variable packing two singleton chunks used to
-                        render with no ellipsis and no hint that more was going */}
-                    {chunks.length > 1 && (
-                      <p className="ai-payload-more">First of <b>{chunks.length}</b> requests — the rest carry the same shape.</p>
-                    )}
-                  </div>
+                  <RequestPreview jobs={previewJobs} model={model.id} render={(j) => renderGroundChunk(j.chunk, red)} />
                   <div className="ai-facts">
                     <span>excerpts <b>{todo.length}</b></span>
                     <span>requests <b>{chunks.length}</b></span>

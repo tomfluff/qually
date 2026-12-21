@@ -344,3 +344,36 @@ test("rejecting a mark takes every copy of it", () => {
   get().undo();
   expect(get().aiFlags["P:1"].spans.map((s) => s.quote)).toEqual([mark.quote]);
 });
+
+test("two candidates collapsing into one accepted twin both bring their notes", () => {
+  const seg = { pid: "P", start: 1, end: 1, code: "A", proposedBy: "AI · m" };
+  useStore.setState({ segments: [
+    { ...seg, sid: 1, status: "accepted", notes: "" },
+    { ...seg, sid: 2, status: "candidate", notes: "one" },
+    { ...seg, sid: 3, status: "candidate", notes: "two" },
+  ] });
+  get().acceptCandidates([2, 3]);
+  expect(get().segments.map((x) => [x.sid, x.notes])).toEqual([[1, "one\ntwo"]]);
+});
+
+test("scanning the source again puts its record back in front, even with nothing new to read", () => {
+  const both = lines.map((l) => ({ ...l, en: "it was slow (en)" }));
+  useStore.setState({ transcripts: { P: { lines: both } } });
+  get().addFlags("P", { 1: [mark] }, [both[0]], [mark.lens], { runId: "src" });
+  const source = get().aiFlags["P:1"];
+  get().addFlags("P", { 1: [{ ...mark, quote: "(en)" }] }, [{ ...both[0], text: both[0].en }], [mark.lens], { runId: "en" });
+  get().addFlags("P", {}, [both[0]], [mark.lens], { runId: "again" });
+  expect(get().aiFlags["P:1"].spans).toEqual(source.spans);
+  expect(get().aiFlags["P:1"].prevReading?.spans.map((s) => s.quote)).toEqual(["(en)"]);
+});
+
+test("re-reading an edited translation keeps the source's record, not the stale translation's", () => {
+  const both = lines.map((l) => ({ ...l, en: "it was slow (en)" }));
+  useStore.setState({ transcripts: { P: { lines: both } } });
+  get().addFlags("P", { 1: [mark] }, [both[0]], [mark.lens], { runId: "src" });
+  const source = get().aiFlags["P:1"];
+  get().addFlags("P", {}, [{ ...both[0], text: both[0].en }], [mark.lens], { runId: "en" });
+  get().editLine("P", 1, "edited (en)", "en");
+  get().addFlags("P", {}, [{ ...both[0], text: "edited (en)" }], [mark.lens], { runId: "en2" });
+  expect(get().aiFlags["P:1"].prevReading).toEqual(source);
+});

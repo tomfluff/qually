@@ -34,8 +34,7 @@ import { Icon, countIconSize } from "./Icon";
 import { ReconcileModal } from "./ReconcileModal";
 import { GroupModal } from "./GroupModal";
 import { MapAiGate, RunBar } from "./AiModal";
-import { useAiRun, type RunSpec } from "./useAiRun";
-import { getKey } from "../ai/key";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
@@ -2096,7 +2095,7 @@ function MapInner() {
       call: () => ({ model, task: against ? "against" : "glimpse", pid: "(codebook)",
         lines: inputs.length, redactions: countRed(inputs, red) }),
       send: async (_i, { signal }) => {
-        const key = getKey();
+        const key = runKey();
         if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
         const at = new Date().toISOString();
         const r = against
@@ -2328,7 +2327,7 @@ function MapInner() {
       call: () => ({ model, task: "areas", pid: `(name area: ${codes.length} codes)`,
         lines: codes.length, redactions: countRed(codes, red) }),
       send: async (_i, { signal }) => {
-        const key = getKey();
+        const key = runKey();
         if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
         const r = await nameArea({ key, model, codes, redaction: red, signal });
         if (signal.aborted) return { got: {}, usage: r.usage };
@@ -2361,13 +2360,13 @@ function MapInner() {
       call: () => ({ model, task: "reconcile", pid: `(focus: ${focus.length} codes)`,
         lines: inputs.length, redactions: countRed(inputs, red) }),
       send: async (_i, { signal }) => {
-        const key = getKey();
+        const key = runKey();
         if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
         const r = await reconcileFocus({ key, model, focus, context, redaction: red, signal });
         if (signal.aborted) return { got: {}, usage: r.usage };
         const s2 = useStore.getState();
         const merged = mergeFocusResults(s2.codeClusters, s2.codePlan, r.plan, new Set(r.reviewed),
-          Object.keys(s2.codebook), refusedPairs(s2.ledger));
+          Object.keys(s2.codebook), refusedPairs(s2.ledger), new Set(focus.map((f) => f.name)));
         // what survived the check against the codebook as it is now; the rest
         // was about a code renamed or deleted while the request ran
         const rawC = merged.fresh.clusters.length, rawA = merged.fresh.actions.length;

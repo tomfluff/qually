@@ -10,7 +10,6 @@
 // `choose` and picks from the corpus in here — Assist has no active transcript.
 import { useMemo, useRef, useState } from "react";
 import { AI_PROPOSED_BY_PREFIX, linesOf, liveCodes, useStore } from "../state/store";
-import { getKey } from "../ai/key";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
@@ -21,7 +20,7 @@ import { reviewRun } from "../reviewRun";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RequestPreview, TranscriptList, useSpeech, useTranscriptPick } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
-import { useAiRun, type RunSpec } from "./useAiRun";
+import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { CodePickBar, CodePickRow, type CodePick } from "./CodePicker";
 import { sortCodes, type SortBy } from "../codeStats";
 import { localDay } from "../format";
@@ -176,7 +175,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
         + chosen.reduce((n, c) => n + red.count(c.def) + c.excerpts.reduce((m, x) => m + red.count(x), 0), 0),
     }),
     send: async (i, { signal, runId }) => {
-      const key = getKey();
+      const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { pid, omitted } = jobs[i];
       const { proposals, rejected, usage } = await suggestChunk({

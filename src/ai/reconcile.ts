@@ -538,6 +538,9 @@ export function mergeFocusResults(
   /** pairs you turned down (refusedPairs): what applyReconcilePlan will strip
       from the answer (D3) evicts nothing either */
   refused: Set<string> = new Set(),
+  /** the codes the run asked about, reviewed or not: a merge trimmed by
+      refusals must still hold one of them */
+  focus: Set<string> = reviewedFocus,
 ): { clusters: ClusterProposal[]; actions: CodeAction[]; replaced: number; fresh: ReconcilePlan } {
   const live = new Set(codes);
   // the members that will still be proposed once D3 has run, by the store's
@@ -555,8 +558,8 @@ export function mergeFocusResults(
   // (or drops it, counted as refused).
   const asked = (c: ClusterProposal) => {
     const k = unrefused(c);
-    return !k.length || k.some((x) => reviewedFocus.has(x)) || !c.codes.some((x) => reviewedFocus.has(x)) ? c
-      : { ...c, codes: c.codes.filter((x) => x === c.survivor || reviewedFocus.has(x)) };
+    return !k.length || k.some((x) => focus.has(x)) || !c.codes.some((x) => focus.has(x)) ? c
+      : { ...c, codes: c.codes.filter((x) => x === c.survivor || focus.has(x)) };
   };
   const fresh: ReconcilePlan = {
     // whole or not at all: the model judged THESE codes as one, and what is
@@ -572,7 +575,12 @@ export function mergeFocusResults(
     ...fresh.actions.filter((a) => a.action !== "merge" || !a.into || !refused.has(pairKey(a.code, a.into)))
       .map((a) => a.code),
   ]);
-  const conflict = new Set([...reviewedFocus, ...freshMembers]);
+  // An answer that proposed something, none of which will land (every piece
+  // stale or refused), has nothing to replace pending work with: it evicts
+  // nothing, as the store will land nothing (an answer of "fine as they are"
+  // still replaces, as it always did)
+  const proposed = answer.clusters.length + answer.actions.length > 0;
+  const conflict = proposed && !freshMembers.size ? new Set<string>() : new Set([...reviewedFocus, ...freshMembers]);
   const keptClusters = pendingClusters.filter((c) => !c.codes.some((code) => conflict.has(code)));
   const keptActions = pendingActions.filter((a) => !conflict.has(a.code));
   return {
