@@ -145,7 +145,9 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       // back empty keeps what is pending (and where you placed it) rather than
       // clearing it: "Nothing landed" must stay true
       // D3: proposals that touched a pair you had rejected, as the store dropped them
-      const drop = ((meta || nC + nA > 0) ? onPlan(plan, scope, { runId, ...(meta ?? { replaced: 0, unreviewed: [], model: model.id }) }) : null)
+      // (an answer that changes nothing — all of it stale, and no pending
+      // work it replaces — is no undo step, as on the map)
+      const drop = ((meta ? nC + nA > 0 || meta.replaced > 0 : nC + nA > 0) ? onPlan(plan, scope, { runId, ...(meta ?? { replaced: 0, unreviewed: [], model: model.id }) }) : null)
         || { clusters: 0, actions: 0 };
       // what is waiting is what the store kept, so the breakdown and the total
       // agree: less what a code renamed or deleted while the request ran took

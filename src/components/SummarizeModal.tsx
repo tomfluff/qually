@@ -119,20 +119,23 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     setSaves((s) => new Map(s).set(pid, { prev, rows, text }));
     if (jobs.length > 1) announce(`Saved the summary for ${pid}.`);
   };
-  const restore = (pid: string) => {
-    const saved = saves.get(pid);
+  const restore = (p: string) => {
+    const saved = saves.get(p);
     if (!saved) return;
-    useStore.getState().setSummary(pid, saved.prev ?? "");
+    useStore.getState().setSummary(p, saved.prev ?? "");
     for (const row of saved.rows) useStore.getState().markDecisionUndone(row);
-    announce(`Your previous summary for ${pid} is back.`);
-    // closing would drop the way back for another transcript saved earlier
-    if (jobs.length === 1 && ![...saves.keys()].some((p) => p !== pid)) onClose();
-    else setSaves((s) => { const next = new Map(s); next.delete(pid); return next; });
+    announce(`Your previous summary for ${p} is back.`);
+    // from this transcript's Saved screen, done; otherwise stay: another
+    // save's way back, or a draft not yet used, is still on screen
+    if (jobs.length === 1 && p === pid && saved.text === draft && ![...saves.keys()].some((k) => k !== p)) onClose();
+    else setSaves((s) => { const next = new Map(s); next.delete(p); return next; });
   };
-  // an earlier attempt (before Change the request) saved over a summary for
-  // another transcript than this attempt's: its way back stays on every screen
-  const otherBacks = jobs.length === 1 && [...saves].filter(([p, x]) => p !== pid && x.prev != null).map(([p]) => (
+  // an earlier attempt (before Change the request) saved over a summary: its
+  // way back stays on every screen of a later single-transcript attempt — on
+  // its receipt for this transcript too, where no draft offers it
+  const backs = (own: boolean) => jobs.length === 1 && [...saves].filter(([p, x]) => (own || p !== pid) && x.prev != null).map(([p]) => (
     <button key={p} className="btn" onClick={() => restore(p)}>Restore my previous summary for {p}</button>));
+  const otherBacks = backs(false);
   const open = (pid: string) => {
     onClose();
     openSummary(pid); // land where the text now lives, editable
@@ -163,7 +166,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
       ) : runState.phase === "ended" && !(runState.end?.kind === "done" && draft) ? (
         <RunReceipt name="Summarize session" noun={noun} {...runner.receipt(spec)}
           where={<>ready</>} onClose={onClose}>
-          {otherBacks}
+          {backs(true)}
           {/* this attempt's drafts, and any summary an earlier attempt saved
               over yours: its way back stays until you close this */}
           {jobs.length > 1 && [...new Map([...[...saves].map(([p, x]) => [p, x.text] as const), ...drafts])].map(([p, text]) => {

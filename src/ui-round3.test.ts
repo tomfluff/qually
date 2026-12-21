@@ -93,7 +93,11 @@ test("Change the request keeps the way back to the summary a save replaced", () 
   const m = code("./components/SummarizeModal.tsx");
   expect(m).not.toMatch(/setSaves\(new Map\(\)\)/);
   // a later attempt about another transcript still offers each earlier one's way back
-  expect(m.match(/\{otherBacks\}/g)?.length).toBe(3);
+  expect(m.match(/\{otherBacks\}/g)?.length).toBe(2);
+  // and the receipt of a failed or empty attempt offers this transcript's own
+  expect(m).toMatch(/onClose=\{onClose\}>\s*\{backs\(true\)\}/);
+  // restoring another transcript, or with a draft not yet used, closes nothing
+  expect(m).toMatch(/p === pid && saved\.text === draft/);
 });
 
 test("Ground's preview shows every request whole", () => {
@@ -121,4 +125,8 @@ test("a Scan's Review shows the marks that run landed", () => {
     { quote: "slow", reason: "", lens: "evaluation", runId: "scan" }] } };
   expect(collectNotices(["P"], { P: { lines } }, flags, [], "source")[0].runId).toBe("scan");
   expect(code("./components/AiCheckModal.tsx")).toMatch(/reviewRun\(\{ panel: "observations"/);
+});
+
+test("a focus answer that changes nothing is no undo step", () => {
+  expect(code("./components/ReconcileModal.tsx")).toMatch(/meta \? nC \+ nA > 0 \|\| meta\.replaced > 0/);
 });
