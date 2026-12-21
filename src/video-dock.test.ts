@@ -142,3 +142,8 @@ test("on a short window the picture gives way before the code list, and nothing 
   expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \{ display:grid; grid-template-rows:auto auto minmax\(0, auto\) auto; min-height:0; \}/);
   expect(src("./components/VideoDock.tsx")).toMatch(/height: shut \? 0 : docked \? "100%" : "auto"/);
 });
+
+test("a resize starts from the width on screen, so a click with no move never writes a stored under-minimum width", () => {
+  const m = readFileSync(new URL("./components/VideoDock.tsx", import.meta.url), "utf8");
+  expect(m).toMatch(/const b0 = widthBounds\(window\.innerWidth\);\s*const x0 = e\.clientX, w0 = Math\.min\(Math\.max\(geom\.w, b0\.min\), b0\.max\);/);
+});

@@ -508,7 +508,10 @@ export function VideoDock() {
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault(); e.stopPropagation();
     const el = (e.currentTarget as HTMLElement).closest(".vdock") as HTMLElement;
-    const x0 = e.clientX, w0 = geom.w;
+    // start from the width on screen: a width stored on a narrower window may be
+    // under today's minimum, and a click with no move must not write it back
+    const b0 = widthBounds(window.innerWidth);
+    const x0 = e.clientX, w0 = Math.min(Math.max(geom.w, b0.min), b0.max);
     let w = w0, raf = 0;
     const move = (ev: MouseEvent) => {
       // right edge is the anchor, so the handle rides the LEFT edge: drag left = wider
