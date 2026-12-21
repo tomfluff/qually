@@ -197,10 +197,12 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
 // where it has one. `height` is the panel as drawn: the separator's value, and
 // its range widens to hold one the window has squeezed under `min`.
 // One arrow press on a divider: the height to save, or null when the press
-// would change nothing drawn — up with no room, or down on a panel the window
-// has already squeezed under the floor (saving the floor there would only
-// lower the preference, and keep it small once the window grows again).
+// would change nothing drawn — up with no room (even on a panel squeezed under
+// the floor, which the clamp would otherwise lift to it), or down on a panel
+// the window has already squeezed under the floor (saving the floor there would
+// only lower the preference, and keep it small once the window grows again).
 export function gripKeyStep(key: "ArrowUp" | "ArrowDown", drawn: number, room: number, min: number, max: number): number | null {
+  if (key === "ArrowUp" && room <= 0) return null;
   const clamp = (h: number) => Math.max(min, Math.min(max, h));
   const to = clamp(drawn + (key === "ArrowUp" ? Math.min(16, room) : -16));
   return (key === "ArrowUp" ? to > drawn + 0.5 : to < drawn - 0.5) ? to : null;

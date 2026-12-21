@@ -20,38 +20,5 @@ export function fitLevels(el: HTMLElement, max: number): number {
   }
 }
 
-// The video dock's rows choose their level from WIDTHS, not from live overflow.
-// `levelWidths` lays each level out in turn and reads every row's max-content
-// width there: what the row needs, whatever room it has now and whatever level
-// is on screen. `chooseLevel` then takes the least collapsed level that fits.
-// Neither depends on the level shown, so a choice can't feed back into the
-// next measure — re-measuring live overflow every resize frame flapped
-// between two levels across a band of widths on a high-DPI Windows screen.
+// "1 2 3" for level 3: the cumulative tokens of a level
 export const fitTokens = (n: number) => Array.from({ length: n }, (_, i) => i + 1).join(" ");
-export function levelWidths(el: HTMLElement, max: number, rows: () => Iterable<HTMLElement>): number[] {
-  const shown = el.dataset.fit ?? "";
-  const need: number[] = [];
-  for (let n = 0; n <= max; n++) {
-    el.dataset.fit = fitTokens(n);
-    let w = 0;
-    for (const r of rows()) {
-      if (!r.getClientRects().length) continue;
-      r.style.width = "max-content";
-      w = Math.max(w, r.getBoundingClientRect().width);
-      r.style.width = "";
-    }
-    need.push(w);
-  }
-  el.dataset.fit = shown;
-  return need;
-}
-// The least collapsed level whose rows fit `room` (the last when none does).
-// Back up to a less collapsed level only with `hyst` px to spare: a width at a
-// step's edge then can't flip it back and forth, and over a one-way drag the
-// level moves one way only.
-export function chooseLevel(need: number[], room: number, cur: number, hyst: number): number {
-  let n = need.findIndex((w) => w <= room);
-  if (n < 0) n = need.length - 1;
-  while (n < cur && need[n] > room - hyst) n++;
-  return n;
-}

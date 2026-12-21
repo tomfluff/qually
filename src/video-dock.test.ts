@@ -5,9 +5,8 @@
 // collapse in measured steps rather than wrap.
 import { test, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
-import { chooseLevel } from "./fitLevels";
 import { gripKeyStep } from "./components/EventList";
-import { loadGeom, VDOCK_LEVELS, VDOCK_ROWS, VDOCK_HYST, widthBounds, menuPlace } from "./components/VideoDock";
+import { loadGeom, VDOCK_GATES, vdockLevel, widthBounds, menuPlace } from "./components/VideoDock";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 let stored: string | null = null;
@@ -49,7 +48,7 @@ test("a narrow dock goes icon-only first, then moves Offset into the ⋯ menu, n
   expect(css).toMatch(/\.vdock\[data-fit~="1"\] \.vlbl \{[^}]*display:none/);
   expect(css).toMatch(/\.vdock:not\(\[data-fit~="2"\]\) \.vctrl \.vmorebtn, \.vdock\[data-fit~="2"\] \.vminor \{[^}]*display:none/);
   expect(css).toMatch(/\.vdock:not\(\[data-fit~="3"\]\) \.vhead \.vmorebtn, \.vdock\[data-fit~="3"\] \.vshort \{[^}]*display:none/);
-  expect(VDOCK_LEVELS).toBe(4);
+  expect(VDOCK_GATES.docked).toHaveLength(4); // docked steps to 4
   // Offset is still reachable from ⋯: the menu renders the same stepper
   const tsx = src("./components/VideoDock.tsx");
   expect(tsx).toMatch(/className="vmorerow">\s*<span className="vlabel">Offset<\/span>\{stepper\}/);
@@ -58,12 +57,15 @@ test("a narrow dock goes icon-only first, then moves Offset into the ⋯ menu, n
   expect(tsx).toMatch(/className="vbtn vlab" [^>]*aria-label="Go to the transcript line playing now"/);
   expect(tsx).toMatch(/className="vbtn vlab accentline" [^>]*aria-label="Add a session event at the playhead"/);
 
-  // chosen from the widths, so a wide dock keeps everything and a narrow one steps only as far as it must
-  const need = [480, 300, 150, 140, 120];
-  expect(chooseLevel(need, 540, 0, VDOCK_HYST)).toBe(0);
-  expect(chooseLevel(need, 300, 0, VDOCK_HYST)).toBe(1);
-  expect(chooseLevel(need, 162, 0, VDOCK_HYST)).toBe(2);
-  expect(chooseLevel([480, 300, 200, 150, 120], 162, 0, VDOCK_HYST)).toBe(3);
+  // a wide dock keeps everything, a narrow one steps only as far as its gates say
+  expect(vdockLevel(460, 12.4, "float")).toBe(0);
+  expect(vdockLevel(400, 12.4, "float")).toBe(1);
+  expect(vdockLevel(300, 12.4, "float")).toBe(2);
+  expect(vdockLevel(1000, 12.4, "shut")).toBe(0);
+  expect(vdockLevel(320, 12.4, "shut")).toBe(3);
+  expect(vdockLevel(230, 13, "docked")).toBe(0); // the default sidebar keeps the full row
+  expect(vdockLevel(200, 13, "docked")).toBe(3);
+  expect(vdockLevel(150, 13, "docked")).toBe(4);
 });
 
 test("changing mode moves one element rather than rendering a second one", () => {
@@ -141,19 +143,57 @@ test("a resize starts from the width on screen, so a click with no move never wr
   expect(m).toMatch(/const b0 = widthBounds\(window\.innerWidth\);\s*const x0 = e\.clientX, w0 = Math\.min\(Math\.max\(geom\.w, b0\.min\), b0\.max\);/);
 });
 
-test("the level comes from each row's width per level, never from the level on screen", () => {
-  expect(VDOCK_ROWS).toBe(".vctrl, .vhead");
-  expect(VDOCK_HYST).toBeGreaterThanOrEqual(4);
+test("the level comes from the dock's width and font size alone", () => {
   const tsx = src("./components/VideoDock.tsx");
-  expect(tsx).toMatch(/const need = levelWidths\(el, VDOCK_LEVELS, rows\);/);
-  expect(tsx).toMatch(/const n = chooseLevel\(need, room, cur, resized \? VDOCK_HYST : 0\);/);
-  // one writer: the resize path is the hysteresis path, content changes choose afresh
-  expect(tsx).toMatch(/new ResizeObserver\(\(\) => \{[^}]*setDockH\(el\.offsetHeight\);[^}]*fit\(true\);\s*\}\)/);
-  expect(tsx).toMatch(/useLayoutEffect\(\(\) => \{ fit\(false\); \}/);
+  expect(tsx).toMatch(/const width = mode === "shut" \? window\.innerWidth - 16 : el\.getBoundingClientRect\(\)\.width;/);
+  expect(tsx).toMatch(/const n = vdockLevel\(width, parseFloat\(getComputedStyle\(el\)\.fontSize\), mode\);/);
+  // nothing measures the rows any more
+  expect(tsx).not.toMatch(/levelWidths|chooseLevel|style\.width = "max-content"|qually-debug-fit/);
+  // one writer, from the observer, the content effect and the window's resize
+  expect(tsx).toMatch(/new ResizeObserver\(\(\) => \{[^}]*setDockH\(el\.offsetHeight\);[^}]*fit\(\);\s*\}\)/);
+  expect(tsx).toMatch(/useLayoutEffect\(\(\) => \{ fit\(\); \}/);
   expect(tsx.match(/dataset\.fit = /g)).toHaveLength(1);
   expect(tsx).not.toMatch(/data-fit=\{/); // React never renders it
-  // opt-in debug log of each change, with the room and the per-level widths
-  expect(tsx).toMatch(/localStorage\.getItem\("qually-debug-fit"\) === "1"/);
+});
+
+test("the level never goes back down as the dock narrows, in any mode or text size", () => {
+  for (const mode of ["float", "shut", "docked"] as const)
+    for (const fs of [11, 12.4, 13, 16, 20, 28, 36]) {
+      let prev = 0;
+      for (let w = 1200; w >= 60; w -= 0.25) {
+        const n = vdockLevel(w, fs, mode);
+        expect(n).toBeGreaterThanOrEqual(prev);
+        prev = n;
+      }
+      expect(prev).toBe(VDOCK_GATES[mode].length); // the narrowest takes the last level
+    }
+  // the gates themselves only step down
+  for (const g of Object.values(VDOCK_GATES)) expect([...g].sort((a, b) => b - a)).toEqual(g);
+});
+
+test("the gates are in em: twice the text size takes twice the width", () => {
+  for (const mode of ["float", "shut", "docked"] as const)
+    for (let w = 100; w <= 600; w += 3.5) {
+      expect(vdockLevel(w * 2, 28, mode)).toBe(vdockLevel(w, 14, mode));
+      expect(vdockLevel(w * 1.5, 30, mode)).toBe(vdockLevel(w, 20, mode));
+    }
+  // a larger text size steps down at a wider dock
+  expect(vdockLevel(300, 13, "docked")).toBe(0);
+  expect(vdockLevel(300, 28, "docked")).toBe(4);
+});
+
+test("docked buttons never go under 24px, so small text gates as 24/1.9px", () => {
+  // 16.5em of 11px would be 181.5px, but the row's 24px buttons need more
+  expect(vdockLevel(190, 11, "docked")).toBe(3);
+  expect(vdockLevel(16.5 * 24 / 1.9, 11, "docked")).toBe(0);
+  expect(vdockLevel(16.5 * 24 / 1.9, 12, "docked")).toBe(0);
+  expect(vdockLevel(16.5 * 13 - 0.5, 13, "docked")).toBe(3);
+});
+
+test("a docked step never changes the row's height, so the sidebar's scrollbar can't feed the width back", () => {
+  const css = src("./styles/video.css");
+  expect(css).toMatch(/\.vdock\.docked \.vhead \{[^}]*padding:\.4em 0 3px;/);
+  expect(css).toMatch(/\.vdock\.docked\[data-fit~="4"\] \.vhead \{ overflow-x:auto; \}/);
 });
 
 test("docked, every control is in one centred row of compact buttons under the picture", () => {
@@ -249,9 +289,9 @@ test("the video divider saves only a real change, never 0 from a drag, and a dou
 
 test("a wider window re-fits a collapsed floating dock, and blocked storage can't break a fit", () => {
   const tsx = src("./components/VideoDock.tsx");
-  expect(tsx).toMatch(/const onResize = \(\) => \{ setGeom\(\(g\) => \(\{ \.\.\.g \}\)\); fit\(true\); \};/);
-  expect(tsx).toMatch(/const debugFit = \(\) => \{ try \{ return localStorage\.getItem\("qually-debug-fit"\) === "1"; \} catch \{ return false; \} \};/);
-  expect(tsx).toMatch(/if \(n !== cur && debugFit\(\)\)/);
+  expect(tsx).toMatch(/const onResize = \(\) => \{ setGeom\(\(g\) => \(\{ \.\.\.g \}\)\); fit\(\); \};/);
+  // and a fit reads no storage at all now
+  expect(tsx).not.toMatch(/debugFit/);
 });
 
 test("an arrow on a divider saves only a step that changes what is drawn", () => {
@@ -267,4 +307,7 @@ test("an arrow on a divider saves only a step that changes what is drawn", () =>
   // over a larger preference, with nothing drawn any smaller
   expect(gripKeyStep("ArrowDown", 20, Infinity, min, max)).toBeNull();
   expect(gripKeyStep("ArrowDown", 0, Infinity, min, max)).toBeNull();
+  // and up, squeezed with no room: the clamp's floor is no growth either
+  expect(gripKeyStep("ArrowUp", 20, 0, min, max)).toBeNull();
+  expect(gripKeyStep("ArrowUp", 20, 40, min, max)).toBe(48);
 });

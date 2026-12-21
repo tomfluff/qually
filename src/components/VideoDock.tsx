@@ -8,7 +8,7 @@ import { useDismiss, overlayOpen, useMenuToggleFocus, useMenuArrows } from "../u
 import { Icon } from "./Icon";
 import { HeightGrip, codesRoom } from "./EventList";
 import { onProjectSwap } from "../sessionReset";
-import { levelWidths, chooseLevel, fitTokens } from "../fitLevels";
+import { fitTokens } from "../fitLevels";
 import { announce } from "../announce";
 import { useNarrow } from "../narrow";
 
@@ -26,17 +26,43 @@ interface Geom { r: number | null; bottom: number | null; w: number; collapsed: 
 // dock, collapse) on one line at the dock's text size, with an hour on the clock.
 const MIN_W = 300;
 const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 1, docked: true };
-// Collapse steps, measured (see fitLevels) so no row of controls ever wraps:
-// 1, the labelled actions (Transcript, Mark) go icon-only; 2, Offset and change
-// media move into a ⋯ menu; 3, the collapsed (or docked) bar's go-to-line and
-// Mark do too; 4, docked, PiP does as well, and a row that still can't fit
-// scrolls rather than clip.
-export const VDOCK_LEVELS = 4;
-// the rows the levels step (levelWidths measures every one). Not the docked
-// section header: no level changes it, and its title ellipsises on its own.
-export const VDOCK_ROWS = ".vctrl, .vhead";
-// px of room to spare before a step is undone, so a width at its edge can't flap
-export const VDOCK_HYST = 8;
+// Collapse steps, so no row of controls ever wraps: 1, the labelled actions
+// (Transcript, Mark) go icon-only; 2, Offset and change media move into a ⋯
+// menu; 3, the collapsed (or docked) bar's go-to-line and Mark do too; 4,
+// docked, PiP does as well, and a row that still can't fit scrolls rather than
+// clip.
+// The level is a pure function of the dock's width and its font size, through
+// fixed gates in em: the narrowest dock (border box) at which each level fits.
+// Nothing a level changes feeds back into that width, so a resize can't make
+// it flap (measuring the rows live did, between two levels, on a high-DPI
+// Windows screen). Gate i is where level i starts to fit; under the last gate,
+// the last level.
+// The numbers: each level's max-content row width plus the dock's inset, over
+// the widest content (Mark offered, the dock toggle, PiP, a "1.75×" speed, an
+// hour on the floating clock), measured in Chromium in DejaVu Sans and in
+// Segoe UI (DejaVu was the wider, every time), docked at 11, 13, 16, 20, 28
+// and 36px text; then +7% and rounded up to the next half em.
+//   floating, open (12.4px): the top strip needs 33.57em at 0, 24.45em at 1
+//     (10.61em at 2) -> 36, 26.5. The bar under it is the same at every
+//     level (24.38em with an hour on the clock, which ellipsises below that)
+//   floating, collapsed (sized to its bar, so its room is the window's):
+//     24.72em at 0-2 (20.87em at 3) -> 26.5
+//   docked (one row; levels 1 and 2 change nothing in it): 15.36em at 0,
+//     10.87em at 3 (8.62em at 4, which scrolls) -> 16.5, 12. Docked buttons
+//     never go under 24px (max(24px, 1.9em), the WCAG target size), so the
+//     font size counts as at least 24/1.9px; at 11px text the row is 16.80em
+//     of 11px, 14.63em of that.
+export const VDOCK_GATES = {
+  float: [36, 26.5],
+  shut: [26.5, 26.5, 26.5],
+  docked: [16.5, 16.5, 16.5, 12],
+};
+export const vdockLevel = (width: number, fontPx: number, mode: keyof typeof VDOCK_GATES) => {
+  const gates = VDOCK_GATES[mode];
+  const em = mode === "docked" ? Math.max(fontPx, 24 / 1.9) : fontPx;
+  const n = gates.findIndex((g) => width >= g * em);
+  return n < 0 ? gates.length : n;
+};
 // Where an untouched dock rests: bottom right of the transcript surface, clear of
 // the minimap and to the LEFT of the focus button's column (the dock is
 // bottom-anchored and covers whatever it lands on at z 74, so the default has to
@@ -55,9 +81,6 @@ const DOCK_FS = 12.4; // the dock's base size — video.css is em-based off this
 // on the picture itself (0 leaves both to the natural height)
 const dockVars = (h: number) => (h > 0
   ? { "--vdock-h": `${h}px`, "--vdock-cap": "none" } : { "--vdock-h": "", "--vdock-cap": "" }) as React.CSSProperties;
-// opt-in log of each level change (localStorage "qually-debug-fit" = "1");
-// guarded like the geometry's own storage reads — blocked storage throws
-const debugFit = () => { try { return localStorage.getItem("qually-debug-fit") === "1"; } catch { return false; } };
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
 // The floating dock's width range in a window `vw` wide: MIN_W, unless the
@@ -224,24 +247,20 @@ export function VideoDock() {
   // below so its top stays 8px inside the window.
   const [dockH, setDockH] = useState(0);
   const [picH, setPicH] = useState(0); // the picture as drawn, for the divider's value
-  // One row per strip, always: re-measured whenever the dock's box changes (a
-  // resize drag, the sidebar's width) and on the renders that change what the
-  // rows hold (below).
+  // One row per strip, always: the level is chosen again whenever the dock's
+  // box changes (a resize drag, the sidebar's width), and on the renders that
+  // change its mode or text size (below).
   const rootEl = useRef<HTMLDivElement | null>(null);
   // the level in state too, so an open ⋯ menu follows it (its items are the
   // ones the row has given up)
   const [level, setLevel] = useState(0);
   const menuFocus = useRef<string | undefined>(undefined);
-  // The level comes from each row's width at every level (levelWidths), set
-  // against the room the rows have — neither depends on the level on screen,
-  // so no choice can feed the next. This is the ONE writer of data-fit and of
-  // `level` (which only the portaled ⋯ menu reads: nothing in the dock's own
-  // box changes with it, so it can't set the ResizeObserver off again).
-  // `resized`: a resize backs a step out only with VDOCK_HYST px to spare; a
-  // change of content (text size, media, mode) chooses afresh.
+  // The ONE writer of data-fit and of `level` (which only the portaled ⋯ menu
+  // reads), from the dock's width alone (vdockLevel). A collapsed floating dock
+  // is as wide as its controls, so its room is the window's.
   // A focused control that a step hides hands focus to the ⋯ now holding it,
   // rather than dropping it to <body>.
-  const fit = useCallback((resized: boolean) => {
+  const fit = useCallback(() => {
     const el = rootEl.current;
     if (!el) return;
     const had = el.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
@@ -250,20 +269,12 @@ export function VideoDock() {
     const act = document.activeElement instanceof HTMLElement && document.activeElement.closest(".vmore")
       ? document.activeElement.dataset.act : undefined;
     const before = el.dataset.fit ?? "";
-    const rows = () => el.querySelectorAll<HTMLElement>(VDOCK_ROWS);
-    // the room: the rows stretch across the dock (or the sidebar). A dock as
-    // wide as its controls (floating and collapsed) has the window's.
+    const mode = el.classList.contains("docked") ? "docked" : el.classList.contains("collapsed") ? "shut" : "float";
     // ponytail: the window less a margin, not the room left of its anchor
-    const room = el.style.width === "auto" ? window.innerWidth - 16
-      : Math.min(...[...rows()].filter((r) => r.getClientRects().length).map((r) => r.getBoundingClientRect().width));
-    const need = levelWidths(el, VDOCK_LEVELS, rows);
-    const cur = before ? before.split(" ").length : 0;
-    const n = chooseLevel(need, room, cur, resized ? VDOCK_HYST : 0);
+    const width = mode === "shut" ? window.innerWidth - 16 : el.getBoundingClientRect().width;
+    const n = vdockLevel(width, parseFloat(getComputedStyle(el).fontSize), mode);
     el.dataset.fit = fitTokens(n);
     setLevel(n);
-    if (n !== cur && debugFit())
-      console.log(`[qually fit] level ${cur} -> ${n}, room ${room.toFixed(2)}px, needs ${need.map((w) => w.toFixed(2)).join(" / ")}`
-        + (resized ? "" : " (content change)"));
     // only a step that changed the level can take an item away
     menuFocus.current = act && el.dataset.fit !== before ? act : undefined;
     if (had && !had.getClientRects().length)
@@ -273,7 +284,7 @@ export function VideoDock() {
     rootEl.current = el;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      setDockH(el.offsetHeight); setPicH(el.querySelector("video")?.offsetHeight ?? 0); fit(true);
+      setDockH(el.offsetHeight); setPicH(el.querySelector("video")?.offsetHeight ?? 0); fit();
     });
     ro.observe(el);
     return () => { ro.disconnect(); rootEl.current = null; };
@@ -435,7 +446,7 @@ export function VideoDock() {
   // room is the window's — a wider window doesn't resize it, so its observer
   // alone would leave it stepped down for good.
   useEffect(() => {
-    const onResize = () => { setGeom((g) => ({ ...g })); fit(true); };
+    const onResize = () => { setGeom((g) => ({ ...g })); fit(); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [fit]);
@@ -505,9 +516,9 @@ export function VideoDock() {
     focusToggle.current = false;
     rootEl.current?.querySelector<HTMLElement>(".vdocktoggle")?.focus();
   });
-  // what the rows hold changed without the dock's box changing size
+  // the mode (docked, collapsed) or text size changed, maybe not the dock's box
   const hourClock = time >= 3600;
-  useLayoutEffect(() => { fit(false); },
+  useLayoutEffect(() => { fit(); },
     [fit, docked, canDock, fs, geom.collapsed, geom.rate, cur?.url, onTranscript, vidPid, pid, hourClock]);
 
   if (!onTranscript && !(pip && cur) && !(pid === "notes" && cur)) return null;

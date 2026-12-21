@@ -101,8 +101,8 @@
 [data-theme=dark] .vspeeditem.on { color:#12161a; }
 
 /* top control strip: the Jump-to-line action, offset stepper, change-media.
-   One line, never wrapped: a narrow dock collapses it in measured steps
-   (VDOCK_LEVELS, rules at the end of this file) instead. */
+   One line, never wrapped: a narrow dock collapses it in steps
+   (VDOCK_GATES, rules at the end of this file) instead. */
 .vctrl { display:flex; flex-wrap:nowrap; gap:.65em; padding:.65em; align-items:center;
   color:var(--muted);
   cursor:move; user-select:none; } /* also a drag handle; its buttons/inputs opt out in startDrag */
@@ -140,13 +140,13 @@
 .vmore .vspeeditem:disabled { color:var(--muted); cursor:default; background:none; }
 .vmore .unit { color:var(--muted); }
 
-/* Fit levels (VideoDock's VDOCK_LEVELS, measured by fitLevels): no row of
+/* Fit levels (VideoDock's VDOCK_GATES, set by the dock's width): no row of
    controls ever wraps. 1: Transcript and Mark go icon-only (their names stay
    as the accessible name and tooltip). 2: Offset and change media move into ⋯.
    3: the collapsed (or docked) bar's go-to-line and Mark move into ⋯ as
    well, and its gaps tighten. 4, docked: PiP joins them, and a row that
    STILL doesn't fit (36px text in a 960px window) scrolls instead of
-   clipping. Each row is measured on its own. */
+   clipping. */
 .vdock[data-fit~="1"] .vlbl { display:none; }
 .vdock[data-fit~="1"] .vbtn.vlab { width:2.35em; padding:0; justify-content:center; }
 .vdock:not([data-fit~="2"]) .vctrl .vmorebtn, .vdock[data-fit~="2"] .vminor { display:none; }
@@ -172,9 +172,12 @@
    sidebar width; the levels still step it down rather than let it wrap. */
 /* safe: a row wider than the sidebar overflows at its END, where the level-4
    scroller reaches it, never off both edges */
-.vdock.docked .vhead { cursor:default; padding:.4em 0 0; justify-content:safe center; gap:.35em; }
+.vdock.docked .vhead { cursor:default; padding:.4em 0 3px; justify-content:safe center; gap:.35em; }
 .vdock.docked[data-fit~="4"] .vhead .vpip { display:none; }
-.vdock.docked[data-fit~="4"] .vhead { overflow-x:auto; padding-bottom:3px; } /* room for the focus ring */
+/* the 3px under the row is the focus ring's room here; it's there at every
+   level, so a step never changes the section's height (and with it the
+   sidebar's scrollbar, and the width the level comes from) */
+.vdock.docked[data-fit~="4"] .vhead { overflow-x:auto; }
 .vdock.docked .vhead:hover { background:none; }
 /* floating, the bar's spacer pushes the transport to the corner the collapse
    button holds; docked, the row is centred instead */
