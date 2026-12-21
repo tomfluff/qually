@@ -96,6 +96,9 @@ test("Change the request keeps the way back to the summary a save replaced", () 
   expect(m.match(/\{otherBacks\}/g)?.length).toBe(2);
   // and the receipt of a failed or empty attempt offers this transcript's own
   expect(m).toMatch(/onClose=\{onClose\}>\s*\{backs\(true\)\}/);
+  // the request screen of a later attempt, single or several transcripts, offers them too
+  expect(m).toMatch(/You review it before it is saved\.\s*<\/p>\s*\{requestBacks\.length > 0/);
+  expect(m).not.toMatch(/const requestBacks = jobs\.length/);
   // restoring another transcript, or with a draft not yet used, closes nothing
   expect(m).toMatch(/p === pid && saved\.text === draft/);
 });

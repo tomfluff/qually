@@ -136,6 +136,10 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const backs = (own: boolean) => jobs.length === 1 && [...saves].filter(([p, x]) => (own || p !== pid) && x.prev != null).map(([p]) => (
     <button key={p} className="btn" onClick={() => restore(p)}>Restore my previous summary for {p}</button>));
   const otherBacks = backs(false);
+  // the request screen after Change the request…: every way back, any number
+  // of transcripts, or closing from here would lose the replaced summary
+  const requestBacks = [...saves].filter(([, x]) => x.prev != null).map(([p]) => (
+    <button key={p} className="btn" onClick={() => restore(p)}>Restore my previous summary for {p}</button>));
   const open = (pid: string) => {
     onClose();
     openSummary(pid); // land where the text now lives, editable
@@ -232,6 +236,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               happened, what was expressed, what was observed, and highlights — from the
               event log and the excerpts you coded. You review it before it is saved.
             </p>
+            {requestBacks.length > 0 && (
+              <div className="imp-actions">{requestBacks}</div>
+            )}
             {/* what leaves, stated before the controls that change it. The consent
                 sentence itself is in the pinned footer (SendFooter): up here it
                 scrolled out of view while Send stayed visible and enabled. */}
