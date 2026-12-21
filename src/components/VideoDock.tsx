@@ -217,6 +217,7 @@ export function VideoDock() {
   // the level in state too, so an open ⋯ menu follows it (its items are the
   // ones the row has given up)
   const [level, setLevel] = useState(0);
+  const menuFocus = useRef<string | undefined>(undefined);
   // each row of controls is measured, not the dock: the dock's own overflow
   // also counts the <video>, and that let a clipped strip pass as fitting.
   // A focused control that a step hides hands focus to the ⋯ now holding it,
@@ -225,7 +226,14 @@ export function VideoDock() {
     const el = rootEl.current;
     if (!el) return;
     const had = el.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    // and one focused in the open ⋯ menu, whose item a step may take away
+    // (back into the row): the layout effect below finds it a new home
+    const act = document.activeElement instanceof HTMLElement && document.activeElement.closest(".vmore")
+      ? document.activeElement.dataset.act : undefined;
+    const before = el.dataset.fit;
     setLevel(fitLevels(el, VDOCK_LEVELS, () => el.querySelectorAll(VDOCK_ROWS)));
+    // only a step that changed the level can take an item away
+    menuFocus.current = act && el.dataset.fit !== before ? act : undefined;
     if (had && !had.getClientRects().length)
       [...el.querySelectorAll<HTMLElement>(".vmorebtn")].find((b) => b.getClientRects().length)?.focus();
   }, []);
@@ -253,12 +261,26 @@ export function VideoDock() {
   const moreArrows = useMenuArrows(moreRef);
   // it grows leftward from ⋯, and docked at the sidebar's narrowest that ran
   // off the window's left edge: pulled back inside
+  // Re-run when the level changes too: a step with the menu open adds or
+  // removes items, and the menu's width with them.
   useLayoutEffect(() => {
     const el = moreRef.current;
     if (!moreMenu || !el) return;
+    el.style.left = `${moreMenu.x}px`;
     const over = 8 - el.getBoundingClientRect().left;
     if (over > 0) el.style.left = `${moreMenu.x + over}px`;
-  }, [moreMenu]);
+  }, [moreMenu, level]);
+  // A step that took the focused menu item away (it went back into the row)
+  // hands focus to that control in the row, or to ⋯ — never to <body>.
+  useLayoutEffect(() => {
+    const act = menuFocus.current;
+    menuFocus.current = undefined;
+    const a = document.activeElement;
+    if (!act || (a && a !== document.body && a.isConnected)) return;
+    const back = rootEl.current?.querySelector<HTMLElement>(`[data-act="${act}"]`);
+    if (back?.getClientRects().length && !(back as HTMLButtonElement).disabled) back.focus();
+    else moreBtn.current?.focus();
+  }, [level]);
   // Where each tab's media was last at. One <video> element serves every tab, so switching
   // tabs swaps its src and resets currentTime to 0 — this remembers each tab's position so
   // returning to it resumes where you left off. `switching` guards the reset: on a source
@@ -807,11 +829,11 @@ export function VideoDock() {
                 owning-transcript guard as up there. Docked, ⋯ ends the row. */}
             {(shut || docked) && owning && (
               <>
-                <button className="vbtn icononly vshort" onClick={syncToLine} title={syncTitle}
+                <button className="vbtn icononly vshort" data-act="sync" onClick={syncToLine} title={syncTitle}
                   aria-label="Go to the transcript line playing now">
                   <Icon name="target" size={fs + 2} />
                 </button>
-                <button className="vbtn icononly accentline vshort" disabled={preRoll} onClick={markAt}
+                <button className="vbtn icononly accentline vshort" data-act="mark" disabled={preRoll} onClick={markAt}
                   title={markTitle} aria-label="Add a session event at the playhead">
                   <Icon name="bookmark" size={fs + 2} />
                 </button>
@@ -823,7 +845,7 @@ export function VideoDock() {
               <Icon name={playing ? "pause" : "play"} size={fs} />
             </button>
             {"pictureInPictureEnabled" in document && document.pictureInPictureEnabled && (
-              <button className={"vbtn icononly vpip" + (pip ? " on" : "")} onClick={() => void togglePip()}
+              <button className={"vbtn icononly vpip" + (pip ? " on" : "")} data-act="pip" onClick={() => void togglePip()}
                 title={pip ? "Bring the video back to the dock" : "Pop the video out — a floating window you can move to another screen; every control here still drives it"}
                 aria-label={pip ? "Exit picture-in-picture" : "Open picture-in-picture"} aria-pressed={pip}>
                 <Icon name="pip" size={fs + 2} />
@@ -879,17 +901,17 @@ export function VideoDock() {
           {/* live, from the level: what the row has given up right now */}
           {(shut || (docked && level >= 3)) && (
             <>
-              <button className="vspeeditem" onClick={() => { setMoreMenu(null); syncToLine(); }} title={syncTitle}>
+              <button className="vspeeditem" data-act="sync" onClick={() => { setMoreMenu(null); syncToLine(); }} title={syncTitle}>
                 <Icon name="target" size={fs + 2} /> Go to the line playing now
               </button>
-              <button className="vspeeditem" disabled={preRoll} title={markTitle}
+              <button className="vspeeditem" data-act="mark" disabled={preRoll} title={markTitle}
                 onClick={() => { setMoreMenu(null); markAt(); }}>
                 <Icon name="bookmark" size={fs + 2} /> Mark an event here
               </button>
             </>
           )}
           {docked && level >= 4 && "pictureInPictureEnabled" in document && document.pictureInPictureEnabled && (
-            <button className="vspeeditem" aria-pressed={pip} onClick={() => { setMoreMenu(null); void togglePip(); }}>
+            <button className="vspeeditem" data-act="pip" aria-pressed={pip} onClick={() => { setMoreMenu(null); void togglePip(); }}>
               <Icon name="pip" size={fs + 2} /> {pip ? "Bring the video back" : "Picture-in-picture"}
             </button>
           )}

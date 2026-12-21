@@ -182,3 +182,14 @@ test("a step that hides the focused control hands focus to the ⋯ now holding i
   const tsx = src("./components/VideoDock.tsx");
   expect(tsx).toMatch(/const had = el\.contains\(document\.activeElement\)[\s\S]*?setLevel\(fitLevels\([\s\S]*?if \(had && !had\.getClientRects\(\)\.length\)\s*\[\.\.\.el\.querySelectorAll<HTMLElement>\("\.vmorebtn"\)\]\.find\(\(b\) => b\.getClientRects\(\)\.length\)\?\.focus\(\);/);
 });
+
+test("a step with the ⋯ menu open keeps focus and keeps the menu on screen", () => {
+  const tsx = src("./components/VideoDock.tsx");
+  // the menu's left-edge correction re-runs on a level change, from its anchor
+  expect(tsx).toMatch(/el\.style\.left = `\$\{moreMenu\.x\}px`;[\s\S]*?\}, \[moreMenu, level\]\);/);
+  // a focused menu item that a step takes away hands focus to its twin in the row, or to ⋯
+  expect(tsx).toMatch(/menuFocus\.current = act && el\.dataset\.fit !== before \? act : undefined;/);
+  expect(tsx).toMatch(/querySelector<HTMLElement>\(`\[data-act="\$\{act\}"\]`\)[\s\S]*?else moreBtn\.current\?\.focus\(\);\s*\}, \[level\]\);/);
+  // every action that moves between the row and the menu is tagged in both places
+  for (const act of ["sync", "mark", "pip"]) expect(tsx.match(new RegExp(`data-act="${act}"`, "g"))).toHaveLength(2);
+});
