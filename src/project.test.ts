@@ -733,3 +733,60 @@ test("a hand-edited plan or capsule id cannot crash the map or merge two capsule
   expect(cids.every((n) => n! < 2 ** 31)).toBe(true);
   for (const c of useStore.getState().codeClusters) expect(typeof c.rationale).toBe("string");
 });
+
+// The AI log, the marks and the ledger are hand-editable too, and the readers
+// added with every run's readout (the gates, Assist's Find attribution, the
+// review panel's Provenance) trust what they are given. Repaired here, once,
+// rather than guarded in each dialog.
+test("a malformed AI log loads as rows every readout can read", async () => {
+  const { runReadout } = await import("./ai/run");
+  expect(hostile({ aiLog: {} }).aiLog).toEqual([]);
+  const p = hostile({ aiLog: [null, 3, "x", { at: 5, task: { t: 1 }, model: ["m"], pid: null, runId: 7, outcome: {} },
+    { at: "2026-12-01T10:00:00Z", task: "suggest", model: "m", pid: "P01", lines: 1, redactions: 0, inTok: 1, outTok: 1, costUsd: 0 }] });
+  expect(p.aiLog).toHaveLength(2);
+  for (const r of p.aiLog) for (const k of ["at", "task", "model", "pid"] as const) expect(typeof r[k]).toBe("string");
+  expect(p.aiLog[0].runId).toBeUndefined();
+  expect(p.aiLog[0].outcome).toBeUndefined();
+  // the chooser's sort and Find's attribution, which threw on these rows
+  expect(() => runReadout(p.aiLog, (d) => d)).not.toThrow();
+  expect(() => p.aiLog.flatMap((c) => (c.task === "find" && c.runId ? [c.runId] : []))).not.toThrow();
+});
+
+test("a mark whose provenance is not text loads without it", () => {
+  const p = hostile({ aiFlags: {
+    "P01:1": { hash: "h", lenses: ["evaluation", 3], spans: [
+      { quote: "hi", reason: { r: 1 }, lens: "evaluation", model: {}, at: 5, runId: [], fix: 2 },
+      null, { reason: "no quote" }],
+      lensRun: { evaluation: "run_1", x: 4 }, rejected: [{ lens: "evaluation", quote: "x", fix: 1 }, null, { quote: 2 }],
+      displaced: { evaluation: { runId: 9, spans: [{ quote: "hi", lens: "evaluation", model: {} }] }, bad: 3 } },
+    "P01:2": null, "P01:3": { hash: 4, spans: [] }, "P01:4": { hash: "h", spans: "x" },
+  } });
+  expect(Object.keys(p.aiFlags)).toEqual(["P01:1", "P01:4"]);
+  const f = p.aiFlags["P01:1"];
+  expect(f.spans).toEqual([{ quote: "hi", reason: "", lens: "evaluation" }]);
+  expect(f.lenses).toEqual(["evaluation"]);
+  expect(f.lensRun).toEqual({ evaluation: "run_1" });
+  expect(f.rejected).toEqual([{ lens: "evaluation", quote: "x" }]);
+  expect(f.displaced).toEqual({ evaluation: { spans: [{ quote: "hi", reason: "", lens: "evaluation" }] } });
+  expect(p.aiFlags["P01:4"].spans).toEqual([]);
+});
+
+test("a rename or merge row naming no code is not loaded", async () => {
+  const { historyOf } = await import("./provenance");
+  const p = hostile({ ledger: [
+    { at: "2026-12-01", kind: "rename", codes: [], why: "", source: "you" },
+    { at: "2026-12-02", kind: "merge", codes: [], why: "", source: "you" },
+    { at: "2026-12-03", kind: "keep", codes: [], why: "", source: "you" },
+  ] });
+  expect(p.ledger!.map((d) => d.kind)).toEqual(["keep"]);
+  expect(() => historyOf(p.ledger!, "a")).not.toThrow();
+});
+
+test("a pair proposed both ways loads once, as first written", () => {
+  const p = hostile({ mergeProposals: [
+    { from: "a", into: "b", rationale: "first", tier: "duplicate" },
+    { from: "b", into: "a", rationale: "second", tier: "duplicate" },
+    { from: "a", into: "c", rationale: "other", tier: "overlap" },
+  ] });
+  expect(p.mergeProposals!.map((m) => [m.from, m.into])).toEqual([["a", "b"], ["a", "c"]]);
+});

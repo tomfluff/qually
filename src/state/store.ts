@@ -15,7 +15,7 @@ import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
 import { pairKey, refusedPairs } from "../sweep";
 import { clearInflight, takeInflight } from "../ai/inflight";
-import { FORMAT, VERSION, SPAN_SLACK, cleanHotbar, parseProject, type Project } from "../project";
+import { FORMAT, VERSION, SPAN_SLACK, cleanAiFlags, cleanAiLog, cleanHotbar, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
 import { isMarkerRows, markerIdent, markerKey, markerRows, parseMarkers, type Marker } from "../markers";
@@ -4145,6 +4145,10 @@ function migrateState(s: State) {
   // fields added after a persisted state was written (persist merges shallowly)
   s.ai.lenses ??= ["transcription"];
   s.pinnedTabs ??= [];
+  // what parseProject now repairs on the way in, for a workspace that took a
+  // hand-edited file before it did: every gate's readout reads these in render
+  s.aiLog = cleanAiLog(s.aiLog);
+  s.aiFlags = cleanAiFlags(s.aiFlags);
   s.aiGrounds ??= {};
   s.ledger ??= [];
   s.codeClusters = stampCids(s.codeClusters ?? [], { fromFile: true });

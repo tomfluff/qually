@@ -21,7 +21,8 @@
 // so a v1 file written before this existed still loads (openProject re-guesses).
 import type { Ai, AiCall, Answer, CodeGroup, Decision, DecisionSource, DefDraft, Line, LineFlags, Segment, SpeakerWeight } from "./state/store";
 import type { GroundRec } from "./ai/ground";
-import { isRepair } from "./ai/flag";
+import { isRepair, type Flag } from "./ai/flag";
+import { pairKey } from "./sweep";
 import type { Marker } from "./markers";
 
 export const FORMAT = "qually-project";
@@ -375,6 +376,53 @@ const cleanPlan = (a: PlanAction): PlanAction => {
   return out as unknown as PlanAction;
 };
 
+// The AI log and the marks are read inside render by every gate's readout, the
+// review panels and Provenance: a row that is not an object, or a field that is
+// not text, threw there. Repaired here, once; boot runs the same repair over a
+// workspace saved before it existed (migrateState).
+const optText = (o: Record<string, unknown>, keys: readonly string[]) => {
+  for (const k of keys) if (o[k] !== undefined && typeof o[k] !== "string") delete o[k];
+  return o;
+};
+const rows = (v: unknown) => (Array.isArray(v) ? v : [])
+  .filter((r): r is Record<string, unknown> => !!r && typeof r === "object" && !Array.isArray(r));
+export const cleanAiLog = (v: unknown): AiCall[] => rows(v).map((r) => optText(
+  { ...r, at: text(r.at), model: text(r.model), task: text(r.task), pid: text(r.pid) }, ["runId", "outcome"]) as unknown as AiCall);
+const cleanSpans = (v: unknown): Flag[] => rows(v).filter((s) => typeof s.quote === "string")
+  .map((s) => optText({ ...s, reason: text(s.reason), lens: text(s.lens) || "transcription" },
+    ["fix", "model", "at", "runId"]) as unknown as Flag);
+const textMap = (v: unknown) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {})
+  .filter(([, x]) => typeof x === "string")) as Record<string, string>;
+function cleanFlagRec(r: Record<string, unknown>, nested = true): LineFlags {
+  const out: Record<string, unknown> = { ...r, spans: cleanSpans(r.spans) };
+  if (out.lenses !== undefined) out.lenses = (Array.isArray(r.lenses) ? r.lenses : []).filter((x) => typeof x === "string");
+  if (out.lensRun !== undefined) out.lensRun = textMap(r.lensRun);
+  if (out.rejected !== undefined) out.rejected = rows(r.rejected)
+    .filter((x) => typeof x.lens === "string" && typeof x.quote === "string").map((x) => optText({ ...x }, ["fix"]));
+  if (out.displaced !== undefined) out.displaced = Object.fromEntries(Object.entries(
+    r.displaced && typeof r.displaced === "object" ? r.displaced : {})
+    .filter(([, d]) => !!d && typeof d === "object")
+    .map(([k, d]) => [k, optText({ ...d, spans: cleanSpans((d as Record<string, unknown>).spans) }, ["runId"])]));
+  const prev = r.prevReading as Record<string, unknown> | undefined;
+  if (prev !== undefined) {
+    if (nested && prev && typeof prev === "object" && typeof prev.hash === "string") out.prevReading = cleanFlagRec(prev, false);
+    else delete out.prevReading;
+  }
+  return out as unknown as LineFlags;
+}
+export const cleanAiFlags = (v: unknown): Record<string, LineFlags> => Object.fromEntries(
+  Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {})
+    .filter(([, r]) => !!r && typeof r === "object" && typeof (r as LineFlags).hash === "string")
+    .map(([k, r]) => [k, cleanFlagRec(r as Record<string, unknown>)]));
+
+// One card per pair: acceptance looks a proposal up by the unordered pair, so
+// A → B beside B → A showed two cards and acted on the first either way —
+// deleting the code the researcher chose to keep. The first one written stays.
+function onePerPair<T extends { from: string; into: string }>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((m) => { const k = pairKey(m.from, m.into); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
 // Refuse rather than corrupt: a file from a newer QuAlly may carry state this build
 // doesn't understand, and half-loading it would silently lose work.
 export function parseProject(text: string): Project {
@@ -431,16 +479,19 @@ export function parseProject(text: string): Project {
     hotbar: cleanHotbar(p.hotbar),
     video: p.video ?? {},
     ai: p.ai ?? { model: "gpt-5.6-luna", redactTerms: [], lenses: ["transcription"] },
-    aiFlags: p.aiFlags ?? {},
+    aiFlags: cleanAiFlags(p.aiFlags),
     aiGrounds: p.aiGrounds ?? {},
-    aiLog: p.aiLog ?? [],
+    aiLog: cleanAiLog(p.aiLog),
     // hand-editable like the rest of this file; a row with no kind or no code
     // list would break the exporter, so it never gets loaded. A kind this build
     // does not know is kept as written: it is shown by its raw name, counted
     // nowhere, and must survive the next save for the build that wrote it.
     ledger: (Array.isArray(p.ledger) ? p.ledger : []).filter((d): d is Decision =>
       !!d && typeof d.at === "string" && typeof d.kind === "string"
-      && Array.isArray(d.codes) && d.codes.every((c: unknown) => typeof c === "string"))
+      && Array.isArray(d.codes) && d.codes.every((c: unknown) => typeof c === "string")
+      // a rename or merge is read by who it was FROM (codes[0]): with no code
+      // named it is no history of anything, and historyOf would throw on it
+      && (d.codes.length > 0 || (d.kind !== "rename" && d.kind !== "merge")))
       // pid is rendered as text: an object there would throw inside render
       .map(({ pid, ...d }) => (typeof pid === "string" ? { ...d, pid } : d)),
     // hand-editable file: a malformed marker or a non-string summary would
@@ -526,7 +577,7 @@ export function parseProject(text: string): Project {
           !!c && typeof c.survivor === "string" && Array.isArray(c.codes)
           && c.codes.every((x: unknown) => typeof x === "string") && c.codes.length >= 2))
       : [],
-    mergeProposals: (Array.isArray(p.mergeProposals) ? p.mergeProposals : [])
+    mergeProposals: onePerPair((Array.isArray(p.mergeProposals) ? p.mergeProposals : [])
       .filter((m: unknown): m is NonNullable<Project["mergeProposals"]>[number] => {
         const x = m as Record<string, unknown> | null;
         return !!x && typeof x.from === "string" && typeof x.into === "string" && x.from !== x.into
@@ -537,7 +588,7 @@ export function parseProject(text: string): Project {
         ...(typeof x.model === "string" ? { model: x.model } : {}),
         ...(typeof x.runId === "string" ? { runId: x.runId } : {}),
         ...(x.flipped === true ? { flipped: true } : {}),
-        ...(typeof x.at === "string" ? { at: x.at } : {}) })),
+        ...(typeof x.at === "string" ? { at: x.at } : {}) }))),
     // hand-editable like everything else here: openProject maps over these and
     // derives nextAid from them, so a malformed entry would crash the load or
     // poison the counter

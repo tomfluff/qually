@@ -34,7 +34,9 @@ beforeAll(async () => {
         speakerFocusMode: "collapse",
       },
       ai: { model: "gpt-5", redactTerms: [] },
-      aiFlags: {}, aiLog: [],
+      // loaded from a hand-edited file before the loader repaired these
+      aiFlags: { "P01:1": { hash: "h", spans: [{ quote: "q", reason: "r", lens: "evaluation", model: {} }] } },
+      aiLog: [null, { at: 5, task: "find", model: "m", pid: "P01" }],
     },
   });
   ({ useStore } = await import("./state/store"));
@@ -63,4 +65,11 @@ test("old persisted state rehydrates into today's shape", () => {
   expect(savedUi).not.toHaveProperty("sectionFocus");
   expect(savedUi).not.toHaveProperty("blindVerdict");
   expect(savedUi).not.toHaveProperty("speakerFocusMode");
+});
+
+test("a workspace saved with a malformed AI log or mark comes back readable", () => {
+  const s = useStore.getState();
+  expect(s.aiLog).toHaveLength(1);
+  expect(s.aiLog[0].at).toBe("");
+  expect(s.aiFlags["P01:1"].spans[0]).not.toHaveProperty("model");
 });
