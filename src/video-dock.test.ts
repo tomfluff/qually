@@ -6,6 +6,7 @@
 import { test, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { chooseLevel } from "./fitLevels";
+import { gripKeyStep } from "./components/EventList";
 import { loadGeom, VDOCK_LEVELS, VDOCK_ROWS, VDOCK_HYST, widthBounds, menuPlace } from "./components/VideoDock";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
@@ -202,7 +203,9 @@ test("docked and open, the video has its own divider, and the Events divider nev
   // the same grip as Events: a separator with a value, sized by the codes' slack only
   // its value is the picture as drawn (a squeezed one too), in a declared range
   expect(tsx).toMatch(/\{docked && !shut && cur && \(\s*<HeightGrip height=\{picH\} label="Resize the video" \{\.\.\.VIDEO_H\} room=\{codesRoom\}/);
-  expect(ev).toMatch(/role="separator" aria-orientation="horizontal" tabIndex=\{0\}\s*aria-label=\{label\} aria-valuemin=\{min\} aria-valuemax=\{max\} aria-valuenow=\{Math\.round\(clamp\(height\)\)\}/);
+  // the value is the height drawn, and the range widens to hold a squeezed one
+  expect(ev).toMatch(/role="separator" aria-orientation="horizontal" tabIndex=\{0\}\s*aria-label=\{label\} title=\{hint\} aria-valuemin=\{Math\.min\(min, now\)\} aria-valuemax=\{Math\.max\(max, now\)\} aria-valuenow=\{now\}/);
+  expect(ev).toMatch(/const now = Math\.round\(height\);/);
   // Events grows into the codes' slack only while a docked video is open
   expect(ev).toMatch(/const eventsRoom = \(\) => \(document\.querySelector\("\.vdock\.docked:not\(\.collapsed\)"\) \? codesRoom\(\) : Infinity\);/);
   expect(ev).toMatch(/<HeightGrip height=\{height\} \{\.\.\.EVENT_H\} room=\{eventsRoom\}/);
@@ -233,12 +236,14 @@ test("the video divider saves only a real change, never 0 from a drag, and a dou
   expect(clampVideoHeight(VIDEO_H.min)).toBe(VIDEO_H.min);
   expect(EVENT_H).toEqual({ min: 72, max: 720 });
   expect(tsx).toMatch(/onHeight=\{\(h\) => useStore\.getState\(\)\.setUi\(\{ videoDockHeight: h \}\)\}/);
-  // a click, or an arrow with no room, saves nothing
-  expect(ev).toMatch(/if \(last !== startH\) onHeight\(last\);/);
-  expect(ev).toMatch(/if \(grow <= 0 && e\.key === "ArrowUp"\) return; \/\/ no room: nothing to save/);
-  expect(ev).toMatch(/if \(Math\.round\(to\) !== Math\.round\(now\)\) onHeight\(to\);/);
-  // the way back to natural
-  expect(ev).toMatch(/onDoubleClick=\{onReset\}/);
+  // a click saves nothing, and a drag that ends where it began takes its preview back
+  expect(ev).toMatch(/if \(last !== startH\) onHeight\(last\);[^\n]*\n\s*else if \(preview\) preview\(null\); else panel\.style\.height = was;/);
+  expect(tsx).toMatch(/dockVars\(h \?\? useStore\.getState\(\)\.ui\.videoDockHeight\)/);
+  // the way back to natural: double-click or Enter, said in the separator's description
+  expect(ev).toMatch(/const reset = onReset && \(\(\) => \{ onReset\(\); preview\?\.\(null\); \}\);/);
+  expect(ev).toMatch(/onDoubleClick=\{reset\}/);
+  expect(ev).toMatch(/if \(e\.key === "Enter" && reset\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); reset\(\); return; \}/);
+  expect(tsx).toMatch(/hint="[^"]*Double-click or press Enter for its natural height\."/);
   expect(tsx).toMatch(/onReset=\{\(\) => useStore\.getState\(\)\.setUi\(\{ videoDockHeight: 0 \}\)\}/);
 });
 
@@ -247,4 +252,19 @@ test("a wider window re-fits a collapsed floating dock, and blocked storage can'
   expect(tsx).toMatch(/const onResize = \(\) => \{ setGeom\(\(g\) => \(\{ \.\.\.g \}\)\); fit\(true\); \};/);
   expect(tsx).toMatch(/const debugFit = \(\) => \{ try \{ return localStorage\.getItem\("qually-debug-fit"\) === "1"; \} catch \{ return false; \} \};/);
   expect(tsx).toMatch(/if \(n !== cur && debugFit\(\)\)/);
+});
+
+test("an arrow on a divider saves only a step that changes what is drawn", () => {
+  const [min, max] = [48, 900];
+  expect(gripKeyStep("ArrowUp", 200, Infinity, min, max)).toBe(216);
+  expect(gripKeyStep("ArrowDown", 200, Infinity, min, max)).toBe(184);
+  expect(gripKeyStep("ArrowUp", 200, 5, min, max)).toBe(205);     // only the room there is
+  expect(gripKeyStep("ArrowUp", 200, 0, min, max)).toBeNull();    // no room: nothing saved
+  expect(gripKeyStep("ArrowUp", 900, Infinity, min, max)).toBeNull();
+  expect(gripKeyStep("ArrowDown", 56, Infinity, min, max)).toBe(48); // down to the floor
+  expect(gripKeyStep("ArrowDown", 48, Infinity, min, max)).toBeNull();
+  // squeezed under the floor by a short window: down would only save the floor
+  // over a larger preference, with nothing drawn any smaller
+  expect(gripKeyStep("ArrowDown", 20, Infinity, min, max)).toBeNull();
+  expect(gripKeyStep("ArrowDown", 0, Infinity, min, max)).toBeNull();
 });

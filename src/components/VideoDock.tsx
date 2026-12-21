@@ -782,9 +782,11 @@ export function VideoDock() {
           the picture's height — the codes give the room, never Events */}
       {docked && !shut && cur && (
         <HeightGrip height={picH} label="Resize the video" {...VIDEO_H} room={codesRoom}
+          hint="Drag, or use the arrow keys, to resize. Double-click or press Enter for its natural height."
           onReset={() => useStore.getState().setUi({ videoDockHeight: 0 })}
           target={(g) => g.parentElement!.querySelector("video")!}
-          preview={(h) => { for (const [k, v] of Object.entries(dockVars(h))) rootEl.current?.style.setProperty(k, v); }}
+          // null: back to the stored height (a drag that ended where it began, a reset)
+          preview={(h) => { for (const [k, v] of Object.entries(dockVars(h ?? useStore.getState().ui.videoDockHeight))) rootEl.current?.style.setProperty(k, v); }}
           onHeight={(h) => useStore.getState().setUi({ videoDockHeight: h })} />
       )}
       {docked && (

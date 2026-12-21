@@ -191,20 +191,36 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
 // on each drag and key press, since it changes as the panels around it do.
 // Nothing is saved unless the height actually changed: a click, or an arrow
 // with no room, must not pin the height on screen (a video at its natural
-// height, or one a short window has squeezed). `onReset` (double-click) gives
-// the panel back its natural size, where it has one.
+// height, or one a short window has squeezed), and a drag that ends where it
+// began puts the panel back as the store has it (`preview(null)`).
+// `onReset` (double-click, or Enter) gives the panel back its natural size,
+// where it has one. `height` is the panel as drawn: the separator's value, and
+// its range widens to hold one the window has squeezed under `min`.
+// One arrow press on a divider: the height to save, or null when the press
+// would change nothing drawn — up with no room, or down on a panel the window
+// has already squeezed under the floor (saving the floor there would only
+// lower the preference, and keep it small once the window grows again).
+export function gripKeyStep(key: "ArrowUp" | "ArrowDown", drawn: number, room: number, min: number, max: number): number | null {
+  const clamp = (h: number) => Math.max(min, Math.min(max, h));
+  const to = clamp(drawn + (key === "ArrowUp" ? Math.min(16, room) : -16));
+  return (key === "ArrowUp" ? to > drawn + 0.5 : to < drawn - 0.5) ? to : null;
+}
+
 export function HeightGrip({ height, onHeight, label = "Resize the events list",
-  min, max, target = (g) => g.parentElement as HTMLElement, preview, room, onReset }: {
+  min, max, target = (g) => g.parentElement as HTMLElement, preview, room, onReset, hint }: {
   height: number; onHeight: (h: number) => void; label?: string; min: number; max: number;
-  target?: (grip: HTMLElement) => HTMLElement; preview?: (h: number) => void; room?: () => number;
-  onReset?: () => void;
+  target?: (grip: HTMLElement) => HTMLElement; preview?: (h: number | null) => void; room?: () => number;
+  onReset?: () => void; hint?: string;
 }) {
   const clamp = (h: number) => Math.max(min, Math.min(max, h));
+  const reset = onReset && (() => { onReset(); preview?.(null); });
+  const now = Math.round(height);
   const down = (e: React.MouseEvent) => {
     e.preventDefault();
     const panel = target(e.currentTarget as HTMLElement);
     const startY = e.clientY;
     const startH = panel.getBoundingClientRect().height;
+    const was = panel.style.height;
     const most = startH + (room?.() ?? Infinity);
     let last = startH;
     const move = (ev: MouseEvent) => {
@@ -219,6 +235,7 @@ export function HeightGrip({ height, onHeight, label = "Resize the events list",
       document.removeEventListener("mouseup", up);
       document.body.style.cursor = "";
       if (last !== startH) onHeight(last); // one store write per drag, none for a click
+      else if (preview) preview(null); else panel.style.height = was;
     };
     document.body.style.cursor = "row-resize";
     document.addEventListener("mousemove", move);
@@ -226,19 +243,18 @@ export function HeightGrip({ height, onHeight, label = "Resize the events list",
   };
   return (
     <div className="evgrip" role="separator" aria-orientation="horizontal" tabIndex={0}
-      aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={Math.round(clamp(height))}
-      onMouseDown={down} onDoubleClick={onReset}
+      aria-label={label} title={hint} aria-valuemin={Math.min(min, now)} aria-valuemax={Math.max(max, now)} aria-valuenow={now}
+      onMouseDown={down} onDoubleClick={reset}
       onKeyDown={(e) => {
+        if (e.key === "Enter" && reset) { e.preventDefault(); e.stopPropagation(); reset(); return; }
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
         // the divider's arrow, not the transcript's: App's window handler
         // would also move the coding selection on the same press
         e.preventDefault(); e.stopPropagation();
         // from the height on screen (a natural-height video has no stored one)
-        const now = target(e.currentTarget as HTMLElement).getBoundingClientRect().height;
-        const grow = e.key === "ArrowUp" ? Math.min(16, room?.() ?? Infinity) : -16;
-        if (grow <= 0 && e.key === "ArrowUp") return; // no room: nothing to save
-        const to = clamp(now + grow);
-        if (Math.round(to) !== Math.round(now)) onHeight(to);
+        const drawn = target(e.currentTarget as HTMLElement).getBoundingClientRect().height;
+        const to = gripKeyStep(e.key, drawn, room?.() ?? Infinity, min, max);
+        if (to !== null) onHeight(to);
       }} />
   );
 }
