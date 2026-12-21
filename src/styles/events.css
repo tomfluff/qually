@@ -32,9 +32,10 @@
 /* the type, standing in for a missing note — the same voice as the colour bar */
 .markerRow .mkkey { font-weight:700; font-size:.85em; letter-spacing:.02em;
   text-transform:uppercase; color:var(--mk-c); }
-.markerRow .mklabel { flex:1; min-width:0; line-height:1.4; color:var(--fg); }
+/* an event between transcript lines reads in the reading font, like the lines */
+.markerRow .mklabel { flex:1; min-width:0; line-height:1.4; color:var(--fg); font-family:var(--read-font); }
 .markerRow .mkempty { color:var(--muted); }
-.markerRow .mkedit { flex:1; min-width:0; font:inherit; line-height:1.4;
+.markerRow .mkedit { flex:1; min-width:0; font:inherit; font-family:var(--read-font); line-height:1.4;
   resize:none; overflow:hidden; padding:3px 6px; color:var(--fg);
   background:var(--bg); border:1px solid var(--mk-c); border-radius:5px; }
 /* delete stays visible on touch/keyboard, quiet until the row is under the pointer */
