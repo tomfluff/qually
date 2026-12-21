@@ -131,6 +131,19 @@ test("a transcript named like a view imports under a name that can open, and say
   expect(S().segments.some((x) => x.pid === "notes (transcript)" && x.code === "Greeting")).toBe(true);
 });
 
+// "notes.csv" and "notes (transcript).csv" both import as “notes (transcript)”.
+// Which file the loaded one came from is not recorded, so landing either on
+// the other asks first, with "Import as new" to keep both.
+test("a view-named file that lands on a loaded transcript asks before replacing it", async () => {
+  useStore.setState({ pendingImports: [] });
+  await S().importFiles([new File(["line_id,speaker,text\n1,P,the other file\n"], "notes (transcript).csv")]);
+  await S().importFiles([new File(["line_id,speaker,text\n1,P,hello notes\n"], "notes.csv")]).catch(() => {});
+  expect(S().transcripts["notes (transcript)"].lines[0].text).toBe("the other file");
+  expect(S().pendingImports.map((x) => x.pid)).toEqual(["notes (transcript)"]);
+  S().resolveImport("new");
+  expect(S().transcripts["notes (transcript) (2)"].lines[0].text).toBe("hello notes");
+});
+
 test("a fresh rename is not mistaken for a pending one with the same code", () => {
   useStore.setState({ codePlan: [{ code: "A", action: "rename", newName: "Y", rationale: "", source: "ai" }] });
   // the answer renames A again, onto a name a code outside the run holds

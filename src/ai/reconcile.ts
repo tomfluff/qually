@@ -532,15 +532,6 @@ export function mergeFocusResults(
   refused: Set<string> = new Set(),
 ): { clusters: ClusterProposal[]; actions: CodeAction[]; replaced: number; fresh: ReconcilePlan } {
   const live = new Set(codes);
-  const fresh: ReconcilePlan = {
-    // whole or not at all: the model judged THESE codes as one, and what is
-    // left after a member is renamed away may be context codes only — a
-    // cluster nobody asked about, which would still evict pending work
-    clusters: answer.clusters.filter((c) => c.codes.every((k) => live.has(k))),
-    actions: answer.actions.filter((a) => live.has(a.code)
-      && (a.action !== "merge" || (!!a.into && live.has(a.into)))
-      && !renameTaken(codes, a)),
-  };
   // the members that will still be proposed once D3 has run, by the store's
   // own trimming rule (survivor first, then each member not refused against
   // any kept one); `fresh` itself stays whole, for the store to count
@@ -548,6 +539,25 @@ export function mergeFocusResults(
     const kept = [c.survivor];
     for (const m of c.codes) if (m !== c.survivor && !kept.some((k) => refused.has(pairKey(m, k)))) kept.push(m);
     return kept.length >= 2 ? kept : [];
+  };
+  // ...except where that trimming would take out every focus code: what is
+  // left (context codes only) is a merge nobody asked about, which would evict
+  // their pending work and land on the map. Such a cluster goes on with its
+  // survivor and focus members alone, so the store trims it to what was asked
+  // (or drops it, counted as refused).
+  const asked = (c: ClusterProposal) => {
+    const k = unrefused(c);
+    return !k.length || k.some((x) => reviewedFocus.has(x)) || !c.codes.some((x) => reviewedFocus.has(x)) ? c
+      : { ...c, codes: c.codes.filter((x) => x === c.survivor || reviewedFocus.has(x)) };
+  };
+  const fresh: ReconcilePlan = {
+    // whole or not at all: the model judged THESE codes as one, and what is
+    // left after a member is renamed away may be context codes only — a
+    // cluster nobody asked about, which would still evict pending work
+    clusters: answer.clusters.filter((c) => c.codes.every((k) => live.has(k))).map(asked),
+    actions: answer.actions.filter((a) => live.has(a.code)
+      && (a.action !== "merge" || (!!a.into && live.has(a.into)))
+      && !renameTaken(codes, a)),
   };
   const freshMembers = new Set([
     ...fresh.clusters.flatMap(unrefused),

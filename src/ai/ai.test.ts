@@ -151,6 +151,15 @@ describe("scanChunk — what the model says is not trusted", () => {
     expect(flags[2][1].lens).toBe("emotion");
   });
 
+  it("keeps one mark per lens and quote: the second is the same finding, not an unusable answer", async () => {
+    const { flags, dropped } = await run([
+      { line_id: 2, lens: "emotion", quote: "I hate this chart", note: "frustration" },
+      { line_id: 2, lens: "emotion", quote: "I hate this chart", note: "annoyance" },
+    ]);
+    expect(flags[2].map((f) => f.reason)).toEqual(["frustration"]);
+    expect(dropped).toBe(0);
+  });
+
   it("drops a mark from a lens that wasn't requested", async () => {
     const { flags } = await run([{ line_id: 2, lens: "desire", quote: "ticket marks", note: "x" }]);
     expect(flags[2]).toBeUndefined();
@@ -408,6 +417,18 @@ describe("focus reconcile boundaries", () => {
     expect(out.clusters.map((c) => c.survivor)).toEqual(["p", "x"]);
     expect(out.actions.map((a) => a.code)).toEqual(["p"]);
     expect(out.replaced).toBe(2);
+  });
+  it("landing: refusals never leave a focus proposal holding only context codes", async () => {
+    const { mergeFocusResults } = await import("./reconcile");
+    const { pairKey } = await import("../sweep");
+    // focus A; the model proposes A, B, C under B, and A–B was turned down:
+    // trimmed by the store's rule that would offer B + C, neither of them asked about
+    const pendingActions = [{ code: "C", action: "remove" as const, rationale: "" }];
+    const fresh = { clusters: [{ survivor: "B", codes: ["A", "B", "C"], rationale: "" }], actions: [] };
+    const out = mergeFocusResults([], pendingActions, fresh, new Set(["A"]), ["A", "B", "C"], new Set([pairKey("A", "B")]));
+    expect(out.actions.map((a) => a.code)).toEqual(["C"]);
+    // what goes on to the store carries no context-only merge to land
+    expect(out.clusters.every((c) => c.codes.includes("A"))).toBe(true);
   });
   it("landing: a fresh ACTION also evicts the pending work on its code", async () => {
     const { mergeFocusResults } = await import("./reconcile");

@@ -253,7 +253,11 @@ export async function scanChunk(opts: {
     // and no ballooning past any plausible repair of the quote.
     const fix = f.lens === "transcription" ? opts.redaction.restore(f.fix?.trim() ?? "") : "";
     const fixOk = fix && fix !== quote && !opts.redaction.hasPlaceholder(fix) && lineSafe(fix, quote);
-    (flags[f.line_id] ??= []).push({
+    // one mark per lens and quote, which is what a rejection and its undo act
+    // on: a repeat is the same finding, so it is skipped, not counted unusable
+    const have = flags[f.line_id] ??= [];
+    if (have.some((x) => x.lens === f.lens && x.quote === quote)) continue;
+    have.push({
       // the note is shown in the mark popover and exported to
       // ai-observations.csv, both read by the researcher who listed the terms —
       // restore it like the quote beside it

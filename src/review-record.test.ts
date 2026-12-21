@@ -47,8 +47,8 @@ describe("merge proposals (D3)", () => {
     // Consolidate proposing the same pair: the member leaves, the cluster drops
     useStore.getState().applyReconcilePlan([{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "" }], [], false);
     expect(useStore.getState().codeClusters).toEqual([]);
-    // undo the Consolidate landing, then the Reject: the pair is proposable again
-    useStore.getState().undo();
+    // a landing whose every proposal was refused changed nothing, so it is no
+    // undo step: one Ctrl+Z takes back the Reject, and the pair is proposable again
     useStore.getState().undo();
     expect(useStore.getState().mergeProposals).toHaveLength(1);
     useStore.getState().applyReconcilePlan([{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "" }], [], false);

@@ -285,3 +285,62 @@ test("Undo this run reaches marks on the other reading of a translated line", ()
   get().undoFlagRun("new");
   expect(get().aiFlags["P:1"].spans).toEqual([{ ...sub, runId: "old" }]);
 });
+
+// A candidate collapsing into its accepted twin is the same coding twice; its
+// note is not, so it travels into the row that stays (mergeInto's rule)
+test("accepting a candidate into its accepted twin keeps the candidate's note", () => {
+  const seg = { pid: "P", start: 1, end: 1, code: "A", proposedBy: "AI · m" };
+  useStore.setState({ segments: [
+    { ...seg, sid: 1, status: "accepted", notes: "mine" },
+    { ...seg, sid: 2, status: "candidate", notes: "why the model thought so" },
+    { ...seg, sid: 3, status: "candidate", notes: "again", start: 2, end: 2 },
+    { ...seg, sid: 4, status: "accepted", notes: "", start: 2, end: 2 },
+  ] });
+  get().acceptCandidates([2]);
+  expect(get().segments.find((x) => x.sid === 1)?.notes).toBe("mine\nwhy the model thought so");
+  get().setStatus(3, "accepted");
+  expect(get().segments.map((x) => [x.sid, x.notes])).toEqual([[1, "mine\nwhy the model thought so"], [4, "again"]]);
+});
+
+// An island rerun whose every proposal was refused replaced nothing: it must
+// not evict the island's pending work while its receipt says nothing landed
+test("an island rerun whose proposals were all refused leaves the pending work", () => {
+  get().applyReconcilePlan([{ survivor: "A", codes: ["A", "B"], rationale: "pending" }], [], false, "ai", "m", "old");
+  const pending = get().codeClusters;
+  get().logDecision({ kind: "dismiss", codes: ["A", "B"], why: "", source: "ai" });
+  // CodeMapView's island path: intersecting pending work is taken out first
+  const dropped = get().applyReconcilePlan([{ survivor: "B", codes: ["A", "B"], rationale: "again" }], [],
+    false, "ai", "m", "island");
+  expect(dropped.clusters).toBe(1);
+  expect(get().codeClusters).toEqual(pending);
+});
+
+// One record per line holds one reading's marks. Scanning the other reading
+// replaced the record; switching back must find the first reading's marks and
+// rejections, and Undo this run must bring them back.
+test("scanning the translation keeps the source reading's marks and rejections", () => {
+  const both = lines.map((l) => ({ ...l, en: "it was slow (en)" }));
+  useStore.setState({ transcripts: { P: { lines: both } } });
+  get().addFlags("P", { 1: [mark, { ...mark, quote: "was" }] }, [both[0]], [mark.lens], { runId: "src" });
+  get().rejectMark("P", 1, mark.lens, "was");
+  const source = get().aiFlags["P:1"];
+  const en = { ...both[0], text: both[0].en };
+  get().addFlags("P", { 1: [{ ...mark, quote: "(en)" }] }, [en], [mark.lens], { runId: "en" });
+  get().undoFlagRun("en");
+  expect(get().aiFlags["P:1"]).toEqual(source);
+  // and read again in the other reading, the source's rejection still holds
+  get().addFlags("P", { 1: [{ ...mark, quote: "(en)" }] }, [en], [mark.lens], { runId: "en2" });
+  get().addFlags("P", { 1: [{ ...mark, quote: "was" }] }, [both[0]], ["other"], { runId: "src2" });
+  expect(get().aiFlags["P:1"].rejected).toEqual(source.rejected);
+  expect(get().aiFlags["P:1"].spans.map((s) => s.quote)).toEqual(["slow"]);
+});
+
+// Two marks on the same words under one lens are one finding: rejecting it
+// takes both, and Ctrl+Z puts the mark back
+test("rejecting a mark takes every copy of it", () => {
+  get().addFlags("P", { 1: [mark, { ...mark, reason: "again" }] }, [lines[0]], [mark.lens], { runId: "scan" });
+  get().rejectMark("P", 1, mark.lens, mark.quote);
+  expect(get().aiFlags["P:1"].spans).toEqual([]);
+  get().undo();
+  expect(get().aiFlags["P:1"].spans.map((s) => s.quote)).toEqual([mark.quote]);
+});

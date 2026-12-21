@@ -396,7 +396,13 @@ export interface LineFlags { hash: string; lenses?: string[]; spans: Flag[];
   /** marks the researcher rejected on this text (D2): a re-scan or a re-read
       does not bring them back. Keyed to `hash` like the spans, so an edited
       line forgets them and may be proposed again. */
-  rejected?: { lens: string; quote: string; fix?: string }[] }
+  rejected?: { lens: string; quote: string; fix?: string }[];
+  /** the other reading's record (source or translation), kept when this one
+      replaced it: one record per line holds one reading, and scanning the
+      translation must not throw away the source's marks and rejections. A
+      scan of that reading, or undoing the run that replaced it, brings it back. */
+  prevReading?: LineFlags }
+const withoutPrev = ({ prevReading: _drop, ...rec }: LineFlags): LineFlags => rec;
 const rejectedMark = (rejected: LineFlags["rejected"], sp: Flag) =>
   rejected?.some((r) => r.lens === spanLens(sp) && r.quote === sp.quote && (r.fix === undefined || r.fix === sp.fix));
 
@@ -1210,6 +1216,13 @@ function staleGrounds(s: State, next: State["codebook"]): Partial<State> {
 
 // The merge itself, silent: no pushUndo, no announce — mergeCode wraps it for
 // the single-pair path, applyCluster composes several under ONE history entry.
+// Two codings collapsing into one row: the coding is the same, but both notes
+// still belong to the excerpt. A previous collapse may already have carried
+// this whole note across.
+const withNote = (kept: Segment, gone: Segment): Segment =>
+  gone.notes?.trim() && !`\n${kept.notes ?? ""}\n`.includes(`\n${gone.notes}\n`)
+    ? { ...kept, notes: kept.notes ? kept.notes + "\n" + gone.notes : gone.notes } : kept;
+
 function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: string, into: string) {
   if (norm(from) === norm(into)) return;
   const s = get();
@@ -1219,11 +1232,7 @@ function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: str
     const x = norm(seg.code) === norm(from) ? { ...seg, code: into } : seg;
     const key = [x.pid, x.start, x.end, norm(x.code), x.proposedBy, x.status].join("\u0000");
     const kept = merged.get(key);
-    if (!kept) merged.set(key, x);
-    // The coding collapsed, but both notes still belong to the excerpt. A
-    // previous merge may already have carried this whole note across.
-    else if (x.notes?.trim() && !`\n${kept.notes ?? ""}\n`.includes(`\n${x.notes}\n`))
-      merged.set(key, { ...kept, notes: kept.notes ? kept.notes + "\n" + x.notes : x.notes });
+    merged.set(key, kept ? withNote(kept, x) : x);
   }
   const cb = { ...s.codebook }; delete cb[from];
   if (!cb[into].def && s.codebook[from].def)
@@ -1553,7 +1562,11 @@ export const useStore = create<State>()(
               const incomingEn = new Map(lines.map((l) => [l.id, l.en?.trim() ?? ""]));
               const losesTranslation = old?.lines.some((l) =>
                 l.enOrig !== undefined || (l.en?.trim() && incomingEn.get(l.id) !== l.en.trim())) ?? false;
-              if (old && (segs.length || s.stretches.some((x) => x.pid === pid)
+              // "notes.csv" and "notes (transcript).csv" both land here, and
+              // which file the loaded one came from is not kept: either one
+              // landing on the other asks, so Import as new can keep both
+              const twoFiles = RESERVED_VIEWS.some((v) => pid === transcriptPid(v));
+              if (old && (twoFiles || segs.length || s.stretches.some((x) => x.pid === pid)
                 || s.answers.some((a) => a.points.some((pt) => pt.refs.some((r) => r.startsWith(`${pid}:`))))
                 || old.lines.some((l) => l.orig !== undefined) || losesTranslation)) {
                 const { map: _m, ...preview } = previewImport(segs, old.lines, lines,
@@ -2232,7 +2245,12 @@ export const useStore = create<State>()(
         for (const l of lines) {
           const key = `${pid}:${l.id}`;
           const hash = hashLine(l.text);
-          const prev = next[key]?.hash === hash ? next[key] : undefined;
+          const cur = next[key];
+          // the record this reading had, in front or kept behind the other one
+          const prev = cur?.hash === hash ? cur : cur?.prevReading?.hash === hash ? cur.prevReading : undefined;
+          // and the one it is not, kept behind it (an edited line's old text too:
+          // harmless, since nothing shows a record whose hash matches no text)
+          const other = cur && cur.hash !== hash ? withoutPrev(cur) : cur?.prevReading;
           const had = prev ? prev.lenses ?? ["transcription"] : [];
           const redo = opts.rescan ? scanned : scanned.filter((x) => !had.includes(x));
           const kept = (prev?.spans ?? []).filter((s) => !redo.includes(spanLens(s)));
@@ -2261,6 +2279,7 @@ export const useStore = create<State>()(
             ...(Object.keys(displaced).length ? { displaced } : {}),
             ...(Object.keys(lensRun).length ? { lensRun } : {}),
             ...(rejected.length ? { rejected } : {}),
+            ...(other ? { prevReading: other } : {}),
           };
         }
         // Line-entry redo snapshots hold flags too, even for callers without a run id.
@@ -2280,11 +2299,14 @@ export const useStore = create<State>()(
           const l = s.transcripts[key.slice(0, at)]?.lines.find((x) => String(x.id) === key.slice(at + 1));
           return !!l && (hashLine(l.text) === hash || (l.en !== undefined && hashLine(l.en) === hash));
         };
-        for (const [key, rec] of Object.entries(s.aiFlags)) {
+        // undefined: the run left this record alone; null: nothing is left of it
+        const undoRec = (key: string, rec: LineFlags): LineFlags | null | undefined => {
           const spans = rec.spans.filter((sp) => sp.runId !== runId);
-          const { lensRun: owners = {}, displaced: before, ...rest } = rec;
-          if (spans.length === rec.spans.length && !Object.values(owners).includes(runId)) continue;
-          touched.push(key);
+          const { lensRun: owners = {}, displaced: before, prevReading: other, ...rest } = rec;
+          // the other reading's record may hold this run's marks too
+          const otherNow = other && undoRec(key, other);
+          const behind = otherNow === undefined ? other : otherNow ?? undefined;
+          if (spans.length === rec.spans.length && !Object.values(owners).includes(runId) && otherNow === undefined) return undefined;
           const lensRun = { ...owners };
           const displaced = { ...before };
           const lenses = (rec.lenses ?? ["transcription"]).filter((lens) => {
@@ -2297,11 +2319,22 @@ export const useStore = create<State>()(
             spans.push(...prior.spans.filter((sp) => !rejectedMark(rec.rejected, sp)));
             return true;
           });
-          if (!lenses.length && !spans.length && !rec.rejected?.length) delete aiFlags[key];
-          else aiFlags[key] = { ...rest, lenses, spans,
+          const now: LineFlags = { ...rest, lenses, spans,
             ...(Object.keys(displaced).length ? { displaced } : {}),
             ...(Object.keys(lensRun).length ? { lensRun } : {}),
           };
+          if (lenses.length || spans.length) return behind ? { ...now, prevReading: behind } : now;
+          // this reading is read by nothing now: the other one, if it is still
+          // on the line, comes back to the front (with this one's rejections
+          // kept behind it)
+          if (behind && live(key, behind.hash)) return rec.rejected?.length ? { ...behind, prevReading: now } : behind;
+          return rec.rejected?.length ? now : null;
+        };
+        for (const [key, rec] of Object.entries(s.aiFlags)) {
+          const now = undoRec(key, rec);
+          if (now === undefined) continue;
+          touched.push(key);
+          if (now) aiFlags[key] = now; else delete aiFlags[key];
         }
         if (touched.length) set({ aiFlags, redoStack: [], ...flagHistory(s, touched) });
       },
@@ -2344,8 +2377,11 @@ export const useStore = create<State>()(
         if (stack.length > UNDO_CAP) stack.shift();
         // redoStack cleared too: redoing an older line edit would restore the flag
         // snapshot from before this rejection — the rejected mark would come back
+        // every copy: the rejection below matches them all by lens and quote,
+        // so one left standing would be a mark already rejected (restoreMark
+        // treats them as one too)
         set({ undoStack: stack, redoStack: [], selRun: false, aiFlags: { ...s.aiFlags, [key]: { ...cur,
-          spans: cur.spans.filter((x) => x !== span),
+          spans: cur.spans.filter((x) => (x.lens ?? "transcription") !== lens || x.quote !== quote),
           rejected: [...(cur.rejected ?? []), rec] } } });
         get().logDecision({ kind: "reject-mark", codes: [], source: "ai", ...(span.model ? { model: span.model } : {}), pid,
           why: `Rejected ${lens === SUBST_LENS ? "the substitution" : lens === "transcription" ? "the transcription fix" : "the observation"} “${quote}”${span.fix ? ` → “${span.fix}”` : ""} at ${pid}:${id}` });
@@ -2932,7 +2968,7 @@ export const useStore = create<State>()(
           && x.start === seg.start && x.end === seg.end && norm(x.code) === norm(seg.code)
           && x.proposedBy === seg.proposedBy && x.status === status);
         set({ segments: twin
-          ? s.segments.filter((x) => x.sid !== sid)
+          ? s.segments.filter((x) => x.sid !== sid).map((x) => (x === twin ? withNote(x, seg) : x))
           : s.segments.map((x) => x.sid === sid ? { ...x, status } : x) });
         // The ledger is history, so changing an earlier verdict is a new row,
         // not an edit to the first one. Restricting this to the persisted AI
@@ -2971,10 +3007,12 @@ export const useStore = create<State>()(
         // the same twin rule setStatus follows: a candidate whose accepted twin
         // already exists merges into it rather than doubling the row
         const twin = (x: Segment) => JSON.stringify([x.pid, x.start, x.end, norm(x.code), x.proposedBy]);
-        const accepted = new Set(get().segments.filter((y) => !ids.has(y.sid) && y.status === "accepted").map(twin));
-        const drop = new Set(take.filter((x) => accepted.has(twin(x))).map((x) => x.sid));
-        set({ segments: get().segments.filter((x) => !drop.has(x.sid))
-          .map((x) => (ids.has(x.sid) ? { ...x, status: "accepted" } : x)) });
+        const accepted = new Map(get().segments.filter((y) => !ids.has(y.sid) && y.status === "accepted").map((y) => [twin(y), y]));
+        const drop = take.filter((x) => accepted.has(twin(x)));
+        // the candidate's note goes with it into the twin that stays
+        const into = new Map(drop.map((x) => [accepted.get(twin(x))!.sid, x]));
+        set({ segments: get().segments.filter((x) => !drop.includes(x))
+          .map((x) => (ids.has(x.sid) ? { ...x, status: "accepted" } : into.has(x.sid) ? withNote(x, into.get(x.sid)!) : x)) });
         const proposed = take.filter((x) => isAiProposed(x.proposedBy));
         if (proposed.length) {
           get().logDecision({ kind: "accept-coding", codes: [...new Set(proposed.map((x) => x.code))],
@@ -3243,6 +3281,15 @@ export const useStore = create<State>()(
           - keptClusters.filter((c) => c.cid === undefined).length;
         if (staleA > 0) dropped.stale = staleA;
         if (staleC > 0) dropped.staleClusters = staleC;
+        // Nothing of this run's own survived, and something was thrown away:
+        // there is nothing to replace the pending work with, whatever the scope.
+        // A scoped caller has already taken out what the answer was to replace
+        // (mergeScopedClusters, mergeFocusResults); landing that would clear it
+        // under a receipt that says nothing landed, with no run to undo it by.
+        // An answer that proposed nothing at all still replaces: "fine as they
+        // are" is an answer.
+        if (!keptClusters.some((c) => c.cid === undefined) && !kept.some(isNew)
+          && droppedC + dropped.actions + Math.max(staleA, 0) + Math.max(staleC, 0) > 0) return dropped;
         // A cluster's newName is decided here too, against every code and every
         // proposal that will be pending — the sanitizer saw only what was sent
         // (an island, a focus set), and applyCluster folds a code that already
