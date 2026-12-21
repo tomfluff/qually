@@ -28,8 +28,9 @@ const DEFAULT: Geom = { r: null, bottom: null, w: MIN_W, collapsed: true, rate: 
 // Collapse steps, measured (see fitLevels) so no row of controls ever wraps:
 // 1, the labelled actions (Transcript, Mark) go icon-only; 2, Offset and change
 // media move into a ⋯ menu; 3, the collapsed (or docked) bar's go-to-line and
-// Mark do too.
-export const VDOCK_LEVELS = 3;
+// Mark do too; 4, docked, PiP does as well, and a row that still can't fit
+// scrolls rather than clip.
+export const VDOCK_LEVELS = 4;
 // the rows that must each stay one line (fitLevels measures every one)
 export const VDOCK_ROWS = ".vctrl, .vhead, .evhead";
 // Where an untouched dock rests: bottom right of the transcript surface, clear of
@@ -61,7 +62,7 @@ export const widthBounds = (vw: number) => {
 // above than below, and never taller than that room (`maxH`, scrolled) —
 // docked at a 36px sidebar text size the ten speeds are taller than a
 // 600px window.
-type MenuAt = { x: number; y: number; up: boolean; maxH: number; for: string; short?: boolean };
+type MenuAt = { x: number; y: number; up: boolean; maxH: number; for: string };
 export function menuPlace(r: { top: number; bottom: number; right: number }, rows: number, fs: number, vh: number) {
   // ~1.9em per row + padding; 6px from the button, 8px from the window edge
   const want = rows * fs * 1.9 + 16;
@@ -213,11 +214,20 @@ export function VideoDock() {
   // resize drag, the sidebar's width) and on the renders that change what the
   // rows hold (below).
   const rootEl = useRef<HTMLDivElement | null>(null);
+  // the level in state too, so an open ⋯ menu follows it (its items are the
+  // ones the row has given up)
+  const [level, setLevel] = useState(0);
   // each row of controls is measured, not the dock: the dock's own overflow
-  // also counts the <video>, and that let a clipped strip pass as fitting
+  // also counts the <video>, and that let a clipped strip pass as fitting.
+  // A focused control that a step hides hands focus to the ⋯ now holding it,
+  // rather than dropping it to <body>.
   const fit = useCallback(() => {
     const el = rootEl.current;
-    if (el) fitLevels(el, VDOCK_LEVELS, () => el.querySelectorAll(VDOCK_ROWS));
+    if (!el) return;
+    const had = el.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    setLevel(fitLevels(el, VDOCK_LEVELS, () => el.querySelectorAll(VDOCK_ROWS)));
+    if (had && !had.getClientRects().length)
+      [...el.querySelectorAll<HTMLElement>(".vmorebtn")].find((b) => b.getClientRects().length)?.focus();
   }, []);
   const dockRef = useCallback((el: HTMLDivElement | null) => {
     rootEl.current = el;
@@ -674,12 +684,7 @@ export function VideoDock() {
   // two transcript actions once they leave it, level 3)
   const moreButton = (
     <button className="vbtn icononly vmorebtn" ref={moreBtn}
-      onClick={(e) => {
-        // the row's actions are in here only once they've left it (level 3)
-        const short = shut || (docked && !!rootEl.current?.matches('[data-fit~="3"]'));
-        const a = { ...anchor(e, (short ? 2 : 0) + (shut ? 0 : 2)), short };
-        setMoreMenu((m) => (m ? null : a));
-      }}
+      onClick={(e) => { const a = anchor(e, 5); setMoreMenu((m) => (m ? null : a)); }}
       title="More video controls" aria-label="More video controls"
       aria-haspopup="dialog" aria-expanded={moreMenu !== null}>
       <Icon name="dots" size={fs + 2} />
@@ -818,7 +823,7 @@ export function VideoDock() {
               <Icon name={playing ? "pause" : "play"} size={fs} />
             </button>
             {"pictureInPictureEnabled" in document && document.pictureInPictureEnabled && (
-              <button className={"vbtn icononly" + (pip ? " on" : "")} onClick={() => void togglePip()}
+              <button className={"vbtn icononly vpip" + (pip ? " on" : "")} onClick={() => void togglePip()}
                 title={pip ? "Bring the video back to the dock" : "Pop the video out — a floating window you can move to another screen; every control here still drives it"}
                 aria-label={pip ? "Exit picture-in-picture" : "Open picture-in-picture"} aria-pressed={pip}>
                 <Icon name="pip" size={fs + 2} />
@@ -871,7 +876,8 @@ export function VideoDock() {
         <div ref={moreRef} className={"vspeedmenu vmore" + (moreMenu.up ? "" : " down")}
           role="dialog" aria-label="More video controls" onKeyDown={moreArrows}
           style={{ left: moreMenu.x, top: moreMenu.y, maxHeight: moreMenu.maxH, fontSize: fs }}>
-          {moreMenu.short && (
+          {/* live, from the level: what the row has given up right now */}
+          {(shut || (docked && level >= 3)) && (
             <>
               <button className="vspeeditem" onClick={() => { setMoreMenu(null); syncToLine(); }} title={syncTitle}>
                 <Icon name="target" size={fs + 2} /> Go to the line playing now
@@ -881,6 +887,11 @@ export function VideoDock() {
                 <Icon name="bookmark" size={fs + 2} /> Mark an event here
               </button>
             </>
+          )}
+          {docked && level >= 4 && "pictureInPictureEnabled" in document && document.pictureInPictureEnabled && (
+            <button className="vspeeditem" aria-pressed={pip} onClick={() => { setMoreMenu(null); void togglePip(); }}>
+              <Icon name="pip" size={fs + 2} /> {pip ? "Bring the video back" : "Picture-in-picture"}
+            </button>
           )}
           {!shut && (
             <>

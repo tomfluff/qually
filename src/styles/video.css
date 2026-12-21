@@ -144,7 +144,9 @@
    controls ever wraps. 1: Transcript and Mark go icon-only (their names stay
    as the accessible name and tooltip). 2: Offset and change media move into ⋯.
    3: the collapsed (or docked) bar's go-to-line and Mark move into ⋯ as
-   well, and its gaps tighten. Each row is measured on its own. */
+   well, and its gaps tighten. 4, docked: PiP joins them, and a row that
+   STILL doesn't fit (36px text in a 960px window) scrolls instead of
+   clipping. Each row is measured on its own. */
 .vdock[data-fit~="1"] .vlbl { display:none; }
 .vdock[data-fit~="1"] .vbtn.vlab { width:2.35em; padding:0; justify-content:center; }
 .vdock:not([data-fit~="2"]) .vctrl .vmorebtn, .vdock[data-fit~="2"] .vminor { display:none; }
@@ -167,7 +169,11 @@
    Mark, play, PiP, speed and ⋯ (Offset and change media; the top strip isn't
    rendered docked). Centred, so the row sits under the picture's middle at any
    sidebar width; the levels still step it down rather than let it wrap. */
-.vdock.docked .vhead { cursor:default; padding:.4em 0 0; justify-content:center; gap:.35em; }
+/* safe: a row wider than the sidebar overflows at its END, where the level-4
+   scroller reaches it, never off both edges */
+.vdock.docked .vhead { cursor:default; padding:.4em 0 0; justify-content:safe center; gap:.35em; }
+.vdock.docked[data-fit~="4"] .vhead .vpip { display:none; }
+.vdock.docked[data-fit~="4"] .vhead { overflow-x:auto; padding-bottom:3px; } /* room for the focus ring */
 .vdock.docked .vhead:hover { background:none; }
 /* floating, the bar's spacer pushes the transport to the corner the collapse
    button holds; docked, the row is centred instead */

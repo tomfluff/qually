@@ -55,7 +55,7 @@ test("a narrow dock goes icon-only first, then moves Offset into the ⋯ menu, n
   expect(css).toMatch(/\.vdock\[data-fit~="1"\] \.vlbl \{[^}]*display:none/);
   expect(css).toMatch(/\.vdock:not\(\[data-fit~="2"\]\) \.vctrl \.vmorebtn, \.vdock\[data-fit~="2"\] \.vminor \{[^}]*display:none/);
   expect(css).toMatch(/\.vdock:not\(\[data-fit~="3"\]\) \.vhead \.vmorebtn, \.vdock\[data-fit~="3"\] \.vshort \{[^}]*display:none/);
-  expect(VDOCK_LEVELS).toBe(3);
+  expect(VDOCK_LEVELS).toBe(4);
   // Offset is still reachable from ⋯: the menu renders the same stepper
   const tsx = src("./components/VideoDock.tsx");
   expect(tsx).toMatch(/className="vmorerow">\s*<span className="vlabel">Offset<\/span>\{stepper\}/);
@@ -159,11 +159,26 @@ test("docked, every control is in one centred row of compact buttons under the p
   expect(tsx).toMatch(/\{!shut && !docked && \(\s*<div className="vctrl"/);
   expect(tsx).toMatch(/\{\(shut \|\| docked\) && owning && \(/);
   expect(tsx).toMatch(/\{docked && owning && moreButton\}/);
-  expect(css).toMatch(/\.vdock\.docked \.vhead \{[^}]*justify-content:center/);
+  expect(css).toMatch(/\.vdock\.docked \.vhead \{[^}]*justify-content:safe center/);
   expect(css).toMatch(/\.vdock\.docked:not\(\.collapsed\) \.vhead \.vmorebtn \{ display:inline-flex; \}/);
   // compact, but never under the 24px target size
   expect(css).toMatch(/\.vdock\.docked \.vhead \.vbtn \{ height:max\(24px, 1\.9em\)/);
   expect(css).toMatch(/\.vdock\.docked \.vhead :is\(\.vbtn\.icononly, \.vbtn\.playbtn\) \{ width:max\(24px, 1\.9em\); \}/);
-  // ⋯ holds the actions only once they've left the row
-  expect(tsx).toMatch(/const short = shut \|\| \(docked && !!rootEl\.current\?\.matches\('\[data-fit~="3"\]'\)\);/);
+  // ⋯ holds the actions only once they've left the row, read live from the level
+  // (a snapshot at opening went stale when the row stepped with the menu open)
+  expect(tsx).toMatch(/\{\(shut \|\| \(docked && level >= 3\)\) && \(/);
+  expect(tsx).not.toMatch(/moreMenu\.short/);
+});
+
+test("docked at the last level PiP moves into ⋯ too, and a row that still can't fit scrolls, never clips", () => {
+  const tsx = src("./components/VideoDock.tsx"), css = src("./styles/video.css");
+  expect(css).toMatch(/\.vdock\.docked\[data-fit~="4"\] \.vhead \.vpip \{ display:none; \}/);
+  expect(css).toMatch(/\.vdock\.docked\[data-fit~="4"\] \.vhead \{ overflow-x:auto;/);
+  expect(tsx).toMatch(/\{docked && level >= 4 && "pictureInPictureEnabled" in document/);
+  expect(tsx).toMatch(/className=\{"vbtn icononly vpip"/);
+});
+
+test("a step that hides the focused control hands focus to the ⋯ now holding it", () => {
+  const tsx = src("./components/VideoDock.tsx");
+  expect(tsx).toMatch(/const had = el\.contains\(document\.activeElement\)[\s\S]*?setLevel\(fitLevels\([\s\S]*?if \(had && !had\.getClientRects\(\)\.length\)\s*\[\.\.\.el\.querySelectorAll<HTMLElement>\("\.vmorebtn"\)\]\.find\(\(b\) => b\.getClientRects\(\)\.length\)\?\.focus\(\);/);
 });

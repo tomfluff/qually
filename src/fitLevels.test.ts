@@ -86,3 +86,14 @@ test("a row wider than its box counts as not fitting", () => {
   const row = { get clientWidth() { return [340, 310, 290][level(box)]; }, get scrollWidth() { return this.clientWidth; } } as Element;
   expect(fitLevels(box, 3, () => [row])).toBe(2);
 });
+
+// named rows fit strictly: 301px of content in 300px is a clipped pixel, not
+// rounding — the 1px of slack stays for a lone row (the toolbar, the tabs)
+test("a named row one pixel over does not fit; the lone-row slack is unchanged", () => {
+  const level = (el: HTMLElement) => (el.dataset.fit ? el.dataset.fit.split(" ").length : 0);
+  const box = { dataset: {} as DOMStringMap, clientWidth: 300, scrollWidth: 300, scrollLeft: 0 } as unknown as HTMLElement;
+  const row = { clientWidth: 300, get scrollWidth() { return [301, 300][level(box)]; } } as Element;
+  expect(fitLevels(box, 2, () => [row])).toBe(1);
+  const lone = { dataset: {} as DOMStringMap, clientWidth: 300, scrollWidth: 301, scrollLeft: 0 } as unknown as HTMLElement;
+  expect(fitLevels(lone, 2)).toBe(0);
+});

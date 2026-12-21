@@ -15,14 +15,14 @@
 // video dock): `el`'s own scrollWidth also counts whatever else it holds (a
 // <video> and the browser's controls over it), so it can neither stand for a
 // row nor be trusted to see one.
-export function fitLevels(el: HTMLElement, max: number, rows: () => Iterable<Element> = () => [el]): number {
+export function fitLevels(el: HTMLElement, max: number, rows?: () => Iterable<Element>): number {
   const x = el.scrollLeft;
+  // `el` alone keeps 1px of slack: a fractional width at some zoom levels
+  // reads as overflow. Named rows fit strictly, and a row that grew past `el`
+  // (a grid track sized to its content) is as clipped as one that overflows.
+  const room = (r: Element) => (r === el ? el.clientWidth + 1 : Math.min(r.clientWidth, el.clientWidth));
   for (let n = 0; ; n++) {
     el.dataset.fit = Array.from({ length: n }, (_, i) => i + 1).join(" ");
-    // 1px of slack: a fractional width at some zoom levels reads as overflow
-    // a row that grew past `el` (a grid track sized to its content) is as
-    // clipped as one that overflows itself
-    const room = (r: Element) => (r === el ? r.clientWidth : Math.min(r.clientWidth, el.clientWidth));
-    if (n === max || Array.from(rows()).every((r) => r.scrollWidth <= room(r) + 1)) { el.scrollLeft = x; return n; }
+    if (n === max || Array.from(rows ? rows() : [el]).every((r) => r.scrollWidth <= room(r))) { el.scrollLeft = x; return n; }
   }
 }
