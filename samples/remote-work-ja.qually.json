@@ -1,0 +1,1191 @@
+{
+  "format": "qually-project",
+  "version": 1,
+  "savedAt": "2026-12-19T03:26:10.575Z",
+  "transcripts": {
+    "J01": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "本日はよろしくお願いします。録音を始めてもよろしいでしょうか。",
+          "end": "00:07",
+          "en": "Thank you for today. Is it all right if I start recording?"
+        },
+        {
+          "id": 2,
+          "ts": "00:09",
+          "speaker": "J01",
+          "text": "はい、大丈夫です。よろしくお願いします。",
+          "end": "00:12",
+          "en": "Yes, that's fine. Nice to meet you."
+        },
+        {
+          "id": 3,
+          "ts": "00:13",
+          "speaker": "R",
+          "text": "まず、お仕事とご家族について簡単に教えていただけますか。",
+          "end": "00:17",
+          "en": "First, could you briefly tell me about your work and your family?"
+        },
+        {
+          "id": 4,
+          "ts": "00:18",
+          "speaker": "J01",
+          "text": "IT系の会社でシステムの保守をしています。妻と、小学二年の娘と、三歳の息子の四人家族です。",
+          "end": "00:25",
+          "en": "I do system maintenance at an IT company. We're a family of four: my wife, our daughter in second grade, and our three-year-old son."
+        },
+        {
+          "id": 5,
+          "ts": "00:25",
+          "speaker": "R",
+          "text": "在宅勤務はいつ頃から始められましたか。",
+          "end": "00:28",
+          "en": "When did you start working from home?"
+        },
+        {
+          "id": 6,
+          "ts": "00:29",
+          "speaker": "J01",
+          "text": "二〇二〇年の春からですね。最初は一時的なものだと思っていたんですけど、結局そのままフルリモートになりました。",
+          "end": "00:36",
+          "en": "From spring 2020. At first I thought it was temporary, but in the end it just became fully remote."
+        },
+        {
+          "id": 7,
+          "ts": "00:36",
+          "speaker": "R",
+          "text": "奥様もお仕事をされていますか。",
+          "end": "00:38",
+          "en": "Does your wife work as well?"
+        },
+        {
+          "id": 8,
+          "ts": "00:39",
+          "speaker": "J01",
+          "text": "はい、看護師なので、病院に出勤しています。夜勤もあるので、平日の子どもの送り迎えはほとんど僕がやっています。",
+          "end": "00:48",
+          "en": "Yes, she's a nurse, so she goes in to the hospital. She also works nights, so I do almost all of the weekday drop-offs and pick-ups."
+        },
+        {
+          "id": 9,
+          "ts": "00:49",
+          "speaker": "R",
+          "text": "一日の流れを教えていただけますか。",
+          "end": "00:52",
+          "en": "Could you walk me through a typical day?"
+        },
+        {
+          "id": 10,
+          "ts": "00:53",
+          "speaker": "J01",
+          "text": "朝七時に起きて、娘を小学校に送り出して、息子を保育園に連れて行って、帰ってきてから九時にパソコンを開くという感じです。",
+          "end": "01:01",
+          "en": "I get up at seven, send my daughter off to school, take my son to nursery, come back, and open the laptop at nine."
+        },
+        {
+          "id": 11,
+          "ts": "01:02",
+          "speaker": "J01",
+          "text": "通勤がなくなった分、朝の時間はかなり楽になりました。前は片道一時間半かかっていたので。",
+          "end": "01:09",
+          "en": "Not having to commute has made mornings much easier. It used to take an hour and a half each way."
+        },
+        {
+          "id": 12,
+          "ts": "01:11",
+          "speaker": "R",
+          "text": "一時間半はかなり長いですね。",
+          "end": "01:13",
+          "en": "An hour and a half is quite long."
+        },
+        {
+          "id": 13,
+          "ts": "01:14",
+          "speaker": "J01",
+          "text": "そうなんです。その時間がまるごと子どもとの時間になったのは本当に大きいです。",
+          "end": "01:21",
+          "en": "It is. The fact that all that time became time with the kids is really big."
+        },
+        {
+          "id": 14,
+          "ts": "01:22",
+          "speaker": "R",
+          "text": "家の中では、どこで仕事をされていますか。",
+          "end": "01:24",
+          "en": "Where in the house do you work?"
+        },
+        {
+          "id": 15,
+          "ts": "01:25",
+          "speaker": "J01",
+          "text": "リビングの隅に机を置いています。本当は個室が欲しいんですけど、マンションなので部屋が足りなくて。",
+          "end": "01:31",
+          "en": "I've put a desk in the corner of the living room. I'd really like my own room, but it's an apartment so we don't have enough rooms."
+        },
+        {
+          "id": 16,
+          "ts": "01:32",
+          "speaker": "J01",
+          "text": "夕方になると娘が帰ってきて、すぐ横で宿題をしたりテレビを見たりするので、会議の時はヘッドホンをして、なるべく画面に映らないように角度を調整しています。それでも時々「パパ、これ何て読むの」と話しかけてきて、マイクをミュートにし忘れていると、会議の相手に全部聞こえてしまうことがあって、最初の頃はそれが本当に恥ずかしかったんですが、最近はもう相手も慣れてくれて、むしろ子どもの声が聞こえると和むと言ってくれる人もいます。",
+          "end": "02:04",
+          "en": "In the evening my daughter comes home and does her homework or watches TV right next to me, so in meetings I wear headphones and angle the camera so she isn't in shot. Even so, she sometimes asks \"Daddy, how do you read this?\", and if I've forgotten to mute, the people in the meeting hear everything. At first that was really embarrassing, but these days they're used to it, and some people even say hearing the kids' voices makes things more relaxed."
+        },
+        {
+          "id": 17,
+          "ts": "02:05",
+          "speaker": "R",
+          "text": "仕事と家庭の境目について、どう感じていますか。",
+          "end": "02:08",
+          "en": "How do you feel about the boundary between work and home?"
+        },
+        {
+          "id": 18,
+          "ts": "02:08",
+          "speaker": "J01",
+          "text": "正直、境目はほとんどないですね。夜、子どもを寝かしつけた後にまたパソコンを開いてしまうことも多いです。",
+          "end": "02:16",
+          "en": "Honestly, there's almost no boundary. I often end up opening the laptop again after putting the kids to bed."
+        },
+        {
+          "id": 19,
+          "ts": "02:18",
+          "speaker": "R",
+          "text": "それはどうしてですか。",
+          "end": "02:20",
+          "en": "Why is that?"
+        },
+        {
+          "id": 20,
+          "ts": "02:20",
+          "speaker": "J01",
+          "text": "日中に子どもの用事で抜けた分を取り戻さなきゃ、という気持ちがあって。誰に言われたわけでもないんですけど。",
+          "end": "02:28",
+          "en": "I feel like I have to make up for the time I stepped away for the kids during the day. Nobody's told me to."
+        },
+        {
+          "id": 21,
+          "ts": "02:29",
+          "speaker": "J01",
+          "text": "あと、チャットのステータスが「離席中」になっていると、サボっていると思われるんじゃないかと気になってしまうんです。",
+          "end": "02:37",
+          "en": "Also, if my chat status shows \"away\", I worry people will think I'm slacking off."
+        },
+        {
+          "id": 22,
+          "ts": "02:38",
+          "speaker": "R",
+          "text": "会社の方から、そういうことを言われたことはありますか。",
+          "end": "02:42",
+          "en": "Has anyone at the company ever said something like that?"
+        },
+        {
+          "id": 23,
+          "ts": "02:43",
+          "speaker": "J01",
+          "text": "直接はないです。でも上司が昔ながらの人で、出社していた頃は「顔を見せることが大事」とよく言っていたので、それが頭に残っているんだと思います。",
+          "end": "02:52",
+          "en": "Not directly. But my boss is old-school, and back when we went into the office he often said \"showing your face matters\", so I think that's stuck in my head."
+        },
+        {
+          "id": 24,
+          "ts": "02:54",
+          "speaker": "R",
+          "text": "奥様との役割分担についてはいかがですか。",
+          "end": "02:57",
+          "en": "How about dividing roles with your wife?"
+        },
+        {
+          "id": 25,
+          "ts": "02:58",
+          "speaker": "J01",
+          "text": "そこは何度も話し合いました。在宅だから家にいるでしょう、と思われがちなんですけど、家にいても仕事をしているので。",
+          "end": "03:05",
+          "en": "We've talked about that many times. People tend to assume that because I work from home I'm \"at home\", but even when I'm home I'm working."
+        },
+        {
+          "id": 26,
+          "ts": "03:05",
+          "speaker": "J01",
+          "text": "一度、妻が夜勤明けで寝ている時に息子が熱を出して、保育園から電話がかかってきたんですけど、ちょうど大事な障害対応の最中で、どちらを優先するかで本当に迷いました。結局、同僚に事情を話して対応を代わってもらったんですが、あの時に、在宅勤務だからといって何でもできるわけではないということを妻ときちんと話し合うきっかけになりました。今はカレンダーを共有して、お互いの絶対に動かせない予定を色分けしています。",
+          "end": "03:36",
+          "en": "Once, when my wife was asleep after a night shift, our son got a fever and the nursery called, but I was right in the middle of handling a serious outage and I really didn't know which to put first. In the end I explained to a colleague and they took over, but that became the moment my wife and I properly talked about how working from home doesn't mean I can do everything. Now we share a calendar and colour-code the things neither of us can move."
+        },
+        {
+          "id": 27,
+          "ts": "03:37",
+          "speaker": "R",
+          "text": "カレンダーの共有はうまくいっていますか。",
+          "end": "03:40",
+          "en": "Is sharing the calendar working well?"
+        },
+        {
+          "id": 28,
+          "ts": "03:41",
+          "speaker": "J01",
+          "text": "はい、かなり助かっています。喧嘩が減りました。",
+          "end": "03:45",
+          "en": "Yes, it helps a lot. We argue less."
+        },
+        {
+          "id": 29,
+          "ts": "03:46",
+          "speaker": "R",
+          "text": "在宅勤務で、孤独を感じることはありますか。",
+          "end": "03:48",
+          "en": "Do you ever feel lonely working from home?"
+        },
+        {
+          "id": 30,
+          "ts": "03:49",
+          "speaker": "J01",
+          "text": "ありますね。特に息子が保育園に行っている平日の昼間は、誰とも話さない日もあります。",
+          "end": "03:54",
+          "en": "I do. Especially on weekday afternoons when my son is at nursery, there are days I don't talk to anyone."
+        },
+        {
+          "id": 31,
+          "ts": "03:55",
+          "speaker": "J01",
+          "text": "雑談がなくなったのが一番寂しいです。会社にいた頃は、休憩室で何気なく話していたことが、実は仕事のヒントになっていたりしたので。",
+          "end": "04:05",
+          "en": "What I miss most is the small talk. When I was in the office, casual chats in the break room actually gave me ideas for work."
+        },
+        {
+          "id": 32,
+          "ts": "04:06",
+          "speaker": "R",
+          "text": "それを補うために何かされていますか。",
+          "end": "04:09",
+          "en": "Do you do anything to make up for that?"
+        },
+        {
+          "id": 33,
+          "ts": "04:10",
+          "speaker": "J01",
+          "text": "週に一回、チームでオンラインの雑談タイムを作りました。最初は誰も話さなかったんですけど、最近は少しずつ盛り上がっています。",
+          "end": "04:19",
+          "en": "We set up an online chat time once a week for the team. At first nobody talked, but lately it's slowly getting livelier."
+        },
+        {
+          "id": 34,
+          "ts": "04:20",
+          "speaker": "R",
+          "text": "もし会社から出社に戻るように言われたら、どうしますか。",
+          "end": "04:24",
+          "en": "If the company told you to go back to the office, what would you do?"
+        },
+        {
+          "id": 35,
+          "ts": "04:25",
+          "speaker": "J01",
+          "text": "うーん、転職を考えると思います。今の生活は在宅前提で組み立てているので。",
+          "end": "04:30",
+          "en": "Hmm, I think I'd consider changing jobs. Our life now is built around me working from home."
+        },
+        {
+          "id": 36,
+          "ts": "04:31",
+          "speaker": "J01",
+          "text": "送り迎えも、夕飯の準備も、全部僕が家にいることが前提なんです。それが崩れたら、妻が夜勤を減らすしかなくなる。",
+          "end": "04:39",
+          "en": "The drop-offs, making dinner, it all assumes I'm at home. If that fell apart, my wife would have no choice but to cut back on night shifts."
+        },
+        {
+          "id": 37,
+          "ts": "04:40",
+          "speaker": "R",
+          "text": "最後に、在宅勤務について何か伝えたいことはありますか。",
+          "end": "04:44",
+          "en": "Finally, is there anything you'd like to say about working from home?"
+        },
+        {
+          "id": 38,
+          "ts": "04:46",
+          "speaker": "J01",
+          "text": "在宅勤務は楽だと思われがちですけど、家族の予定と仕事の予定を毎日パズルのように組み合わせていて、それが見えないところで結構な負担になっているということは、会社の人にももう少し知ってほしいです。特に、チャットの返信が数分遅れただけで不安になるような空気は、在宅で子育てをしている人にとってはかなりきついので、成果で見てもらえる仕組みがもっと広がればいいなと思っています。",
+          "end": "05:15",
+          "en": "People tend to think working from home is easy, but every day I'm fitting family schedules and work schedules together like a puzzle, and I'd like people at the company to know a bit more that this is quite a burden where nobody sees it. Especially the atmosphere where you get anxious if your chat reply is a few minutes late; that's really hard for people raising kids at home, so I hope systems that judge you by results become more widespread."
+        },
+        {
+          "id": 39,
+          "ts": "05:17",
+          "speaker": "R",
+          "text": "貴重なお話をありがとうございました。",
+          "end": "05:20",
+          "en": "Thank you for sharing such valuable thoughts."
+        },
+        {
+          "id": 40,
+          "ts": "05:21",
+          "speaker": "J01",
+          "text": "こちらこそ、ありがとうございました。",
+          "end": "05:23",
+          "en": "Thank you too."
+        }
+      ]
+    },
+    "J02": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "今日はお時間をいただきありがとうございます。録音してもよろしいですか。",
+          "end": "00:08",
+          "en": "Thank you for your time today. May I record?"
+        },
+        {
+          "id": 2,
+          "ts": "00:10",
+          "speaker": "J02",
+          "text": "はい、どうぞ。",
+          "end": "00:11",
+          "en": "Yes, go ahead."
+        },
+        {
+          "id": 3,
+          "ts": "00:13",
+          "speaker": "R",
+          "text": "お仕事とお住まいについて教えてください。",
+          "end": "00:16",
+          "en": "Please tell me about your work and where you live."
+        },
+        {
+          "id": 4,
+          "ts": "00:17",
+          "speaker": "J02",
+          "text": "保険会社で事務をしています。週に三日が在宅で、二日は出社です。",
+          "end": "00:21",
+          "en": "I do administrative work at an insurance company. Three days a week I work from home, and two days I go in."
+        },
+        {
+          "id": 5,
+          "ts": "00:21",
+          "speaker": "J02",
+          "text": "夫と、中学生の息子と、夫の両親と一緒に住んでいます。二世帯ではなく、普通の一軒家に五人です。",
+          "end": "00:28",
+          "en": "I live with my husband, our son who's in junior high, and my husband's parents. Not a two-family house, just an ordinary house with five of us."
+        },
+        {
+          "id": 6,
+          "ts": "00:29",
+          "speaker": "R",
+          "text": "在宅の日は、どこで仕事をされていますか。",
+          "end": "00:31",
+          "en": "On home days, where do you work?"
+        },
+        {
+          "id": 7,
+          "ts": "00:32",
+          "speaker": "J02",
+          "text": "それが一番の悩みなんです。自分の部屋がないので、寝室のドレッサーをどかして、小さな机を置いています。",
+          "end": "00:38",
+          "en": "That's my biggest problem. I don't have my own room, so I moved the dresser out of the bedroom and put a small desk there."
+        },
+        {
+          "id": 8,
+          "ts": "00:39",
+          "speaker": "J02",
+          "text": "夫も週に一日在宅なので、その日はどちらかが台所のテーブルに移ります。たいてい私です。",
+          "end": "00:46",
+          "en": "My husband also works from home one day a week, so on that day one of us moves to the kitchen table. Usually me."
+        },
+        {
+          "id": 9,
+          "ts": "00:47",
+          "speaker": "R",
+          "text": "台所のテーブルでの仕事はいかがですか。",
+          "end": "00:49",
+          "en": "How is working at the kitchen table?"
+        },
+        {
+          "id": 10,
+          "ts": "00:50",
+          "speaker": "J02",
+          "text": "落ち着かないです。義母がお茶を入れに来たり、冷蔵庫を開けたりするので。",
+          "end": "00:56",
+          "en": "I can't settle. My mother-in-law comes in to make tea or opens the fridge."
+        },
+        {
+          "id": 11,
+          "ts": "00:57",
+          "speaker": "J02",
+          "text": "会議の時は、背景をぼかす機能を使っています。台所が映るのが嫌なので。",
+          "end": "01:01",
+          "en": "In meetings I use the background blur. I don't like the kitchen showing."
+        },
+        {
+          "id": 12,
+          "ts": "01:02",
+          "speaker": "R",
+          "text": "たいてい奥様なんですね。",
+          "end": "01:04",
+          "en": "So it's usually you."
+        },
+        {
+          "id": 13,
+          "ts": "01:05",
+          "speaker": "J02",
+          "text": "そうですね…夫の方が会議が多いから、と言われると、何も言えなくて。",
+          "end": "01:10",
+          "en": "Yes… When he says he has more meetings, I can't really say anything."
+        },
+        {
+          "id": 14,
+          "ts": "01:11",
+          "speaker": "R",
+          "text": "ご両親と一緒に住んでいることで、何か影響はありますか。",
+          "end": "01:14",
+          "en": "Does living with his parents affect things?"
+        },
+        {
+          "id": 15,
+          "ts": "01:15",
+          "speaker": "J02",
+          "text": "義母は優しい人なんですが、私が家にいると、仕事中だと分かっていても声をかけてくるんです。「お昼どうする」とか、「洗濯物入れてくれる」とか。",
+          "end": "01:24",
+          "en": "My mother-in-law is a kind person, but when I'm home she talks to me even though she knows I'm working. Things like \"What are we doing for lunch?\" or \"Could you bring in the laundry?\""
+        },
+        {
+          "id": 16,
+          "ts": "01:25",
+          "speaker": "J02",
+          "text": "家にいると、どうしても「家の人」として見られてしまうんですよね。会社にいる日は、そういうことは一切ないので、出社の日の方が仕事に集中できるというのは正直あります。在宅だと通勤がない分楽なはずなのに、精神的には出社の方が楽な日もあって、自分でもよく分からなくなることがあります。",
+          "end": "01:42",
+          "en": "When you're at home, you inevitably get seen as \"the person of the house\". On office days none of that happens, so honestly I can concentrate better on days I go in. Working from home should be easier with no commute, yet some days going in is easier mentally, and sometimes I don't really understand it myself."
+        },
+        {
+          "id": 17,
+          "ts": "01:44",
+          "speaker": "R",
+          "text": "そのことについて、ご家族と話されたことはありますか。",
+          "end": "01:47",
+          "en": "Have you talked about this with your family?"
+        },
+        {
+          "id": 18,
+          "ts": "01:48",
+          "speaker": "J02",
+          "text": "夫には話しました。夫から義母に伝えてもらったら、少しは良くなりました。でも、私から直接言うのは、やっぱり難しいです。",
+          "end": "01:56",
+          "en": "I told my husband. When he passed it on to his mother, things got a bit better. But saying it to her directly myself is still hard."
+        },
+        {
+          "id": 19,
+          "ts": "01:58",
+          "speaker": "R",
+          "text": "難しいというのは、どういう意味でしょうか。",
+          "end": "02:01",
+          "en": "What do you mean by hard?"
+        },
+        {
+          "id": 20,
+          "ts": "02:01",
+          "speaker": "J02",
+          "text": "家に置いてもらっている、という気持ちがどこかにあるんです。結婚して十五年経っても。",
+          "end": "02:08",
+          "en": "Somewhere in me there's a feeling that I'm being allowed to stay in their house. Even after fifteen years of marriage."
+        },
+        {
+          "id": 21,
+          "ts": "02:09",
+          "speaker": "R",
+          "text": "在宅勤務になって、良かったことは何ですか。",
+          "end": "02:12",
+          "en": "What's been good about working from home?"
+        },
+        {
+          "id": 22,
+          "ts": "02:13",
+          "speaker": "J02",
+          "text": "息子が帰ってきた時に家にいられることですね。中学生なのであまり話してくれないんですけど、顔を見るだけで様子が分かるので。",
+          "end": "02:21",
+          "en": "Being home when my son gets back. He's in junior high so he doesn't talk to me much, but I can tell how he's doing just by seeing his face."
+        },
+        {
+          "id": 23,
+          "ts": "02:22",
+          "speaker": "J02",
+          "text": "一度、学校で何かあったみたいで、すごく暗い顔で帰ってきた日があって、その時に家にいられて本当に良かったと思いました。",
+          "end": "02:31",
+          "en": "Once, it seemed something had happened at school and he came home with a really dark look on his face, and I was really glad I was home that day."
+        },
+        {
+          "id": 24,
+          "ts": "02:32",
+          "speaker": "R",
+          "text": "職場の雰囲気はいかがですか。在宅の人に対して。",
+          "end": "02:35",
+          "en": "How is the atmosphere at work towards people working from home?"
+        },
+        {
+          "id": 25,
+          "ts": "02:37",
+          "speaker": "J02",
+          "text": "うちの部署は女性が多くて、子育て中の人も多いので、理解はある方だと思います。",
+          "end": "02:43",
+          "en": "My department has a lot of women and a lot of people raising kids, so I think they're fairly understanding."
+        },
+        {
+          "id": 26,
+          "ts": "02:43",
+          "speaker": "J02",
+          "text": "ただ、出社した日に「在宅の日は楽でいいね」と言われることがあって、悪気はないと分かっていても、少し引っかかります。",
+          "end": "02:52",
+          "en": "But on office days people sometimes say \"Must be nice and easy on your home days\", and even though I know they mean nothing by it, it bothers me a little."
+        },
+        {
+          "id": 27,
+          "ts": "02:53",
+          "speaker": "R",
+          "text": "どういうところが引っかかりますか。",
+          "end": "02:56",
+          "en": "What about it bothers you?"
+        },
+        {
+          "id": 28,
+          "ts": "02:56",
+          "speaker": "J02",
+          "text": "在宅の日も、ちゃんと仕事をしているのに、見えないから休んでいるように思われているのかな、という感じです。",
+          "end": "03:04",
+          "en": "I'm working properly on home days too, but because nobody can see it, it feels like they think I'm resting."
+        },
+        {
+          "id": 29,
+          "ts": "03:05",
+          "speaker": "J02",
+          "text": "だから在宅の日は、むしろチャットに早く返信するようにしています。ちゃんといますよ、というアピールです。",
+          "end": "03:11",
+          "en": "So on home days I actually make a point of replying quickly on chat. It's my way of saying \"I'm really here\"."
+        },
+        {
+          "id": 30,
+          "ts": "03:12",
+          "speaker": "R",
+          "text": "出社の日はどうしていますか。",
+          "end": "03:14",
+          "en": "What do you do on office days?"
+        },
+        {
+          "id": 31,
+          "ts": "03:15",
+          "speaker": "J02",
+          "text": "出社の日は、帰りに買い物をして、夕飯の準備は義母にお願いしています。そこはうまく分担できています。",
+          "end": "03:22",
+          "en": "On office days I do the shopping on the way home and ask my mother-in-law to make dinner. We share that part well."
+        },
+        {
+          "id": 32,
+          "ts": "03:23",
+          "speaker": "J02",
+          "text": "実は、出社の日の方が家族と仲良くできている気がします。少し離れている方が、お互いに優しくなれるというか。",
+          "end": "03:30",
+          "en": "Actually, I feel I get on better with the family on office days. Being a little apart lets us be kinder to each other, somehow."
+        },
+        {
+          "id": 33,
+          "ts": "03:31",
+          "speaker": "R",
+          "text": "一人で寂しいと感じることはありますか。",
+          "end": "03:34",
+          "en": "Do you ever feel lonely?"
+        },
+        {
+          "id": 34,
+          "ts": "03:35",
+          "speaker": "J02",
+          "text": "家に人がいるので、寂しいということはないですね。むしろ一人になりたいです。",
+          "end": "03:40",
+          "en": "There are people in the house, so I'm never lonely. If anything I want to be alone."
+        },
+        {
+          "id": 35,
+          "ts": "03:41",
+          "speaker": "J02",
+          "text": "理想を言えば、近所に安く借りられる小さな仕事部屋があれば、在宅勤務の日はそこに行って、誰にも声をかけられずに集中して、夕方に家に帰ってきて家族と過ごす、というのが一番いいんですけど、家計のことを考えると、なかなかそこまではできません。会社がそういう費用を少しでも補助してくれたらいいのにと、同僚ともよく話しています。",
+          "end": "04:03",
+          "en": "Ideally, if there were a small workroom nearby I could rent cheaply, I'd go there on home days, concentrate without anyone talking to me, come home in the evening and spend time with the family. That would be best, but when I think about the household budget, I can't really go that far. My colleagues and I often say it would be nice if the company subsidised even a little of that."
+        },
+        {
+          "id": 36,
+          "ts": "04:04",
+          "speaker": "R",
+          "text": "今後、在宅勤務の日数を増やしたいと思いますか。",
+          "end": "04:08",
+          "en": "In future, would you like more home-working days?"
+        },
+        {
+          "id": 37,
+          "ts": "04:09",
+          "speaker": "J02",
+          "text": "今のままがいいです。三日と二日で、ちょうどバランスが取れている気がします。",
+          "end": "04:15",
+          "en": "I'd like it to stay as it is. Three and two feels like it's just about balanced."
+        },
+        {
+          "id": 38,
+          "ts": "04:16",
+          "speaker": "J02",
+          "text": "全部在宅になったら、たぶん私は家のことに飲み込まれてしまうと思います。",
+          "end": "04:22",
+          "en": "If it were all at home, I think I'd probably get swallowed up by the housework."
+        },
+        {
+          "id": 39,
+          "ts": "04:23",
+          "speaker": "R",
+          "text": "最後に、何か付け加えたいことはありますか。",
+          "end": "04:26",
+          "en": "Finally, is there anything you'd like to add?"
+        },
+        {
+          "id": 40,
+          "ts": "04:27",
+          "speaker": "J02",
+          "text": "在宅勤務の話になると、子育ての話ばかりになりがちですけど、親と同居している人や介護をしている人もいるので、そういう人のことも考えてほしいです。",
+          "end": "04:37",
+          "en": "When people talk about working from home it tends to be all about raising kids, but there are also people living with parents or doing caregiving, so I'd like people to think about them too."
+        },
+        {
+          "id": 41,
+          "ts": "04:37",
+          "speaker": "R",
+          "text": "大事なご指摘ですね。ありがとうございました。",
+          "end": "04:41",
+          "en": "That's an important point. Thank you very much."
+        },
+        {
+          "id": 42,
+          "ts": "04:42",
+          "speaker": "J02",
+          "text": "ありがとうございました。",
+          "end": "04:44",
+          "en": "Thank you."
+        }
+      ]
+    },
+    "J03": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "本日はありがとうございます。録音を開始します。",
+          "end": "00:07",
+          "en": "Thank you for today. I'll start recording."
+        },
+        {
+          "id": 2,
+          "ts": "00:08",
+          "speaker": "J03",
+          "text": "はい、お願いします。",
+          "end": "00:10",
+          "en": "Okay, please do."
+        },
+        {
+          "id": 3,
+          "ts": "00:11",
+          "speaker": "R",
+          "text": "まず、現在の状況を教えていただけますか。",
+          "end": "00:14",
+          "en": "First, could you tell me about your current situation?"
+        },
+        {
+          "id": 4,
+          "ts": "00:15",
+          "speaker": "J03",
+          "text": "東京の広告会社に勤めているんですが、二年前に実家のある長野に戻って、今はフルリモートで働いています。",
+          "end": "00:23",
+          "en": "I work for an advertising company in Tokyo, but two years ago I moved back to my family home in Nagano, and now I work fully remote."
+        },
+        {
+          "id": 5,
+          "ts": "00:24",
+          "speaker": "R",
+          "text": "戻られたきっかけは何でしたか。",
+          "end": "00:26",
+          "en": "What made you move back?"
+        },
+        {
+          "id": 6,
+          "ts": "00:26",
+          "speaker": "J03",
+          "text": "父が脳梗塞で倒れて、母一人では介護が難しくなったので。会社に相談したら、リモートでいいと言ってもらえました。",
+          "end": "00:33",
+          "en": "My father had a stroke and it became hard for my mother to care for him on her own. When I talked to the company, they said remote was fine."
+        },
+        {
+          "id": 7,
+          "ts": "00:34",
+          "speaker": "R",
+          "text": "会社の対応はいかがでしたか。",
+          "end": "00:36",
+          "en": "How did the company handle it?"
+        },
+        {
+          "id": 8,
+          "ts": "00:36",
+          "speaker": "J03",
+          "text": "本当にありがたかったです。コロナの前だったら、たぶん辞めるしかなかったと思います。",
+          "end": "00:42",
+          "en": "I was really grateful. Before COVID, I think I'd probably have had no choice but to quit."
+        },
+        {
+          "id": 9,
+          "ts": "00:44",
+          "speaker": "R",
+          "text": "ご実家ではどこで仕事をされていますか。",
+          "end": "00:46",
+          "en": "Where do you work at your family home?"
+        },
+        {
+          "id": 10,
+          "ts": "00:47",
+          "speaker": "J03",
+          "text": "昔の自分の部屋です。高校の時の机をそのまま使っています。ちょっと恥ずかしいですけど。",
+          "end": "00:52",
+          "en": "In my old room. I'm using the same desk I had in high school. It's a bit embarrassing."
+        },
+        {
+          "id": 11,
+          "ts": "00:54",
+          "speaker": "J03",
+          "text": "部屋はあるので、場所には困っていません。東京のワンルームより広いくらいです。",
+          "end": "00:59",
+          "en": "There's a room, so space isn't a problem. It's actually bigger than my studio in Tokyo."
+        },
+        {
+          "id": 12,
+          "ts": "01:00",
+          "speaker": "R",
+          "text": "ネット環境などは問題ありませんか。",
+          "end": "01:03",
+          "en": "Any problems with the internet and so on?"
+        },
+        {
+          "id": 13,
+          "ts": "01:04",
+          "speaker": "J03",
+          "text": "最初は回線が遅くて、ビデオ会議が途切れることがよくありました。光回線を引いてからは大丈夫です。",
+          "end": "01:11",
+          "en": "At first the connection was slow and video calls often cut out. Since I got fibre installed it's been fine."
+        },
+        {
+          "id": 14,
+          "ts": "01:12",
+          "speaker": "R",
+          "text": "介護と仕事の両立はいかがですか。",
+          "end": "01:14",
+          "en": "How is balancing care and work?"
+        },
+        {
+          "id": 15,
+          "ts": "01:16",
+          "speaker": "J03",
+          "text": "父のデイサービスの送り迎えが朝と夕方にあって、その時間は会議を入れないようにしています。",
+          "end": "01:21",
+          "en": "There are drop-offs and pick-ups for my father's day service in the morning and evening, and I keep those times free of meetings."
+        },
+        {
+          "id": 16,
+          "ts": "01:21",
+          "speaker": "J03",
+          "text": "チームのみんなには事情を話してあるので、カレンダーに「介護」とだけ書いておけば、そこは避けて予定を組んでくれます。",
+          "end": "01:29",
+          "en": "I've explained the situation to the team, so if I just write \"care\" in the calendar, they schedule around it."
+        },
+        {
+          "id": 17,
+          "ts": "01:30",
+          "speaker": "R",
+          "text": "それは助かりますね。",
+          "end": "01:31",
+          "en": "That must help."
+        },
+        {
+          "id": 18,
+          "ts": "01:33",
+          "speaker": "J03",
+          "text": "はい。ただ、急に父の具合が悪くなって病院に連れて行かなきゃいけない日もあって、そういう時はどうしても会議を飛ばしてしまうので、申し訳ない気持ちになります。夜に作業を取り戻そうとするんですが、夜は夜で父がトイレで起きるのを手伝ったりするので、まとまった時間が取れなくて、結局週末に仕事をすることが増えてしまいました。",
+          "end": "01:57",
+          "en": "Yes. But there are days when my father suddenly gets worse and I have to take him to hospital, and then I inevitably miss meetings, so I feel guilty. I try to catch up at night, but at night I'm also helping him when he gets up for the toilet, so I can't get a solid block of time, and in the end I've been working on weekends more and more."
+        },
+        {
+          "id": 19,
+          "ts": "01:59",
+          "speaker": "R",
+          "text": "週末も働いているんですね。",
+          "end": "02:01",
+          "en": "So you're working weekends too."
+        },
+        {
+          "id": 20,
+          "ts": "02:02",
+          "speaker": "J03",
+          "text": "そうですね。誰かに頼まれたわけではないんですけど、自分の中で帳尻を合わせないと落ち着かなくて。",
+          "end": "02:10",
+          "en": "Yes. Nobody asked me to, but I can't settle unless I balance the books in my own head."
+        },
+        {
+          "id": 21,
+          "ts": "02:11",
+          "speaker": "R",
+          "text": "体調の方は大丈夫ですか。",
+          "end": "02:13",
+          "en": "How is your own health holding up?"
+        },
+        {
+          "id": 22,
+          "ts": "02:14",
+          "speaker": "J03",
+          "text": "正直、疲れています。介護の疲れと仕事の疲れが混ざって、どこで休めばいいのか分からなくなる時があります。",
+          "end": "02:20",
+          "en": "Honestly, I'm tired. The tiredness from caregiving and from work mix together, and sometimes I don't know where I'm supposed to rest."
+        },
+        {
+          "id": 23,
+          "ts": "02:21",
+          "speaker": "J03",
+          "text": "東京にいた頃は、通勤電車の中が唯一の一人の時間だったんですけど、今はそれもないので。",
+          "end": "02:27",
+          "en": "When I was in Tokyo, the commuter train was my only time alone, but now I don't even have that."
+        },
+        {
+          "id": 24,
+          "ts": "02:28",
+          "speaker": "R",
+          "text": "孤独を感じることはありますか。",
+          "end": "02:30",
+          "en": "Do you ever feel lonely?"
+        },
+        {
+          "id": 25,
+          "ts": "02:32",
+          "speaker": "J03",
+          "text": "あります。東京の友達とは疎遠になりましたし、こっちには同世代の知り合いがほとんどいないので。",
+          "end": "02:38",
+          "en": "I do. I've drifted apart from my friends in Tokyo, and I hardly know anyone my age here."
+        },
+        {
+          "id": 26,
+          "ts": "02:38",
+          "speaker": "J03",
+          "text": "仕事の相談をできる人が近くにいないのが、一番つらいです。オンラインだと、ちょっとしたことを聞くのに気を使ってしまって。",
+          "end": "02:46",
+          "en": "The hardest thing is having nobody nearby to talk work through with. Online, I get self-conscious about asking even small things."
+        },
+        {
+          "id": 27,
+          "ts": "02:47",
+          "speaker": "R",
+          "text": "それはどうしてでしょうか。",
+          "end": "02:49",
+          "en": "Why do you think that is?"
+        },
+        {
+          "id": 28,
+          "ts": "02:49",
+          "speaker": "J03",
+          "text": "相手が今忙しいかどうか分からないからですね。会社にいれば、顔を見て「今いいですか」と聞けるんですけど、チャットだとタイミングが読めないので、結局一人で抱え込んで、何時間も悩んだ末に、聞いてみたら五分で解決した、ということがよくあります。",
+          "end": "03:07",
+          "en": "Because I can't tell whether the other person is busy. In the office you can look at their face and ask \"Got a minute?\", but on chat you can't read the timing, so I end up keeping it to myself, and often after struggling for hours I ask and it's solved in five minutes."
+        },
+        {
+          "id": 29,
+          "ts": "03:08",
+          "speaker": "R",
+          "text": "将来について、どう考えていますか。",
+          "end": "03:11",
+          "en": "How do you think about the future?"
+        },
+        {
+          "id": 30,
+          "ts": "03:13",
+          "speaker": "J03",
+          "text": "正直、分からないです。会社がいつまでリモートを認めてくれるかも分からないし、父の状態もどうなるか分からないので。",
+          "end": "03:21",
+          "en": "Honestly, I don't know. I don't know how long the company will allow remote work, and I don't know how my father's condition will go."
+        },
+        {
+          "id": 31,
+          "ts": "03:23",
+          "speaker": "J03",
+          "text": "もし出社に戻れと言われたら、たぶん地元で仕事を探すことになると思います。でも、この辺りには広告の仕事はほとんどありません。",
+          "end": "03:32",
+          "en": "If they told me to come back to the office, I'd probably have to look for work locally. But there's almost no advertising work around here."
+        },
+        {
+          "id": 32,
+          "ts": "03:33",
+          "speaker": "R",
+          "text": "地元に戻ってきて、良かったことはありますか。",
+          "end": "03:36",
+          "en": "Has anything been good about coming back home?"
+        },
+        {
+          "id": 33,
+          "ts": "03:37",
+          "speaker": "J03",
+          "text": "両親と過ごす時間が増えたことですね。父とは昔あまり話さなかったんですけど、今は毎晩一緒にテレビを見ています。",
+          "end": "03:45",
+          "en": "Spending more time with my parents. My father and I didn't talk much before, but now we watch TV together every night."
+        },
+        {
+          "id": 34,
+          "ts": "03:45",
+          "speaker": "J03",
+          "text": "それと、昼休みに近所を散歩できるのは東京ではできなかったことです。山が見えるので。",
+          "end": "03:51",
+          "en": "And being able to walk around the neighbourhood at lunch is something I couldn't do in Tokyo. You can see the mountains."
+        },
+        {
+          "id": 35,
+          "ts": "03:52",
+          "speaker": "R",
+          "text": "ご家族は、あなたが在宅で働いていることについて、どう思っていますか。",
+          "end": "03:58",
+          "en": "How does your family feel about you working from home?"
+        },
+        {
+          "id": 36,
+          "ts": "03:59",
+          "speaker": "J03",
+          "text": "母はすごく助かっていると言ってくれます。でも、母から見ると、私は家にいるので、仕事をしているように見えないみたいで。",
+          "end": "04:06",
+          "en": "My mother says it helps her a lot. But from her point of view, because I'm at home, it doesn't seem to look like I'm working."
+        },
+        {
+          "id": 37,
+          "ts": "04:07",
+          "speaker": "J03",
+          "text": "会議中に部屋に入ってきて、話しかけられることもあります。「それ」が終わったら手伝って、と言われたり。",
+          "end": "04:15",
+          "en": "Sometimes she comes into the room during a meeting and talks to me. Or she says \"help me when that's done\"."
+        },
+        {
+          "id": 38,
+          "ts": "04:16",
+          "speaker": "R",
+          "text": "最後に、伝えたいことはありますか。",
+          "end": "04:18",
+          "en": "Finally, is there anything you'd like to say?"
+        },
+        {
+          "id": 39,
+          "ts": "04:19",
+          "speaker": "J03",
+          "text": "リモートワークのおかげで、仕事を辞めずに親の介護ができているのは本当にありがたいことで、同じような状況の人はこれからもっと増えると思うので、在宅勤務を一時的な福利厚生ではなく、介護離職を防ぐための仕組みとして、会社にも社会にもきちんと位置づけてほしいと思っています。",
+          "end": "04:35",
+          "en": "Thanks to remote work I can care for my parent without quitting my job, which I'm really grateful for, and I think more people will be in the same situation from now on, so I'd like companies and society to properly position working from home not as a temporary perk but as a system to stop people leaving work to become carers."
+        },
+        {
+          "id": 40,
+          "ts": "04:37",
+          "speaker": "R",
+          "text": "ありがとうございました。",
+          "end": "04:39",
+          "en": "Thank you very much."
+        },
+        {
+          "id": 41,
+          "ts": "04:40",
+          "speaker": "J03",
+          "text": "ありがとうございました。",
+          "end": "04:42",
+          "en": "Thank you."
+        }
+      ]
+    }
+  },
+  "segments": [
+    {
+      "sid": 1,
+      "pid": "J01",
+      "start": 11,
+      "end": 13,
+      "code": "commute time regained",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 2,
+      "pid": "J01",
+      "start": 15,
+      "end": 15,
+      "code": "space constraints",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 3,
+      "pid": "J01",
+      "start": 16,
+      "end": 16,
+      "code": "childcare juggling",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 4,
+      "pid": "J01",
+      "start": 18,
+      "end": 20,
+      "code": "boundary between work and home",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 5,
+      "pid": "J01",
+      "start": 21,
+      "end": 21,
+      "code": "visible availability",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 6,
+      "pid": "J01",
+      "start": 23,
+      "end": 23,
+      "code": "workplace norms",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 7,
+      "pid": "J01",
+      "start": 25,
+      "end": 26,
+      "code": "partner negotiation",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 8,
+      "pid": "J01",
+      "start": 30,
+      "end": 31,
+      "code": "isolation",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 9,
+      "pid": "J01",
+      "start": 36,
+      "end": 36,
+      "code": "childcare juggling",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    }
+  ],
+  "codebook": {
+    "boundary between work and home": {
+      "color": "#e0554f",
+      "def": "How the line between working time and family time is drawn, blurred or crossed, including working again late at night or at weekends.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "childcare juggling": {
+      "color": "#3b82c4",
+      "def": "Fitting school runs, nursery calls, sick children or homework around work commitments.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "commute time regained": {
+      "color": "#3fa860",
+      "def": "Time freed up by not commuting, and what it is spent on instead.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "isolation": {
+      "color": "#c98a2a",
+      "def": "Loneliness or the loss of casual contact with colleagues, including not knowing who to ask for help.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "partner negotiation": {
+      "color": "#8e6bc9",
+      "def": "Explicit or implicit negotiation with a spouse or family member about who does what at home.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "visible availability": {
+      "color": "#2fa3a3",
+      "def": "Effort to appear present and responsive (chat status, fast replies) so as not to be seen as slacking.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "space constraints": {
+      "color": "#c95c9c",
+      "def": "Lack of a dedicated place to work at home and what the participant does about it.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "workplace norms": {
+      "color": "#7d8f2e",
+      "def": "Attitudes of managers and colleagues towards remote work, spoken or unspoken.",
+      "status": "candidate",
+      "defAi": false
+    }
+  },
+  "extSegRows": [],
+  "tabs": [
+    "J01",
+    "J02",
+    "J03"
+  ],
+  "pinnedTabs": [],
+  "active": "J01",
+  "hotbar": {
+    "mode": "auto",
+    "pinned": []
+  },
+  "video": {},
+  "ai": {
+    "model": "gpt-5.6-luna",
+    "redactTerms": [],
+    "lenses": [
+      "transcription"
+    ]
+  },
+  "aiFlags": {},
+  "aiGrounds": {},
+  "aiLog": [],
+  "ledger": [],
+  "markers": [],
+  "markerColors": {},
+  "stretchColors": {},
+  "summaries": {},
+  "projectNotes": "",
+  "projectName": "Remote work and family (Japanese)",
+  "codeGroups": [],
+  "codeAreas": [],
+  "codeAreasFp": "",
+  "stretches": [],
+  "studyBrief": {},
+  "substBrief": {},
+  "codePlan": [],
+  "codeClusters": [],
+  "mergeProposals": [],
+  "answers": [],
+  "speakers": {
+    "colors": {},
+    "weight": {
+      "R": "quiet"
+    }
+  }
+}

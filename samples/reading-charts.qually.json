@@ -1,0 +1,3600 @@
+{
+  "format": "qually-project",
+  "version": 4,
+  "savedAt": "2026-12-19T03:26:10.564Z",
+  "transcripts": {
+    "P01": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "Okay, I think the recording is going. Thanks again for making time for this.",
+          "end": "00:08"
+        },
+        {
+          "id": 2,
+          "ts": "00:10",
+          "speaker": "P01",
+          "text": "No problem at all. I had the afternoon free anyway, so.",
+          "end": "00:14"
+        },
+        {
+          "id": 3,
+          "ts": "00:14",
+          "speaker": "R",
+          "text": "Before we get into the charts, could you tell me a little about what you use day to day? Screen reader, devices, that kind of thing.",
+          "end": "00:22"
+        },
+        {
+          "id": 4,
+          "ts": "00:24",
+          "speaker": "P01",
+          "text": "Sure. So mostly NVDA on a Windows laptop at work. At home it's the iPhone with VoiceOver, and honestly the phone gets more use than the laptop these days.",
+          "end": "00:34"
+        },
+        {
+          "id": 5,
+          "ts": "00:35",
+          "speaker": "R",
+          "text": "And how long have you been using NVDA?",
+          "end": "00:38"
+        },
+        {
+          "id": 6,
+          "ts": "00:38",
+          "speaker": "P01",
+          "text": "Um, since about 2014? Before that it was JAWS because that's what the university had a licence for. I switched when I started paying for things myself.",
+          "end": "00:47"
+        },
+        {
+          "id": 7,
+          "ts": "00:48",
+          "speaker": "R",
+          "text": "Got it. And in your job, do charts come up much?",
+          "end": "00:51"
+        },
+        {
+          "id": 8,
+          "ts": "00:52",
+          "speaker": "P01",
+          "text": "All the time, that's sort of the problem. I'm in finance, I do reporting for a housing association, and every monthly pack has, I don't know, fifteen, twenty charts in it.",
+          "end": "01:04"
+        },
+        {
+          "id": 9,
+          "ts": "01:05",
+          "speaker": "P01",
+          "text": "Most of them come to me as images in a PowerPoint. So what I get is \"chart\" and then whatever the alt text says, which is usually \"chart\" again, or the file name.",
+          "end": "01:17"
+        },
+        {
+          "id": 10,
+          "ts": "01:18",
+          "speaker": "R",
+          "text": "So what do you do when that happens?",
+          "end": "01:21"
+        },
+        {
+          "id": 11,
+          "ts": "01:22",
+          "speaker": "P01",
+          "text": "Well, I go and find the spreadsheet the chart was made from. Nine times out of ten it exists somewhere on the shared drive, and I just read the numbers in Excel instead.",
+          "end": "01:34"
+        },
+        {
+          "id": 12,
+          "ts": "01:36",
+          "speaker": "P01",
+          "text": "It's slower, but at least I know what I'm getting. The chart is just a picture of the spreadsheet, really.",
+          "end": "01:44"
+        },
+        {
+          "id": 13,
+          "ts": "01:45",
+          "speaker": "R",
+          "text": "Do you ever ask anyone to describe them?",
+          "end": "01:48"
+        },
+        {
+          "id": 14,
+          "ts": "01:49",
+          "speaker": "P01",
+          "text": "Sometimes. My colleague Teodor sits next to me and he's very patient about it, but I don't like doing it for every chart. You feel like you're the one slowing the meeting down.",
+          "end": "01:59"
+        },
+        {
+          "id": 15,
+          "ts": "02:00",
+          "speaker": "R",
+          "text": "That's a really interesting point, we might come back to that.",
+          "end": "02:04"
+        },
+        {
+          "id": 16,
+          "ts": "02:05",
+          "speaker": "P01",
+          "text": "Yeah, it's a whole thing. I'll tell you about it later if you want.",
+          "end": "02:09"
+        },
+        {
+          "id": 17,
+          "ts": "02:10",
+          "speaker": "R",
+          "text": "Okay, so for the first part I'm going to give you a line chart as a data table. It's monthly rent arrears over two years, so it should be close to what you work with.",
+          "end": "02:21"
+        },
+        {
+          "id": 18,
+          "ts": "02:21",
+          "speaker": "P01",
+          "text": "Okay. Go for it.",
+          "end": "02:23"
+        },
+        {
+          "id": 19,
+          "ts": "02:25",
+          "speaker": "R",
+          "text": "Take your time, and just think out loud as you go, whatever comes into your head.",
+          "end": "02:30"
+        },
+        {
+          "id": 20,
+          "ts": "02:36",
+          "speaker": "P01",
+          "text": "Right. So it says table, twenty-four rows, three columns. Month, arrears in thousands, and target.",
+          "end": "02:43"
+        },
+        {
+          "id": 21,
+          "ts": "02:44",
+          "speaker": "P01",
+          "text": "Row one, January, forty-two point one, target forty. Row two, February, forty-three point eight... okay.",
+          "end": "02:51"
+        },
+        {
+          "id": 22,
+          "ts": "02:52",
+          "speaker": "P01",
+          "text": "I'm going to jump down with control alt down arrow, so I'm just hearing the arrears column now.",
+          "end": "02:58"
+        },
+        {
+          "id": 23,
+          "ts": "03:00",
+          "speaker": "P01",
+          "text": "Forty-two, forty-three, forty-five, forty-four... hang on, I'm not sure which row I'm on now.",
+          "end": "03:05"
+        },
+        {
+          "id": 24,
+          "ts": "03:07",
+          "speaker": "P01",
+          "text": "It just said forty-seven point two but I don't know if that's May or June. I've lost which month that is.",
+          "end": "03:14"
+        },
+        {
+          "id": 25,
+          "ts": "03:15",
+          "speaker": "R",
+          "text": "What would help you there?",
+          "end": "03:16"
+        },
+        {
+          "id": 26,
+          "ts": "03:17",
+          "speaker": "P01",
+          "text": "If it read the month with the number every time. It does that if I go across, but not if I go down, it only reads the column header if I change column.",
+          "end": "03:28"
+        },
+        {
+          "id": 27,
+          "ts": "03:29",
+          "speaker": "P01",
+          "text": "So I'll go back to the top. Control home. Okay, January again.",
+          "end": "03:34"
+        },
+        {
+          "id": 28,
+          "ts": "03:35",
+          "speaker": "P01",
+          "text": "This is what I mean though, with a table you've got all the numbers but you don't have the shape. I'm having to hold the whole thing in my head.",
+          "end": "03:44"
+        },
+        {
+          "id": 29,
+          "ts": "03:45",
+          "speaker": "R",
+          "text": "When you say shape, what do you mean?",
+          "end": "03:48"
+        },
+        {
+          "id": 30,
+          "ts": "03:49",
+          "speaker": "P01",
+          "text": "Is it going up, is it going down, is there a big jump somewhere. That's the first thing a sighted person gets, isn't it, they glance at it and go \"oh it spiked in the summer\".",
+          "end": "03:59"
+        },
+        {
+          "id": 31,
+          "ts": "03:59",
+          "speaker": "P01",
+          "text": "I want that first. Then I'll go and look at the numbers if I need to.",
+          "end": "04:04"
+        },
+        {
+          "id": 32,
+          "ts": "04:05",
+          "speaker": "R",
+          "text": "Okay. Can you tell me what's happening with arrears over the two years?",
+          "end": "04:10"
+        },
+        {
+          "id": 33,
+          "ts": "04:11",
+          "speaker": "P01",
+          "text": "I think it goes up through the first year, there's a dip around... I want to say December, and then it climbs again. But I'd want to check before I said that in a meeting.",
+          "end": "04:23"
+        },
+        {
+          "id": 34,
+          "ts": "04:24",
+          "speaker": "P01",
+          "text": "I'm, like, sixty percent confident.",
+          "end": "04:26"
+        },
+        {
+          "id": 35,
+          "ts": "04:28",
+          "speaker": "R",
+          "text": "What would make you more confident?",
+          "end": "04:30"
+        },
+        {
+          "id": 36,
+          "ts": "04:31",
+          "speaker": "P01",
+          "text": "Honestly, copying it into Excel and putting a sparkline in, or just a formula that tells me the max and min. That's what I'd do at work.",
+          "end": "04:40"
+        },
+        {
+          "id": 37,
+          "ts": "04:41",
+          "speaker": "P01",
+          "text": "I know that's a bit of a cheat, but it works. I've got a little template set up for it.",
+          "end": "04:48"
+        },
+        {
+          "id": 38,
+          "ts": "04:49",
+          "speaker": "R",
+          "text": "That's not a cheat at all, that's really useful to know. How was the target column?",
+          "end": "04:56"
+        },
+        {
+          "id": 39,
+          "ts": "04:57",
+          "speaker": "P01",
+          "text": "I mostly ignored it, to be honest. Comparing two columns going down is painful, you're going left right left right and it reads the header every time you switch.",
+          "end": "05:08"
+        },
+        {
+          "id": 40,
+          "ts": "05:09",
+          "speaker": "P01",
+          "text": "By about row ten I was just tired of the voice. Arrears, forty-five point two, target, forty. Arrears, forty-six. It's a lot of talking for not much information.",
+          "end": "05:19"
+        },
+        {
+          "id": 41,
+          "ts": "05:20",
+          "speaker": "R",
+          "text": "Okay. Let's stop there for the table. I'm going to switch over to the second version now.",
+          "end": "05:26"
+        },
+        {
+          "id": 42,
+          "ts": "05:38",
+          "speaker": "P01",
+          "text": "The sound one?",
+          "end": "05:40"
+        },
+        {
+          "id": 43,
+          "ts": "05:42",
+          "speaker": "R",
+          "text": "Yes, that's the one. Same data, but it's in ChartTrail. You can use the arrow keys to move along the line, and press space to hear the whole line as a tone.",
+          "end": "05:53"
+        },
+        {
+          "id": 44,
+          "ts": "05:55",
+          "speaker": "P01",
+          "text": "Okay. Space first then. Let's see what it sounds like.",
+          "end": "05:58"
+        },
+        {
+          "id": 45,
+          "ts": "05:58",
+          "speaker": "P01",
+          "text": "Oh. Okay, so that's going up, there's a drop... and then it goes up again, higher. That's what I said earlier, I think?",
+          "end": "06:06"
+        },
+        {
+          "id": 46,
+          "ts": "06:07",
+          "speaker": "P01",
+          "text": "That took about four seconds and I've got the shape. That's, yeah, that's nice.",
+          "end": "06:12"
+        },
+        {
+          "id": 47,
+          "ts": "06:12",
+          "speaker": "R",
+          "text": "Can you say more about what you're hearing?",
+          "end": "06:15"
+        },
+        {
+          "id": 48,
+          "ts": "06:16",
+          "speaker": "P01",
+          "text": "Pitch goes up when the number goes up. And there's a little click at each year, I think? So I can tell where the first year ends.",
+          "end": "06:25"
+        },
+        {
+          "id": 49,
+          "ts": "06:26",
+          "speaker": "P01",
+          "text": "The drop is near the click, so that would be December, which matches what I guessed from the table.",
+          "end": "06:32"
+        },
+        {
+          "id": 50,
+          "ts": "06:34",
+          "speaker": "R",
+          "text": "And how about the target line?",
+          "end": "06:35"
+        },
+        {
+          "id": 51,
+          "ts": "06:36",
+          "speaker": "P01",
+          "text": "Can I hear that separately? Oh, shift space. Right, that one's flat, a flat tone. So the arrears are above target almost the whole time except the very start.",
+          "end": "06:48"
+        },
+        {
+          "id": 52,
+          "ts": "06:49",
+          "speaker": "P01",
+          "text": "That I couldn't have told you from the table without a lot of work. I mean I could, but it'd take me ten minutes.",
+          "end": "06:58"
+        },
+        {
+          "id": 53,
+          "ts": "06:59",
+          "speaker": "R",
+          "text": "Try moving along with the arrow keys.",
+          "end": "07:01"
+        },
+        {
+          "id": 54,
+          "ts": "07:02",
+          "speaker": "P01",
+          "text": "Right arrow. \"January, forty-two point one, above target by two point one\". Okay, that's verbose but useful. Right, right, right.",
+          "end": "07:12"
+        },
+        {
+          "id": 55,
+          "ts": "07:13",
+          "speaker": "P01",
+          "text": "Can I make it say less? I'd like just the number after the first time.",
+          "end": "07:18"
+        },
+        {
+          "id": 56,
+          "ts": "07:18",
+          "speaker": "P01",
+          "text": "Ah, there's a verbosity setting under V. Okay, short. That's better, much better.",
+          "end": "07:25"
+        },
+        {
+          "id": 57,
+          "ts": "07:26",
+          "speaker": "R",
+          "text": "How are you finding your way around in it?",
+          "end": "07:29"
+        },
+        {
+          "id": 58,
+          "ts": "07:30",
+          "speaker": "P01",
+          "text": "Better than the table. Home and end work, which is what I'd expect. Though I did press page down and nothing happened, I'd want that to jump by a year or something.",
+          "end": "07:41"
+        },
+        {
+          "id": 59,
+          "ts": "07:42",
+          "speaker": "P01",
+          "text": "And I'm slightly worried I'd forget where I am if I went off to check an email and came back. In the table at least the cell stays put.",
+          "end": "07:52"
+        },
+        {
+          "id": 60,
+          "ts": "07:53",
+          "speaker": "R",
+          "text": "That's a good point. Does it stay put here?",
+          "end": "07:56"
+        },
+        {
+          "id": 61,
+          "ts": "07:58",
+          "speaker": "P01",
+          "text": "Let me see. Alt tab away, alt tab back... it says \"chart, ChartTrail\". Hmm. Where am I? Right arrow. \"February\". Okay, so it did remember, it just didn't tell me.",
+          "end": "08:07"
+        },
+        {
+          "id": 62,
+          "ts": "08:08",
+          "speaker": "P01",
+          "text": "It should tell me when I come back. That's a small thing but it's exactly the kind of thing that makes you lose your place.",
+          "end": "08:17"
+        },
+        {
+          "id": 63,
+          "ts": "08:18",
+          "speaker": "R",
+          "text": "Overall, between the two, which one would you rather have?",
+          "end": "08:22"
+        },
+        {
+          "id": 64,
+          "ts": "08:24",
+          "speaker": "P01",
+          "text": "For a quick look, definitely the second one. For checking a number I'm going to quote in a report, I'd still want the table underneath. Both, really.",
+          "end": "08:33"
+        },
+        {
+          "id": 65,
+          "ts": "08:34",
+          "speaker": "P01",
+          "text": "I don't trust a sound to give me forty-seven point two. I trust it to tell me it went up.",
+          "end": "08:40"
+        },
+        {
+          "id": 66,
+          "ts": "08:40",
+          "speaker": "R",
+          "text": "That's helpful. Okay, so that's the tasks done. Just a few wrap-up questions.",
+          "end": "08:45"
+        },
+        {
+          "id": 67,
+          "ts": "08:50",
+          "speaker": "R",
+          "text": "Is there anything that surprised you today?",
+          "end": "08:53"
+        },
+        {
+          "id": 68,
+          "ts": "08:53",
+          "speaker": "P01",
+          "text": "How fast the overview was. I've tried sonification before, there was a plug-in years ago, and it was just a horrible whine. This was actually musical. A bit.",
+          "end": "09:04"
+        },
+        {
+          "id": 69,
+          "ts": "09:05",
+          "speaker": "R",
+          "text": "Ha. And was anything frustrating?",
+          "end": "09:07"
+        },
+        {
+          "id": 70,
+          "ts": "09:07",
+          "speaker": "P01",
+          "text": "The table thing, losing which month I was on. That happens to me every week with real reports, so it's not new, but it's tiring.",
+          "end": "09:15"
+        },
+        {
+          "id": 71,
+          "ts": "09:15",
+          "speaker": "P01",
+          "text": "You get to the end of a long table and you've forgotten what the beginning was. Then you go back, and then you've forgotten where you went back from.",
+          "end": "09:26"
+        },
+        {
+          "id": 72,
+          "ts": "09:26",
+          "speaker": "R",
+          "text": "If you could change one thing about ChartTrail, what would it be?",
+          "end": "09:31"
+        },
+        {
+          "id": 73,
+          "ts": "09:32",
+          "speaker": "P01",
+          "text": "Tell me where I am when I come back to it. And let me jump by year. Those two.",
+          "end": "09:37"
+        },
+        {
+          "id": 74,
+          "ts": "09:38",
+          "speaker": "R",
+          "text": "Great. And would you use something like this at work?",
+          "end": "09:42"
+        },
+        {
+          "id": 75,
+          "ts": "09:43",
+          "speaker": "P01",
+          "text": "If it worked on the charts people actually send me, yes. But that's the thing, they send me pictures. If it needs the data, I'm back to hunting for the spreadsheet.",
+          "end": "09:53"
+        },
+        {
+          "id": 76,
+          "ts": "09:54",
+          "speaker": "P01",
+          "text": "So maybe it's more something the people making the reports need to use than me.",
+          "end": "09:59"
+        },
+        {
+          "id": 77,
+          "ts": "10:01",
+          "speaker": "R",
+          "text": "That's a really good point. Thank you so much, that's everything from me.",
+          "end": "10:05"
+        },
+        {
+          "id": 78,
+          "ts": "10:06",
+          "speaker": "P01",
+          "text": "Thanks. It was fun, actually. More fun than the arrears.",
+          "end": "10:10"
+        }
+      ]
+    },
+    "P02": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "Okay, we're recording. How are you doing today?",
+          "end": "00:07"
+        },
+        {
+          "id": 2,
+          "ts": "00:08",
+          "speaker": "P02",
+          "text": "Good, good. Bit tired, I had a parents' evening last night that went on forever.",
+          "end": "00:13"
+        },
+        {
+          "id": 3,
+          "ts": "00:15",
+          "speaker": "R",
+          "text": "Oh no. Well, thanks for coming in anyway. Could you start by telling me a bit about yourself and how you use your computer?",
+          "end": "00:24"
+        },
+        {
+          "id": 4,
+          "ts": "00:25",
+          "speaker": "P02",
+          "text": "Yeah, so I teach geography at a secondary school. I lost most of my sight about eight years ago, so I'm what you'd call a late learner with the screen reader.",
+          "end": "00:34"
+        },
+        {
+          "id": 5,
+          "ts": "00:35",
+          "speaker": "P02",
+          "text": "I use a Mac, VoiceOver, and I still have a tiny bit of light perception but nothing useful for reading.",
+          "end": "00:41"
+        },
+        {
+          "id": 6,
+          "ts": "00:42",
+          "speaker": "R",
+          "text": "How did you learn VoiceOver?",
+          "end": "00:44"
+        },
+        {
+          "id": 7,
+          "ts": "00:44",
+          "speaker": "P02",
+          "text": "I had a rehab worker, Halvard, who came out to the house for about six months. He was brilliant, he basically taught me the rotor and then said \"right, now go and break things\".",
+          "end": "00:55"
+        },
+        {
+          "id": 8,
+          "ts": "00:56",
+          "speaker": "P02",
+          "text": "But he didn't really do charts. We did email, documents, the web. Charts just weren't on the list.",
+          "end": "01:03"
+        },
+        {
+          "id": 9,
+          "ts": "01:04",
+          "speaker": "R",
+          "text": "And do you come across charts much in your teaching?",
+          "end": "01:07"
+        },
+        {
+          "id": 10,
+          "ts": "01:08",
+          "speaker": "P02",
+          "text": "Constantly. Geography is all population pyramids and climate graphs and rainfall bar charts. Before I lost my sight I'd draw them on the board without thinking.",
+          "end": "01:20"
+        },
+        {
+          "id": 11,
+          "ts": "01:21",
+          "speaker": "P02",
+          "text": "Now I have to ask a teaching assistant to describe them to me, which, I mean, she's lovely, but it's a bit humiliating when you're the one meant to be teaching it.",
+          "end": "01:31"
+        },
+        {
+          "id": 12,
+          "ts": "01:31",
+          "speaker": "R",
+          "text": "That sounds hard.",
+          "end": "01:33"
+        },
+        {
+          "id": 13,
+          "ts": "01:35",
+          "speaker": "P02",
+          "text": "It is. I don't want to make it sound worse than it is, but there's a moment every lesson where I have to say \"can you tell me what this shows\" in front of thirty fifteen-year-olds.",
+          "end": "01:46"
+        },
+        {
+          "id": 14,
+          "ts": "01:47",
+          "speaker": "R",
+          "text": "We'll keep that in mind. Today you'll be doing two short tasks, and I'll ask you to think aloud. The first one uses a prototype called ChartTrail.",
+          "end": "01:56"
+        },
+        {
+          "id": 15,
+          "ts": "01:57",
+          "speaker": "P02",
+          "text": "Okay.",
+          "end": "01:58"
+        },
+        {
+          "id": 16,
+          "ts": "01:59",
+          "speaker": "R",
+          "text": "It's a line chart of average monthly temperature in two cities. You can press space to hear each line as a tone, and use the arrow keys to step through.",
+          "end": "02:08"
+        },
+        {
+          "id": 17,
+          "ts": "02:14",
+          "speaker": "P02",
+          "text": "Two cities. Okay. Space.",
+          "end": "02:16"
+        },
+        {
+          "id": 18,
+          "ts": "02:17",
+          "speaker": "P02",
+          "text": "Oh, that's a lot of sound. Is that both of them at once?",
+          "end": "02:21"
+        },
+        {
+          "id": 19,
+          "ts": "02:22",
+          "speaker": "R",
+          "text": "It plays the first city first, then the second.",
+          "end": "02:25"
+        },
+        {
+          "id": 20,
+          "ts": "02:26",
+          "speaker": "P02",
+          "text": "Right, so the first one goes up and then down, like a hill. And the second one... is flatter? It doesn't go as high.",
+          "end": "02:34"
+        },
+        {
+          "id": 21,
+          "ts": "02:36",
+          "speaker": "P02",
+          "text": "So one's somewhere with proper summers and one's somewhere mild. Like a coastal place maybe.",
+          "end": "02:41"
+        },
+        {
+          "id": 22,
+          "ts": "02:42",
+          "speaker": "R",
+          "text": "That's right, actually. How did you work that out?",
+          "end": "02:45"
+        },
+        {
+          "id": 23,
+          "ts": "02:46",
+          "speaker": "P02",
+          "text": "Well, it's geography, isn't it, I know what a climate graph looks like. I'm sort of matching the sound to what I remember of the shape.",
+          "end": "02:56"
+        },
+        {
+          "id": 24,
+          "ts": "02:57",
+          "speaker": "P02",
+          "text": "I wonder if somebody who'd never seen a chart would get the same thing from it. I've got a picture in my head to hang it on.",
+          "end": "03:05"
+        },
+        {
+          "id": 25,
+          "ts": "03:07",
+          "speaker": "R",
+          "text": "That's a good question. Let's try the arrow keys.",
+          "end": "03:10"
+        },
+        {
+          "id": 26,
+          "ts": "03:11",
+          "speaker": "P02",
+          "text": "Right arrow. \"City A, January, two degrees\". Right. \"February, three degrees\". Right. Okay, this is quite slow.",
+          "end": "03:19"
+        },
+        {
+          "id": 27,
+          "ts": "03:20",
+          "speaker": "P02",
+          "text": "Is there a way to compare the two cities at the same month? That's what I'd actually want to say to a class, \"look how much warmer A is in July\".",
+          "end": "03:30"
+        },
+        {
+          "id": 28,
+          "ts": "03:31",
+          "speaker": "R",
+          "text": "Try pressing up and down.",
+          "end": "03:32"
+        },
+        {
+          "id": 29,
+          "ts": "03:33",
+          "speaker": "P02",
+          "text": "Up arrow. \"City B, February, seven degrees\". Oh, nice, so it swaps lines but stays on February.",
+          "end": "03:39"
+        },
+        {
+          "id": 30,
+          "ts": "03:39",
+          "speaker": "P02",
+          "text": "That's exactly what I wanted. That's how I'd teach it, you put your finger on July and you go up and down.",
+          "end": "03:47"
+        },
+        {
+          "id": 31,
+          "ts": "03:48",
+          "speaker": "P02",
+          "text": "Okay so in July, A is twenty-four and B is seventeen. A is much hotter in summer but colder in winter. That's a continental versus maritime climate. Good, I could teach that.",
+          "end": "03:59"
+        },
+        {
+          "id": 32,
+          "ts": "04:00",
+          "speaker": "R",
+          "text": "How confident are you in that reading?",
+          "end": "04:03"
+        },
+        {
+          "id": 33,
+          "ts": "04:04",
+          "speaker": "P02",
+          "text": "Quite confident. The numbers back up what the sounds said. I wouldn't have trusted the sound on its own, if I'm honest, but with the numbers there it's fine.",
+          "end": "04:13"
+        },
+        {
+          "id": 34,
+          "ts": "04:14",
+          "speaker": "R",
+          "text": "Anything you'd change so far?",
+          "end": "04:16"
+        },
+        {
+          "id": 35,
+          "ts": "04:16",
+          "speaker": "P02",
+          "text": "It says \"City A\" every single time. Once I know I'm on A, I don't need to hear it again until I switch.",
+          "end": "04:23"
+        },
+        {
+          "id": 36,
+          "ts": "04:25",
+          "speaker": "P02",
+          "text": "It's like when VoiceOver reads the whole toolbar every time you tab into it. After a while you just want it to shut up.",
+          "end": "04:34"
+        },
+        {
+          "id": 37,
+          "ts": "04:35",
+          "speaker": "R",
+          "text": "Okay, let's switch to the second one now, which is the same data as a table.",
+          "end": "04:40"
+        },
+        {
+          "id": 38,
+          "ts": "04:51",
+          "speaker": "P02",
+          "text": "Fine. Table. VoiceOver, I'll interact with it.",
+          "end": "04:54"
+        },
+        {
+          "id": 39,
+          "ts": "04:55",
+          "speaker": "P02",
+          "text": "Thirteen rows, three columns. Month, City A, City B. Okay that's a sensible layout.",
+          "end": "05:00"
+        },
+        {
+          "id": 40,
+          "ts": "05:02",
+          "speaker": "P02",
+          "text": "Control option arrow down, down, down. I'm just going down the City A column.",
+          "end": "05:06"
+        },
+        {
+          "id": 41,
+          "ts": "05:07",
+          "speaker": "P02",
+          "text": "Hmm. This is where I struggle, to be honest. I can hear the numbers but I can't picture them going up and down. They're just numbers going past.",
+          "end": "05:18"
+        },
+        {
+          "id": 42,
+          "ts": "05:19",
+          "speaker": "P02",
+          "text": "With the first one I could hear the hill. Here I'd have to write them down and then I'd be drawing the hill myself in my head.",
+          "end": "05:28"
+        },
+        {
+          "id": 43,
+          "ts": "05:29",
+          "speaker": "R",
+          "text": "Is there anything you do to make that easier?",
+          "end": "05:33"
+        },
+        {
+          "id": 44,
+          "ts": "05:34",
+          "speaker": "P02",
+          "text": "When I have to, I put my hand on the desk and move it up and down while I listen. Like, a little physical graph. It sounds silly.",
+          "end": "05:43"
+        },
+        {
+          "id": 45,
+          "ts": "05:45",
+          "speaker": "P02",
+          "text": "Halvard actually suggested that, he said use your body if the screen won't help you. I do it in class too and the kids don't notice.",
+          "end": "05:54"
+        },
+        {
+          "id": 46,
+          "ts": "05:56",
+          "speaker": "R",
+          "text": "That's not silly at all. Do you use it here?",
+          "end": "05:58"
+        },
+        {
+          "id": 47,
+          "ts": "05:59",
+          "speaker": "P02",
+          "text": "Yeah, I'm doing it now, you can see. Up, up, up, peak in July, down. Okay, so City A is the hill again.",
+          "end": "06:05"
+        },
+        {
+          "id": 48,
+          "ts": "06:06",
+          "speaker": "P02",
+          "text": "But that's all me. The table doesn't help me do that, it just gives me the numbers.",
+          "end": "06:12"
+        },
+        {
+          "id": 49,
+          "ts": "06:14",
+          "speaker": "R",
+          "text": "How would you compare July between the two cities here?",
+          "end": "06:17"
+        },
+        {
+          "id": 50,
+          "ts": "06:19",
+          "speaker": "P02",
+          "text": "Go to July, then right arrow. \"City B, seventeen\". Okay, that's actually just as quick as the first one for one month.",
+          "end": "06:26"
+        },
+        {
+          "id": 51,
+          "ts": "06:27",
+          "speaker": "P02",
+          "text": "For one month the table is fine. It's the overall picture where it falls down.",
+          "end": "06:33"
+        },
+        {
+          "id": 52,
+          "ts": "06:34",
+          "speaker": "R",
+          "text": "Okay. And did you get lost at any point?",
+          "end": "06:36"
+        },
+        {
+          "id": 53,
+          "ts": "06:38",
+          "speaker": "P02",
+          "text": "Not really, it's a small table. In a big one, yes, I'd be lost. And then I'd have to ask someone, and we're back to the classroom thing.",
+          "end": "06:46"
+        },
+        {
+          "id": 54,
+          "ts": "06:47",
+          "speaker": "P02",
+          "text": "I don't want to keep asking. Every time I ask it's a small reminder that I can't do something I used to be good at.",
+          "end": "06:55"
+        },
+        {
+          "id": 55,
+          "ts": "06:56",
+          "speaker": "R",
+          "text": "Thank you for sharing that.",
+          "end": "06:58"
+        },
+        {
+          "id": 56,
+          "ts": "06:59",
+          "speaker": "P02",
+          "text": "It's fine. It's part of it. You get used to it, mostly.",
+          "end": "07:03"
+        },
+        {
+          "id": 57,
+          "ts": "07:05",
+          "speaker": "R",
+          "text": "So that's both tasks done. I've just got a few questions to finish.",
+          "end": "07:10"
+        },
+        {
+          "id": 58,
+          "ts": "07:14",
+          "speaker": "R",
+          "text": "Which of the two would you want in your classroom?",
+          "end": "07:18"
+        },
+        {
+          "id": 59,
+          "ts": "07:20",
+          "speaker": "P02",
+          "text": "Definitely the sound one. The first one. Because I could actually show the kids. I could play the sound and say \"hear that? that's the summer\".",
+          "end": "07:29"
+        },
+        {
+          "id": 60,
+          "ts": "07:30",
+          "speaker": "P02",
+          "text": "Actually that would be good for everyone, not just me. Some kids really struggle with graphs and sound might help them too.",
+          "end": "07:37"
+        },
+        {
+          "id": 61,
+          "ts": "07:39",
+          "speaker": "R",
+          "text": "Interesting. Anything that would stop you using it?",
+          "end": "07:42"
+        },
+        {
+          "id": 62,
+          "ts": "07:44",
+          "speaker": "P02",
+          "text": "Getting the data into it. I'm not going to type out rainfall for twelve cities. If it could read the chart off the textbook website, then yes.",
+          "end": "07:53"
+        },
+        {
+          "id": 63,
+          "ts": "07:54",
+          "speaker": "P02",
+          "text": "And I'd want it on the Mac, obviously. You said it's a web thing?",
+          "end": "07:59"
+        },
+        {
+          "id": 64,
+          "ts": "08:00",
+          "speaker": "R",
+          "text": "It runs in the browser, yes.",
+          "end": "08:02"
+        },
+        {
+          "id": 65,
+          "ts": "08:04",
+          "speaker": "P02",
+          "text": "Then fine. Safari I hope, not just Chrome.",
+          "end": "08:07"
+        },
+        {
+          "id": 66,
+          "ts": "08:07",
+          "speaker": "R",
+          "text": "Last question. Is there anything we haven't asked that you think we should know?",
+          "end": "08:12"
+        },
+        {
+          "id": 67,
+          "ts": "08:14",
+          "speaker": "P02",
+          "text": "Just that a lot of us didn't grow up blind. I remember what charts look like. So something that helps me reconnect to that picture, it's not just useful, it's sort of emotional.",
+          "end": "08:26"
+        },
+        {
+          "id": 68,
+          "ts": "08:26",
+          "speaker": "P02",
+          "text": "Hearing that hill just now was the first time in years I've, you know, got a graph on my own. Without asking anyone.",
+          "end": "08:35"
+        },
+        {
+          "id": 69,
+          "ts": "08:35",
+          "speaker": "R",
+          "text": "That's really meaningful. Thank you.",
+          "end": "08:38"
+        },
+        {
+          "id": 70,
+          "ts": "08:39",
+          "speaker": "P02",
+          "text": "Thank you. Sorry for going on.",
+          "end": "08:41"
+        },
+        {
+          "id": 71,
+          "ts": "08:42",
+          "speaker": "R",
+          "text": "Not at all, it's exactly what we needed.",
+          "end": "08:45"
+        }
+      ]
+    },
+    "P03": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "Right, we're recording now. Thanks for joining remotely.",
+          "end": "00:08"
+        },
+        {
+          "id": 2,
+          "ts": "00:09",
+          "speaker": "P03",
+          "text": "Yeah no worries. Can you hear me okay? My mic's a bit rubbish.",
+          "end": "00:13"
+        },
+        {
+          "id": 3,
+          "ts": "00:14",
+          "speaker": "R",
+          "text": "You're fine, it's clear. So to start, could you tell me what setup you're using?",
+          "end": "00:19"
+        },
+        {
+          "id": 4,
+          "ts": "00:21",
+          "speaker": "P03",
+          "text": "JAWS on Windows, with a forty-cell braille display. I'm doing a master's in statistics so I live in R and in spreadsheets basically.",
+          "end": "00:31"
+        },
+        {
+          "id": 5,
+          "ts": "00:31",
+          "speaker": "P03",
+          "text": "My speech rate's quite high, I think about four hundred words a minute? People find it hilarious when they hear it.",
+          "end": "00:38"
+        },
+        {
+          "id": 6,
+          "ts": "00:39",
+          "speaker": "R",
+          "text": "Statistics, so charts must be a big part of that.",
+          "end": "00:42"
+        },
+        {
+          "id": 7,
+          "ts": "00:42",
+          "speaker": "P03",
+          "text": "Yeah, which is a bit ironic. Everything in my course is plots. ggplot, ggplot, ggplot. The lecturer just puts a plot on the slide and talks about it.",
+          "end": "00:52"
+        },
+        {
+          "id": 8,
+          "ts": "00:52",
+          "speaker": "P03",
+          "text": "What I do is I ask for the R code, run it myself, and then instead of plotting I just print summary statistics. Or I fit the model and read the coefficients.",
+          "end": "01:03"
+        },
+        {
+          "id": 9,
+          "ts": "01:04",
+          "speaker": "P03",
+          "text": "So I kind of skip the chart entirely and go to the numbers that made it.",
+          "end": "01:08"
+        },
+        {
+          "id": 10,
+          "ts": "01:09",
+          "speaker": "R",
+          "text": "Does that work?",
+          "end": "01:11"
+        },
+        {
+          "id": 11,
+          "ts": "01:12",
+          "speaker": "P03",
+          "text": "Mostly. Sometimes you miss stuff. Like an outlier you'd see instantly on a scatterplot, I only find if I specifically go looking for it.",
+          "end": "01:21"
+        },
+        {
+          "id": 12,
+          "ts": "01:22",
+          "speaker": "P03",
+          "text": "There was one assignment where I missed that the data had a weird gap in the middle, and I lost marks. Everyone else just saw it on the plot.",
+          "end": "01:31"
+        },
+        {
+          "id": 13,
+          "ts": "01:33",
+          "speaker": "R",
+          "text": "That's frustrating.",
+          "end": "01:34"
+        },
+        {
+          "id": 14,
+          "ts": "01:35",
+          "speaker": "P03",
+          "text": "It was, yeah. That one annoyed me for a week.",
+          "end": "01:38"
+        },
+        {
+          "id": 15,
+          "ts": "01:39",
+          "speaker": "R",
+          "text": "Okay, so for the first task you'll get a data table. It's a bar chart's worth of data, number of bike hires per day of the week, for two seasons.",
+          "end": "01:48"
+        },
+        {
+          "id": 16,
+          "ts": "01:54",
+          "speaker": "P03",
+          "text": "Cool. Okay, I've got it. Table with eight rows, three columns. Day, summer, winter.",
+          "end": "01:59"
+        },
+        {
+          "id": 17,
+          "ts": "02:00",
+          "speaker": "P03",
+          "text": "I'm going to use the braille display for this actually, it's quicker for numbers.",
+          "end": "02:05"
+        },
+        {
+          "id": 18,
+          "ts": "02:07",
+          "speaker": "P03",
+          "text": "So, Monday three-two-one-zero, Tuesday, um, three-four-five-five, Wednesday... it's busiest on, looks like Saturday in summer.",
+          "end": "02:16"
+        },
+        {
+          "id": 19,
+          "ts": "02:17",
+          "speaker": "R",
+          "text": "How did you work that out?",
+          "end": "02:19"
+        },
+        {
+          "id": 20,
+          "ts": "02:20",
+          "speaker": "P03",
+          "text": "I just read the column on the display and kept the biggest one in my head. It's only seven numbers, it's easy.",
+          "end": "02:29"
+        },
+        {
+          "id": 21,
+          "ts": "02:30",
+          "speaker": "P03",
+          "text": "If it was three hundred numbers I'd sort the table. Does this table sort?",
+          "end": "02:36"
+        },
+        {
+          "id": 22,
+          "ts": "02:36",
+          "speaker": "R",
+          "text": "It doesn't, no.",
+          "end": "02:38"
+        },
+        {
+          "id": 23,
+          "ts": "02:38",
+          "speaker": "P03",
+          "text": "Then I'd copy it into Excel and sort it there. That's my usual move, honestly, copy it out and sort or filter.",
+          "end": "02:46"
+        },
+        {
+          "id": 24,
+          "ts": "02:47",
+          "speaker": "R",
+          "text": "How about comparing summer and winter?",
+          "end": "02:49"
+        },
+        {
+          "id": 25,
+          "ts": "02:51",
+          "speaker": "P03",
+          "text": "Summer's higher every day. Winter's like a third of it at weekends, closer to half on weekdays. Commuters probably, they ride all year.",
+          "end": "02:59"
+        },
+        {
+          "id": 26,
+          "ts": "02:59",
+          "speaker": "P03",
+          "text": "But I'm doing that maths in my head. I'm not \"seeing\" a comparison, I'm calculating it.",
+          "end": "03:05"
+        },
+        {
+          "id": 27,
+          "ts": "03:06",
+          "speaker": "P03",
+          "text": "Which is fine for me, I'm a stats person, but I don't think that's fair to expect from everyone.",
+          "end": "03:12"
+        },
+        {
+          "id": 28,
+          "ts": "03:13",
+          "speaker": "R",
+          "text": "Did anything about the table get in your way?",
+          "end": "03:16"
+        },
+        {
+          "id": 29,
+          "ts": "03:17",
+          "speaker": "P03",
+          "text": "JAWS reading the column header every time I moved across. Summer, three-two-one-zero, winter, one-four-two-zero. I turned that off ages ago in my settings but your table has some markup that brings it back.",
+          "end": "03:31"
+        },
+        {
+          "id": 30,
+          "ts": "03:32",
+          "speaker": "P03",
+          "text": "Also it announced \"table with eight rows\" twice when I entered. Little things.",
+          "end": "03:38"
+        },
+        {
+          "id": 31,
+          "ts": "03:39",
+          "speaker": "R",
+          "text": "Okay. Let's move to the second one, ChartTrail. Same data.",
+          "end": "03:44"
+        },
+        {
+          "id": 32,
+          "ts": "03:53",
+          "speaker": "P03",
+          "text": "The audio one. Okay, let me turn my speech down a bit so I can hear the tones.",
+          "end": "03:58"
+        },
+        {
+          "id": 33,
+          "ts": "04:00",
+          "speaker": "P03",
+          "text": "Space. Okay. That's seven notes and then seven more lower notes. Summer then winter I guess.",
+          "end": "04:06"
+        },
+        {
+          "id": 34,
+          "ts": "04:06",
+          "speaker": "P03",
+          "text": "Hmm. The bars play as separate notes, not a line, which makes sense for a bar chart.",
+          "end": "04:12"
+        },
+        {
+          "id": 35,
+          "ts": "04:13",
+          "speaker": "P03",
+          "text": "The last two notes of summer are clearly highest. So weekend peak. That matches.",
+          "end": "04:19"
+        },
+        {
+          "id": 36,
+          "ts": "04:20",
+          "speaker": "R",
+          "text": "What's it like compared to the table?",
+          "end": "04:22"
+        },
+        {
+          "id": 37,
+          "ts": "04:23",
+          "speaker": "P03",
+          "text": "Honestly, for seven bars, the table is faster for me. I read seven numbers on braille in like two seconds.",
+          "end": "04:31"
+        },
+        {
+          "id": 38,
+          "ts": "04:32",
+          "speaker": "P03",
+          "text": "But I can imagine with fifty bars, the sound would win. You can't read fifty numbers and keep them all in your head.",
+          "end": "04:40"
+        },
+        {
+          "id": 39,
+          "ts": "04:41",
+          "speaker": "R",
+          "text": "Try navigating with the arrow keys.",
+          "end": "04:43"
+        },
+        {
+          "id": 40,
+          "ts": "04:44",
+          "speaker": "P03",
+          "text": "Right arrow. \"Monday, summer, three thousand two hundred and ten bike hires\". Okay, that's a mouthful.",
+          "end": "04:51"
+        },
+        {
+          "id": 41,
+          "ts": "04:52",
+          "speaker": "P03",
+          "text": "Right. \"Tuesday, summer, three thousand four hundred and fifty-five bike hires\". It's repeating \"summer\" and \"bike hires\" every time.",
+          "end": "05:01"
+        },
+        {
+          "id": 42,
+          "ts": "05:02",
+          "speaker": "P03",
+          "text": "Can I get it to just say \"three four five five\"? Or send it to braille? Is there braille output?",
+          "end": "05:09"
+        },
+        {
+          "id": 43,
+          "ts": "05:10",
+          "speaker": "R",
+          "text": "Not in this version, no.",
+          "end": "05:12"
+        },
+        {
+          "id": 44,
+          "ts": "05:13",
+          "speaker": "P03",
+          "text": "That's a shame. For me braille is where numbers live. Speech is for words.",
+          "end": "05:18"
+        },
+        {
+          "id": 45,
+          "ts": "05:18",
+          "speaker": "P03",
+          "text": "Okay, there's a terse mode on V. \"Tuesday, three thousand four hundred fifty-five\". Better. Still says thousand.",
+          "end": "05:26"
+        },
+        {
+          "id": 46,
+          "ts": "05:27",
+          "speaker": "R",
+          "text": "Did you get a sense of where you were at any point?",
+          "end": "05:30"
+        },
+        {
+          "id": 47,
+          "ts": "05:31",
+          "speaker": "P03",
+          "text": "Yeah, it's linear, left and right, so it's hard to get lost. Up and down switches series, that's clear.",
+          "end": "05:38"
+        },
+        {
+          "id": 48,
+          "ts": "05:39",
+          "speaker": "P03",
+          "text": "What I'd want is a key that says \"where am I\", like the JAWS insert-up-arrow. Repeat the current point without moving.",
+          "end": "05:47"
+        },
+        {
+          "id": 49,
+          "ts": "05:48",
+          "speaker": "R",
+          "text": "Did you look for one?",
+          "end": "05:50"
+        },
+        {
+          "id": 50,
+          "ts": "05:51",
+          "speaker": "P03",
+          "text": "I pressed insert up and it read the page title. So no.",
+          "end": "05:54"
+        },
+        {
+          "id": 51,
+          "ts": "05:56",
+          "speaker": "R",
+          "text": "Fair enough. Okay, last bit on this one. Could you tell me the overall pattern?",
+          "end": "06:00"
+        },
+        {
+          "id": 52,
+          "ts": "06:01",
+          "speaker": "P03",
+          "text": "Summer's way higher, both seasons peak at the weekend, the winter weekend peak is smaller relative to weekdays. That's the story.",
+          "end": "06:10"
+        },
+        {
+          "id": 53,
+          "ts": "06:11",
+          "speaker": "P03",
+          "text": "The sound gave me the first two in one go. The third one I had to go back to the numbers for.",
+          "end": "06:18"
+        },
+        {
+          "id": 54,
+          "ts": "06:20",
+          "speaker": "R",
+          "text": "That's great. So, a few wrap-up questions.",
+          "end": "06:23"
+        },
+        {
+          "id": 55,
+          "ts": "06:27",
+          "speaker": "R",
+          "text": "What's your overall take on the two?",
+          "end": "06:29"
+        },
+        {
+          "id": 56,
+          "ts": "06:31",
+          "speaker": "P03",
+          "text": "For me, table plus braille display is hard to beat for small data. ChartTrail I'd want for anything big, for the overview, and then I'd go down to the numbers.",
+          "end": "06:40"
+        },
+        {
+          "id": 57,
+          "ts": "06:40",
+          "speaker": "P03",
+          "text": "Overview first, then detail. That's literally Shneiderman's mantra, right? We did that in a lecture.",
+          "end": "06:48"
+        },
+        {
+          "id": 58,
+          "ts": "06:49",
+          "speaker": "P03",
+          "text": "The funny thing is that mantra was written for sighted people and it's even more true for us, because the detail is so much slower to get through.",
+          "end": "06:58"
+        },
+        {
+          "id": 59,
+          "ts": "06:58",
+          "speaker": "R",
+          "text": "Did you find anything tiring today?",
+          "end": "07:00"
+        },
+        {
+          "id": 60,
+          "ts": "07:02",
+          "speaker": "P03",
+          "text": "The table chatter. JAWS talks too much by default and every website finds new ways to make it talk more.",
+          "end": "07:09"
+        },
+        {
+          "id": 61,
+          "ts": "07:10",
+          "speaker": "P03",
+          "text": "I've spent hours tweaking my verbosity settings and then something like that header thing undoes it all.",
+          "end": "07:17"
+        },
+        {
+          "id": 62,
+          "ts": "07:18",
+          "speaker": "R",
+          "text": "Do you ever ask someone to describe a chart?",
+          "end": "07:21"
+        },
+        {
+          "id": 63,
+          "ts": "07:22",
+          "speaker": "P03",
+          "text": "Not really, no. I'd rather get the data. If I ask a friend, they say \"it goes up\" and that's not useful for a stats assignment.",
+          "end": "07:30"
+        },
+        {
+          "id": 64,
+          "ts": "07:31",
+          "speaker": "P03",
+          "text": "My flatmate Ines tried once, she was like \"there's a big blob in the middle\". Thanks Ines.",
+          "end": "07:36"
+        },
+        {
+          "id": 65,
+          "ts": "07:37",
+          "speaker": "R",
+          "text": "Ha. Okay. And would you use ChartTrail in your course?",
+          "end": "07:40"
+        },
+        {
+          "id": 66,
+          "ts": "07:42",
+          "speaker": "P03",
+          "text": "If it took an R data frame, absolutely. If I had to make a CSV, export it, upload it, probably not, I'd just print summary stats like always.",
+          "end": "07:50"
+        },
+        {
+          "id": 67,
+          "ts": "07:51",
+          "speaker": "P03",
+          "text": "Actually, if it was an R package that'd be the dream. You call it instead of plot and it plays.",
+          "end": "07:57"
+        },
+        {
+          "id": 68,
+          "ts": "07:58",
+          "speaker": "R",
+          "text": "That's a great idea. Anything else you want to add?",
+          "end": "08:02"
+        },
+        {
+          "id": 69,
+          "ts": "08:03",
+          "speaker": "P03",
+          "text": "Just, please add braille output. Everyone forgets braille.",
+          "end": "08:07"
+        },
+        {
+          "id": 70,
+          "ts": "08:08",
+          "speaker": "R",
+          "text": "Noted. Thanks so much.",
+          "end": "08:10"
+        },
+        {
+          "id": 71,
+          "ts": "08:11",
+          "speaker": "P03",
+          "text": "Cheers. Good luck with it.",
+          "end": "08:13"
+        }
+      ]
+    },
+    "P04": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "Okay, I've started recording. Is that still all right with you?",
+          "end": "00:08"
+        },
+        {
+          "id": 2,
+          "ts": "00:09",
+          "speaker": "P04",
+          "text": "Yes, that's fine, dear. I signed the form.",
+          "end": "00:12"
+        },
+        {
+          "id": 3,
+          "ts": "00:14",
+          "speaker": "R",
+          "text": "Lovely. Could you tell me a bit about how you use your computer?",
+          "end": "00:17"
+        },
+        {
+          "id": 4,
+          "ts": "00:18",
+          "speaker": "P04",
+          "text": "Well, I'm sixty-eight, so I came to all this rather late. I've got macular degeneration, so the middle of everything is gone but I can see a bit round the edges.",
+          "end": "00:29"
+        },
+        {
+          "id": 5,
+          "ts": "00:30",
+          "speaker": "P04",
+          "text": "I use the magnifier on Windows, set up very big, and the Narrator when the magnifier isn't enough. My grandson set it all up for me.",
+          "end": "00:39"
+        },
+        {
+          "id": 6,
+          "ts": "00:41",
+          "speaker": "R",
+          "text": "How long have you had that setup?",
+          "end": "00:43"
+        },
+        {
+          "id": 7,
+          "ts": "00:44",
+          "speaker": "P04",
+          "text": "About three years now. Before that I just held things very close to my good eye, but that stopped working.",
+          "end": "00:50"
+        },
+        {
+          "id": 8,
+          "ts": "00:52",
+          "speaker": "P04",
+          "text": "The Narrator voice took some getting used to. It sounded like a man reading the shipping forecast. I've slowed it down now.",
+          "end": "01:00"
+        },
+        {
+          "id": 9,
+          "ts": "01:02",
+          "speaker": "R",
+          "text": "So a mix of both.",
+          "end": "01:03"
+        },
+        {
+          "id": 10,
+          "ts": "01:04",
+          "speaker": "P04",
+          "text": "A mix, yes. I'll look with the magnifier first and if I can't make it out I'll have it read to me. Depends on the day and how tired my eyes are.",
+          "end": "01:13"
+        },
+        {
+          "id": 11,
+          "ts": "01:15",
+          "speaker": "R",
+          "text": "Where do you come across charts?",
+          "end": "01:17"
+        },
+        {
+          "id": 12,
+          "ts": "01:18",
+          "speaker": "P04",
+          "text": "Oh, the bank. My pension statements. And the electricity company sends me a graph of my usage every quarter, which I'd very much like to understand because the bills have gone up so much.",
+          "end": "01:33"
+        },
+        {
+          "id": 13,
+          "ts": "01:33",
+          "speaker": "P04",
+          "text": "My sister Odile usually reads them out for me on the phone. She lives in Marlow Cross, she's ever so good about it, but she gets impatient with me.",
+          "end": "01:44"
+        },
+        {
+          "id": 14,
+          "ts": "01:45",
+          "speaker": "P04",
+          "text": "She'll say \"it's just gone up, that's all\" and I'll say \"but by how much\" and she'll sigh.",
+          "end": "01:51"
+        },
+        {
+          "id": 15,
+          "ts": "01:51",
+          "speaker": "R",
+          "text": "That must be frustrating.",
+          "end": "01:53"
+        },
+        {
+          "id": 16,
+          "ts": "01:59",
+          "speaker": "P04",
+          "text": "Oh, we've been sighing at each other for sixty years. But yes. I'd like to do it myself.",
+          "end": "02:05"
+        },
+        {
+          "id": 17,
+          "ts": "02:06",
+          "speaker": "R",
+          "text": "For the first part, I'll show you a prototype called ChartTrail. It's a chart of household electricity use, month by month, for two years.",
+          "end": "02:15"
+        },
+        {
+          "id": 18,
+          "ts": "02:17",
+          "speaker": "P04",
+          "text": "Oh, how appropriate.",
+          "end": "02:18"
+        },
+        {
+          "id": 19,
+          "ts": "02:20",
+          "speaker": "R",
+          "text": "You can press space and it'll play the chart as sounds, and you can use the arrow keys to go through it.",
+          "end": "02:27"
+        },
+        {
+          "id": 20,
+          "ts": "02:29",
+          "speaker": "P04",
+          "text": "Space. Goodness. Did it just sing at me?",
+          "end": "02:31"
+        },
+        {
+          "id": 21,
+          "ts": "02:33",
+          "speaker": "P04",
+          "text": "Play it again. Space. So, it goes down and then up, down and then up. That's winter, isn't it, the high bits. More heating.",
+          "end": "02:41"
+        },
+        {
+          "id": 22,
+          "ts": "02:43",
+          "speaker": "R",
+          "text": "That's right. What else can you tell?",
+          "end": "02:45"
+        },
+        {
+          "id": 23,
+          "ts": "02:47",
+          "speaker": "P04",
+          "text": "The second time round, the high bit is higher. So the second winter used more. Or cost more, I don't know which.",
+          "end": "02:53"
+        },
+        {
+          "id": 24,
+          "ts": "02:54",
+          "speaker": "P04",
+          "text": "Is it the money or the units? It didn't say.",
+          "end": "02:57"
+        },
+        {
+          "id": 25,
+          "ts": "02:58",
+          "speaker": "R",
+          "text": "It's units, kilowatt hours.",
+          "end": "03:00"
+        },
+        {
+          "id": 26,
+          "ts": "03:01",
+          "speaker": "P04",
+          "text": "Then it should say that before it sings. I'd have assumed money, because that's what I care about.",
+          "end": "03:07"
+        },
+        {
+          "id": 27,
+          "ts": "03:09",
+          "speaker": "R",
+          "text": "Okay, try the arrow keys.",
+          "end": "03:11"
+        },
+        {
+          "id": 28,
+          "ts": "03:12",
+          "speaker": "P04",
+          "text": "Which way? Right? Right arrow. \"January, four hundred and twelve kilowatt hours\". Oh, it's quite loud.",
+          "end": "03:19"
+        },
+        {
+          "id": 29,
+          "ts": "03:19",
+          "speaker": "P04",
+          "text": "Right. Right. Right. I've pressed it a lot. Where am I now? I've lost track. Is this June?",
+          "end": "03:25"
+        },
+        {
+          "id": 30,
+          "ts": "03:27",
+          "speaker": "P04",
+          "text": "It said a number and I didn't catch the month because I was looking at the magnifier.",
+          "end": "03:32"
+        },
+        {
+          "id": 31,
+          "ts": "03:33",
+          "speaker": "R",
+          "text": "What would help?",
+          "end": "03:35"
+        },
+        {
+          "id": 32,
+          "ts": "03:36",
+          "speaker": "P04",
+          "text": "If it said the month a bit more slowly. Or if I could see the dot on the screen move as well, big. I like to see where I am, even if it's blurry.",
+          "end": "03:46"
+        },
+        {
+          "id": 33,
+          "ts": "03:56",
+          "speaker": "P04",
+          "text": "With the magnifier I can follow a big thick line if it's high contrast. This one's a thin grey line. I can't see it at all.",
+          "end": "04:04"
+        },
+        {
+          "id": 34,
+          "ts": "04:05",
+          "speaker": "R",
+          "text": "So the visual is part of it for you.",
+          "end": "04:07"
+        },
+        {
+          "id": 35,
+          "ts": "04:08",
+          "speaker": "P04",
+          "text": "Very much. I'm not blind, you see. I use what I've got. The sound is nice but I want the sound and the picture together.",
+          "end": "04:15"
+        },
+        {
+          "id": 36,
+          "ts": "04:16",
+          "speaker": "R",
+          "text": "That's really useful. Let's try the second version, which is the same data as a table.",
+          "end": "04:22"
+        },
+        {
+          "id": 37,
+          "ts": "04:23",
+          "speaker": "P04",
+          "text": "A table. Right. Narrator, read. \"Table, twenty-four rows\". Oh dear, twenty-four.",
+          "end": "04:29"
+        },
+        {
+          "id": 38,
+          "ts": "04:29",
+          "speaker": "P04",
+          "text": "January, four hundred and twelve. February, three hundred and ninety. March...",
+          "end": "04:35"
+        },
+        {
+          "id": 39,
+          "ts": "04:36",
+          "speaker": "P04",
+          "text": "I'm going to put the magnifier on it instead. Oh, that's better, the numbers are big and black. I can read those.",
+          "end": "04:45"
+        },
+        {
+          "id": 40,
+          "ts": "04:46",
+          "speaker": "P04",
+          "text": "But I can't read across and down at the same time with it so big, I only see two or three rows at a time.",
+          "end": "04:53"
+        },
+        {
+          "id": 41,
+          "ts": "04:54",
+          "speaker": "P04",
+          "text": "So I've got two or three numbers and then I move and I've lost the first ones.",
+          "end": "04:59"
+        },
+        {
+          "id": 42,
+          "ts": "05:00",
+          "speaker": "R",
+          "text": "How do you usually deal with that?",
+          "end": "05:03"
+        },
+        {
+          "id": 43,
+          "ts": "05:04",
+          "speaker": "P04",
+          "text": "I write things down. I've got a big black marker and a pad, and I write the numbers out in large print. Then I can see them all on one page.",
+          "end": "05:12"
+        },
+        {
+          "id": 44,
+          "ts": "05:13",
+          "speaker": "R",
+          "text": "Large print, so you can see it all at once.",
+          "end": "05:16"
+        },
+        {
+          "id": 45,
+          "ts": "05:18",
+          "speaker": "P04",
+          "text": "Yes. On the screen it's always a little window onto a big thing. On paper I can step back and see the whole page.",
+          "end": "05:24"
+        },
+        {
+          "id": 46,
+          "ts": "05:26",
+          "speaker": "P04",
+          "text": "Well, not the whole page. But more of it.",
+          "end": "05:28"
+        },
+        {
+          "id": 47,
+          "ts": "05:30",
+          "speaker": "P04",
+          "text": "It takes ages but I trust it, because I've written it myself.",
+          "end": "05:34"
+        },
+        {
+          "id": 48,
+          "ts": "05:35",
+          "speaker": "R",
+          "text": "Do you want to do that now?",
+          "end": "05:37"
+        },
+        {
+          "id": 49,
+          "ts": "05:38",
+          "speaker": "P04",
+          "text": "No, no, I'll spare you. But I'd normally do that with the electricity bill.",
+          "end": "05:43"
+        },
+        {
+          "id": 50,
+          "ts": "05:45",
+          "speaker": "R",
+          "text": "Okay. Based on the table, can you tell me which month used the most?",
+          "end": "05:49"
+        },
+        {
+          "id": 51,
+          "ts": "05:50",
+          "speaker": "P04",
+          "text": "I'd have to go through all of them. With the singing one I could hear the high bit straight away.",
+          "end": "05:58"
+        },
+        {
+          "id": 52,
+          "ts": "05:58",
+          "speaker": "P04",
+          "text": "Let me look. December, five hundred and eighty. January the second year, six hundred and two. That's the highest I've seen. But I haven't looked at all of them.",
+          "end": "06:08"
+        },
+        {
+          "id": 53,
+          "ts": "06:09",
+          "speaker": "R",
+          "text": "That is the highest, yes.",
+          "end": "06:11"
+        },
+        {
+          "id": 54,
+          "ts": "06:12",
+          "speaker": "P04",
+          "text": "Oh good. Well, I'm pleased with myself.",
+          "end": "06:15"
+        },
+        {
+          "id": 55,
+          "ts": "06:16",
+          "speaker": "R",
+          "text": "You should be. So that's both. Can I ask you a few things to finish?",
+          "end": "06:20"
+        },
+        {
+          "id": 56,
+          "ts": "06:22",
+          "speaker": "P04",
+          "text": "Go on.",
+          "end": "06:23"
+        },
+        {
+          "id": 57,
+          "ts": "06:27",
+          "speaker": "R",
+          "text": "Which did you prefer?",
+          "end": "06:29"
+        },
+        {
+          "id": 58,
+          "ts": "06:30",
+          "speaker": "P04",
+          "text": "The singing one for knowing what's going on. Then I'd want the numbers big on the screen to check. Can you have both at once?",
+          "end": "06:39"
+        },
+        {
+          "id": 59,
+          "ts": "06:40",
+          "speaker": "R",
+          "text": "That's a good question, and something we're looking at.",
+          "end": "06:44"
+        },
+        {
+          "id": 60,
+          "ts": "06:44",
+          "speaker": "P04",
+          "text": "Because that's how I work. I look, I listen, I look again. I'm not one or the other.",
+          "end": "06:51"
+        },
+        {
+          "id": 61,
+          "ts": "06:52",
+          "speaker": "P04",
+          "text": "People assume you're either sighted or blind. Most of us are in the middle.",
+          "end": "06:56"
+        },
+        {
+          "id": 62,
+          "ts": "06:58",
+          "speaker": "R",
+          "text": "Was anything confusing?",
+          "end": "07:00"
+        },
+        {
+          "id": 63,
+          "ts": "07:00",
+          "speaker": "P04",
+          "text": "Not knowing if it was money or units. And losing which month I was on. I kept losing my place with the arrows.",
+          "end": "07:08"
+        },
+        {
+          "id": 64,
+          "ts": "07:09",
+          "speaker": "P04",
+          "text": "Oh, and the beeping at the start of each year, what was that?",
+          "end": "07:14"
+        },
+        {
+          "id": 65,
+          "ts": "07:15",
+          "speaker": "R",
+          "text": "That marks the start of a new year.",
+          "end": "07:17"
+        },
+        {
+          "id": 66,
+          "ts": "07:19",
+          "speaker": "P04",
+          "text": "I thought it was an error. It should tell you. Like a little legend at the beginning.",
+          "end": "07:24"
+        },
+        {
+          "id": 67,
+          "ts": "07:24",
+          "speaker": "R",
+          "text": "That's helpful. Would you use something like this for your bills?",
+          "end": "07:29"
+        },
+        {
+          "id": 68,
+          "ts": "07:30",
+          "speaker": "P04",
+          "text": "If the electricity company sent it, yes. I'm not going to put the numbers in myself, I can't see well enough to type them.",
+          "end": "07:39"
+        },
+        {
+          "id": 69,
+          "ts": "07:41",
+          "speaker": "P04",
+          "text": "And I'd want Odile to be able to hear it too, on the phone, so we could argue about the same thing.",
+          "end": "07:48"
+        },
+        {
+          "id": 70,
+          "ts": "07:49",
+          "speaker": "R",
+          "text": "Ha. Anything else you'd like to tell us?",
+          "end": "07:52"
+        },
+        {
+          "id": 71,
+          "ts": "07:54",
+          "speaker": "P04",
+          "text": "Just make it bigger. Everything. People always make things too small.",
+          "end": "07:59"
+        },
+        {
+          "id": 72,
+          "ts": "08:00",
+          "speaker": "R",
+          "text": "Noted. Thank you so much.",
+          "end": "08:02"
+        },
+        {
+          "id": 73,
+          "ts": "08:03",
+          "speaker": "P04",
+          "text": "Thank you, dear. That was more interesting than I expected.",
+          "end": "08:07"
+        }
+      ]
+    },
+    "P05": {
+      "lines": [
+        {
+          "id": 1,
+          "ts": "00:04",
+          "speaker": "R",
+          "text": "Okay, recording's on. Thanks for doing this.",
+          "end": "00:06"
+        },
+        {
+          "id": 2,
+          "ts": "00:07",
+          "speaker": "P05",
+          "text": "Happy to. I've been banging on about accessible charts for years, so it's nice someone's actually building something.",
+          "end": "00:14"
+        },
+        {
+          "id": 3,
+          "ts": "00:15",
+          "speaker": "R",
+          "text": "Could you tell me a bit about your work and your setup?",
+          "end": "00:19"
+        },
+        {
+          "id": 4,
+          "ts": "00:20",
+          "speaker": "P05",
+          "text": "I'm a data journalist, freelance mostly. I've been blind since I was a kid. I use NVDA on Windows, and a Mac with VoiceOver for some editing work.",
+          "end": "00:29"
+        },
+        {
+          "id": 5,
+          "ts": "00:30",
+          "speaker": "P05",
+          "text": "I also use a Focus braille display, but less than I used to. Speech is just faster for most things now.",
+          "end": "00:36"
+        },
+        {
+          "id": 6,
+          "ts": "00:38",
+          "speaker": "R",
+          "text": "So you work with charts professionally.",
+          "end": "00:40"
+        },
+        {
+          "id": 7,
+          "ts": "00:41",
+          "speaker": "P05",
+          "text": "I make them, which is the funny part. I write the story and the analysis, and a designer at the outlet does the visuals. I hand over the data and the angle.",
+          "end": "00:51"
+        },
+        {
+          "id": 8,
+          "ts": "00:52",
+          "speaker": "P05",
+          "text": "And then I have to trust that the chart says what I said. Which it doesn't always.",
+          "end": "00:58"
+        },
+        {
+          "id": 9,
+          "ts": "00:59",
+          "speaker": "R",
+          "text": "How do you check?",
+          "end": "01:01"
+        },
+        {
+          "id": 10,
+          "ts": "01:02",
+          "speaker": "P05",
+          "text": "I ask the designer to read the chart back to me. Not the data, the chart. What the axis starts at, what's highlighted, what the title says.",
+          "end": "01:11"
+        },
+        {
+          "id": 11,
+          "ts": "01:13",
+          "speaker": "P05",
+          "text": "There was a story about house prices where the y-axis started at two hundred thousand, and it made a tiny rise look like a cliff. I only found out because a reader complained.",
+          "end": "01:24"
+        },
+        {
+          "id": 12,
+          "ts": "01:24",
+          "speaker": "P05",
+          "text": "Since then I always ask about the axis. Every single time.",
+          "end": "01:28"
+        },
+        {
+          "id": 13,
+          "ts": "01:29",
+          "speaker": "R",
+          "text": "How did that feel, finding out from a reader?",
+          "end": "01:32"
+        },
+        {
+          "id": 14,
+          "ts": "01:32",
+          "speaker": "P05",
+          "text": "Awful. My name was on it. And it wasn't even my mistake, but I couldn't have caught it, and that's worse in a way.",
+          "end": "01:40"
+        },
+        {
+          "id": 15,
+          "ts": "01:41",
+          "speaker": "P05",
+          "text": "You feel like a passenger in your own story.",
+          "end": "01:44"
+        },
+        {
+          "id": 16,
+          "ts": "01:51",
+          "speaker": "R",
+          "text": "That's a great example. Okay, so for the first part we'll use a data table. It's the share of households with broadband, by region, over five years.",
+          "end": "02:02"
+        },
+        {
+          "id": 17,
+          "ts": "02:04",
+          "speaker": "P05",
+          "text": "Okay. Table, six regions, five years. Region is the row, year is the column.",
+          "end": "02:09"
+        },
+        {
+          "id": 18,
+          "ts": "02:10",
+          "speaker": "P05",
+          "text": "So I'll read across for the North first. Sixty-one, sixty-four, sixty-eight, seventy, seventy-three. Steady climb.",
+          "end": "02:18"
+        },
+        {
+          "id": 19,
+          "ts": "02:20",
+          "speaker": "P05",
+          "text": "South. Seventy, seventy-two, seventy-three, seventy-three, seventy-four. Slower. Flattening out.",
+          "end": "02:26"
+        },
+        {
+          "id": 20,
+          "ts": "02:27",
+          "speaker": "P05",
+          "text": "Okay this is fine but I'm doing six of these, and then I'm comparing them, and I'm already forgetting the North.",
+          "end": "02:34"
+        },
+        {
+          "id": 21,
+          "ts": "02:36",
+          "speaker": "R",
+          "text": "What would you normally do here?",
+          "end": "02:38"
+        },
+        {
+          "id": 22,
+          "ts": "02:39",
+          "speaker": "P05",
+          "text": "Honestly? I'd compute the change. Last year minus first year, for each region, and then rank them. Then I've got one number per region instead of five.",
+          "end": "02:48"
+        },
+        {
+          "id": 23,
+          "ts": "02:50",
+          "speaker": "P05",
+          "text": "That's my workaround for everything. Collapse it into one number I can hold.",
+          "end": "02:55"
+        },
+        {
+          "id": 24,
+          "ts": "02:57",
+          "speaker": "R",
+          "text": "Does that lose anything?",
+          "end": "02:58"
+        },
+        {
+          "id": 25,
+          "ts": "02:59",
+          "speaker": "P05",
+          "text": "Of course. It loses the shape. The South flattening out, I wouldn't see that from \"plus four\". That could be the actual story.",
+          "end": "03:07"
+        },
+        {
+          "id": 26,
+          "ts": "03:09",
+          "speaker": "P05",
+          "text": "That's what annoys me. I've built my whole method around not needing the shape, and the shape is often the story.",
+          "end": "03:16"
+        },
+        {
+          "id": 27,
+          "ts": "03:17",
+          "speaker": "R",
+          "text": "Where did that method come from?",
+          "end": "03:19"
+        },
+        {
+          "id": 28,
+          "ts": "03:20",
+          "speaker": "P05",
+          "text": "A course I did years ago, a data journalism bootcamp. The tutor was great but everything was \"look at the chart\". So I just quietly translated everything into spreadsheet formulas.",
+          "end": "03:33"
+        },
+        {
+          "id": 29,
+          "ts": "03:35",
+          "speaker": "P05",
+          "text": "Nobody taught me how to do it blind. I made it up. Most of us make it up.",
+          "end": "03:39"
+        },
+        {
+          "id": 30,
+          "ts": "03:41",
+          "speaker": "R",
+          "text": "Can you tell me which region grew most, from the table?",
+          "end": "03:44"
+        },
+        {
+          "id": 31,
+          "ts": "03:45",
+          "speaker": "P05",
+          "text": "Give me a second. North plus twelve, South plus four, East... plus nine, West plus seven, Midlands plus eleven, Coast plus fifteen. Coast. But it started lowest.",
+          "end": "03:58"
+        },
+        {
+          "id": 32,
+          "ts": "04:09",
+          "speaker": "P05",
+          "text": "And now I've lost what the Coast started at. Hang on. Fifty-two. Right.",
+          "end": "04:14"
+        },
+        {
+          "id": 33,
+          "ts": "04:14",
+          "speaker": "R",
+          "text": "Okay. Let's move to the second one, ChartTrail.",
+          "end": "04:18"
+        },
+        {
+          "id": 34,
+          "ts": "04:19",
+          "speaker": "P05",
+          "text": "Okay. Now it's six lines? That's going to be a lot of sound.",
+          "end": "04:23"
+        },
+        {
+          "id": 35,
+          "ts": "04:25",
+          "speaker": "R",
+          "text": "Try space, and see.",
+          "end": "04:26"
+        },
+        {
+          "id": 36,
+          "ts": "04:27",
+          "speaker": "P05",
+          "text": "Space. Okay, it plays them one after another. Six little rising tones. Hmm.",
+          "end": "04:32"
+        },
+        {
+          "id": 37,
+          "ts": "04:33",
+          "speaker": "P05",
+          "text": "That's interesting, the last one starts lowest and rises most steeply. That's the Coast, I'm guessing.",
+          "end": "04:41"
+        },
+        {
+          "id": 38,
+          "ts": "04:42",
+          "speaker": "P05",
+          "text": "And there's one that goes up and then levels off. South. Okay, I can hear the flattening. That's genuinely useful.",
+          "end": "04:50"
+        },
+        {
+          "id": 39,
+          "ts": "04:51",
+          "speaker": "P05",
+          "text": "That's the thing the plus four didn't tell me.",
+          "end": "04:54"
+        },
+        {
+          "id": 40,
+          "ts": "04:55",
+          "speaker": "R",
+          "text": "How are you finding the navigation?",
+          "end": "04:57"
+        },
+        {
+          "id": 41,
+          "ts": "04:59",
+          "speaker": "P05",
+          "text": "Up and down switches region, left and right is years. That's a sensible model, it's like the table rotated.",
+          "end": "05:06"
+        },
+        {
+          "id": 42,
+          "ts": "05:07",
+          "speaker": "P05",
+          "text": "But when I press up I don't know which region I've landed on until it reads the number. I'd want the region name first. \"South, 2021, seventy-three\". Name, then year, then value.",
+          "end": "05:20"
+        },
+        {
+          "id": 43,
+          "ts": "05:21",
+          "speaker": "R",
+          "text": "How about the amount of speech?",
+          "end": "05:23"
+        },
+        {
+          "id": 44,
+          "ts": "05:24",
+          "speaker": "P05",
+          "text": "It's okay. It's less chatty than NVDA in a table. I'd still want a terse mode for when I'm going fast.",
+          "end": "05:31"
+        },
+        {
+          "id": 45,
+          "ts": "05:32",
+          "speaker": "R",
+          "text": "There's one under V.",
+          "end": "05:34"
+        },
+        {
+          "id": 46,
+          "ts": "05:35",
+          "speaker": "P05",
+          "text": "Oh, nice. Okay, terse. Yes, good.",
+          "end": "05:37"
+        },
+        {
+          "id": 47,
+          "ts": "05:38",
+          "speaker": "R",
+          "text": "Can you compare the North and the Coast directly?",
+          "end": "05:41"
+        },
+        {
+          "id": 48,
+          "ts": "05:43",
+          "speaker": "P05",
+          "text": "Is there a way to play two lines at once? Or one after the other on demand?",
+          "end": "05:48"
+        },
+        {
+          "id": 49,
+          "ts": "05:48",
+          "speaker": "P05",
+          "text": "Ah, so I can play the current line with space. Let me go to North, space, then Coast, space. North is smoother, Coast is steeper.",
+          "end": "05:57"
+        },
+        {
+          "id": 50,
+          "ts": "05:58",
+          "speaker": "P05",
+          "text": "I'd love a key that plays two lines together, one in each ear. That'd be the comparison.",
+          "end": "06:03"
+        },
+        {
+          "id": 51,
+          "ts": "06:05",
+          "speaker": "R",
+          "text": "Interesting. We've thought about stereo.",
+          "end": "06:08"
+        },
+        {
+          "id": 52,
+          "ts": "06:09",
+          "speaker": "P05",
+          "text": "Do it. Journalists compare things. That's ninety percent of chart stories, this thing versus that thing.",
+          "end": "06:16"
+        },
+        {
+          "id": 53,
+          "ts": "06:17",
+          "speaker": "P05",
+          "text": "And small multiples. Six regions side by side. Sighted readers love those. I've never been able to read one.",
+          "end": "06:24"
+        },
+        {
+          "id": 54,
+          "ts": "06:24",
+          "speaker": "R",
+          "text": "What do you do with small multiples now?",
+          "end": "06:27"
+        },
+        {
+          "id": 55,
+          "ts": "06:29",
+          "speaker": "P05",
+          "text": "Skip them. Or ask for the data. Mostly skip them, if I'm honest, and hope they don't matter.",
+          "end": "06:36"
+        },
+        {
+          "id": 56,
+          "ts": "06:37",
+          "speaker": "R",
+          "text": "Okay, so that's both tasks. A few final questions.",
+          "end": "06:40"
+        },
+        {
+          "id": 57,
+          "ts": "06:41",
+          "speaker": "R",
+          "text": "Overall, how did the two compare for you?",
+          "end": "06:44"
+        },
+        {
+          "id": 58,
+          "ts": "06:45",
+          "speaker": "P05",
+          "text": "The table is where I'd check the numbers before I publish. ChartTrail is where I'd find the story. I'd use both, in that order.",
+          "end": "06:54"
+        },
+        {
+          "id": 59,
+          "ts": "06:56",
+          "speaker": "P05",
+          "text": "Actually, no, the other order. ChartTrail first, find the story, then the table to check it. Overview, then detail.",
+          "end": "07:03"
+        },
+        {
+          "id": 60,
+          "ts": "07:05",
+          "speaker": "R",
+          "text": "Did anything bother you today?",
+          "end": "07:06"
+        },
+        {
+          "id": 61,
+          "ts": "07:11",
+          "speaker": "P05",
+          "text": "The trust question. When I hear a tone going up steeply, I don't know what the y-axis is. Is it starting at zero? Is it scaled?",
+          "end": "07:20"
+        },
+        {
+          "id": 62,
+          "ts": "07:22",
+          "speaker": "P05",
+          "text": "That's exactly the house prices problem again. A steep line can be a lie.",
+          "end": "07:26"
+        },
+        {
+          "id": 63,
+          "ts": "07:28",
+          "speaker": "P05",
+          "text": "So I'd want it to tell me the range before it plays. \"From fifty-two to seventy-four percent\". Then I know how steep steep is.",
+          "end": "07:35"
+        },
+        {
+          "id": 64,
+          "ts": "07:36",
+          "speaker": "R",
+          "text": "That's a really important point.",
+          "end": "07:38"
+        },
+        {
+          "id": 65,
+          "ts": "07:40",
+          "speaker": "P05",
+          "text": "It's the most important point, for me. Accessibility isn't just being able to get at the chart, it's being able to trust it.",
+          "end": "07:49"
+        },
+        {
+          "id": 66,
+          "ts": "07:51",
+          "speaker": "R",
+          "text": "Would you use something like this in your work?",
+          "end": "07:54"
+        },
+        {
+          "id": 67,
+          "ts": "07:54",
+          "speaker": "P05",
+          "text": "Yes, if I could export from it too. If I could make a chart, hear it, and hand the designer something that says \"this is what it should sound like and look like\".",
+          "end": "08:05"
+        },
+        {
+          "id": 68,
+          "ts": "08:05",
+          "speaker": "P05",
+          "text": "Then the blind person isn't checking the sighted person's chart. We're making the same chart.",
+          "end": "08:12"
+        },
+        {
+          "id": 69,
+          "ts": "08:14",
+          "speaker": "R",
+          "text": "Anything we haven't covered?",
+          "end": "08:15"
+        },
+        {
+          "id": 70,
+          "ts": "08:17",
+          "speaker": "P05",
+          "text": "Get more blind data people to test it. There are more of us than you'd think. I know a few, I can put you in touch.",
+          "end": "08:25"
+        },
+        {
+          "id": 71,
+          "ts": "08:27",
+          "speaker": "R",
+          "text": "That would be great, thank you.",
+          "end": "08:29"
+        },
+        {
+          "id": 72,
+          "ts": "08:30",
+          "speaker": "P05",
+          "text": "No problem. Thanks for having me.",
+          "end": "08:32"
+        }
+      ]
+    }
+  },
+  "segments": [
+    {
+      "sid": 1,
+      "pid": "P01",
+      "start": 8,
+      "end": 9,
+      "code": "data not available",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 2,
+      "pid": "P01",
+      "start": 11,
+      "end": 12,
+      "code": "workaround",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 3,
+      "pid": "P01",
+      "start": 11,
+      "end": 12,
+      "code": "table as fallback",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 4,
+      "pid": "P01",
+      "start": 14,
+      "end": 14,
+      "code": "sighted help",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 5,
+      "pid": "P01",
+      "start": 14,
+      "end": 14,
+      "code": "emotional cost",
+      "notes": "Doesn't want to be 'the one slowing the meeting down'",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 6,
+      "pid": "P01",
+      "start": 23,
+      "end": 24,
+      "code": "lost orientation",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 7,
+      "pid": "P01",
+      "start": 26,
+      "end": 26,
+      "code": "navigation model",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 8,
+      "pid": "P01",
+      "start": 28,
+      "end": 28,
+      "code": "trend first",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 9,
+      "pid": "P01",
+      "start": 30,
+      "end": 31,
+      "code": "trend first",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 10,
+      "pid": "P01",
+      "start": 30,
+      "end": 31,
+      "code": "overview before detail",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 11,
+      "pid": "P01",
+      "start": 33,
+      "end": 34,
+      "code": "trust in values",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 12,
+      "pid": "P01",
+      "start": 36,
+      "end": 37,
+      "code": "workaround",
+      "notes": "Excel sparkline template: a reusable workaround",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 13,
+      "pid": "P01",
+      "start": 39,
+      "end": 39,
+      "code": "comparison across series",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 14,
+      "pid": "P01",
+      "start": 39,
+      "end": 40,
+      "code": "verbosity fatigue",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 15,
+      "pid": "P01",
+      "start": 45,
+      "end": 46,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 16,
+      "pid": "P01",
+      "start": 48,
+      "end": 49,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 17,
+      "pid": "P01",
+      "start": 51,
+      "end": 52,
+      "code": "comparison across series",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 18,
+      "pid": "P01",
+      "start": 51,
+      "end": 51,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 19,
+      "pid": "P01",
+      "start": 54,
+      "end": 56,
+      "code": "verbosity fatigue",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 20,
+      "pid": "P01",
+      "start": 58,
+      "end": 58,
+      "code": "navigation model",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 21,
+      "pid": "P01",
+      "start": 59,
+      "end": 62,
+      "code": "losing my place",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 22,
+      "pid": "P01",
+      "start": 64,
+      "end": 65,
+      "code": "table as fallback",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 23,
+      "pid": "P01",
+      "start": 65,
+      "end": 65,
+      "code": "trust in values",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 24,
+      "pid": "P01",
+      "start": 68,
+      "end": 68,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 25,
+      "pid": "P01",
+      "start": 70,
+      "end": 71,
+      "code": "lost orientation",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 26,
+      "pid": "P01",
+      "start": 70,
+      "end": 70,
+      "code": "emotional cost",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 27,
+      "pid": "P01",
+      "start": 73,
+      "end": 73,
+      "code": "navigation model",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 28,
+      "pid": "P01",
+      "start": 75,
+      "end": 76,
+      "code": "data not available",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 29,
+      "pid": "P02",
+      "start": 7,
+      "end": 8,
+      "code": "prior training",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 30,
+      "pid": "P02",
+      "start": 11,
+      "end": 11,
+      "code": "sighted help",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 31,
+      "pid": "P02",
+      "start": 11,
+      "end": 13,
+      "code": "emotional cost",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 32,
+      "pid": "P02",
+      "start": 20,
+      "end": 21,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 33,
+      "pid": "P02",
+      "start": 23,
+      "end": 24,
+      "code": "prior training",
+      "notes": "Matches the sound to a remembered picture of the chart",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 34,
+      "pid": "P02",
+      "start": 26,
+      "end": 26,
+      "code": "navigation model",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 35,
+      "pid": "P02",
+      "start": 27,
+      "end": 31,
+      "code": "comparison across series",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 36,
+      "pid": "P02",
+      "start": 29,
+      "end": 30,
+      "code": "navigation model",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 37,
+      "pid": "P02",
+      "start": 33,
+      "end": 33,
+      "code": "trust in values",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 38,
+      "pid": "P02",
+      "start": 33,
+      "end": 33,
+      "code": "table as fallback",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 39,
+      "pid": "P02",
+      "start": 35,
+      "end": 36,
+      "code": "verbosity fatigue",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 40,
+      "pid": "P02",
+      "start": 41,
+      "end": 42,
+      "code": "trend first",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 41,
+      "pid": "P02",
+      "start": 44,
+      "end": 47,
+      "code": "coping strategy",
+      "notes": "Hand on the desk as a physical graph",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 42,
+      "pid": "P02",
+      "start": 48,
+      "end": 48,
+      "code": "trend first",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 43,
+      "pid": "P02",
+      "start": 50,
+      "end": 51,
+      "code": "table as fallback",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 44,
+      "pid": "P02",
+      "start": 51,
+      "end": 51,
+      "code": "overview before detail",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 45,
+      "pid": "P02",
+      "start": 53,
+      "end": 53,
+      "code": "lost orientation",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 46,
+      "pid": "P02",
+      "start": 53,
+      "end": 54,
+      "code": "sighted help",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 47,
+      "pid": "P02",
+      "start": 53,
+      "end": 54,
+      "code": "emotional cost",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 48,
+      "pid": "P02",
+      "start": 59,
+      "end": 59,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 49,
+      "pid": "P02",
+      "start": 59,
+      "end": 60,
+      "code": "social reading",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 50,
+      "pid": "P02",
+      "start": 62,
+      "end": 62,
+      "code": "data not available",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 51,
+      "pid": "P02",
+      "start": 67,
+      "end": 68,
+      "code": "emotional cost",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 52,
+      "pid": "P02",
+      "start": 68,
+      "end": 68,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 53,
+      "pid": "P03",
+      "start": 7,
+      "end": 7,
+      "code": "data not available",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 54,
+      "pid": "P03",
+      "start": 8,
+      "end": 9,
+      "code": "workaround",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 55,
+      "pid": "P03",
+      "start": 11,
+      "end": 12,
+      "code": "trend first",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 56,
+      "pid": "P03",
+      "start": 12,
+      "end": 14,
+      "code": "emotional cost",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 57,
+      "pid": "P03",
+      "start": 17,
+      "end": 18,
+      "code": "table as fallback",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 58,
+      "pid": "P03",
+      "start": 21,
+      "end": 23,
+      "code": "workaround",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 59,
+      "pid": "P03",
+      "start": 25,
+      "end": 27,
+      "code": "comparison across series",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 60,
+      "pid": "P03",
+      "start": 29,
+      "end": 30,
+      "code": "verbosity fatigue",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 61,
+      "pid": "P03",
+      "start": 33,
+      "end": 35,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 62,
+      "pid": "P03",
+      "start": 37,
+      "end": 37,
+      "code": "table as fallback",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 63,
+      "pid": "P03",
+      "start": 38,
+      "end": 38,
+      "code": "overview before detail",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 64,
+      "pid": "P03",
+      "start": 40,
+      "end": 41,
+      "code": "verbosity fatigue",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 65,
+      "pid": "P03",
+      "start": 45,
+      "end": 45,
+      "code": "verbosity fatigue",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 66,
+      "pid": "P03",
+      "start": 47,
+      "end": 48,
+      "code": "navigation model",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 67,
+      "pid": "P03",
+      "start": 48,
+      "end": 48,
+      "code": "losing my place",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 68,
+      "pid": "P03",
+      "start": 52,
+      "end": 53,
+      "code": "sonification as shape",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 69,
+      "pid": "P03",
+      "start": 53,
+      "end": 53,
+      "code": "table as fallback",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 70,
+      "pid": "P03",
+      "start": 56,
+      "end": 58,
+      "code": "overview before detail",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 71,
+      "pid": "P03",
+      "start": 57,
+      "end": 57,
+      "code": "trend first",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 72,
+      "pid": "P03",
+      "start": 60,
+      "end": 61,
+      "code": "verbosity fatigue",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 73,
+      "pid": "P03",
+      "start": 63,
+      "end": 64,
+      "code": "sighted help",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    },
+    {
+      "sid": 74,
+      "pid": "P03",
+      "start": 66,
+      "end": 67,
+      "code": "data not available",
+      "notes": "",
+      "proposedBy": "Dana",
+      "status": "accepted"
+    }
+  ],
+  "codebook": {
+    "lost orientation": {
+      "color": "#e0554f",
+      "def": "The participant loses track of where they are in a chart or table: which row, month, series or point they are on, or where they came from.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "losing my place": {
+      "color": "#3b82c4",
+      "def": "",
+      "status": "candidate"
+    },
+    "workaround": {
+      "color": "#3fa860",
+      "def": "A method the participant invented or adopted to get at chart information that the tool does not give them directly (copying into Excel, printing summary statistics, writing numbers down).",
+      "status": "candidate",
+      "defAi": false
+    },
+    "coping strategy": {
+      "color": "#c98a2a",
+      "def": "",
+      "status": "candidate"
+    },
+    "trend first": {
+      "color": "#8e6bc9",
+      "def": "Wants the overall direction or shape of the data (rising, falling, a peak) before any individual value.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "overview before detail": {
+      "color": "#2fa3a3",
+      "def": "Describes a sequence of getting the whole picture first and then drilling down to specific numbers to check it.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "verbosity fatigue": {
+      "color": "#c95c9c",
+      "def": "Tiredness or irritation from too much speech: repeated headers, labels or units announced on every step.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "sonification as shape": {
+      "color": "#7d8f2e",
+      "def": "Hearing pitch change over time conveys the shape of the data: peaks, drops, flattening, seasonal patterns.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "trust in values": {
+      "color": "#b0653a",
+      "def": "Whether the participant trusts what they got enough to act on it, e.g. to quote a number in a report or to teach from it.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "table as fallback": {
+      "color": "#5470d6",
+      "def": "The data table or raw numbers are used to verify, to read exact values, or as the dependable source when other formats fall short.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "navigation model": {
+      "color": "#4f9e86",
+      "def": "Comments on the keys and commands for moving through a chart, and on whether they match what the participant expects.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "comparison across series": {
+      "color": "#a35ac0",
+      "def": "Comparing two or more series (cities, seasons, columns) at the same point, or comparing their overall behaviour.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "prior training": {
+      "color": "#e7a7a4",
+      "def": "",
+      "status": "candidate"
+    },
+    "emotional cost": {
+      "color": "#8bafcf",
+      "def": "Embarrassment, frustration, tiredness or loss of independence attached to reading charts, especially in front of others.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "sighted help": {
+      "color": "#82c196",
+      "def": "Asking a sighted person (colleague, assistant, relative, friend) to read or describe a chart.",
+      "status": "candidate",
+      "defAi": false
+    },
+    "data not available": {
+      "color": "#d6b179",
+      "def": "",
+      "status": "candidate"
+    },
+    "social reading": {
+      "color": "#c3b5db",
+      "def": "Reading or discussing a chart together with other people (a class, a relative on the phone) so that everyone shares the same picture.",
+      "status": "candidate",
+      "defAi": false,
+      "parked": true
+    }
+  },
+  "extSegRows": [],
+  "tabs": [
+    "P01",
+    "P02",
+    "P03",
+    "P04",
+    "P05"
+  ],
+  "pinnedTabs": [],
+  "active": "P01",
+  "hotbar": {
+    "mode": "auto",
+    "pinned": []
+  },
+  "video": {},
+  "ai": {
+    "model": "gpt-5.6-luna",
+    "redactTerms": [],
+    "lenses": [
+      "transcription"
+    ]
+  },
+  "aiFlags": {},
+  "aiGrounds": {},
+  "aiLog": [],
+  "ledger": [
+    {
+      "kind": "park",
+      "codes": [
+        "social reading"
+      ],
+      "source": "you",
+      "now": 0,
+      "why": "Too close to sighted help for now; revisit after the second round of interviews",
+      "at": "2026-12-19T03:26:10.543Z"
+    }
+  ],
+  "markers": [
+    {
+      "mid": 1,
+      "pid": "P01",
+      "event": "marker",
+      "code": "TASK_START",
+      "label": "Task 1: data table (rent arrears)",
+      "t": 129.5,
+      "detail": "",
+      "raw": {}
+    },
+    {
+      "mid": 2,
+      "pid": "P01",
+      "event": "marker",
+      "code": "STUCK",
+      "label": "Loses the month while reading down the column; goes back to the top",
+      "t": 194.5,
+      "detail": "",
+      "raw": {}
+    },
+    {
+      "mid": 3,
+      "pid": "P01",
+      "event": "marker",
+      "code": "NOTE",
+      "label": "Mentions her Excel sparkline template",
+      "t": 270.5,
+      "detail": "",
+      "raw": {}
+    },
+    {
+      "mid": 4,
+      "pid": "P01",
+      "event": "marker",
+      "code": "TASK_END",
+      "label": "Task 1 done",
+      "t": 319.5,
+      "detail": "",
+      "raw": {}
+    },
+    {
+      "mid": 5,
+      "pid": "P01",
+      "event": "marker",
+      "code": "TASK_START",
+      "label": "Task 2: ChartTrail (same data)",
+      "t": 354.5,
+      "detail": "",
+      "raw": {}
+    },
+    {
+      "mid": 6,
+      "pid": "P01",
+      "event": "marker",
+      "code": "NOTE",
+      "label": "Finds the verbosity setting (V) without help",
+      "t": 437.5,
+      "detail": "",
+      "raw": {}
+    },
+    {
+      "mid": 7,
+      "pid": "P01",
+      "event": "marker",
+      "code": "STUCK",
+      "label": "Alt-tab away and back: no position announced",
+      "t": 477.5,
+      "detail": "",
+      "raw": {}
+    },
+    {
+      "mid": 8,
+      "pid": "P01",
+      "event": "marker",
+      "code": "TASK_END",
+      "label": "Task 2 done",
+      "t": 519.5,
+      "detail": "",
+      "raw": {}
+    }
+  ],
+  "markerColors": {},
+  "stretchColors": {},
+  "summaries": {
+    "P01": "P01 works in finance (housing association reporting), NVDA at work and VoiceOver on iPhone. Charts reach her as images, so her everyday workaround is to find the source spreadsheet and read the numbers in Excel; she asks a colleague only reluctantly.\n\nTask 1 (table): lost the month twice while reading down a column, could only guess the trend (\"sixty percent confident\"), and gave up on the target column because of header chatter.\n\nTask 2 (ChartTrail): got the shape in about four seconds, confirmed her guess about the December dip, and heard the target line as flat. Found the verbosity setting herself. Two requests: announce the position when returning to the chart, and let Page Down jump by a year.\n\nTakeaway: sound for the overview, table underneath for numbers she will quote. Adoption depends on charts arriving with their data."
+  },
+  "projectNotes": "Project memo\n\nRound 1, five sessions. P01-P03 coded (Dana), P04 and P05 not yet.\n\nEmerging threads:\n- Overview first, numbers second. Almost everyone wants the shape before the values, then goes back to the table to check. Is \"trend first\" the same thing as \"overview before detail\"? Decide before round 2.\n- Orientation. Losing the current row or month is the most common breakdown in the table condition, and it also happens in ChartTrail after switching windows. \"lost orientation\" and \"losing my place\" may be one code.\n- Workarounds are skilled, not makeshift: Excel templates, summary statistics in R, a hand on the desk as a physical graph.\n- Trust. A sound is trusted for direction, not for a number you would quote (P01, P02). P05 (not coded yet) raises axis range as a trust problem.\n- Late-blind participants (P02, P04) lean on a remembered picture of charts. Check whether this is \"prior training\" or something else.\n\nTo do: write definitions for the four undefined codes; code P04 and P05; mark sections on the remaining transcripts.",
+  "projectName": "Reading charts with a screen reader",
+  "codeGroups": [],
+  "codeAreas": [],
+  "codeAreasFp": "",
+  "stretches": [
+    {
+      "pid": "P01",
+      "start": 1,
+      "end": 16,
+      "dim": "phase",
+      "value": "warm-up"
+    },
+    {
+      "pid": "P01",
+      "start": 17,
+      "end": 41,
+      "dim": "phase",
+      "value": "task 1"
+    },
+    {
+      "pid": "P01",
+      "start": 42,
+      "end": 65,
+      "dim": "phase",
+      "value": "task 2"
+    },
+    {
+      "pid": "P01",
+      "start": 66,
+      "end": 78,
+      "dim": "phase",
+      "value": "debrief"
+    }
+  ],
+  "studyBrief": {
+    "": "A within-subject interview study with five blind and low-vision screen reader users. Each participant explored the same chart twice: once as an accessible data table, once in ChartTrail, a prototype that plays a line as a tone (space) and steps through the points with the arrow keys. Order was counterbalanced: P01, P03 and P05 had the table first; P02 and P04 had ChartTrail first.\n\nEach session has a warm-up about the participant's setup and where charts show up in their life, task 1, task 2, and a short debrief. The interviewer (R) announces each switch (\"let's move to the second one\"). Ignore the recording check at the very start.\n\n- phase: warm-up, task 1, task 2, debrief\n- condition: table, ChartTrail"
+  },
+  "substBrief": {
+    "": "Two conditions, counterbalanced. Write [table] for the accessible data table and [ChartTrail] for the sonification prototype.\nP01, P03 and P05 had the table first; P02 and P04 had ChartTrail first. The interviewer names the condition before each task, and participants often say \"the first one\", \"the second one\" or \"the sound one\"."
+  },
+  "codePlan": [],
+  "codeClusters": [],
+  "mergeProposals": [],
+  "answers": [],
+  "speakers": {
+    "colors": {},
+    "weight": {
+      "R": "quiet"
+    }
+  }
+}
