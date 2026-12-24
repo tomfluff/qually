@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { CrashScreen } from "./components/CrashScreen";
 import { useStore } from "./state/store";
+import { installImeGuard } from "./ime";
 import "./index.css";
 
 // IndexedDB hydration is async: rendering before it lands would flash an empty
@@ -23,4 +24,5 @@ function Hydrated({ children }: { children: ReactNode }) {
   return ready ? children : null;
 }
 
+installImeGuard(); // before React attaches its listeners
 createRoot(document.getElementById("root")!).render(<CrashScreen><Hydrated><App /></Hydrated></CrashScreen>);
