@@ -81,8 +81,8 @@ test("a segments file without notes never proposes erasing a note", async () => 
 // transcript (or one whose ids are timestamps), used to be deleted on load
 // with no word: it was taken out of the parked rows before the span check.
 test("loading a transcript that ends before a parked segment keeps it parked, and says so", async () => {
-  await S().importFiles([csv("segments.csv",
-    "segment_ref,pid,excerpt,code,proposed_by,status,notes\nP02:20001,P02,,Late,ana,accepted,keep me\n")]);
+  await expect(S().importFiles([csv("segments.csv",
+    "segment_ref,pid,excerpt,code,proposed_by,status,notes\nP02:20001,P02,,Late,ana,accepted,keep me\n")])).rejects.toThrow(/kept .* not shown/);
   expect(S().extSegRows.map((r) => r.segment_ref)).toEqual(["P02:20001"]);
   await expect(S().importFiles([csv("P02.csv", "line_id,speaker,text\n1,P,a\n100,P,b\n")]))
     .rejects.toThrow(/1 coded segment for “P02” ends past/);
@@ -95,7 +95,7 @@ test("loading a transcript that ends before a parked segment keeps it parked, an
 });
 
 test("a parked row with no pid column follows its transcript's rename", async () => {
-  await S().importFiles([csv("segments.csv", "segment_ref,code,notes\nP02:20001,Late,keep me\n")]);
+  await expect(S().importFiles([csv("segments.csv", "segment_ref,code,notes\nP02:20001,Late,keep me\n")])).rejects.toThrow(/kept .* not shown/);
   await expect(S().importFiles([csv("P02.csv", "line_id,speaker,text\n1,P,a\n100,P,b\n")]))
     .rejects.toThrow(/ends past/);
   expect(S().renameTranscript("P02", "Interview2")).toBeNull();
@@ -106,8 +106,8 @@ test("a parked row with no pid column follows its transcript's rename", async ()
 
 test("a parked row belongs to its segment_ref's transcript, whatever its pid column says", async () => {
   await S().importFiles([csv("P01.csv", "line_id,speaker,text\n1,P,a\n")]);
-  await S().importFiles([csv("segments.csv",
-    "segment_ref,pid,code,notes\nP02:20001,P01,Late,keep me\nP01:2:5,,Colon,mine\n")]);
+  await expect(S().importFiles([csv("segments.csv",
+    "segment_ref,pid,code,notes\nP02:20001,P01,Late,keep me\nP01:2:5,,Colon,mine\n")])).rejects.toThrow(/kept .* not shown/);
   expect(S().extSegRows.map((r) => r.segment_ref)).toEqual(["P02:20001", "P01:2:5"]);
   expect(S().renameTranscript("P01", "Foo")).toBeNull();
   // neither row is P01's: one is P02's, the other belongs to a transcript "P01:2"

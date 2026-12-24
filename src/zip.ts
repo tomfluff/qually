@@ -48,6 +48,32 @@ export function uniqueNames(files: ZipFile[]): ZipFile[] {
   });
 }
 
+const fits = (s: string) => new TextEncoder().encode(s).length <= 230; // of the 255 a disk allows
+/** A transcript's name as a file name. It is kept as it is (the ZIP declares
+    UTF-8 names), less what no file name can hold; "CON" and its kind are
+    devices on Windows, whatever follows the first dot. */
+export const zipName = (s: string) => {
+  let n = s.replace(/[/\\:*?"<>|]+/g, "-").replace(/^\.+|[.\s]+$/g, "") || "transcript";
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) n = `_${n}`;
+  if (!fits(n)) { const c = [...n]; while (!fits(c.join(""))) c.pop(); n = c.join("").trimEnd(); }
+  return n;
+};
+
+/** The transcripts of a CSV bundle. coded-segments.csv names each transcript by
+    its own name and an import names it by its file, so one whose file had to be
+    called something else carries its name inside (`csvOf(pid, true)`). */
+export const transcriptFiles = (pids: string[], csvOf: (pid: string, named: boolean) => string): ZipFile[] =>
+  uniqueNames(pids.map((pid) => ({ name: `transcripts/${zipName(pid)}.csv`, text: "" })))
+    .map(({ name }, i) => ({ name, text: csvOf(pids[i], name !== `transcripts/${pids[i]}.csv`) }));
+
+/** The name such a file carries, if `stem` is the file name made from it: a
+    column of that name in anyone else's CSV renames nothing. */
+export function bundledName(stem: string, rows: Record<string, string>[]): string | undefined {
+  const name = rows[0]?.transcript_name;
+  const bare = (x: string) => x.normalize("NFC").replace(/ \(\d+\)$/, "");
+  return name && rows.every((r) => r.transcript_name === name) && bare(stem) === bare(zipName(name)) ? name : undefined;
+}
+
 export function zipTextFiles(files: ZipFile[], when: Date): Blob {
   const enc = new TextEncoder();
   const time = dosTime(when), date = dosDate(when);

@@ -6,6 +6,7 @@ import { FIRST_KEY, activeKey, markHydrated, markLoaded, projectStorage, setOnOv
 import { parseCSV, toCSV } from "../contract/csv";
 import { collapseRuns, formatSegRef, norm, type CodedLine } from "../contract/segments";
 import { excerptOf, RESEARCHER } from "../contract/excerpt";
+import { bundledName } from "../zip";
 import { mergeGroups, type Group } from "../merge";
 import { replaceAllIn, scopeFilter, type LineScope } from "../search";
 import { DIFFERENT, alignLines, previewImport, remapSegment, type ImportPreview } from "../align";
@@ -773,7 +774,8 @@ export interface State {
   exportLedger: () => string;
   exportSections: () => string;
   exportCodebook: () => string;
-  exportTranscript: (pid: string) => string;
+  /** `named`: with a transcript_name column, for a file that can't be called by its name */
+  exportTranscript: (pid: string, named?: boolean) => string;
   // events: imported against ONE transcript (the tab you right-clicked), never guessed
   importMarkers: (pid: string, rows: Record<string, string>[]) => { added: number; skipped: number; foreign: number };
   editMarker: (mid: number, label: string) => void;
@@ -1614,6 +1616,7 @@ export const useStore = create<State>()(
         // not even the batch's wrap-up, which signs and un-undoes by "what's new
         // since we started" — may touch a project this batch wasn't meant for.
         const home = projectGeneration();
+        const coded: [string, Set<string>][] = []; // each segments file, and the transcripts it codes
         const moved = (name: string) => new Error([...skipped,
           `${name} and any after it weren't imported: the project changed while they were being read`].join("; "));
         for (const f of Array.from(files)) {
@@ -1637,6 +1640,7 @@ export const useStore = create<State>()(
             if (cols.includes("segment_ref")) {
               mark();
               const refused = importSegments(get, set, rows).length;
+              coded.push([f.name, new Set(rows.map(parkedPid))]);
               if (refused) skipped.push(`${f.name}: ${refused === 1 ? "1 segment row wasn't" : `${refused} segment rows weren't`} imported — no code is named, or the segment_ref can't be read, or ends far past the last line of its loaded transcript`);
             }
             // isMarkerRows FIRST: an events CSV is schema-loose and keeps every
@@ -1660,7 +1664,8 @@ export const useStore = create<State>()(
               // a hand-edited CSV must be rejected loudly, not imported corrupted.
               const bad = badLineIds(rows);
               if (bad) { skipped.push(`${f.name} ${bad}`); continue; }
-              const named = f.name.replace(/\.csv$/i, "");
+              const stem = f.name.replace(/\.csv$/i, "");
+              const named = bundledName(stem, rows) ?? stem;
               const pid = transcriptPid(named);
               // not a failure, but the researcher looks for the name they gave it
               if (pid !== named) skipped.push(`${f.name} goes in as “${pid}”, since “${named}” is the name of a view`);
@@ -1716,6 +1721,15 @@ export const useStore = create<State>()(
         // a last read that FAILED skipped the check above, and the swap may have
         // happened during it
         if (projectGeneration() !== home) throw moved("the rest");
+        // Now that every file is in: rows of a transcript that isn't here are kept
+        // and exported again, but show nowhere, so an import that parks them says so
+        for (const [file, pids] of coded) {
+          const rows = get().extSegRows.filter((r) => pids.has(parkedPid(r)) && !Object.hasOwn(get().transcripts, parkedPid(r)));
+          const names = [...new Set(rows.map(parkedPid))].map((n) => `“${n}”`);
+          if (rows.length) skipped.push(`${file}: ${rows.length === 1 ? "1 coded segment is" : `${rows.length} coded segments are`} kept (and exported again) but not shown, because ${
+            names.length === 1 ? `no transcript called ${names[0]} is loaded`
+              : `these transcripts aren't loaded: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`}`);
+        }
         set({ hotbarCache: hotbarCodes(get()) });
         // A batch that CREATED a transcript can't be undone honestly: snapshot()
         // covers segments/codebook but not transcripts, tabs or the guessed
@@ -2683,13 +2697,13 @@ export const useStore = create<State>()(
 
       // Re-importable transcript, carrying the CORRECTED text. `original` is the
       // pre-correction text (informational; the importer ignores unknown columns).
-      exportTranscript: (pid) => {
+      exportTranscript: (pid, named) => {
         const t = get().transcripts[pid];
         if (!t) return "";
         const rows = t.lines.map((l) => ({
           line_id: String(l.id), timestamp: l.ts, end_timestamp: l.end ?? "",
           speaker: l.speaker, text: l.text, text_en: l.en ?? "",
-          original: l.orig ?? "", text_en_original: l.enOrig ?? "",
+          original: l.orig ?? "", text_en_original: l.enOrig ?? "", transcript_name: pid,
         }));
         // Each optional column earns its place only when the data has one.
         // text_en is written BESIDE text, never instead of it: an export is the
@@ -2702,7 +2716,8 @@ export const useStore = create<State>()(
           "original",
           // a corrected translation keeps its own pre-correction text, for the
           // same reason a corrected transcription does
-          ...(t.lines.some((l) => l.enOrig) ? ["text_en_original"] : [])];
+          ...(t.lines.some((l) => l.enOrig) ? ["text_en_original"] : []),
+          ...(named ? ["transcript_name"] : [])];
         return toCSV(rows, cols);
       },
 

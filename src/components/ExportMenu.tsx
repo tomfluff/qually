@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isUntitled, noticeRows, useStore } from "../state/store";
-import { uniqueNames, zipTextFiles } from "../zip";
+import { transcriptFiles, zipTextFiles } from "../zip";
 import { fileSlug as slug, saveBlob } from "../download";
 import { Icon } from "./Icon";
 import { useDialogFocus } from "../useDialogFocus";
@@ -14,10 +14,6 @@ import { localDay } from "../format";
 // Re-import is safe — File.text() and the header trim both strip it.
 export const saveText = (text: string, name: string, type = "text/csv") =>
   saveBlob(new Blob([type === "text/csv" ? "\uFEFF" + text : text], { type }), name);
-// ZIP entry names keep the transcript name as-is (the ZIP declares UTF-8 names);
-// only characters illegal in filenames are replaced.
-const zipName = (s: string) =>
-  (s.replace(/[/\\:*?"<>|]+/g, "-").replace(/^\.+|[.\s]+$/g, "") || "transcript");
 
 // Two different jobs, deliberately not conflated:
 //   the PROJECT file is lossless and machine-only — save, back up, continue later;
@@ -157,13 +153,13 @@ export function ExportMenu() {
       "sections.csv": "which part of the study each stretch of talk belongs to\n"
         + `${" ".repeat(22)}(blank status = you marked it; otherwise the AI proposed it)`,
     };
-    const files = uniqueNames([
+    const files = [
       { name: "coded-segments.csv", text: st.exportCSV() },
       { name: "codebook.csv", text: st.exportCodebook() },
       // every LOADED transcript, not just open tabs — coded-segments.csv already
       // includes a closed tab's segments, so the bundle must carry its transcript too
-      ...Object.keys(st.transcripts).map((pid) => ({ name: `transcripts/${zipName(pid)}.csv`, text: st.exportTranscript(pid) })),
-    ]);
+      ...transcriptFiles(Object.keys(st.transcripts), st.exportTranscript),
+    ];
     if (editCount) files.push({ name: "transcript-edits.csv", text: st.exportEdits() });
     if (eventCount) files.push({ name: "events.csv", text: st.exportMarkers() });
     if (noticeRows(st).length) files.push({ name: "ai-observations.csv", text: st.exportNotices() });
