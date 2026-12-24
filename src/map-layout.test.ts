@@ -451,3 +451,35 @@ test("a new capsule takes its codes out of the ones already there", () => {
   expect(useStore.getState().codeClusters.map((c) => c.codes)).toEqual([["alpha", "delta"], ["beta", "epsilon"]]);
   useStore.setState({ codeClusters: [] });
 });
+
+// islands you moved were remembered by row (themes) and by name (areas):
+// dissolving the first theme handed every later one its neighbour's spot, and
+// renaming an area threw its own spot away
+test("a moved island keeps its spot when another group goes, and through a rename", () => {
+  const g = (name: string, ...codes: string[]) => ({ name, codes });
+  const at = { x: 500, y: 90 }, loose = { x: -200, y: 0 };
+  const st = () => useStore.getState();
+  const entry = { color: "#444444", def: "", status: "candidate" };
+  const reset = () => useStore.setState({ codebook: { alpha: entry, beta: entry, gamma: entry }, codeGroups: [g("A", "alpha"), g("B", "beta"), g("C", "gamma")], codeAreas: [],
+    mapIslandPos: { reconcile: {}, themes: { "island:2": at, "\u0000loose": loose }, areas: {} } });
+  const want = { "island:1": at, "\u0000loose": loose };
+  reset(); st().setCodeGroups(st().codeGroups.slice(1));                     // dissolve A
+  expect(st().mapIslandPos.themes).toEqual(want);
+  st().undo(); expect(st().mapIslandPos.themes).toEqual({ "island:2": at, "\u0000loose": loose });
+  reset(); st().applyMapDrop({ stage: "themes", themes: [{ code: "alpha", gi: -1 }], tidy: ["alpha"] }); // its last code dragged out
+  expect(st().mapIslandPos.themes).toEqual(want);
+  reset(); st().mergeCode("alpha", "beta");                                  // its last code merged away
+  expect(st().mapIslandPos.themes).toEqual(want);
+  st().undo();
+  reset(); st().setCodeGroups(st().codeGroups.map((x) => (x.name === "C" ? { ...x, name: "D" } : x)));
+  expect(st().mapIslandPos.themes["island:2"]).toEqual(at);
+
+  useStore.setState({ codeAreas: [g("A", "alpha"), g("B", "beta")],
+    mapIslandPos: { reconcile: {}, themes: {}, areas: { "area:B": at } } });
+  st().setCodeAreas(st().codeAreas.map((x) => (x.name === "B" ? { ...x, name: "Bee" } : x)), "");
+  expect(st().mapIslandPos.areas).toEqual({ "area:Bee": at });
+  // and a later area that takes a gone one's name starts at the packed spot
+  st().setCodeAreas(st().codeAreas.slice(0, 1), "");
+  expect(st().mapIslandPos.areas).toEqual({});
+  useStore.setState({ codeGroups: [], codeAreas: [], mapIslandPos: { reconcile: {}, themes: {}, areas: {} } });
+});

@@ -160,7 +160,7 @@ function restoreLayout(s: State, stage: MapStage, positions: StageLayout[MapStag
 }
 export interface GroupRun {
   runId: string; row: number;
-  before: { codeAreas: CodeGroup[]; codeAreasFp: string }
+  before: { codeAreas: CodeGroup[]; codeAreasFp: string; islands: StageLayout["areas"] }
     | { codeGroups: CodeGroup[]; positions: StageLayout["themes"]; islands: StageLayout["themes"] };
 }
 
@@ -1213,6 +1213,34 @@ const renameKey = <T,>(rec: Record<string, T>, from: string, to: string): Record
 const dropKey = <T,>(rec: Record<string, T>, k: string): Record<string, T> =>
   k in rec ? Object.fromEntries(Object.entries(rec).filter(([x]) => x !== k)) : rec;
 
+// Every write to the theme groups or the areas goes through here. An island you
+// moved is remembered under its group's key, `island:<row>` or `area:<name>`,
+// and both change under it: dissolving a group moves the later rows up, and a
+// rename changes the name. Each island keeps the spot you gave IT; a group left
+// empty goes, and its spot with it.
+function regroup(s: State, next: { codeGroups?: CodeGroup[]; codeAreas?: CodeGroup[] }) {
+  const follow = (pos: StageLayout[MapStage], key: (g: CodeGroup, i: number) => string,
+    before: CodeGroup[], after: CodeGroup[]) => {
+    const out = { ...pos };
+    const left = before.map((g, i) => ({ g, at: pos[key(g, i)] }));
+    before.forEach((g, i) => { delete out[key(g, i)]; });
+    after.forEach((g, j) => {
+      // the same members under a new name, else the same name with new members
+      const same = left.findIndex((b) => b.g.codes === g.codes);
+      const i = same >= 0 ? same : left.findIndex((b) => b.g.name === g.name);
+      if (i < 0) return;
+      const [{ at }] = left.splice(i, 1);
+      if (at) out[key(g, j)] = at;
+    });
+    return out;
+  };
+  const codeGroups = (next.codeGroups ?? s.codeGroups).filter((g) => g.codes.length > 0);
+  const codeAreas = (next.codeAreas ?? s.codeAreas).filter((g) => g.codes.length > 0);
+  return { codeGroups, codeAreas, mapIslandPos: { ...s.mapIslandPos,
+    themes: follow(s.mapIslandPos.themes, (_, i) => `island:${i}`, s.codeGroups, codeGroups),
+    areas: follow(s.mapIslandPos.areas, (g) => `area:${g.name}`, s.codeAreas, codeAreas) } };
+}
+
 // A grounding was judged against the code's definition as well as its excerpt
 // (renderGroundChunk sends both), so a new definition leaves it stale. Marked
 // the way a recode marks it, by a hash that no longer matches (hashLine never
@@ -1271,10 +1299,9 @@ function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: str
     codebook: cb,
     segments: foldTwins(s.segments.map((x) => norm(x.code) === norm(from) ? { ...x, code: into } : x)),
     hotbar: { ...s.hotbar, pinned: s.hotbar.pinned.filter((c) => c !== from) },
-    codeAreas: s.codeAreas.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== from) }))
-      .filter((g) => g.codes.length > 0),
-    codeGroups: s.codeGroups.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== from) }))
-      .filter((g) => g.codes.length > 0),
+    ...regroup(s, {
+      codeAreas: s.codeAreas.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== from) })),
+      codeGroups: s.codeGroups.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== from) })) }),
     codePlan: s.codePlan.filter((a) => a.code !== from && a.into !== from),
     codeClusters: s.codeClusters
       .map((c) => ({ ...c, codes: c.codes.filter((x) => x !== from) }))
@@ -3111,12 +3138,12 @@ export const useStore = create<State>()(
       setProjectNotes: (text) => set({ projectNotes: text }),
       setProjectName: (name) => set({ projectName: name }),
       // every map mutation is one undoable history entry (design premise 7)
-      setCodeGroups: (groups) => { get().pushUndo(); set({ codeGroups: groups.filter((g) => g.codes.length > 0) }); },
+      setCodeGroups: (groups) => { get().pushUndo(); set(regroup(get(), { codeGroups: groups })); },
       // the areas view: stored with the signature of the codebook it read, so
       // the map can offer a re-run once the book has moved on
       setCodeAreas: (areas, fp) => {
         get().pushUndo();
-        set({ codeAreas: areas.filter((g) => g.codes.length > 0), codeAreasFp: fp });
+        set({ ...regroup(get(), { codeAreas: areas }), codeAreasFp: fp });
       },
       markStretch: (st) => {
         // an exact duplicate is a full no-op: no state change, no history entry.
@@ -3266,9 +3293,12 @@ export const useStore = create<State>()(
         const s = get();
         if (!ownsGroups("codeAreas" in before ? s.codeAreas : s.codeGroups, runId)) return;
         s.pushUndo();
-        set("codeAreas" in before ? before : {
+        set("codeAreas" in before ? {
+          ...restoreLayout({ ...s, ...regroup(s, { codeAreas: before.codeAreas }) }, "areas", {}, before.islands),
+          codeAreas: before.codeAreas, codeAreasFp: before.codeAreasFp,
+        } : {
+          ...restoreLayout({ ...s, ...regroup(s, { codeGroups: before.codeGroups }) }, "themes", before.positions, before.islands),
           codeGroups: before.codeGroups,
-          ...restoreLayout(s, "themes", before.positions, before.islands),
         });
         s.markDecisionUndone(row);
       },
@@ -3451,7 +3481,6 @@ export const useStore = create<State>()(
             codes: i === gi ? [...g.codes, code] : g.codes.filter((x) => x !== code),
           }));
         }
-        if (groups !== s.codeGroups) groups = groups.filter((g) => g.codes.length > 0);
         let areas = s.codeAreas;
         for (const { code, ai } of d.areas ?? []) {
           const cur = areas.findIndex((a) => a.codes.includes(code));
@@ -3461,7 +3490,6 @@ export const useStore = create<State>()(
             codes: i === ai ? [...a.codes, code] : a.codes.filter((x) => x !== code),
           }));
         }
-        if (areas !== s.codeAreas) areas = areas.filter((a) => a.codes.length > 0);
         // the caller decides which codes forget their spot; a membership change
         // no longer implies it, because leaving a container to open canvas must
         // leave the code exactly where it was dropped
@@ -3478,11 +3506,9 @@ export const useStore = create<State>()(
         // still set on a no-op: the rebuild it triggers is what snaps a chip
         // dragged around inside its own container back to its packed spot
         set({
-          codeAreas: areas,
           codeClusters: clusters,
-          codeGroups: groups,
           mapPositions: { ...s.mapPositions, [stage]: positions },
-          mapIslandPos: { ...s.mapIslandPos, [stage]: islands },
+          ...regroup({ ...s, mapIslandPos: { ...s.mapIslandPos, [stage]: islands } }, { codeGroups: groups, codeAreas: areas }),
         });
       },
       reconcileDrop: (code, pos, targetCi, undoable = true) => {
@@ -3931,10 +3957,9 @@ export const useStore = create<State>()(
           codebook: cb,
           segments: s.segments.filter((x) => norm(x.code) !== norm(code)), // A: drop its segments too
           hotbar: { ...s.hotbar, pinned: s.hotbar.pinned.filter((c) => c !== code) },
-          codeGroups: s.codeGroups.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== code) }))
-            .filter((g) => g.codes.length > 0),
-          codeAreas: s.codeAreas.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== code) }))
-            .filter((g) => g.codes.length > 0),
+          ...regroup(s, {
+            codeGroups: s.codeGroups.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== code) })),
+            codeAreas: s.codeAreas.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== code) })) }),
           codePlan: s.codePlan.filter((a) => a.code !== code && a.into !== code),
           // a deleted member leaves its cluster; a deleted survivor (or a
           // cluster thinned below 2) drops the whole proposal

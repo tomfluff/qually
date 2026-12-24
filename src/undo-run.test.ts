@@ -146,14 +146,16 @@ test("Reconcile undo leaves carried proposals alone", () => {
 });
 
 test("Group undo restores areas and the decision only while still current", () => {
-  const before = { codeAreas: [{ name: "old", codes: ["B"] }], codeAreasFp: "old" };
-  useStore.setState(before);
+  const before = { codeAreas: [{ name: "old", codes: ["B"] }], codeAreasFp: "old", islands: { "area:old": { x: 5, y: 6 } } };
+  const { islands, ...areas } = before;
+  useStore.setState({ ...areas, mapIslandPos: { ...get().mapIslandPos, areas: islands } });
   get().setCodeAreas([{ name: "new", codes: ["A"], runId: "areas" }], "new");
   logRunDecision("areas", { codes: ["A"], moved: 1, model: "m" });
   const run = { runId: "areas", row: 0, before };
   get().setCodeGroups([{ name: "theme", codes: ["B"] }]);
   get().undoGroupRun(run);
-  expect(get()).toMatchObject(before);
+  expect(get()).toMatchObject(areas);
+  expect(get().mapIslandPos.areas).toEqual(islands); // and the spot you had moved it to
   expect(get().codeGroups[0].name).toBe("theme");
   expect(get().ledger[0].undone).toBe(true);
   get().undo();
@@ -223,7 +225,7 @@ test("Reconcile undo skips a replacement already decided", () => {
 });
 
 test("Group undo survives an unrelated code rename", () => {
-  const before = { codeAreas: [], codeAreasFp: "" };
+  const before = { codeAreas: [], codeAreasFp: "", islands: {} };
   const groups = [{ name: "area", codes: ["A"], runId: "areas" }];
   get().setCodeAreas(groups, "new");
   const run = { runId: "areas", row: 0, before };

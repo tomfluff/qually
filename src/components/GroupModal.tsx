@@ -90,7 +90,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
         onGroups(kept.map((g) => ({ ...g, runId })));
         const st = useStore.getState();
         setLanding({ runId, row: st.ledger.length,
-          before: transient ? { codeAreas, codeAreasFp }
+          before: transient ? { codeAreas, codeAreasFp, islands: mapIslandPos.areas }
             : { codeGroups, positions: mapPositions.themes, islands: mapIslandPos.themes } });
         // after the change and its undo step: Undo this run then marks the row
         logRunDecision(transient ? "areas" : "group",
