@@ -14,7 +14,7 @@ import { modelOf, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { eventRedactions } from "../ai/sections";
 import { contextualize, estimateContextTokens, renderContext, briefTerms, proseRedactions,
-  CONTEXT_TOKEN_CAP, SUBS_MAX, SUB_OUT_TOKENS } from "../ai/contextualize";
+  CONTEXT_TOKEN_CAP, measureGap, SUBS_MAX, SUB_OUT_TOKENS } from "../ai/contextualize";
 import { SUBST_LENS, hashLine, spanLens } from "../ai/flag";
 import { isEvidence } from "../stretches";
 import { announce } from "../announce";
@@ -64,7 +64,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
         + proseRedactions(brief, red) + markers.reduce((n, m) => n + eventRedactions(m, red), 0);
       const rewrite = lines.filter((l) => !context.has(l.speaker.trim()));
       // The reply ceiling applies separately to each session.
-      const most = Math.min(SUBS_MAX, rewrite.reduce((n, l) => n + l.text.split(/\s+/).filter(Boolean).length, 0));
+      const most = Math.min(SUBS_MAX, rewrite.reduce((n, l) => n + measureGap(l.text).n, 0));
       return { pid, lines, brief, markers, offset, sections, terms, rewritable: rewrite.length, most, inTok, redactions };
     }), [all, transcripts, lang, briefs, allMarkers, video, stretches, red, context, excluded]);
   const jobs = rows.filter((j) => picked.has(j.pid));
