@@ -80,7 +80,6 @@ export function AboutButton() {
               <section>
                 <h3>Get started</h3>
                 <ol>
-                  <li><b>Reading language:</b> a transcript whose CSV carried a <code>text_en</code> column can be read in either — from the ⚙ button at its bottom right, or by right-clicking its tab. It is not display-only: what you read is what a code quotes, what an export writes and what the AI is sent, so the evidence never disagrees with the page. Lines with no translation stay as they were spoken, and the switch counts them. In the Codebook, <b>Show the original</b> puts the source back under any excerpt. Double-clicking a line while reading English edits the <i>translation</i> — or writes one, where that line has none; the spoken text is editable while reading Source.</li>
                   <li><b>Import</b> a transcript CSV — columns <code>line_id, timestamp, speaker, text</code>{" "}
                     (an optional <code>codes</code> column is loaded as segments). Optionally add a video/audio file to sync playback.</li>
                   <li><b>Select</b> lines and <b>apply codes</b> (below).</li>
@@ -98,6 +97,7 @@ export function AboutButton() {
                   <li><b>Mixed-speaker flag:</b> a small <b>!</b> badge on a segment's corner means another speaker has 40% or more of its text. An excerpt keeps only the speaker with the most text, so double-check it.</li>
                   <li><b>Codebook tab:</b> pick codes on the left, read their excerpts on the right; click a ref to jump to it. Where an excerpt left another speaker out, it says how many lines and whose — click that to read every speaker in the range. The <b>Options</b> menu holds <b>Show rejected</b> and, once codes are grounded, <b>Grounding emphasis</b> (how grounded quotes stand out in the excerpts).</li>
                   <li><b>Assist tab:</b> one panel per kind of AI work, chosen from the tab's own menu. Each lists what is waiting for your judgement across participants and is where its run starts — the sparkle on a transcript row, or the button above the list, opens that run's consent gate.</li>
+                  <li><b>Reading language:</b> a transcript whose CSV carried a <code>text_en</code> column can be read in either — from the ⚙ button at its bottom right, or by right-clicking its tab. It is not display-only: what you read is what a code quotes, what an export writes and what the AI is sent, so the evidence never disagrees with the page. Lines with no translation stay as they were spoken, and the switch counts them. In the Codebook, <b>Show the original</b> puts the source back under any excerpt. Double-clicking a line while reading English edits the <i>translation</i> — or writes one, where that line has none; the spoken text is editable while reading Source.</li>
                   <li><b>Re-importing a transcript:</b> if you fix the CSV and import it again, the app matches the new lines against the old ones and re-anchors your codes, showing you what carries over before it changes anything. You can also keep both copies instead.</li>
                 </ul>
               </section>
