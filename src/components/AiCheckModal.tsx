@@ -202,7 +202,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
 
               {pids.length > 0 && (
                 <>
-                  <div className="ai-sec">Whose speech</div>
+                  <div className="ai-sec">Whose speech <span className="ai-sec-hint">unticked speakers are not sent</span></div>
                   <div className="ai-spks">
                     {speakers.map(([sp, n]) => (
                       <label key={sp} className="ai-spk">
