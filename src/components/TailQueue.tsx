@@ -19,7 +19,7 @@
 //
 // What you decided is remembered in the ledger, which is also what keeps a
 // second pass from asking again.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { linesOf, useStore, liveCodes, type Decision, type Segment } from "../state/store";
 import { codeStats } from "../codeStats";
 import { CodeCombobox } from "./CodeCombobox";
@@ -249,6 +249,15 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       .slice(0, 8).map((x) => x.c);
   }, [code, codebook, stats]);
 
+  // The keys act from the card. Opened from the Assist menu (its button has
+  // taken focus back by now) or the map, the queue starts there; reached by the
+  // Assist tab itself, focus stays on the tab.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const a = document.activeElement;
+    if (!a || a === document.body || a.matches(".assistcaret")) cardRef.current?.focus();
+  }, []);
+
   const act = useCallback((what: "keep" | "park" | "fold", into?: string) => {
     if (!code) return;
     const st = useStore.getState();
@@ -283,6 +292,9 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     // named by its code, since this card may have just left the sequence
     const now = lastVerdicts(useStore.getState().ledger);
     setCursor(seq.find((c, i) => i > at && !now.has(norm(c))) ?? seq[Math.min(at + 1, seq.length - 1)] ?? null);
+    // off the button just clicked: it is the next card's button now, and Enter
+    // on it would give that code this one's verdict instead of Keep
+    cardRef.current?.focus();
   }, [code, segs.length, seq, at]);
 
   /** take the verdict off this card and leave it undecided */
@@ -328,6 +340,8 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
         if (t.closest("button, a, input, textarea, select") || t.isContentEditable) return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // a key held a moment too long must not decide about cards nobody saw
+      if (e.repeat && !e.key.startsWith("Arrow")) return;
       // while the fold picker is open, the card's own keys go quiet: Enter
       // must not "keep" the code someone is halfway through folding away
       if (folding) {
@@ -378,7 +392,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     define: "You kept this apart from its twin — the sentence became both definitions.",
   };
   return (
-    <div className="tqCard">
+    <div className="tqCard" ref={cardRef} tabIndex={-1} role="group" aria-label={code}>
       {/* where you are, and the way in both directions. Triage is walking a
           pile twice as often as it is walking it once. */}
       <div className="tqNav">

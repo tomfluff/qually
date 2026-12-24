@@ -643,6 +643,8 @@ button.dvCode:not(.first) { color:var(--muted); }
   border-radius:4px; overflow:hidden; }
 .tqBar > span { display:block; height:100%; background:var(--accent); }
 .tqCard { max-width:58ch; display:flex; flex-direction:column; gap:2px; }
+/* it takes focus itself (its keys act from it): the ring stands clear of the text */
+.tqCard:focus-visible { outline-offset:8px; }
 .tqHead { display:flex; align-items:baseline; gap:12px; }
 .tqName { margin:0; font-size:1.5em; line-height:1.2; }
 .tqHead .nBtn { margin-left:auto; flex:none; }

@@ -22,3 +22,14 @@ test("folding a set-aside code is one step, and undoing it leaves the code set a
   expect(code("./components/TailQueue.tsx")).toMatch(/if \(aside && what === "keep"\) st\.setParked\(code, false\);/);
   expect(code("./components/TailQueue.tsx")).not.toMatch(/what !== "park"\) st\.setParked/);
 });
+
+// The queue is reached from a menu, whose button takes focus back: the card's
+// keys did nothing until a click on empty space, and after a click on Set
+// aside, Enter (shown as Keep) set the next code aside too
+test("the queue's keys belong to the card on arrival and after each verdict", () => {
+  const tail = code("./components/TailQueue.tsx");
+  expect(tail).toMatch(/a === document\.body \|\| a\.matches\("\.assistcaret"\)\) cardRef\.current\?\.focus\(\)/);
+  expect(tail).toMatch(/\?\? null\);\s*cardRef\.current\?\.focus\(\);\s*\}, \[code, segs\.length, seq, at\]\)/);
+  // a held key is one verdict, not one per code it scrolls past
+  expect(tail).toMatch(/if \(e\.repeat && !e\.key\.startsWith\("Arrow"\)\) return;/);
+});
