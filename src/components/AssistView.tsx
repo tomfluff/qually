@@ -269,6 +269,9 @@ export function AssistView() {
     : !onPids.size ? "Pick at least one transcript on the left"
     : "";
 
+  // definitions are drafted from excerpts: a code without any is listed, not drafted
+  const draftable = shownDefCodes.filter((c) => stats[c]?.segs).length;
+
   // codes with at least one accepted segment — merge needs two to compare
   const mergeableCount = useMemo(() =>
     new Set(segments.filter((s) => s.status === "accepted").map((s) => s.code)).size, [segments]);
@@ -512,7 +515,10 @@ export function AssistView() {
                 ? "Drafted from coded excerpts — code a bit first."
                 : shownDefCodes.length === 0
                 ? "No codes in view to draft for. Widen the Show filter below."
-                : `Drafts the ${shownDefCodes.length} code${shownDefCodes.length === 1 ? "" : "s"} on the right from how you used them. Each draft waits there for you to accept, edit or reject.`}
+                : !draftable ? "No code on the right has a coded excerpt to draft from yet."
+                : `Drafts ${draftable < shownDefCodes.length
+                  ? `the ${draftable} of ${shownDefCodes.length} codes on the right that ${draftable === 1 ? "has" : "have"} coded excerpts`
+                  : `the ${draftable} code${draftable === 1 ? "" : "s"} on the right`} from how you used them. Each draft waits there for you to accept, edit or reject.`}
             </div>
             {draftCodes.length > 0 && (
               <div className="bSideNote">
