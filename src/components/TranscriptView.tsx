@@ -1042,7 +1042,7 @@ export function TranscriptView() {
       while (lo < hi) { const mid = (lo + hi) >> 1; if (lines[mid].id < s.start) lo = mid + 1; else hi = mid; }
       const range = [];
       for (let i = lo; i < lines.length && lines[i].id <= s.end; i++)
-        range.push({ text: lines[i].text, speaker: lines[i].speaker });
+        range.push(lines[i]); // whole: `src` is what the rule weighs under a translation
       if (excerptOf(range).closeCall) set.add(s.sid);
     }
     return set;
