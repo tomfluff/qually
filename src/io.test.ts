@@ -3,6 +3,7 @@
 // Files in and out: odd CSVs, odd project files, and the names files are given.
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { parseCSV } from "./contract/csv";
+import { ProjectError, parseProject } from "./project";
 import { fileSlug } from "./download";
 import { uniqueNames } from "./zip";
 
@@ -147,4 +148,37 @@ test("a CSV that isn't UTF-8 is refused with the way out, not imported garbled",
   // a replacement character that really is in the file is the file's business
   await S().importFiles([csv("P02.csv", "line_id,text\n1,was \uFFFD here\n")]);
   expect(S().transcripts.P02.lines[0].text).toBe("was \uFFFD here");
+});
+
+// Each of these opened, then crashed the first view that drew it (the Ask and
+// Decisions panels, the transcript, the AI gates), and again on every reload.
+test("a hand-edited project file with fields of the wrong type opens with those repaired", async () => {
+  await coded();
+  const file = JSON.parse(S().exportProject());
+  const open = (patch: object) => parseProject(JSON.stringify({ ...file, ...patch }));
+  const at = "2026-12-01T00:00:00.000Z";
+
+  const [a] = open({ answers: [{ aid: 1, question: "q", points: [null, { text: 5, refs: null }, { text: "p", refs: ["P01:1", {}] }],
+    unsupported: ["u", {}], scope: { pids: ["P01", 3], codes: [] }, model: {}, nEvents: "x" }] }).answers!;
+  expect(a).toMatchObject({ at: "", model: "", costUsd: 0, unsupported: ["u"], scope: { pids: ["P01"] },
+    points: [{ text: "", refs: [] }, { text: "p", refs: ["P01:1"] }] });
+  expect(a.nEvents).toBeUndefined();
+
+  const [d] = open({ ledger: [{ at, kind: "delete", codes: ["x"], why: {}, source: {}, model: {}, moved: {}, now: "3" }] }).ledger!;
+  expect(d).toEqual({ at, kind: "delete", codes: ["x"], why: "", source: "you" });
+
+  expect(open({ speakers: {} }).speakers).toBeUndefined(); // openProject guesses again
+  expect(open({ speakers: { colors: null, weight: { P: "quiet", R: "loud" } } }).speakers).toEqual({ colors: {}, weight: { P: "quiet" } });
+  expect(open({ video: { P01: 5, P02: { offset: "2" }, P03: { name: 1, offset: 2 } } }).video).toEqual({ P03: { offset: 2 } });
+  expect(open({ aiGrounds: { 1: { hash: "h" }, 2: { hash: "h", quotes: ["q", 1] } } }).aiGrounds).toEqual({ 2: { hash: "h", quotes: ["q"] } });
+  expect(open({ markerColors: [5], stretchColors: { a: 1, b: "#112233" } })).toMatchObject({ markerColors: {}, stretchColors: { b: "#112233" } });
+  // a file from before the scans had a setting carries no `lenses`
+  expect(open({ ai: { model: "gpt-5.6-luna", redactTerms: ["Ann"] } }).ai).toEqual({ model: "gpt-5.6-luna", redactTerms: ["Ann"], lenses: ["transcription"] });
+
+  const mark = { mid: 1, pid: "P01", event: "marker", code: "", label: "a", t: 1, detail: "", raw: {} };
+  expect(open({ markers: [mark, { ...mark, label: "b" }] }).markers!.map((m) => [m.mid, m.label])).toEqual([[1, "a"], [2, "b"]]);
+
+  const lines = [null, ...file.transcripts.P01.lines];
+  expect(open({ transcripts: { P01: { lines } }, stretches: [{ pid: "P01", start: 1, end: 2, dim: "d", value: "v" }] }).stretches).toHaveLength(1);
+  expect(() => open({ transcripts: 5 })).toThrow(ProjectError);
 });

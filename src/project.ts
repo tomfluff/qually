@@ -391,6 +391,8 @@ export const cleanAiLog = (v: unknown): AiCall[] => rows(v).map((r) => optText(
 const cleanSpans = (v: unknown): Flag[] => rows(v).filter((s) => typeof s.quote === "string")
   .map((s) => optText({ ...s, reason: text(s.reason), lens: text(s.lens) || "transcription" },
     ["fix", "model", "at", "runId"]) as unknown as Flag);
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const strings = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string");
 const textMap = (v: unknown) => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {})
   .filter(([, x]) => typeof x === "string")) as Record<string, string>;
 function cleanFlagRec(r: Record<string, unknown>, nested = true): LineFlags {
@@ -415,6 +417,58 @@ export const cleanAiFlags = (v: unknown): Record<string, LineFlags> => Object.fr
     .filter(([, r]) => !!r && typeof r === "object" && typeof (r as LineFlags).hash === "string")
     .map(([k, r]) => [k, cleanFlagRec(r as Record<string, unknown>)]));
 
+// The rest of what is drawn as it stands: a list where a list belongs, text
+// where text is printed, a number where one is formatted.
+const cleanAnswers = (v: unknown): Answer[] => rows(v)
+  .filter((a) => Number.isSafeInteger(a.aid) && typeof a.question === "string"
+    && Array.isArray(a.points) && Array.isArray(a.unsupported) && isMap(a.scope)
+    && Array.isArray(a.scope.pids) && Array.isArray(a.scope.codes))
+  .map((a) => {
+    const scope = a.scope as Record<string, unknown>;
+    const out: Record<string, unknown> = { ...a, at: text(a.at), model: text(a.model),
+      costUsd: typeof a.costUsd === "number" ? a.costUsd : 0,
+      points: rows(a.points).map((p) => ({ ...p, text: text(p.text), refs: strings(p.refs) })),
+      unsupported: strings(a.unsupported),
+      scope: { ...scope, pids: strings(scope.pids), codes: strings(scope.codes) } };
+    if (typeof out.nEvents !== "number") delete out.nEvents;
+    return out as unknown as Answer;
+  });
+const cleanDecision = (d: Decision): Decision => {
+  const out = optText({ ...d, why: text(d.why),
+    source: str(d.source) ?? (typeof d.model === "string" ? "ai" : "you") }, ["pid", "model", "blind"]);
+  for (const k of ["moved", "now"]) if (typeof out[k] !== "number") delete out[k];
+  return out as unknown as Decision;
+};
+const WEIGHTS = new Set(["quiet", "normal", "bold"]);
+const cleanSpeakers = (v: unknown): Project["speakers"] =>
+  // neither map: as if absent, and openProject guesses the interviewer again
+  !isMap(v) || !(isMap(v.colors) || isMap(v.weight)) ? undefined : {
+    colors: textMap(v.colors),
+    weight: Object.fromEntries(Object.entries(textMap(v.weight)).filter(([, w]) => WEIGHTS.has(w))) as Record<string, SpeakerWeight>,
+  };
+const cleanVideo = (v: unknown): Project["video"] => Object.fromEntries(Object.entries(isMap(v) ? v : {})
+  .filter(([, x]) => isMap(x) && Number.isFinite(x.offset))
+  .map(([k, x]) => [k, optText({ ...(x as object) }, ["name"]) as unknown as Project["video"][string]]));
+const cleanGrounds = (v: unknown): Record<number, GroundRec> => Object.fromEntries(Object.entries(isMap(v) ? v : {})
+  .filter(([, g]) => isMap(g) && typeof g.hash === "string" && Array.isArray(g.quotes))
+  .map(([k, g]) => [k, { ...(g as unknown as GroundRec), quotes: strings((g as unknown as GroundRec).quotes) }]));
+const cleanAi = (v: unknown): Ai => {
+  const a = isMap(v) ? v : {};
+  return { ...a, model: str(a.model) || "gpt-5.6-luna", redactTerms: strings(a.redactTerms),
+    // absent in files written before the scans could be chosen
+    lenses: Array.isArray(a.lenses) ? strings(a.lenses) : ["transcription"] };
+};
+/** Two events sharing an id would be edited and deleted as one. */
+const ownMids = (list: Marker[]): Marker[] => {
+  const seen = new Set<number>();
+  let max = 0;
+  return list.map((m) => {
+    const mid = seen.has(m.mid) ? nextFree(seen, max) : m.mid;
+    seen.add(mid); max = Math.max(max, mid);
+    return mid === m.mid ? m : { ...m, mid };
+  });
+};
+
 // One card per pair: acceptance looks a proposal up by the unordered pair, so
 // A → B beside B → A showed two cards and acted on the first either way —
 // deleting the code the researcher chose to keep. The first one written stays.
@@ -435,7 +489,7 @@ export function parseProject(text: string): Project {
   if (p.version > VERSION) {
     throw new ProjectError(`This project was saved by a newer version of QuAlly (file v${p.version}, this build reads v${VERSION}). Update QuAlly and try again.`);
   }
-  if (!p.transcripts || !Array.isArray(p.segments) || !p.codebook) {
+  if (!isMap(p.transcripts) || !Array.isArray(p.segments) || !p.codebook) {
     throw new ProjectError("This project file is missing its transcripts, segments, or codebook.");
   }
   // What the filters above had to throw away. A dropped segment is someone's
@@ -463,24 +517,24 @@ export function parseProject(text: string): Project {
       .filter((r) => !!r && typeof r === "object" && !Array.isArray(r))
       .map((r) => Object.fromEntries(Object.entries(r as object)
         .filter(([, v]) => typeof v === "string")) as Record<string, string>),
-    tabs: cleanTabs(p.tabs, p.transcripts),
+    tabs: cleanTabs(p.tabs, transcripts),
     // written by exportProject and never read back, so pin order died on every
     // save-and-reopen. NOT cleanTabs's fallback though: absent `tabs` means
     // "open them all", while absent `pinnedTabs` means "none pinned" — reusing
     // the fallback pinned every transcript in every older file.
-    pinnedTabs: Array.isArray(p.pinnedTabs) ? cleanTabs(p.pinnedTabs, p.transcripts) : [],
+    pinnedTabs: Array.isArray(p.pinnedTabs) ? cleanTabs(p.pinnedTabs, transcripts) : [],
     // read as transcripts[active] during render, so an object here throws
     // "Cannot convert object to primitive value" on every frame — and persist
     // rehydrates it, so the white screen never lifts. A name that is neither a
     // reserved view nor a loaded transcript cannot open either.
     active: typeof p.active === "string"
-      && (VIEWS.has(p.active) || (!!p.transcripts && p.active in p.transcripts))
+      && (VIEWS.has(p.active) || Object.hasOwn(transcripts, p.active))
       ? p.active : "browse",
     hotbar: cleanHotbar(p.hotbar),
-    video: p.video ?? {},
-    ai: p.ai ?? { model: "gpt-5.6-luna", redactTerms: [], lenses: ["transcription"] },
+    video: cleanVideo(p.video),
+    ai: cleanAi(p.ai),
     aiFlags: cleanAiFlags(p.aiFlags),
-    aiGrounds: p.aiGrounds ?? {},
+    aiGrounds: cleanGrounds(p.aiGrounds),
     aiLog: cleanAiLog(p.aiLog),
     // hand-editable like the rest of this file; a row with no kind or no code
     // list would break the exporter, so it never gets loaded. A kind this build
@@ -492,12 +546,11 @@ export function parseProject(text: string): Project {
       // a rename or merge is read by who it was FROM (codes[0]): with no code
       // named it is no history of anything, and historyOf would throw on it
       && (d.codes.length > 0 || (d.kind !== "rename" && d.kind !== "merge")))
-      // pid is rendered as text: an object there would throw inside render
-      .map(({ pid, ...d }) => (typeof pid === "string" ? { ...d, pid } : d)),
+      .map(cleanDecision),
     // hand-editable file: a malformed marker or a non-string summary would
     // throw INSIDE render, and persist would then rehydrate the same value —
     // a permanent white screen. Filter here, once, instead.
-    markers: (Array.isArray(p.markers) ? p.markers : []).filter((m): m is Marker =>
+    markers: ownMids((Array.isArray(p.markers) ? p.markers : []).filter((m): m is Marker =>
       !!m && typeof m.mid === "number" && typeof m.pid === "string"
       && typeof m.event === "string" && typeof m.code === "string"
       && typeof m.label === "string" && typeof m.t === "number")
@@ -506,9 +559,9 @@ export function parseProject(text: string): Project {
       .map((m) => ({ ...m,
         detail: typeof m.detail === "string" ? m.detail : "",
         raw: m.raw && typeof m.raw === "object" && !Array.isArray(m.raw) ? m.raw : {},
-      })),
-    markerColors: p.markerColors ?? {},
-    stretchColors: p.stretchColors ?? {},
+      }))),
+    markerColors: textMap(p.markerColors),
+    stretchColors: textMap(p.stretchColors),
     summaries: Object.fromEntries(Object.entries(p.summaries ?? {})
       .filter(([, v]) => typeof v === "string")) as Project["summaries"],
     projectNotes: typeof p.projectNotes === "string" ? p.projectNotes : "",
@@ -532,7 +585,7 @@ export function parseProject(text: string): Project {
           && Number.isSafeInteger(s.end) && s.start <= s.end
           && typeof s.dim === "string" && typeof s.value === "string")
         .flatMap((s) => {
-          const lines = p.transcripts?.[s.pid]?.lines;
+          const lines = transcripts[s.pid]?.lines;
           if (!lines?.length) return [];
           let start: number | undefined, end: number | undefined;
           for (const l of lines) {
@@ -589,13 +642,9 @@ export function parseProject(text: string): Project {
         ...(typeof x.runId === "string" ? { runId: x.runId } : {}),
         ...(x.flipped === true ? { flipped: true } : {}),
         ...(typeof x.at === "string" ? { at: x.at } : {}) }))),
-    // hand-editable like everything else here: openProject maps over these and
-    // derives nextAid from them, so a malformed entry would crash the load or
-    // poison the counter
-    answers: (Array.isArray(p.answers) ? p.answers : []).filter((a): a is Answer =>
-      !!a && Number.isSafeInteger(a.aid) && typeof a.question === "string"
-      && Array.isArray(a.points) && Array.isArray(a.unsupported) && !!a.scope
-      && Array.isArray(a.scope.pids) && Array.isArray(a.scope.codes)),
-    speakers: p.speakers, // may be absent — openProject re-guesses the interviewer
+    // openProject maps over these and derives nextAid from them, so a malformed
+    // entry would crash the load or poison the counter
+    answers: cleanAnswers(p.answers),
+    speakers: cleanSpeakers(p.speakers), // may be absent — openProject re-guesses the interviewer
   };
 }
