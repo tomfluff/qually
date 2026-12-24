@@ -124,16 +124,18 @@ export async function askQuestion(opts: {
 export function sanitizeAskReply(reply: AskReply, corpus: AskCorpus, r?: Redaction): AskReply {
   const points: AskPoint[] = [];
   const unsupported: string[] = [];
+  // A ref carries the transcript name, which is usually a filename and can
+  // therefore carry a participant's name — so it goes out redacted like
+  // everything else, and is matched as it went out: restoring it gives the term
+  // as you typed it in Settings, not as the transcript spells it.
+  const sent = new Map([...corpus.where.keys()].map((ref) => [r ? r.redact(ref) : ref, ref]));
   for (const p of reply?.points ?? []) {
     const text = restore(r, (p?.text ?? "").trim());
     if (!text) continue;
     const seen = new Set<string>();
-    // A ref carries the transcript name, which is usually a filename and can
-    // therefore carry a participant's name — so it goes out redacted like
-    // everything else, and comes back through the map before it is checked.
     const refs = (p?.refs ?? [])
-      .map((x) => restore(r, (x ?? "").trim()))
-      .filter((x) => corpus.where.has(x) && !seen.has(x) && (seen.add(x), true));
+      .map((x) => sent.get((x ?? "").trim()))
+      .filter((x): x is string => !!x && !seen.has(x) && (seen.add(x), true));
     if (refs.length) points.push({ text, refs });
     else unsupported.push(text);
   }

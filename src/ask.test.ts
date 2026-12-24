@@ -112,6 +112,19 @@ test("the payload redacts excerpts, notes and the question — and restores on t
   expect(out.points[0].text).toBe("Ann leaned in.");
 });
 
+// redaction ignores case, and a placeholder comes back as the term was TYPED: a
+// transcript called "Maya" under the term "maya" lost every citation into it
+test("a citation into a transcript named after a redacted term keeps its ref, whatever the term's case", () => {
+  const s = useStore.getState();
+  useStore.setState({ transcripts: { Maya: s.transcripts.P01 }, markers: [],
+    segments: [{ ...s.segments[0], pid: "Maya" }] } as never);
+  const c = buildCorpus(useStore.getState(), { ...all, pids: ["Maya"] });
+  const r = redactor(["maya"]);
+  expect(renderAskPayload("q", c, r)).toContain("[[REDACTED_1]:2-3]");
+  const out = sanitizeAskReply({ points: [{ text: "It blurs.", refs: ["[REDACTED_1]:2-3"] }], unsupported: [] }, c, r);
+  expect(out).toEqual({ points: [{ text: "It blurs.", refs: ["Maya:2-3"] }], unsupported: [] });
+});
+
 test("answers export one row per citation, so they join to coded-segments on the ref", () => {
   useStore.getState().addAnswer({
     question: "why is it hard?",
