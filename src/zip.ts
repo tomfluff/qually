@@ -34,6 +34,20 @@ const dosDate = (d: Date) =>
 
 interface ZipFile { name: string; text: string }
 
+/** Two transcripts can clean up to one entry name, and unzipping would write
+    one over the other: number the later ones, like an import does (uniquePid).
+    Windows and macOS hold "P01" and "p01" to be the same file. */
+export function uniqueNames(files: ZipFile[]): ZipFile[] {
+  const seen = new Set<string>();
+  return files.map((f) => {
+    let name = f.name;
+    const key = () => name.normalize("NFC").toLowerCase();
+    for (let n = 2; seen.has(key()); n++) name = name.replace(/( \(\d+\))?\.csv$/, ` (${n}).csv`);
+    seen.add(key());
+    return { ...f, name };
+  });
+}
+
 export function zipTextFiles(files: ZipFile[], when: Date): Blob {
   const enc = new TextEncoder();
   const time = dosTime(when), date = dosDate(when);

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isUntitled, useStore } from "../state/store";
-import { zipTextFiles } from "../zip";
+import { uniqueNames, zipTextFiles } from "../zip";
 import { fileSlug as slug, saveBlob } from "../download";
 import { Icon } from "./Icon";
 import { isRepair } from "../ai/flag";
@@ -158,20 +158,13 @@ export function ExportMenu() {
       "sections.csv": "which part of the study each stretch of talk belongs to\n"
         + `${" ".repeat(22)}(blank status = you marked it; otherwise the AI proposed it)`,
     };
-    const files = [
+    const files = uniqueNames([
       { name: "coded-segments.csv", text: st.exportCSV() },
       { name: "codebook.csv", text: st.exportCodebook() },
       // every LOADED transcript, not just open tabs — coded-segments.csv already
       // includes a closed tab's segments, so the bundle must carry its transcript too
       ...Object.keys(st.transcripts).map((pid) => ({ name: `transcripts/${zipName(pid)}.csv`, text: st.exportTranscript(pid) })),
-    ];
-    // distinct pids can still sanitize to the same entry name — suffix like uniquePid
-    // does on import, or extraction silently overwrites one transcript with another
-    const seen = new Set<string>();
-    for (const f of files) {
-      for (let n = 2; seen.has(f.name); n++) f.name = f.name.replace(/( \(\d+\))?\.csv$/, ` (${n}).csv`);
-      seen.add(f.name);
-    }
+    ]);
     if (editCount) files.push({ name: "transcript-edits.csv", text: st.exportEdits() });
     if (eventCount) files.push({ name: "events.csv", text: st.exportMarkers() });
     if (noticeCount) files.push({ name: "ai-observations.csv", text: st.exportNotices() });

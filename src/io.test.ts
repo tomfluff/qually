@@ -4,6 +4,7 @@
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { parseCSV } from "./contract/csv";
 import { fileSlug } from "./download";
+import { uniqueNames } from "./zip";
 
 let useStore: typeof import("./state/store").useStore;
 const S = () => useStore.getState();
@@ -94,4 +95,10 @@ test("an exported file keeps a name written in any script, at a length a disk ac
   expect(fileSlug("a/b: c?")).toBe("a-b-c");
   expect(fileSlug("???")).toBe("qually");
   expect(new TextEncoder().encode(fileSlug("研".repeat(400))).length).toBeLessThan(200); // 255 bytes is the limit, less the date and ending
+});
+
+test("transcripts whose names differ only in case unzip to separate files", () => {
+  const names = (list: string[]) => uniqueNames(list.map((name) => ({ name, text: "" }))).map((f) => f.name);
+  expect(names(["t/P01.csv", "t/p01.csv", "t/P01.csv", "t/P02.csv"]))
+    .toEqual(["t/P01.csv", "t/p01 (2).csv", "t/P01 (3).csv", "t/P02.csv"]);
 });
