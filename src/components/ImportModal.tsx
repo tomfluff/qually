@@ -68,6 +68,13 @@ export function ImportModal() {
           </>
         )}
 
+        {p.corrections > 0 && (
+          <div className="ai-warn">
+            <b>{n(p.corrections, "line correction")}</b> made here {p.corrections === 1 ? "is" : "are"} not
+            in the new file. Update and Replace both lose {p.corrections === 1 ? "it" : "them"}.
+          </div>
+        )}
+
         <div className="imp-actions">
           <button className={"btn" + (p.different ? "" : " primary")} onClick={() => resolve("update")}>
             Update — keep the matched {both(p.remapped, p.sections - p.sectionsDropped)}

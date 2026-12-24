@@ -114,6 +114,20 @@ export interface ImportPreview {
   // codes" and then discard all three.
   sections: number;
   sectionsDropped: number;
+  // Corrections made in the app, to a line or its translation, that the new
+  // file does not have. Its wording wins whichever way the import goes in, so
+  // a transcript whose only work is corrections must not read "0 codes" here.
+  corrections: number;
+}
+
+function lostCorrections(oldLines: Line[], newLines: Line[], map: Map<number, number>): number {
+  const byId = new Map(newLines.map((l) => [l.id, l]));
+  return oldLines.reduce((n, l) => {
+    const to = byId.get(map.get(l.id) ?? NaN);
+    const en = l.en?.trim();
+    return n + (l.orig !== undefined && to?.text !== l.text ? 1 : 0)
+      + ((en || l.enOrig !== undefined) && to?.en?.trim() !== en ? 1 : 0);
+  }, 0);
 }
 
 export function previewImport(
@@ -125,6 +139,7 @@ export function previewImport(
   const stKept = stretches.filter((s) => remapSegment(s, map) !== null).length;
   return {
     map, overlap, total: segs.length, remapped, dropped: segs.length - remapped,
+    corrections: lostCorrections(oldLines, newLines, map),
     sections: stretches.length, sectionsDropped: stretches.length - stKept,
     different: overlap < 0.25,
   };

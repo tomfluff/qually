@@ -127,3 +127,12 @@ test("AI observations follow their lines when a transcript is imported again", a
   expect(marked()).toEqual(["P01:2"]);
   expect(S().segments.map((x) => x.start)).toEqual([2]);
 });
+
+test("the re-import preview counts the corrections the new file does not have", async () => {
+  await S().importFiles([csv("P01.csv", "line_id,speaker,text,text_en\n1,P,uno,one\n2,P,dos,\n3,P,tres,\n")]);
+  S().editLine("P01", 1, "un");
+  S().editLine("P01", 2, "two", "en");
+  S().editLine("P01", 3, "trois");
+  await S().importFiles([csv("P01.csv", "line_id,speaker,text,text_en\n1,P,uno,one\n2,P,dos,\n3,P,trois,\n")]);
+  expect(S().pendingImports[0].preview.corrections).toBe(2); // line 1's text and line 2's translation
+});
