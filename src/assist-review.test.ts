@@ -15,3 +15,10 @@ test("rejecting a draft definition moves on to the next Reject, not to its Accep
   expect(view).toMatch(/onClick=\{\(e\) => \{ next\(e\.currentTarget\); useStore\.getState\(\)\.rejectDefDraft\(code\); \}\}/);
   expect(view).toMatch(/refocusNeighbour\(from, "\.defDraft"/);
 });
+
+// Folding a set-aside code first brought it back into the codebook, as a step
+// and a Decisions row of its own: "Undo that" left the code no longer set aside
+test("folding a set-aside code is one step, and undoing it leaves the code set aside", () => {
+  expect(code("./components/TailQueue.tsx")).toMatch(/if \(aside && what === "keep"\) st\.setParked\(code, false\);/);
+  expect(code("./components/TailQueue.tsx")).not.toMatch(/what !== "park"\) st\.setParked/);
+});

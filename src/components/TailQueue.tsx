@@ -257,7 +257,12 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     // first, so a code never holds two
     const cur = lastVerdicts(st.ledger).get(norm(code));
     if (cur?.kind === "keep" && what !== "fold") st.retractVerdict(cur.at);
-    if (cur?.kind === "park" && what !== "park") st.setParked(code, false);
+    // Only Keep brings a set-aside code back. A fold takes the code away, set
+    // aside or not, in its own one step: bringing it back first was a second
+    // step that Undo left standing. The codebook is asked, not the verdict:
+    // Ctrl+Z after a Keep sets the code aside again and leaves the Keep noted.
+    const aside = !!st.codebook[code]?.parked;
+    if (aside && what === "keep") st.setParked(code, false);
 
     if (what === "fold") {
       // (from, into): the THIN code is the one folded away, into the one that
@@ -268,7 +273,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       setLastFold({ code, into: into!, entry: stack[stack.length - 1] });
       earcon.join();
     } else if (what === "park") {
-      if (cur?.kind !== "park") st.setParked(code, true);
+      if (!aside) st.setParked(code, true);
       earcon.evict();
     } else {
       st.noteVerdict(code);
