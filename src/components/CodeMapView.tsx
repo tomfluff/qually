@@ -2396,18 +2396,21 @@ function MapInner() {
         const refusedN = drop.clusters + drop.actions;
         // the answer is often "these are fine": say so rather than leaving the
         // map looking unchanged and unexplained
+        const skipped = nC + nA + refusedN === 0 && !gone && !r.plan.unusable && !r.reviewed.length;
         const verdict = nC + nA === 0 && refusedN
           ? "Nothing new: what the AI proposed named pairs you had rejected."
           : nC + nA === 0 && gone
           ? "Nothing landed: what the AI proposed was about codes renamed or deleted while it ran."
           : nC + nA === 0 && r.plan.unusable
           ? "Nothing landed: what the AI proposed did not match your codebook."
+          : skipped
+          ? `The AI skipped ${focus.length === 1 ? "this code" : "these codes"}, so there is no answer. Ask again.`
           : nC + nA === 0
-          ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
+          ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : r.unreviewed.length ? "the codes it reviewed" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
           : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
         const cleared = merged.replaced > 0
           ? ` ${merged.replaced} pending proposal${merged.replaced === 1 ? "" : "s"} that touched ${focus.length === 1 ? "it" : "them"} ${merged.replaced === 1 ? "was" : "were"} cleared.` : "";
-        const missed = r.unreviewed.length ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
+        const missed = r.unreviewed.length && !skipped ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
         // which nodes the run produced, so "Show" has somewhere to go: the
         // halos for fresh clusters, else the chips the actions touched
         // by new id, not by the answer's membership: D3 may have trimmed a
