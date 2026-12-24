@@ -11,6 +11,10 @@ import { AiCheckModal } from "./components/AiCheckModal";
 import { MapAiGate } from "./components/AiModal";
 import { ContextualizeModal } from "./components/ContextualizeModal";
 import { DescribeModal } from "./components/DescribeModal";
+import { FindModal } from "./components/FindModal";
+import { GroundModal } from "./components/GroundModal";
+import { SectionsModal } from "./components/SectionsModal";
+import { SummarizeModal } from "./components/SummarizeModal";
 import { ReconcileModal, proposalsGone } from "./components/ReconcileModal";
 
 // React's server renderer reads Zustand's initial snapshot.
@@ -46,6 +50,32 @@ describe("with no redaction terms, every gate says no names are hidden", () => {
       terms([" , "]); expect(gate()).toContain(WARN); // a list with no name in it
       terms(["Ann"]); expect(gate()).not.toContain(WARN);
     }
+  });
+});
+
+describe("a gate names everything that leaves", () => {
+  const section = (status: string) => ({ pid: "P01", start: 1, end: 2, dim: "phase", value: "task 1", status });
+
+  it("Find sections: the brief, and the sections already decided", () => {
+    Object.assign(state, { studyBrief: { "": "- phase: task 1" }, stretches: [section("accepted"), section("rejected"), section("candidate")] });
+    expect(text(SectionsModal, { pid: "P01", onClose }))
+      .toContain("This sends all 3 lines of “P01”, its 2 sections already marked or rejected and your study brief in one request.");
+  });
+
+  it("Contextualize: the notes, and only the marked sections", () => {
+    Object.assign(state, { stretches: [section("accepted"), section("rejected"), section("candidate")] });
+    expect(text(ContextualizeModal, { pid: "P01", onClose }))
+      .toContain("This sends 3 lines of “P01”, its 1 marked section and your notes on the conditions in one request.");
+  });
+
+  it("Ground codes and Summarize: code names go with the excerpts", () => {
+    expect(text(GroundModal, { onClose })).toContain("This sends 4 coded excerpts from P01, with their code names and definitions.");
+    expect(text(SummarizeModal, { pid: "P01", onClose })).toContain("This sends from “P01”: 4 coded excerpts with their code names.");
+  });
+
+  it("Find passages: the codes and their examples ride every request", () => {
+    expect(text(FindModal, { initialCodes: ["a"], onClose }))
+      .toContain("This sends 3 lines from 1 transcript, and with every request 1 code with its definition and up to 2 example excerpts.");
   });
 });
 
