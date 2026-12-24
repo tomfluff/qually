@@ -175,6 +175,7 @@ test("a citation resolves to where the material lives NOW", () => {
   expect(refTarget(s, "P01@00:00:12")).toEqual({ pid: "P01", line: 3 }); // the line the note sits above
   expect(refTarget(s, "P09:1")).toBe(null);        // transcript gone
   expect(refTarget(s, "P01@09:99:99")).toBe(null); // event gone
+  expect(refTarget(s, "P01:90-91")).toBe(null);     // lines gone
 });
 
 test("a pid containing @ is still read as a transcript, not as an event time", () => {

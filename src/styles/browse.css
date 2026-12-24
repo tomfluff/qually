@@ -507,8 +507,9 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
   border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius:999px; padding:1px 9px; cursor:pointer;
   max-width:100%; overflow-wrap:anywhere; text-align:left; }
-.askRef:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
-[data-theme=dark] .askRef:hover { color:#12161a; }
+.askRef:disabled { color:var(--muted); background:none; border-color:var(--line); cursor:default; text-decoration:line-through; }
+.askRef:not(:disabled):hover { background:var(--accent); color:#fff; border-color:var(--accent); }
+[data-theme=dark] .askRef:not(:disabled):hover { color:#12161a; }
 .askUnsup { border-left:3px solid var(--warn, #c98a2a); padding-left:9px; margin-top:10px; }
 .askUnsupHead { font-size:.75em; text-transform:uppercase; letter-spacing:.06em;
   color:var(--muted); font-weight:700; margin-bottom:3px; }

@@ -56,3 +56,11 @@ test("an answer that found nothing says so", () => {
   expect(askList(answer({}))).toContain("Nothing in the material in scope answers this.");
   expect(askList(answer({ unsupported: ["a claim"] }))).not.toContain("Nothing in the material");
 });
+
+// Clicking one did nothing at all, on a chip that still looked like a link
+test("a citation whose material is gone is drawn as gone, not as a link that does nothing", () => {
+  useStore.setState({ transcripts: { P1: { lines: [{ id: 1, ts: "", speaker: "P", text: "one" }] } } } as never);
+  const html = askList(answer({ points: [{ text: "x", refs: ["P1:1", "P1:7-8"] }] }));
+  expect(html).toContain('title="Open P1:1"');
+  expect(html).toContain('disabled="" title="No longer in the project">P1:7-8');
+});

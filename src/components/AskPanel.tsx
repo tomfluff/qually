@@ -121,10 +121,14 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
                 <div key={i} className="askPoint">
                   <div className="askPointText">{p.text}</div>
                   <div className="askRefs">
-                    {p.refs.map((r) => (
-                      <button key={r} className="askRef" title={`Open ${r}`}
-                        onClick={() => { const w = refTarget(useStore.getState(), r); if (w) jumpTo(w.pid, w.line); }}>{r}</button>
-                    ))}
+                    {p.refs.map((r) => {
+                      const w = refTarget(useStore.getState(), r);
+                      return (
+                        <button key={r} className="askRef" disabled={!w}
+                          title={w ? `Open ${r}` : "No longer in the project"}
+                          onClick={() => w && jumpTo(w.pid, w.line)}>{r}</button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

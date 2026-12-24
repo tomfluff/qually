@@ -159,7 +159,11 @@ export function refTarget(s: State, ref: string): { pid: string; line: number } 
   // legally contain "@" (it comes from a filename), and splitting on that first
   // would read the excerpt ref "a@b:2-3" as an event on a transcript called "a"
   const seg = /^(.+):(\d+)(?:-(\d+))?$/.exec(ref);
-  if (seg && s.transcripts[seg[1]]) return { pid: seg[1], line: +seg[2] };
+  if (seg && s.transcripts[seg[1]]) {
+    // the first of the cited lines that still exists: a re-import can drop some
+    const line = s.transcripts[seg[1]].lines.find((l) => l.id >= +seg[2] && l.id <= +(seg[3] ?? seg[2]));
+    return line ? { pid: seg[1], line: line.id } : null;
+  }
   const at = ref.lastIndexOf("@");
   if (at <= 0) return null;
   const pid = ref.slice(0, at), time = ref.slice(at + 1);
