@@ -120,7 +120,7 @@ test("a proposal that touches a set-aside code says so", () => {
     codebook: Object.fromEntries(["tiny text", "small text"].map((c) => [c, { color: "", def: "", status: "accepted", parked: c === parked }])),
     onAccept: () => {}, onReject: () => {}, onFlip: () => {},
   }));
-  expect(list("small text")).toContain("“small text” is set aside. Merging brings it back into the working codebook.");
+  expect(list("small text")).toContain("“small text” is set aside. Merging brings it back.");
   expect(list("tiny text")).toContain("set aside");
   expect(list("tiny text")).not.toContain("brings it back");
   expect(list("")).not.toContain("set aside");

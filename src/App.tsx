@@ -102,8 +102,8 @@ function NoticeToggle() {
             // a noticing) — a quiet divider under the last one keeps the two apart
             const last = t && l === repairs[repairs.length - 1];
             const why = t && !here
-              ? (l.id === "transcription" ? "No transcription errors marked — run Scan for observations first"
-                : "No substitutions proposed — run Contextualize first")
+              ? (l.id === "transcription" ? "No transcription errors marked. Run Scan for observations first."
+                : "Nothing to show. Run Contextualize first.")
               : undefined;
             return (
               <label key={l.id} className={(on ? "" : "off") + (last ? " lensdiv" : "")} title={why}>

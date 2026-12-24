@@ -18,17 +18,17 @@ import { Icon } from "./Icon";
 import { modelName } from "../ai/openai";
 
 const KIND_LABEL: Record<Decision["kind"], string> = {
-  merge: "merged", rename: "renamed", remove: "withdrew", delete: "deleted",
-  keep: "kept", define: "kept apart", park: "set aside", unpark: "brought back", dismiss: "turned down",
-  "accept-coding": "accepted", "reject-coding": "turned down", "discard-coding": "discarded",
-  "accept-section": "accepted", "reject-section": "turned down", "discard-section": "discarded",
+  merge: "merged", rename: "renamed", remove: "removed", delete: "deleted",
+  keep: "kept", define: "kept apart", park: "set aside", unpark: "brought back", dismiss: "rejected",
+  "accept-coding": "accepted", "reject-coding": "rejected", "discard-coding": "discarded",
+  "accept-section": "accepted", "reject-section": "rejected", "discard-section": "discarded",
   // the codes column already names the code; the label has to say WHAT about
   // it was decided, or this row reads like an accepted coding
   "accept-definition": "accepted definition", "reject-definition": "rejected definition",
   // a run applied as a whole: no verdict per item, so the label names the act
-  ground: "grounded", group: "grouped into themes", areas: "sorted into areas",
+  ground: "added quotes", group: "grouped into themes (AI)", areas: "sorted into areas (AI)",
   summary: "used drafted summary",
-  "reject-mark": "rejected mark",
+  "reject-mark": "rejected observation",
 };
 export const decisionKindLabel = (d: Decision) => KIND_LABEL[d.kind] ?? d.kind;
 /** `n`: the row's place counted from the oldest. A batch logs several rows of one
@@ -36,7 +36,7 @@ export const decisionKindLabel = (d: Decision) => KIND_LABEL[d.kind] ?? d.kind;
 export const decisionRowKey = (d: Decision, n: number) => `${n}:${d.at}:${d.kind}`;
 // where the idea came from — never who performed it. Every row is your decision.
 const SOURCE_LABEL: Record<Decision["source"], string> = {
-  you: "your call", wording: "matched on wording", ai: "AI proposal",
+  you: "your idea", wording: "similar names", ai: "AI suggestion",
 };
 
 const when = (iso: string) => {
@@ -48,18 +48,18 @@ const when = (iso: string) => {
 export const decisionMovedLabel = (d: Decision) => {
   const n = d.moved ?? 0;
   if (d.kind === "accept-coding" || d.kind === "reject-coding" || d.kind === "discard-coding") {
-    if (d.kind === "discard-coding") return `${n} coding${n === 1 ? "" : "s"} cleared without a verdict`;
+    if (d.kind === "discard-coding") return `${n} coding${n === 1 ? "" : "s"} deleted undecided`;
     const disposition = d.kind === "accept-coding" ? "accepted"
       : "rejected";
     return `${n} coding${n === 1 ? "" : "s"} ${disposition}`;
   }
   if (d.kind === "accept-section" || d.kind === "reject-section" || d.kind === "discard-section") {
-    if (d.kind === "discard-section") return `${n} section${n === 1 ? "" : "s"} cleared without a verdict`;
+    if (d.kind === "discard-section") return `${n} section${n === 1 ? "" : "s"} deleted undecided`;
     const disposition = d.kind === "accept-section" ? "accepted"
       : "rejected";
     return `${n} section${n === 1 ? "" : "s"} ${disposition}`;
   }
-  if (d.kind === "ground") return `${n} coding${n === 1 ? "" : "s"} grounded`;
+  if (d.kind === "ground") return `${n} excerpt${n === 1 ? "" : "s"} given a quote`;
   if (d.kind === "group") return `${n} group${n === 1 ? "" : "s"}`;
   if (d.kind === "areas") return `${n} area${n === 1 ? "" : "s"}`;
   return `${n} excerpt${n === 1 ? "" : "s"} ${d.kind === "merge" ? "moved" : d.kind === "remove" ? "rejected" : "gone"}`;
@@ -96,13 +96,13 @@ export function DecisionsSide() {
     <>
       <div className="dvWho">
         <div className="dvBar" role="img"
-          aria-label={`${counts.untouched} codes as first written, ${counts.you} revised by you, ${counts.ai} from a proposal you accepted`}>
+          aria-label={`${counts.untouched} codes as first written, ${counts.you} revised by you, ${counts.ai} from a suggestion you accepted`}>
           {bar("untouched")}{bar("you")}{bar("ai")}
         </div>
         <ul className="dvKeys">
           <li><span className="dvDot untouched" /><b>{counts.untouched}</b> as you first wrote them</li>
           <li><span className="dvDot you" /><b>{counts.you}</b> you revised</li>
-          <li><span className="dvDot ai" /><b>{counts.ai}</b> from a proposal you accepted</li>
+          <li><span className="dvDot ai" /><b>{counts.ai}</b> from a suggestion you accepted</li>
         </ul>
         {/* stated, never scored: the number is the whole intervention.
             Scoped to code IDENTITY on purpose — these three numbers come from
@@ -113,12 +113,12 @@ export function DecisionsSide() {
             flatly contradict it. */}
         <p className="dvNote">
           {counts.ai === 0
-            ? "No proposal named or merged a code in this book."
-            : `A model's proposal shaped the name of ${pct(counts.ai)}% of the codes you have now.`}
+            ? "No code name came from a suggestion."
+            : `${pct(counts.ai)}% of your code names came from a suggestion.`}
         </p>
       </div>
       {undone > 0 && (
-        <p className="dvNote">{undone} reversed — struck through below, left out of the counts.</p>
+        <p className="dvNote">{undone} undone. {undone === 1 ? "It stays" : "They stay"} in the list, crossed out.</p>
       )}
       {/* What the model proposed and what you did with it. The methods paragraph
           states these same numbers in prose, from the same function — this is
@@ -136,9 +136,9 @@ export function DecisionsSide() {
 // objects, and one total over both would answer neither question.
 const PROPOSAL_STATES = [
   { key: "accepted", label: "accepted" },
-  { key: "rejected", label: "turned down" },
-  { key: "waiting", label: "waiting on you" },
-  { key: "discarded", label: "cleared without a verdict" },
+  { key: "rejected", label: "rejected" },
+  { key: "waiting", label: "waiting" },
+  { key: "discarded", label: "deleted undecided" },
 ] as const;
 
 function Proposals({ what, counts }: { what: "coding" | "section"; counts: ProposalCounts }) {
@@ -149,7 +149,7 @@ function Proposals({ what, counts }: { what: "coding" | "section"; counts: Propo
   const plural = (n: number) => `${n} ${what}${n === 1 ? "" : "s"}`;
   return (
     <div className="dvWho dvBlock">
-      <h3 className="dvHead">Proposed {what}s</h3>
+      <h3 className="dvHead">Suggested {what}s</h3>
       <div className="dvBar" role="img"
         aria-label={PROPOSAL_STATES.filter((s) => counts[s.key] > 0)
           .map((s) => `${plural(counts[s.key])} ${s.label}`).join(", ")}>
@@ -171,7 +171,6 @@ function Proposals({ what, counts }: { what: "coding" | "section"; counts: Propo
           codings with it, and unmarking one candidate section writes no
           decision. This total is what the corpus and the ledger between them
           can still show, which is also what the methods paragraph claims. */}
-      <p className="dvNote">{counts.total} proposal{counts.total === 1 ? "" : "s"} on the record.</p>
     </div>
   );
 }
@@ -187,28 +186,26 @@ function Spend({ spend }: { spend: AiSpend }) {
   const n = (v: number) => v.toLocaleString();
   return (
     <div className="dvWho dvBlock">
-      <h3 className="dvHead">What the model cost</h3>
+      <h3 className="dvHead">AI cost</h3>
       <dl className="dvSpend">
         <dt>Requests</dt><dd>{n(spend.calls)}</dd>
-        <dt>Tokens in</dt><dd>{n(spend.inTok)}</dd>
+        <dt>Tokens sent</dt><dd>{n(spend.inTok)}</dd>
         {/* only where something was cached: a 0 here would read as a cache that
             missed, when the truth is usually that the row predates the field */}
         {spend.cachedTok > 0 && <><dt>…from cache</dt><dd>{n(spend.cachedTok)}</dd></>}
-        <dt>Tokens out</dt><dd>{n(spend.outTok)}</dd>
+        <dt>Tokens received</dt><dd>{n(spend.outTok)}</dd>
         <dt>Est. cost</dt><dd className="dvCost">${spend.costUsd.toFixed(4)}</dd>
       </dl>
       {/* one sentence, not three: at the largest sidebar text this note is nine
           lines under a four-row table, and the pair of facts it has to carry —
           the tokens are real, the money is priced from a table — fits in one */}
-      <p className="dvNote">Tokens as the API reported them; cost at the rates this
-        build knows — your invoice is the real number.</p>
+      <p className="dvNote">An estimate. Your OpenAI invoice has the real cost.</p>
       {/* An aborted or failed request was still sent and may still have been
           charged, with nothing reported back to count — so say the total is a
           floor rather than let it read as the whole bill. */}
       {spend.unfinished > 0 && (
         <p className="dvNote">{spend.unfinished} request{spend.unfinished === 1 ? "" : "s"} did
-          not finish. {spend.unfinished === 1 ? "It was" : "They were"} still sent, and
-          reported no tokens — the total above is a floor.</p>
+          not finish. {spend.unfinished === 1 ? "It may still be billed, and isn't" : "They may still be billed, and aren't"} counted here.</p>
       )}
     </div>
   );
@@ -235,9 +232,7 @@ export function DecisionsList() {
   if (!ledger.length) {
     return (
       <div className="empty">
-        Nothing decided yet. Settle a proposed coding or section, or merge, rename or
-        withdraw a code — every decision lands here with its reason, ready to export
-        as the appendix your methods section needs.
+        No decisions yet. Merges, renames and what you accept or reject are recorded here for your methods section.
       </div>
     );
   }
@@ -289,7 +284,7 @@ export function DecisionsList() {
                 <span className={"dvSrc " + d.source}>{SOURCE_LABEL[d.source] ?? d.source}</span>
                 {d.model && <span className="dvModel">{modelName(d.model)}</span>}
                 <span className="dvWhen">{when(d.at)}</span>
-                {d.undone && <span className="dvUndone"><Icon name="undo" size={13} /> reversed</span>}
+                {d.undone && <span className="dvUndone"><Icon name="undo" size={13} /> undone</span>}
               </div>
             </div>
           </li>

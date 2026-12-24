@@ -147,7 +147,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
       {/* named by what they show (speech input says the visible words); the
           longer wording is the description */}
       <div className="segmented" role="group" aria-labelledby="tailScopeLabel">
-        {([["all", "All of them", "Every code with few excerpts"],
+        {([["all", "All", "Every code with few excerpts"],
            ["parked", "Set aside", "Only the codes you set aside"]] as const).map(([id, label, said]) => (
           <button key={id} className={"seg" + (scope === id ? " on" : "")}
             aria-pressed={scope === id} title={said}
@@ -155,7 +155,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
         ))}
       </div>
       {scope !== "parked" && <>
-        <div className="aByLabel" id="tailLimitLabel">“Few” means, at most, this many excerpts</div>
+        <div className="aByLabel" id="tailLimitLabel">Show codes with at most</div>
         <div className="segmented" role="group" aria-labelledby="tailLimitLabel">
           {TAIL_LIMITS.map((t) => (
             <button key={t.id} className={"seg" + (limit === t.id ? " on" : "")}
@@ -168,12 +168,12 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
         <div className="tqBar"><span style={{ width: `${thin ? (done / thin) * 100 : 0}%` }} /></div>
         <p className="dvNote">
           {thin === 0
-            ? (scope === "parked" ? "Nothing is set aside." : "No code has this few excerpts.")
-            : `${done} of ${thin} decided. ${thin - done} still open.`}
+            ? (scope === "parked" ? "Nothing is set aside." : "No codes this rare.")
+            : `${done} of ${thin} decided.`}
         </p>
       </div>
       <p className="dvNote">
-        A code resting on one excerpt is not a fault — this just makes sure you have seen each one.
+        A rare code is fine. This is just a check.
       </p>
     </>
   );
@@ -277,8 +277,8 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       // (from, into): the THIN code is the one folded away, into the one that
       // already carries the evidence
       st.mergeCode(code, into!, segs.length
-        ? `Folded in after reading its ${segs.length} excerpt${segs.length === 1 ? "" : "s"}`
-        : "Folded in; it had no accepted excerpts", "you");
+        ? `Merged after reading its ${segs.length} excerpt${segs.length === 1 ? "" : "s"}`
+        : "Merged; it had no excerpts", "you");
       // the entry mergeCode just pushed — the state as it was before the fold
       const stack = useStore.getState().undoStack;
       setLastFold({ code, into: into!, entry: stack[stack.length - 1] });
@@ -305,7 +305,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     const st = useStore.getState();
     if (verdict.kind === "keep") st.retractVerdict(verdict.at);
     else if (verdict.kind === "park") st.setParked(code, false);
-    else { announce("That one changed data — use Undo in the toolbar to take it back", { assertive: true }); return; }
+    else { announce("Use Undo in the toolbar for that one.", { assertive: true }); return; }
     earcon.undo();
   }, [code, verdict]);
 
@@ -315,7 +315,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     if (!lastFold) return;
     const st = useStore.getState();
     if (st.undoStack[st.undoStack.length - 1] !== lastFold.entry) {
-      announce("Something else has changed since — use Undo in the toolbar", { assertive: true });
+      announce("You've made other changes since. Use Undo in the toolbar.", { assertive: true });
       return;
     }
     st.undo();
@@ -369,8 +369,8 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
   // you find out you folded the wrong thing.
   const foldBanner = lastFold && !verdict && (
     <div className="tqLast" role="status">
-      <span>“{lastFold.code}” folded into “{lastFold.into}”. Its excerpts moved across.</span>
-      <button className="nBtn" onClick={undoFold}>Undo that</button>
+      <span>“{lastFold.code}” merged into “{lastFold.into}”.</span>
+      <button className="nBtn" onClick={undoFold}>Undo</button>
     </div>
   );
 
@@ -379,7 +379,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       <div className="tqCard">
         {foldBanner}
         <p className="empty" style={{ padding: 0 }}>
-          {scope === "parked" ? "Nothing is set aside." : "No code has this few excerpts. Raise the limit on the left, or carry on coding."}
+          {scope === "parked" ? "Nothing is set aside." : "No codes this rare. Raise the limit on the left."}
         </p>
       </div>
     );
@@ -388,9 +388,9 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
   const where = stats[code]?.pids ?? 0;
   const VERDICT_SAID: Partial<Record<string, string>> = {
     keep: "You kept this one.",
-    park: "You set this aside — its excerpts are untouched, and the Codebook keeps it under Set aside.",
-    remove: "You withdrew this code's excerpts.",
-    define: "You kept this apart from its twin — the sentence became both definitions.",
+    park: "Set aside. Its excerpts are kept.",
+    remove: "You rejected this code's excerpts.",
+    define: "You kept this and its near-duplicate apart.",
   };
   return (
     <div className="tqCard" ref={cardRef} tabIndex={-1} role="group" aria-label={code}>
@@ -399,14 +399,14 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       <div className="tqNav">
         <button className="nBtn" onClick={() => go(-1)} disabled={at === 0}
           title="The one before (←)">← Back</button>
-        <span className="tqPos">{at + 1} of {seq.length}{left ? ` · ${left} still open` : " · all decided"}</span>
+        <span className="tqPos">{at + 1} of {seq.length}{left ? `, ${left} to check` : ", all decided"}</span>
         <button className="nBtn" onClick={() => go(1)} disabled={at >= seq.length - 1}
           title="The one after (→)">Next →</button>
       </div>
       {verdict && (
         <div className="tqLast" role="status">
-          <span>{VERDICT_SAID[verdict.kind] ?? "You decided about this one."}</span>
-          <button className="nBtn" onClick={clearVerdict}>Take it back <kbd>⌫</kbd></button>
+          <span>{VERDICT_SAID[verdict.kind] ?? "Decided."}</span>
+          <button className="nBtn" onClick={clearVerdict}>Undo <kbd>⌫</kbd></button>
         </div>
       )}
       {foldBanner}
@@ -414,16 +414,16 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
         <h2 className="tqName">{code}</h2>
         <button className="nBtn"
           onClick={() => { preselectBrowse([code]); useStore.getState().setActive("browse"); }}
-          title="Open this code in the Codebook">See it in the Codebook</button>
+          >Open in Codebook</button>
       </div>
       <p className="dvNote">
-        {n === 0 ? "No accepted excerpts" : `${n} excerpt${n === 1 ? "" : "s"} in ${where} transcript${where === 1 ? "" : "s"}`}
-        {(codebook[code]?.def ?? "").trim() ? "" : " · no definition written"}
+        {n === 0 ? "No excerpts" : `${n} excerpt${n === 1 ? "" : "s"} in ${where} transcript${where === 1 ? "" : "s"}`}
+        {(codebook[code]?.def ?? "").trim() ? "" : " · no definition"}
         {codebook[code]?.parked ? " · set aside" : ""}
       </p>
       {(codebook[code]?.def ?? "").trim() && <p className="tqDef">{codebook[code].def}</p>}
       {excerpts.length === 0 ? (
-        <p className="dvNote">This code has no accepted excerpt to read — it may have been coded and then rejected.</p>
+        <p className="dvNote">This code has no excerpts.</p>
       ) : excerpts.map((e, i) => (
         <blockquote key={i} className="tqEx">
           <span className="tqWho">{e.pid} · {e.speaker}</span>
@@ -432,7 +432,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       ))}
       <div className="tqActs">
         <button className="nBtn pri" onClick={() => act("keep")}>Keep <kbd>↵</kbd></button>
-        <button className="nBtn" onClick={() => act("fold")}>Fold into… <kbd>F</kbd></button>
+        <button className="nBtn" onClick={() => act("fold")}>Merge into… <kbd>F</kbd></button>
         <button className="nBtn" onClick={() => act("park")}>Set aside <kbd>P</kbd></button>
       </div>
       {folding && (
@@ -448,7 +448,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
               list is an absolutely-positioned dropdown, and a button below it
               was covered by the very list you would be cancelling. */}
           <div className="fldRow">
-            <span>Fold <b>{code}</b> into</span>
+            <span>Merge <b>{code}</b> into</span>
             <button className="nBtn" onClick={() => setFolding(false)}>Cancel <kbd>Esc</kbd></button>
           </div>
           <CodeCombobox autoFocus placeholder="Search your codes…"

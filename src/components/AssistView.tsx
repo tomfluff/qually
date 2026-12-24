@@ -275,7 +275,7 @@ export function AssistView() {
     events: true, excerpts: true,
   }), [onPids, onCodes]);
   const askWhy = !askQ.trim() ? "Type a question first"
-    : !onPids.size ? "Pick at least one transcript on the left"
+    : !onPids.size ? "Pick a transcript first"
     : "";
 
   // definitions are drafted from excerpts: a code without any is listed, not drafted
@@ -366,7 +366,7 @@ export function AssistView() {
   const reject = (p: MergeProposal) => {
     useStore.getState().rejectMergeProposal(mergeKey(p));
     earcon.skip();
-    announce(`Rejected merging “${p.from}” and “${p.into}”. Neither Find duplicates nor Consolidate will propose it again.`);
+    announce(`Rejected. “${p.from}” and “${p.into}” won't be suggested as a merge again.`);
   };
   const toggleFlip = (p: MergeProposal) => useStore.getState().flipMergeProposal(mergeKey(p));
 
@@ -409,7 +409,7 @@ export function AssistView() {
             list below scrolls inside cbList so the scrollbar clears the drag divider.
             Focusable from script only: it is where focus lands when a verdict
             empties a list or a gate's opener is gone, so it has to be able to. */}
-        <div className="bSideHead" role="heading" aria-level={2} tabIndex={-1}>{panel === "tail" ? "Codes with few excerpts" : panel === "decisions" ? "Decisions" : panel === "merge" ? "Merge duplicates" : panel === "ask" ? "Ask" : panel === "describe" ? "Definitions" : panel === "suggest" ? "Suggest codes" : panel === "sections" ? "Sections" : panel === "contextualize" ? "Contextualize" : panel === "summary" ? "Transcript summary" : "Observations"}</div>
+        <div className="bSideHead" role="heading" aria-level={2} tabIndex={-1}>{panel === "tail" ? "Codes with few excerpts" : panel === "decisions" ? "Decisions" : panel === "merge" ? "Duplicates" : panel === "ask" ? "Ask" : panel === "describe" ? "Definitions" : panel === "suggest" ? "Suggest codes" : panel === "sections" ? "Sections" : panel === "contextualize" ? "Contextualize" : panel === "summary" ? "Session summaries" : "Observations"}</div>
 
         <div className="cbList nicescroll" ref={listRef}
           onScroll={(e) => { remembered.leftScroll[panel] = e.currentTarget.scrollTop; }}>
@@ -423,7 +423,7 @@ export function AssistView() {
                 state, and a sparkle on each transcript row (grouped by transcript). */}
             <button className="btn groundBtn" onClick={() => setScanFor("")} disabled={allPids.length === 0}
               title={allPids.length
-                ? "Pick a transcript and let the AI mark instances under the lenses you tick (sends those lines to OpenAI after your approval)"
+                ? "Marks moments worth coding. Asks before sending."
                 : "Import a transcript first"}>
               <Icon name="sparkle" size={15} /> Scan for observations
             </button>
@@ -434,10 +434,10 @@ export function AssistView() {
                 onClick={() => pickObsBy("transcript")}>Transcript</button>
               <button className={"seg" + (obsBy === "lens" ? " on" : "")}
                 aria-pressed={obsBy === "lens"}
-                onClick={() => pickObsBy("lens")}>Lens</button>
+                onClick={() => pickObsBy("lens")}>Kind</button>
             </div>
             {obsBy === "transcript" && allPids.length === 0 ? (
-              <div className="bSideNote">No transcripts yet. Import one to scan it.</div>
+              <div className="bSideNote">Import a transcript first.</div>
             ) : (
               <>
                 <div className={"nLens" + (liveObsSel === null ? " sel" : "")}
@@ -487,25 +487,21 @@ export function AssistView() {
         ) : panel === "merge" ? (
           <>
             <button className="btn groundBtn" onClick={() => setMergeOpen(true)} disabled={mergeableCount < 2}
-              title="Ask the AI to propose near-duplicate codes to merge (sends the codebook to OpenAI after your approval)">
+              title="Finds codes that mean the same thing. Asks before sending.">
               <Icon name="sparkle" size={15} /> Find duplicates
             </button>
-            <div className="bSideNote">
-              {mergeableCount < 2
-                ? "Use at least two codes first."
-                : "Proposes pairs that look like one concept. You accept each merge."}
-            </div>
+            {mergeableCount < 2 && <div className="bSideNote">Use at least two codes first.</div>}
           </>
         ) : panel === "ask" ? (
           <>
             <div className="bSideNote">
-              Everything is in scope by default. Narrow it when you mean to.
+              Uses everything unless you pick below.
             </div>
             <ScopeGroup title="Transcripts" items={askPidList.map((p) => ({ id: p, label: p }))}
               on={onPids}
               onToggle={(id) => setAskOffPids((off) => off.includes(id) ? off.filter((p) => p !== id) : [...off, id])}
               onAll={(all) => setAskOffPids(all ? [] : askPidList)} />
-            <ScopeGroup title="Codes" unit="excerpts in the transcripts in scope"
+            <ScopeGroup title="Codes" unit="excerpts in the picked transcripts"
               items={askCodeList.map((c) => ({ id: c.id, label: c.id, n: c.n, color: codebook[c.id]?.color }))}
               on={onCodes}
               onToggle={(id) => setAskOffCodes((off) => off.includes(id) ? off.filter((c) => c !== id) : [...off, id])}
@@ -518,18 +514,18 @@ export function AssistView() {
                 read "Drafts the 0 codes". */}
             <button className="btn groundBtn" onClick={() => setDescribeOpen(true)}
               disabled={mergeableCount < 1 || shownDefCodes.length === 0}
-              title="Ask the AI to draft definitions from each code's excerpts (sends them to OpenAI after your approval)">
+              title="Drafts definitions from your excerpts. Asks before sending.">
               <Icon name="sparkle" size={15} /> Draft definitions
             </button>
             <div className="bSideNote">
               {mergeableCount < 1
-                ? "Drafted from coded excerpts — code a bit first."
+                ? "Code some excerpts first."
                 : shownDefCodes.length === 0
-                ? "No codes in view to draft for. Widen the Show filter below."
-                : !draftable ? "No code on the right has a coded excerpt to draft from yet."
-                : `Drafts ${draftable < shownDefCodes.length
-                  ? `the ${draftable} of ${shownDefCodes.length} codes on the right that ${draftable === 1 ? "has" : "have"} coded excerpts`
-                  : `the ${draftable} code${draftable === 1 ? "" : "s"} on the right`} from how you used them. Each draft waits there for you to accept, edit or reject.`}
+                ? "No codes shown. Change the filter below."
+                : !draftable ? "No code on the right has excerpts yet."
+                : draftable < shownDefCodes.length
+                ? `Drafts the ${draftable} of ${shownDefCodes.length} codes on the right that ${draftable === 1 ? "has" : "have"} excerpts.`
+                : `Drafts the ${draftable} code${draftable === 1 ? "" : "s"} on the right.`}
             </div>
             {draftCodes.length > 0 && (
               <div className="bSideNote">
@@ -546,7 +542,7 @@ export function AssistView() {
                     <button key={s.id} className={"seg" + (defScope === s.id ? " on" : "")}
                       aria-pressed={defScope === s.id} onClick={() => pickDefScope(s.id)}
                       title={s.id === "all" ? `All ${liveCodes(codebook).length} codes`
-                        : s.id === "undefined" ? `${defGroups.undefined.length} codes with no definition yet`
+                        : s.id === "undefined" ? `${defGroups.undefined.length} codes with no definition`
                         : `${defGroups.defined.length} codes that have one`}>
                       {s.label}
                     </button>
@@ -587,7 +583,7 @@ export function AssistView() {
                 {/* clearing a selection lives in the list's own header, where
                     there is room for it — a full-width control in this narrow
                     scrolling column kept provoking a horizontal scrollbar */}
-                <div className="bSideNote defHint">Click a code to focus it · <b>Ctrl</b> adds · <b>Shift</b> takes a range</div>
+                <div className="bSideNote defHint">Click to pick a code. <b>Ctrl</b> adds, <b>Shift</b> picks a range.</div>
               </>
             )}
           </>
@@ -601,12 +597,12 @@ export function AssistView() {
                 a row's sparkle opens it already scoped to that transcript. */}
             <button className="btn groundBtn" onClick={() => setSumFor("")} disabled={allPids.length === 0}
               title={allPids.length
-                ? "Pick a transcript and let the AI draft its session summary from the events and coded excerpts (sends them to OpenAI after your approval)"
+                ? "Drafts a summary from the events and coded excerpts. Asks before sending."
                 : "Import a transcript first"}>
               <Icon name="sparkle" size={15} /> Summarize session
             </button>
             {allPids.length === 0 ? (
-              <div className="bSideNote">No transcripts yet. Import one to summarize its session.</div>
+              <div className="bSideNote">Import a transcript first.</div>
             ) : allPids.map((p) => {
               const ev = markers.filter((m) => m.pid === p).length;
               const seg = segments.filter((s) => s.pid === p && s.status === "accepted").length;
@@ -637,15 +633,15 @@ export function AssistView() {
                 transcript, where the model, the payload and the price still are. */}
             <button className="btn groundBtn" onClick={() => setSuggestFor("")} disabled={!hasCodes}
               title={hasCodes
-                ? "Pick a transcript and let the AI propose where your codes apply (sends it to OpenAI after your approval)"
-                : "Add a code first — suggestions apply your existing codes"}>
+                ? "Suggests where your codes apply. Asks before sending."
+                : "Add a code first."}>
               <Icon name="sparkle" size={15} /> Suggest codes
             </button>
             {/* The other axis. Suggest reads ONE transcript against the whole
                 codebook; this reads chosen codes — or something not in the book
                 at all — across as many transcripts as you pick. */}
             <button className="btn groundBtn" onClick={() => setFindOpen(true)}
-              title="Search transcripts for a code, or for something you describe (asks before sending to OpenAI)">
+              title="Finds passages for a code, or for something you describe. Asks before sending.">
               <Icon name="search" size={15} /> Find passages
             </button>
             <ClearSuggestions pid={suggestBy === "transcript" ? liveSuggestSel : null} />
@@ -662,11 +658,7 @@ export function AssistView() {
                 onClick={() => pickSuggestBy("code")}>Code</button>
             </div>
             {suggestGroups.length === 0 ? (
-              <div className="bSideNote">
-                {suggestBy === "transcript"
-                  ? "No transcripts yet. Import one to send it for suggestions."
-                  : "No candidates yet. Run Suggest codes on a transcript; they land here and striped in the text."}
-              </div>
+              suggestBy === "transcript" && <div className="bSideNote">Import a transcript first.</div>
             ) : (
               <>
                 <div className={"nLens" + (liveSuggestSel === null ? " sel" : "")}
@@ -691,7 +683,7 @@ export function AssistView() {
                     <span className="cnt">{g.n || "—"}</span>
                     {suggestBy === "transcript" && (
                       <button className="rowRun" aria-label={`Suggest codes for ${g.key}, with OpenAI`}
-                        title={hasCodes ? `Suggest codes for ${g.key}` : "Add a code first — suggestions apply your existing codes"}
+                        title={hasCodes ? `Suggest codes for ${g.key}` : "Add a code first."}
                         disabled={!hasCodes}
                         onClick={(e) => { e.stopPropagation(); setSuggestFor(g.key); }}>
                         <Icon name="sparkle" size={14} />
@@ -719,7 +711,7 @@ export function AssistView() {
             <>
               {obsRev && (
                 <div className="runFilter">
-                  Showing the {shownNotices.length} mark{shownNotices.length === 1 ? "" : "s"} still here from the scan at{" "}
+                  Showing {shownNotices.length} from the scan at{" "}
                   {new Date(obsRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.
                   {" "}<button className="nBtn" onClick={clearReviewRun}>Show all</button>
                 </div>
@@ -734,9 +726,7 @@ export function AssistView() {
             </>
           ) : (
             <div className="empty">
-              Nothing to review yet. Run <b>Scan for observations</b> on a transcript — the button
-              on the left, or the sparkle on any transcript row — and its marks show up here.
-              It points, you decide what becomes a code.
+              No observations yet. Run <b>Scan for observations</b> to start.
             </div>
           )
         ) : panel === "merge" ? (
@@ -765,10 +755,9 @@ export function AssistView() {
             {runRev && runCandidates && (
               <div className="runFilter">
                 {runCandidates.length
-                  ? <>Showing the {runCandidates.length} candidate coding{runCandidates.length === 1 ? "" : "s"} still
-                    waiting from the run at {new Date(runRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</>
-                  : <>Every candidate coding from the run at{" "}
-                    {new Date(runRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} is decided.</>}
+                  ? <>Showing {runCandidates.length} from the run at {new Date(runRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</>
+                  : <>All done for the run at{" "}
+                    {new Date(runRev.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</>}
                 {" "}<button className="nBtn" onClick={clearReviewRun}>Show all</button>
               </div>
             )}
@@ -824,8 +813,7 @@ export function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
   if (!proposals.length) {
     return (
       <div className="empty">
-        No merge proposals. Run <b>Find duplicates</b> on the left, and any near-duplicate
-        code pairs will show up here for you to merge or reject.
+        No duplicates waiting. Run <b>Find duplicates</b> to look for some.
       </div>
     );
   }
@@ -845,13 +833,13 @@ export function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
                 title="Swap which code is kept"><Icon name="arrows-exchange" size={16} /></button>
               <span className="mCode mKeep">{swatch(into)}{into}<span className="mKeepTag">kept</span></span>{aside(into)}
               {/* the confident tier is the unmarked default; only the softer one is labelled */}
-              {p.tier === "overlap" && <span className="mTier">worth considering</span>}
+              {p.tier === "overlap" && <span className="mTier">less certain</span>}
             </div>
             <Provenance model={p.model} at={p.at} />
             {p.rationale && <div className="mWhy">{p.rationale}</div>}
             {/* said, not blocked: Swap keeps the other one */}
             {codebook[into]?.parked && !codebook[from]?.parked && (
-              <div className="mWhy"><span className="defStale">“{into}” is set aside. Merging brings it back into the working codebook.</span></div>
+              <div className="mWhy"><span className="defStale">“{into}” is set aside. Merging brings it back.</span></div>
             )}
             {/* refocus first: the verdict unmounts this card under the keyboard */}
             <div className="mActs">
@@ -902,16 +890,14 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
   if (!Object.keys(codebook).length) {
     return (
       <div className="empty">
-        No codes yet. Once you've coded, run <b>Draft definitions</b> on the left and the AI
-        drafts a definition for each code from its excerpts. Each draft waits under its code
-        for you to accept, edit or reject; your codebook changes only when you accept one.
+        No codes yet.
       </div>
     );
   }
   const acceptAllDefs = (from: HTMLElement, except?: Set<string>) => {
     const n = useStore.getState().acceptDefDrafts(waiting.filter((c) => !except?.has(c)));
     const left = codes.filter((c) => draftWaiting(useStore.getState().codebook[c])).length;
-    announce(`${n} definition${n === 1 ? "" : "s"} accepted` + (left ? `; ${left} left to review one by one` : ""));
+    announce(`${n} definition${n === 1 ? "" : "s"} accepted` + (left ? `, ${left} waiting` : ""));
     requestAnimationFrame(() => { if (!from.isConnected) document.querySelector<HTMLElement>(".descListBar button")?.focus(); });
   };
   return (
@@ -936,7 +922,7 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
         )}
         {waiting.length > 0 && (
           <button className="nBtn" style={{ marginLeft: "auto" }}
-            title="Accept every draft shown here as written — one Ctrl+Z takes it back"
+            title="Accept every draft shown here. Ctrl+Z undoes it."
             onClick={(e) => {
               const btn = e.currentTarget;
               if (defFlags.length) setAskAll(btn); else acceptAllDefs(btn);
@@ -947,12 +933,12 @@ function DescribeList({ codebook, codes, stats, sortBy, setSortBy, grouped, unde
         flags={defFlags.map(({ c, why }) => ({ key: c, where: c, why,
           change: <>Replaces “{codebook[c].def}” with “{codebook[c].defDraft!.text}”</> }))}
         lede={<>{defFlags.length === 1 ? "One of these replaces" : `${defFlags.length} of these replace`} a
-          definition you wrote, or one that changed since the draft was made.</>}
+          definition you wrote or changed.</>}
         onAll={() => { setAskAll(null); acceptAllDefs(askAll); }}
         onExcept={() => { setAskAll(null); acceptAllDefs(askAll, new Set(defFlags.map((f) => f.c))); }}
         onCancel={() => { setAskAll(null); announce("Nothing accepted"); requestAnimationFrame(() => askAll.focus()); }} />}
       {codes.length === 0 ? (
-        <div className="empty">No codes here. Widen the <b>Show</b> filter on the left.</div>
+        <div className="empty">No codes match. Change the filter on the left.</div>
       ) : (
         <div className="mList">
           {codes.map((c, i) => {
@@ -1039,7 +1025,7 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
       role="group" aria-label={`Draft definition for “${code}”`}>
       <div className="nFoot defDraftHead">
         <Provenance model={draft.model || draft.modelName} at={draft.at} />
-        {stale && <span className="defStale">Out of date: your definition changed after this was drafted</span>}
+        {stale && <span className="defStale">You changed the definition after this was drafted</span>}
       </div>
       {editing ? (
         // the same editor the definition line uses; what you save is yours,
@@ -1047,7 +1033,7 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
         <DefEditor initial={draft.text} label={`Edit the draft for “${code}”, then accept it`}
           saveLabel="Accept" onCancel={quit}
           onSave={(t) => {
-            if (!t) { announce("Write a definition, or Cancel to keep the draft waiting."); return; }
+            if (!t) { announce("Write a definition, or cancel."); return; }
             next(cardRef.current);
             setEditing(false); onEditing(false);
             useStore.getState().acceptDefDraft(code, t);
@@ -1107,16 +1093,16 @@ function ClearSuggestions({ pid }: { pid: string | null }) {
     <div className="settings-wrap clearSugWrap" ref={ref}>
       <button className="btn groundBtn clearSug" aria-haspopup="menu" aria-expanded={open} ref={btnRef}
         onClick={() => { setOpen((v) => !v); setArmed(false); }}>
-        <Icon name="trash" size={14} /> Clear codings
+        <Icon name="trash" size={14} /> Delete codings…
       </button>
       {open && (
-        <div className="ctxmenu" role="menu" aria-label="Clear codings" ref={menuRef}
+        <div className="ctxmenu" role="menu" aria-label="Delete codings" ref={menuRef}
           onKeyDown={arrows} style={{ fontSize: fs }}>
-          <div className="ctxhead">{pid ? `In ${pid}, or everywhere` : "Across every transcript"}</div>
+          <div className="ctxhead">{pid ? `In ${pid}, or everywhere` : "In all transcripts"}</div>
           {pid && item(`Rejected in ${pid}`, n("rejected", pid), () => run("rejected", pid))}
           {item("All rejected codings", n("rejected", null), () => run("rejected", null))}
-          {pid && item(`Candidates in ${pid}`, n("candidate", pid), () => run("candidate", pid))}
-          {item("All candidate codings", n("candidate", null), () => run("candidate", null))}
+          {pid && item(`Waiting in ${pid}`, n("candidate", pid), () => run("candidate", pid))}
+          {item("All waiting suggestions", n("candidate", null), () => run("candidate", null))}
           <div className="ctxdiv" />
           {/* accepted coding is the researcher's analysis, not the AI's leftovers:
               it sits behind a second click, under a rule the rest of the menu
@@ -1131,8 +1117,8 @@ function ClearSuggestions({ pid }: { pid: string | null }) {
             <div className="ctxform">
               <div className="ctxnote">
                 Delete <b>{n("accepted", pid)}</b> accepted coding{n("accepted", pid) === 1 ? "" : "s"}
-                {pid ? <> in <b>{pid}</b></> : " across every transcript"}? That is your analysis,
-                not the AI's leftovers. <b>Ctrl+Z</b> puts it back.
+                {pid ? <> in <b>{pid}</b></> : " in all transcripts"}? This is your own
+                analysis. <b>Ctrl+Z</b> undoes it.
               </div>
               <div className="ctxrow">
                 <button className="btn danger" autoFocus onClick={() => run("accepted", pid)}>Delete</button>
@@ -1252,9 +1238,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   if (!candidates.length) {
     return (
       <div className="empty">
-        No candidate codings here. Run <b>Suggest codes</b> on a transcript — the button on the
-        left, or the sparkle on any transcript row — and the AI's proposals (existing codes applied
-        to line ranges) show up here to accept or reject.
+        No suggestions waiting. Run <b>Suggest codes</b> to get some.
       </div>
     );
   }
@@ -1306,7 +1290,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
         return ex ? <>Codes “{ex.length > 120 ? ex.slice(0, 120) + "…" : ex}” as <b>{s.code}</b></>
           : <>Codes these lines as <b>{s.code}</b></>;
       })(),
-      why: `the span takes in ${who}'s speech.` }] : [];
+      why: `includes ${who}'s speech.` }] : [];
   }) : [];
   const acceptAll = (pid: string, except?: Set<string>) => {
     // the first row left when this group stays (not its Accept all, where a
@@ -1326,14 +1310,14 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
     const sids = inGroup(pid).filter((s) => !except?.has(String(s.sid))).map((s) => s.sid);
     const n = useStore.getState().acceptCandidates(sids);
     const left = useStore.getState().segments.filter((x) => x.pid === pid && x.status === "candidate").length;
-    announce(`${n} accepted in ${pid}` + (left ? `; ${left} left to review one by one` : ""));
+    announce(`${n} accepted in ${pid}` + (left ? `, ${left} waiting` : ""));
   };
   return (
     <div className="mList" ref={boxRef}>
       {askAll && bulkFlags.length > 0 && <BulkConfirm verb="Accept" where={askAll.pid}
         total={inGroup(askAll.pid).length} flags={bulkFlags}
-        lede={<>{bulkFlags.length === 1 ? "One of these takes" : `${bulkFlags.length} of these take`} in
-          speech by someone who reads as the interviewer. Check that the code belongs on it.</>}
+        lede={<>{bulkFlags.length === 1 ? "One of these includes" : `${bulkFlags.length} of these include`} what
+          looks like the interviewer's speech. Check {bulkFlags.length === 1 ? "it" : "them"} first.</>}
         onAll={() => { setAskAll(null); acceptAll(askAll.pid); }}
         onExcept={() => { setAskAll(null); acceptAll(askAll.pid, new Set(bulkFlags.map((f) => f.key))); }}
         onCancel={() => { setAskAll(null); announce("Nothing accepted"); requestAnimationFrame(() => askAll.btn.focus()); }} />}
@@ -1348,7 +1332,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
                   right" is a thing you can say about one session */}
               {groupBy === "transcript" && (
                 <button className="nBtn" style={{ marginLeft: "auto" }}
-                  title={`Accept every candidate coding in ${r.g} — one Ctrl+Z takes it back`}
+                  title={`Accept all in ${r.g}. Ctrl+Z undoes it.`}
                   onClick={(e) => {
                     const btn = e.currentTarget;
                     if (inGroup(r.g).some((s) => quietIn(s))) setAskAll({ pid: r.g, btn });
@@ -1371,7 +1355,7 @@ function SummaryList({ pids, summaries, onGenerate }: {
   pids: string[]; summaries: Record<string, string>; onGenerate: (pid: string) => void;
 }) {
   if (!pids.length) {
-    return <div className="empty">No transcripts loaded yet — import one and its session can be summarized here.</div>;
+    return <div className="empty">Import a transcript first.</div>;
   }
   return (
     <div className="mList">
@@ -1382,12 +1366,12 @@ function SummaryList({ pids, summaries, onGenerate }: {
             <div className="nGrp">{p}</div>
             {text
               ? <div className="nLine sumSnipText">{text}</div>
-              : <div className="nLine"><em>No summary yet — write one in the Summary tab, or draft it with AI.</em></div>}
+              : <div className="nLine"><em>No summary yet.</em></div>}
             <div className="nFoot">
               <span className="nActs">
                 {/* it spends an API call, so it carries the app's AI mark */}
                 <button className="nBtn pri" onClick={() => onGenerate(p)}>
-                  <Icon name="sparkle" size={12} />{text ? "Regenerate" : "Generate"}
+                  <Icon name="sparkle" size={12} />{text ? "Draft again…" : "Draft with AI…"}
                 </button>
                 <button className="nBtn" onClick={() => openSummary(p)}>Open</button>
               </span>
@@ -1461,20 +1445,20 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
   return (
     <>
       <div className="bOptions nOpts descListBar">
-        <div className="segmented sortseg" role="group" aria-label="Which instances are shown">
+        <div className="segmented sortseg" role="group" aria-label="Which observations are shown">
           <button className={"seg" + (onlyUncoded ? " on" : "")} aria-pressed={onlyUncoded}
             onClick={() => setOnlyUncoded(true)}>Only uncoded</button>
           <button className={"seg" + (!onlyUncoded ? " on" : "")} aria-pressed={!onlyUncoded}
             onClick={() => setOnlyUncoded(false)}>All</button>
         </div>
-        <span className="nCount">{notices.length} instance{notices.length === 1 ? "" : "s"} · {uncoded} uncoded
-          {errors > 0 && ` · ${errors} transcription error${errors === 1 ? "" : "s"}`}</span>
+        <span className="nCount">{notices.length} observation{notices.length === 1 ? "" : "s"}, {uncoded} uncoded
+          {errors > 0 && `, ${errors} transcription error${errors === 1 ? "" : "s"}`}</span>
       </div>
       {shown.length === 0 && (
         <div className="empty">
           {notices.length === 0
-            ? "Nothing here yet — scan a transcript with the lens you're after ticked."
-            : "No uncoded instances left here — you've been through everything the AI found."}
+            ? "None of this kind. Tick it in a new scan to look for it."
+            : "All coded."}
         </div>
       )}
       {groups.map((g) => (
@@ -1519,11 +1503,11 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
                           // the mark popover's own action, and its words
                           const done = useStore.getState().applyFix(n.pid, n.id, n.quote, n.fix!, lang);
                           announce(done ? `Fixed: “${n.quote}” is now “${n.fix}”`
-                            : `Could not apply: “${n.quote}” is no longer in this line`);
+                            : `Not applied: “${n.quote}” is no longer in this line`);
                         }}>Apply fix</button>}
                       <button className="nBtn" aria-label={`Reject: “${n.quote}” at ${n.pid}:${n.id}`}
-                        title={repair(n) ? "Not an error: it won't come back on a re-scan, and Ctrl+Z takes it back"
-                          : "Reject this observation: it won't come back on a re-scan, and Ctrl+Z takes it back"}
+                        title={repair(n) ? "Not an error. It won't be suggested again. Ctrl+Z undoes it."
+                          : "Reject. It won't be suggested again. Ctrl+Z undoes it."}
                         onClick={(e) => {
                           // the row unmounts under the keyboard, and the store
                           // says nothing: move on, and say what happened
@@ -1565,12 +1549,12 @@ function SectionsSide({ onRun }: { onRun: (pid: string) => void }) {
       {/* Two ways in, one modal — the same shape Suggest uses: the button works
           in every state, a row's sparkle just opens it on that transcript. */}
       <button className="btn groundBtn" onClick={() => onRun("")}
-        title="Pick a transcript and let the AI propose its sections (sends it to OpenAI after your approval)">
+        title="Suggests which lines belong to which part of the study. Asks before sending.">
         <Icon name="sparkle" size={15} /> Find sections
       </button>
       <ClearSections />
       {pids.length === 0 ? (
-        <div className="bSideNote">No transcripts yet. Import one and its sections can be proposed.</div>
+        <div className="bSideNote">Import a transcript first.</div>
       ) : pids.map((p) => (
         // "still": these rows are readouts with a launcher, not filters like
         // their Suggest siblings — the class's pointer cursor and hover wash
@@ -1615,22 +1599,22 @@ function ClearSections() {
     <div className="settings-wrap clearSugWrap" ref={ref}>
       <button className="btn groundBtn clearSug" aria-haspopup="menu" aria-expanded={open} ref={btnRef}
         onClick={() => setOpen((v) => !v)}>
-        <Icon name="trash" size={14} /> Clear sections
+        <Icon name="trash" size={14} /> Delete sections…
       </button>
       {open && (
-        <div className="ctxmenu" role="menu" aria-label="Clear sections" ref={menuRef}
+        <div className="ctxmenu" role="menu" aria-label="Delete sections" ref={menuRef}
           onKeyDown={arrows} style={{ fontSize: fs }}>
-          <div className="ctxhead">Across every transcript</div>
+          <div className="ctxhead">In all transcripts</div>
           <button role="menuitem" disabled={!n("candidate")} onClick={() => run("candidate")}>
-            <Icon name="trash" size={fs} /> Proposed, unreviewed
+            <Icon name="trash" size={fs} /> Waiting
             <span className="ctxcount">{n("candidate")}</span>
           </button>
           {/* forgetting a rejection invites the same boundary back on the next
               run — worth saying, since that memory is the whole reason a
               rejected section is kept at all */}
           <button role="menuitem" disabled={!n("rejected")} onClick={() => run("rejected")}
-            title="These are remembered so a re-run does not propose them again. Clearing forgets that.">
-            <Icon name="trash" size={fs} /> Rejected, and their memory
+            title="The AI may suggest them again.">
+            <Icon name="trash" size={fs} /> Rejected
             <span className="ctxcount">{n("rejected")}</span>
           </button>
         </div>
@@ -1651,9 +1635,7 @@ function SectionList({ onRun }: { onRun: (pid: string) => void }) {
   if (!cands.length) {
     return (
       <div className="empty">
-        No sections waiting. Run <b>Find sections</b> on a transcript — the button on the left,
-        or the sparkle on any transcript row — and its proposals show up here, and striped in the
-        transcript, to accept or reject. It may only use labels you declared yourself.
+        No sections waiting. Run <b>Find sections</b> to get some.
       </div>
     );
   }
@@ -1672,7 +1654,7 @@ function SectionList({ onRun }: { onRun: (pid: string) => void }) {
                 and "I read that one and it was right" is a thing a researcher
                 can truthfully say about one session, not about six. */}
             <button className="nBtn" style={{ marginLeft: "auto" }}
-              title={`Accept every proposed section in ${pid} — one Ctrl+Z takes it back`}
+              title={`Accept all in ${pid}. Ctrl+Z undoes it.`}
               onClick={(e) => { refocusNeighbour(e.currentTarget, ".bGroup", ".nGrp button"); useStore.getState().acceptSections(pid); }}>
               Accept all {cands.filter((c) => c.st.pid === pid).length}
             </button>
@@ -1698,7 +1680,7 @@ function SectionList({ onRun }: { onRun: (pid: string) => void }) {
                 <span className="nActs">
                   <button className="nBtn pri" aria-label={`Accept: ${st.dim}: ${st.value} at ${st.pid}:${st.start}–${st.end}`}
                     onClick={(e) => { refocus(e.currentTarget); useStore.getState().setStretchStatus(i, "accepted"); }}>Accept</button>
-                  <button className="nBtn" title="Not this — and do not propose it again"
+                  <button className="nBtn" title="Reject. It won't be suggested again. Ctrl+Z undoes it."
                     aria-label={`Reject: ${st.dim}: ${st.value} at ${st.pid}:${st.start}–${st.end}`}
                     onClick={(e) => { refocus(e.currentTarget); useStore.getState().setStretchStatus(i, "rejected"); }}>Reject</button>
                   <button className="nBtn" aria-label={`Open ${st.pid}:${st.start}`} onClick={() => jumpTo(st.pid, st.start)}>Open</button>
@@ -1709,8 +1691,7 @@ function SectionList({ onRun }: { onRun: (pid: string) => void }) {
         </div>
       ))}
       <div className="bSideNote" style={{ margin: "10px 2px" }}>
-        A boundary is easiest to judge with the lines around it in view — <b>Open</b> puts you
-        there. Rejecting is remembered, so the next run will not propose the same span again.
+        <b>Open</b> shows the lines around it.
         <button className="nBtn" style={{ marginLeft: 8 }} onClick={() => onRun("")}>Run another</button>
       </div>
     </div>
@@ -1756,20 +1737,20 @@ function ContextSide({ onRun }: { onRun: (pid: string) => void }) {
   return (
     <>
       <button className="btn groundBtn" onClick={() => onRun("")}
-        title="Pick a transcript and let the AI propose which condition each “it” and “the first one” means (sends it to OpenAI after your approval)">
+        title="Suggests what “it” and “the first one” refer to. Asks before sending.">
         <Icon name="sparkle" size={15} /> Contextualize
       </button>
       {pids.length === 0 ? (
-        <div className="bSideNote">No transcripts yet. Import one and its references can be resolved.</div>
+        <div className="bSideNote">Import a transcript first.</div>
       ) : pids.map((p) => (
         // one line, like Sections: when it was last read is in the row's title,
         // the button's name, and the gate's picker, not a second line here
         <div key={p} className={"nLens still" + (last(p) ? "" : " none")}
-          title={`${p} · ${last(p) ? `last read ${last(p)}` : "not read yet"}`}>
+          title={`${p}, ${last(p) ? `last run ${last(p)}` : "not run yet"}`}>
           <span className="nName">{p}</span>
-          <span className="cnt" title={n(p) ? `${n(p)} awaiting review` : "nothing awaiting review"}>{n(p) || "—"}</span>
-          <button className="rowRun" aria-label={`Contextualize ${p}, with OpenAI · ${last(p) ? `last read ${last(p)}` : "not read yet"}`}
-            title={`Contextualize ${p}${last(p) ? ` · last read ${last(p)}` : " · not read yet"}`} onClick={() => onRun(p)}>
+          <span className="cnt" title={n(p) ? `${n(p)} waiting` : "none waiting"}>{n(p) || "—"}</span>
+          <button className="rowRun" aria-label={`Contextualize ${p}, with OpenAI, ${last(p) ? `last run ${last(p)}` : "not run yet"}`}
+            title={`Contextualize ${p}${last(p) ? `, last run ${last(p)}` : ", not run yet"}`} onClick={() => onRun(p)}>
             <Icon name="sparkle" size={14} />
           </button>
         </div>
@@ -1811,10 +1792,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
   if (!pending.length) {
     return (
       <div className="empty">
-        No substitutions waiting. Run <b>Contextualize</b> on a transcript — the button on
-        the left, or the sparkle on any transcript row — and its proposals show up here, and
-        marked in the transcript, to write in or reject. It may only write terms you named
-        yourself, in [brackets].
+        Nothing waiting. Run <b>Contextualize</b> to get suggestions.
       </div>
     );
   }
@@ -1830,16 +1808,16 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
     const st = useStore.getState();
     const left = skip ? pendingSubs(st.transcripts, st.aiFlags, lang, [pid]).length : 0;
     announce(`${n} line${n === 1 ? "" : "s"} of ${pid} rewritten`
-      + (left ? `; ${left} left to review one by one` : ""));
+      + (left ? `, ${left} waiting` : ""));
   };
   return (
     <div className="mList">
       {ask && askRows.length > 0 && <BulkConfirm verb="Write in" where={ask.pid}
-        lede={<>{askRows.length === 1 ? "One of these takes" : `${askRows.length} of these take`} out more than
-          a short reference. Check that what goes is only the reference, not what was said about it.</>}
+        lede={<>{askRows.length === 1 ? "One of these replaces" : `${askRows.length} of these replace`} more
+          than a word or two. Check that nothing meaningful is lost.</>}
         flags={askRows.map(({ id, text, span }) => ({
-          key: `${id}\u0000${span.quote}`, where: `${ask.pid}:${id}`, why: "replaces more than a short reference.",
-          change: <>Removes the words “{span.quote}”. Writes “{span.fix}”. The line would read:
+          key: `${id}\u0000${span.quote}`, where: `${ask.pid}:${id}`, why: "replaces more than a word or two.",
+          change: <>“{span.quote}” becomes “{span.fix}”. New line:
             “{text.replace(span.quote, () => span.fix!)}”</>,
         }))}
         total={pending.filter((x) => x.pid === ask.pid).length}
@@ -1851,7 +1829,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
           <div className="nGrp">
             {pid}
             <button className="nBtn" style={{ marginLeft: "auto" }}
-              title={`Write in every proposed substitution in ${pid} — one Ctrl+Z takes it back`}
+              title={`Write in all in ${pid}. Ctrl+Z undoes it.`}
               onClick={(e) => {
                 if (pending.some((x) => x.pid === pid && suspicious(x.span))) setAsk({ pid, btn: e.currentTarget });
                 else writeAll(pid, e.currentTarget);
@@ -1877,14 +1855,14 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
                     onClick={(e) => {
                       refocus(e.currentTarget);
                       const ok = useStore.getState().applyFix(pid, id, span.quote, span.fix!, lang);
-                      announce(ok ? `Written in: “${span.fix}”` : `Could not apply: “${span.quote}” is no longer in this line`);
+                      announce(ok ? `Written in: “${span.fix}”` : `Not applied: “${span.quote}” is no longer in this line`);
                     }}>Write in</button>
                   <button className="nBtn" aria-label={`Reject: “${span.quote}” → “${span.fix}” at ${pid}:${id}`}
-                    title="Reject: a re-read won't propose it again, and Ctrl+Z takes it back"
+                    title="Reject. It won't be suggested again. Ctrl+Z undoes it."
                     onClick={(e) => {
                       refocus(e.currentTarget);
                       useStore.getState().rejectMark(pid, id, SUBST_LENS, span.quote);
-                      announce(`Substitution at ${pid}:${id} rejected`);
+                      announce(`Rejected at ${pid}:${id}`);
                     }}>Reject</button>
                   <button className="nBtn" aria-label={`Open ${pid}:${id}`} onClick={() => jumpTo(pid, id)}>Open</button>
                 </span>
@@ -1894,8 +1872,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
         </div>
       ))}
       <div className="bSideNote" style={{ margin: "10px 2px" }}>
-        A reference is easiest to judge with the lines around it in view — <b>Open</b> puts you
-        there, and the mark's popover offers the same choice.
+        <b>Open</b> shows the lines around it.
         <button className="nBtn" style={{ marginLeft: 8 }} onClick={() => onRun("")}>Run another</button>
       </div>
     </div>

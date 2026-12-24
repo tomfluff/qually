@@ -12,7 +12,7 @@ export async function readText(f: File): Promise<string> {
   const text = await f.text();
   if (text.includes("\uFFFD")) {
     try { new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer()); }
-    catch { throw new Error("it isn't saved as UTF-8, so its text can't be read — in Excel, save it as “CSV UTF-8”"); }
+    catch { throw new Error("it isn't saved as UTF-8. In Excel, save it as “CSV UTF-8”"); }
   }
   return text;
 }

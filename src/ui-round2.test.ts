@@ -58,10 +58,10 @@ test("an Assist rail row is one line, and its AI button is sized from the text",
   expect(css).toMatch(/\.nLens \.rowRun svg \{ width:1em; height:1em; \}/);
   expect(css).toMatch(/\.nLens \.cnt \{ line-height:1lh; \}/);
   expect(css).not.toMatch(/\.nLens \.cnt \{ align-self:center/);
-  // Contextualize's last-read date is in the row's title and the button's name, not a second line
+  // Contextualize's last-run date is in the row's title and the button's name, not a second line
   const assist = src("./components/AssistView.tsx");
   expect(assist).not.toContain('className="nWhen"');
-  expect(assist).toMatch(/aria-label=\{`Contextualize \$\{p\}, with OpenAI · \$\{last\(p\) \? `last read/);
+  expect(assist).toMatch(/aria-label=\{`Contextualize \$\{p\}, with OpenAI, \$\{last\(p\) \? `last run/);
 });
 
 // Find makes the code at Send, so after a failure "Change the request…" met its

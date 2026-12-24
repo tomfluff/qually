@@ -42,11 +42,11 @@ describe("Decisions panel code links", () => {
     expect(decisionKindLabel(future)).toBe("reviewed-elsewhere");
   });
 
-  it("describes discard counts as cleared without a verdict", () => {
+  it("describes discard counts as deleted undecided", () => {
     expect(decisionMovedLabel({ ...row("discard-coding"), moved: 1 }))
-      .toBe("1 coding cleared without a verdict");
+      .toBe("1 coding deleted undecided");
     expect(decisionMovedLabel({ ...row("discard-section"), moved: 2 }))
-      .toBe("2 sections cleared without a verdict");
+      .toBe("2 sections deleted undecided");
   });
 });
 

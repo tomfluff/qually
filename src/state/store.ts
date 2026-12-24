@@ -3757,7 +3757,7 @@ export const useStore = create<State>()(
         // duplicates nor Consolidate proposes the pair again until it is undone
         get().logDecision({
           kind: "dismiss", codes: [p.into, p.from], source: "ai", model: p.model ?? get().ai.model,
-          why: p.rationale || "A proposed merge, rejected",
+          why: p.rationale || "A suggested merge, rejected",
         });
       },
       flipMergeProposal: (key) => {
@@ -4330,9 +4330,9 @@ export function hasProjectWork(s: State): boolean {
 }
 
 const RUN_WHY: Record<RunDecisionKind, (n: number, s: string) => string> = {
-  ground: (n, s) => `Applied the model's grounding to ${n} coding${s} (highlighted or cleared)`,
-  group: (n, s) => `Replaced the theme groups with the ${n} group${s} the model proposed`,
-  areas: (n, s) => `Replaced the map areas with the ${n} area${s} the model proposed`,
+  ground: (n, s) => `Updated the quotes of ${n} excerpt${s}`,
+  group: (n) => `Replaced the themes with the ${n} the AI suggested`,
+  areas: (n) => `Replaced the areas with the ${n} the AI suggested`,
   summary: () => "Used the drafted session summary",
 };
 /** One Decisions row for a run whose answer was applied as a whole. Call it

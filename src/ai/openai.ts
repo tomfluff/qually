@@ -266,13 +266,13 @@ async function request<T>(opts: {
   const msg = (json?.output as { type: string; content?: { type: string; text?: string; refusal?: string }[] }[] | undefined)
     ?.find((o) => o.type === "message");
   const refusal = msg?.content?.find((c) => c.type === "refusal")?.refusal;
-  if (refusal) throw unusable(`The model declined to answer: ${refusal}`);
+  if (refusal) throw unusable(`The AI declined to answer: ${refusal}`);
   const text = msg?.content?.find((c) => c.type === "output_text")?.text;
   if (!text) throw unusable("OpenAI sent back an empty answer. Try again.");
 
   let data: T | null = null;
   try { data = JSON.parse(text) as T; } catch { /* below */ }
   if (!data || typeof data !== "object") throw unusable("OpenAI's answer couldn't be read. Try again, or pick another model.");
-  if (!fitsSchema(data, opts.schema as Shape)) throw unusable("The model's answer was not in the form asked for. Try again.");
+  if (!fitsSchema(data, opts.schema as Shape)) throw unusable("OpenAI's answer couldn't be read: it was not in the form asked for. Try again.");
   return { data, usage };
 }

@@ -95,7 +95,7 @@ export function SegmentPopover({ sid, x, y, onClose }: {
       )}
       {grounds.length > 0 && (
         <div className="pop-grounds">
-          <span className="pop-grounds-label">AI grounding:</span>{" "}
+          <span className="pop-grounds-label">Evidence (AI):</span>{" "}
           {grounds.map((q, i) => <span key={i} className="pop-ground">“{q}”</span>)}
         </div>
       )}

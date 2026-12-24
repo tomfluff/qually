@@ -2011,7 +2011,7 @@ function MapInner() {
       st.logDecision({
         kind: "dismiss", codes: [a.code], source: a.source ?? "you",
         ...(a.model ? { model: a.model } : {}),
-        why: `A proposed rename to “${a.newName}”, skipped: “${taken}” already exists`,
+        why: `A suggested rename to “${a.newName}”, skipped: “${taken}” already exists`,
       });
       if (sound) { skipped([taken]); earcon.skip(); }
       return taken;
@@ -2086,7 +2086,7 @@ function MapInner() {
     useStore.getState().logDecision({
       kind: "dismiss", codes: [a.code], source: a.source ?? "you",
       ...(a.model ? { model: a.model } : {}),
-      why: a.rationale || `A proposed ${a.action}, rejected`,
+      why: a.rationale || `A suggested ${a.action}, rejected`,
       ...(a.action !== "merge" ? { action: a.action, ...(a.newName ? { newName: a.newName } : {}) } : {}),
     });
     earcon.skip();

@@ -45,9 +45,9 @@ describe("applied-run decisions", () => {
   beforeEach(reset);
 
   const cases: [Parameters<typeof logRunDecision>[0], Parameters<typeof logRunDecision>[1], string][] = [
-    ["ground", { codes: ["small text"], moved: 3, model: "Terra" }, "grounded"],
-    ["group", { codes: ["small text", "tiny text"], moved: 2, model: "Terra" }, "grouped into themes"],
-    ["areas", { codes: ["small text"], moved: 1, model: "Terra" }, "sorted into areas"],
+    ["ground", { codes: ["small text"], moved: 3, model: "Terra" }, "added quotes"],
+    ["group", { codes: ["small text", "tiny text"], moved: 2, model: "Terra" }, "grouped into themes (AI)"],
+    ["areas", { codes: ["small text"], moved: 1, model: "Terra" }, "sorted into areas (AI)"],
     ["summary", { codes: [], model: "Terra", pid: "P01" }, "used drafted summary"],
   ];
 
@@ -75,7 +75,7 @@ describe("applied-run decisions", () => {
   it("says what moved in words", () => {
     const row = (kind: Decision["kind"], moved: number): Decision =>
       ({ at: "", kind, codes: [], why: "", source: "ai", moved });
-    expect(decisionMovedLabel(row("ground", 1))).toBe("1 coding grounded");
+    expect(decisionMovedLabel(row("ground", 1))).toBe("1 excerpt given a quote");
     expect(decisionMovedLabel(row("group", 3))).toBe("3 groups");
     expect(decisionMovedLabel(row("areas", 2))).toBe("2 areas");
   });
@@ -134,7 +134,7 @@ describe("applied-run decisions", () => {
     const l = useStore.getState().ledger;
     expect(l).toHaveLength(1);
     expect(l[0].moved).toBe(8);
-    expect(l[0].why).toBe("Applied the model's grounding to 8 codings (highlighted or cleared)");
+    expect(l[0].why).toBe("Updated the quotes of 8 excerpts");
   });
 });
 
