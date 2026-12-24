@@ -20,6 +20,7 @@ export function parseCSV(text: string): Record<string, string>[] {
   let row: string[] = [];
   let field = "";
   let q = false;
+  let cellQuoted = false; // this cell already had its quoted part
   let quoted = false; // row had a quoted field: a lone "" is a value, not a blank line
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -27,13 +28,17 @@ export function parseCSV(text: string): Record<string, string>[] {
       if (c === '"') {
         if (text[i + 1] === '"') { field += '"'; i++; } else q = false;
       } else field += c;
-    } else if (c === '"') { q = true; quoted = true; }
-    else if (c === ",") { row.push(field); field = ""; }
+    // Only at the start of a cell, as Python's csv reads it: a hand-made file's
+    // unquoted `the 5" screen` opened a quote there and took every line up to the
+    // next quote mark into that one cell. (Spaces before the quote are allowed:
+    // `1, "a, b"` is how people type it.)
+    } else if (c === '"' && !cellQuoted && !field.trim()) { q = true; quoted = true; cellQuoted = true; }
+    else if (c === ",") { row.push(field); field = ""; cellQuoted = false; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
       row.push(field); field = "";
       if (row.length > 1 || row[0] !== "" || quoted) rows.push(row.map(unguard));
-      row = []; quoted = false;
+      row = []; quoted = false; cellQuoted = false;
     } else field += c;
   }
   if (field !== "" || row.length || quoted) { row.push(field); rows.push(row.map(unguard)); }

@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Yotam Sechayk
+// Files in and out: odd CSVs, odd project files, and the names files are given.
+import { beforeAll, beforeEach, expect, test } from "vitest";
+import { parseCSV } from "./contract/csv";
+
+let useStore: typeof import("./state/store").useStore;
+const S = () => useStore.getState();
+const csv = (name: string, body: string) => new File([body], name);
+
+beforeAll(async () => {
+  const mem: Record<string, string> = {};
+  (globalThis as unknown as { localStorage: Storage }).localStorage = {
+    getItem: (k: string) => (k in mem ? mem[k] : null),
+    setItem: (k: string, v: string) => { mem[k] = v; },
+    removeItem: (k: string) => { delete mem[k]; },
+    clear: () => { for (const k in mem) delete mem[k]; },
+    key: () => null, length: 0,
+  } as Storage;
+  ({ useStore } = await import("./state/store"));
+});
+
+beforeEach(() => S().newProject());
+
+test("a quote inside an unquoted cell is just a character, not the start of a quoted one", async () => {
+  await S().importFiles([csv("P01.csv", 'line_id,speaker,text\n1,P,the 5" screen\n2,P,a "nice" one\n3,P,after\n')]);
+  expect(S().transcripts.P01.lines.map((l) => l.text)).toEqual(['the 5" screen', 'a "nice" one', "after"]);
+  // and after a closing quote the rest of the cell is read as it stands
+  expect(parseCSV('a,b\n"x"y,"1""2"\n')).toEqual([{ a: "xy", b: '1"2' }]);
+  expect(parseCSV('a,b\n1, "x, y"\n')).toEqual([{ a: "1", b: " x, y" }]); // a space before the quote
+});
