@@ -79,12 +79,12 @@ export function DefineHost() {
 }
 
 // Definition provenance, wherever a definition shows: AI = the text is untouched
-// model output; edited = a person wrote or reshaped it. No definition, no badge.
+// model output. Anything a person wrote or reshaped carries no badge: the two
+// are not told apart (defAi is false for both), so "edited" was a guess.
 function DefBadge({ def, ai }: { def: string; ai?: boolean }) {
-  if (!def) return null;
-  return ai
+  return def && ai
     ? <span className="defTag ai" title="AI-generated — not yet edited by a person">AI</span>
-    : <span className="defTag" title="Written or edited by a person">edited</span>;
+    : null;
 }
 
 // A few of a code's excerpts, one per transcript first so a code used across

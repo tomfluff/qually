@@ -362,7 +362,7 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 .cpickDef.none { font-style:italic; }
 .cpickN { color:var(--muted); font-size:.85em; font-variant-numeric:tabular-nums; flex:none; }
 
-/* definition provenance pills: AI = untouched model text, edited = human input */
+/* definition provenance pill: AI = untouched model text; no pill = human input */
 /* .8em, not .66: at the default reading size this was the smallest text on the
    surface, and it is the only signal separating untouched model output from a
    definition a person vouched for */
