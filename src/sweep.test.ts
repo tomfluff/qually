@@ -109,3 +109,10 @@ describe("the sweep's edges", () => {
     expect(strict).toHaveLength(0);
   });
 });
+
+it("a pair you turned down stays turned down when only the case of the names changes", () => {
+  const ledger = [{ at: "", kind: "dismiss", codes: ["small text", "tiny text"], why: "", source: "you" }] as Decision[];
+  // what Settings' capital/lowercase sweep does to every name at once
+  expect(refusedPairs(ledger).has(pairKey("Tiny text", "Small text"))).toBe(true);
+  expect(sweepWording(book("Small text", "Tiny text"), { refused: refusedPairs(ledger) })).toEqual([]);
+});

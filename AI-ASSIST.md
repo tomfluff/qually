@@ -230,7 +230,7 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
     announcing it as on the map. Scan for observations counts a repeated
     rejected mark as already decided (`addFlags` returns what landed). Rejecting a pair in one finder trims it from
     what the other has waiting, in the same undo step. A rename makes the memory
-    stale.
+    stale, unless it changes only the case or spacing of the name.
 - **Merge proposals are study data (D3).** `mergeProposals` in the store, the
   undo snapshot and the project file (`parseProject` validates them); a reload
   keeps the review. A run's proposals join those waiting (a fresh answer replaces
