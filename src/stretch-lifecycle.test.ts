@@ -66,3 +66,19 @@ test("re-import Replace drops the old stretches instead of reattaching them", as
   useStore.getState().resolveImport("replace");
   expect(useStore.getState().stretches).toEqual([]);
 });
+
+test("a section you rejected as a proposal can still be marked by hand", () => {
+  const s = () => useStore.getState();
+  const no = { pid: "P01", start: 1, end: 2, dim: "phase", value: "task 1", status: "rejected" as const, proposedBy: "AI · Terra" };
+  const own = { pid: "P01", start: 1, end: 2, dim: "phase", value: "task 1" };
+  useStore.setState({ stretches: [no] });
+  // rejected ones are drawn nowhere, so refusing this did nothing, unexplained
+  s().markStretch(own);
+  expect(s().stretches).toEqual([no, own]); // the rejection stays as memory
+  s().markStretch(own);
+  expect(s().stretches).toHaveLength(2); // a mark you can see is still a no-op
+
+  useStore.setState({ stretches: [no, { ...own, value: "task 2" }] });
+  s().editStretch(1, "phase", "task 1"); // relabelling one onto it, the same
+  expect(s().stretches[1].value).toBe("task 1");
+});

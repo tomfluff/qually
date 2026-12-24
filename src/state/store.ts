@@ -3073,8 +3073,11 @@ export const useStore = create<State>()(
       markStretch: (st) => {
         // an exact duplicate is a full no-op: no state change, no history entry.
         // Overlaps are allowed on purpose (dims, and re-marking).
+        // A rejected proposal is not a duplicate: it is drawn nowhere and asserts
+        // nothing, so it must not stop you marking the span yourself (addSegment
+        // keeps a rejection beside a later coding the same way).
         const cur = get().stretches;
-        if (cur.some((x) => x.pid === st.pid && x.start === st.start && x.end === st.end
+        if (cur.some((x) => x.status !== "rejected" && x.pid === st.pid && x.start === st.start && x.end === st.end
           && x.dim === st.dim && x.value === st.value)) return;
         get().pushUndo();
         set({ stretches: [...cur, st] });
@@ -3188,7 +3191,7 @@ export const useStore = create<State>()(
         const st = cur[i];
         const d = dim.trim(), v = value.trim();
         if (!st || !d || !v || (st.dim === d && st.value === v)) return;
-        if (cur.some((x, k) => k !== i && x.pid === st.pid && x.start === st.start
+        if (cur.some((x, k) => k !== i && x.status !== "rejected" && x.pid === st.pid && x.start === st.start
           && x.end === st.end && x.dim === d && x.value === v)) return;
         get().pushUndo();
         set({ stretches: cur.map((x, k) => (k === i ? { ...x, dim: d, value: v } : x)) });
