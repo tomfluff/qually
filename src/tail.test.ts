@@ -97,6 +97,17 @@ describe("walking back through verdicts", () => {
     expect(lastVerdicts([d("keep", ["stray"], { undone: true })]).has("stray")).toBe(false);
   });
 
+  it("a verdict follows its code through a rename, and ends with a delete", () => {
+    // asked again about a code you already kept, because you fixed its name
+    const renamed = [d("keep", ["old"]), d("rename", ["stray", "old"])];
+    expect(tailQueue(book, counts, renamed, 1)).toEqual(["thin"]);
+    expect(lastVerdicts(renamed).get("stray")).toEqual({ kind: "keep", at: 0 });
+    // Settings' case sweep renames with no ledger row at all
+    expect(tailQueue(cb("Stray", "Thin"), stats({ Stray: 1, Thin: 1 }), [d("keep", ["stray"])], 1)).toEqual(["Thin"]);
+    // and a code typed later under a deleted one's name has not been read
+    expect(tailQueue(book, counts, [d("keep", ["stray"]), d("delete", ["stray"])], 1)).toEqual(["stray", "thin"]);
+  });
+
   it("keeps every thin code in the sequence, decided or not, so you can walk back", () => {
     expect(tailSequence(book, counts, 1)).toEqual(["stray", "thin"]);
     // …including one set aside: changing your mind about it has to be reachable

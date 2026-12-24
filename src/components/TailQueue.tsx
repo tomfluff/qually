@@ -42,49 +42,40 @@ const TAIL_LIMITS = [
 export type TailLimit = (typeof TAIL_LIMITS)[number]["id"];
 export type TailScope = "all" | "parked";
 
-/** codes this queue has already had a verdict on — the ledger is the memory */
-export function triaged(ledger: Decision[]): Set<string> {
-  const seen = new Set<string>();
-  for (const d of ledger) {
-    if (d.undone) continue;
-    // verdicts about a code that goes on existing: dealt with, do not re-ask.
-    // "remove" belongs here — rejecting a code's excerpts leaves the code in
-    // the book with none, which is exactly the shape the queue is looking for,
-    // and asking about the code you just withdrew is the definition of nagging.
-    if (d.kind === "unpark") { d.codes.forEach((c) => seen.delete(c)); continue; }
-    if (["keep", "define", "park", "remove"].includes(d.kind)) d.codes.forEach((c) => seen.add(c));
-    // A merge marks NOBODY as read. The name folded away is out of the book,
-    // and the survivor just had someone else's excerpts poured into it — if it
-    // is still thin after that, it is thin with evidence nobody has read, which
-    // is exactly what this queue is for. Deleted names go unmarked for the
-    // other reason: they are gone, and a code someone types later with the same
-    // name is a new code that deserves its turn. A name is not an identity —
-    // so a folded-away name also sheds any verdict it carried, and so does
-    // the SURVIVOR: a keep noted before the merge was about a code whose
-    // evidence has since changed under it (same policy as lastVerdicts).
-    if (d.kind === "merge") d.codes.forEach((c) => seen.delete(c));
-  }
-  return seen;
-}
-
-/** the verdict a code currently carries, if any — the last one that still stands */
+/** the verdict each code currently carries, if any — the last one that still
+    stands. The ledger is the memory. Keyed by norm(), and carried along by a
+    rename: the case sweep in Settings renames codes with no ledger row, and a
+    code you kept is not a new question because you fixed its name. Ask through
+    norm(). */
 export function lastVerdicts(ledger: Decision[]): Map<string, { kind: Decision["kind"]; at: number }> {
   const out = new Map<string, { kind: Decision["kind"]; at: number }>();
   ledger.forEach((d, at) => {
     if (d.undone) return;
-    // bringing a code back is the un-verdict: it leaves the card open again
-    if (d.kind === "unpark") { d.codes.forEach((c) => out.delete(c)); return; }
-    if (["keep", "define", "park", "remove"].includes(d.kind)) {
-      d.codes.forEach((c) => out.set(c, { kind: d.kind, at }));
-    } else if (d.kind === "merge" && d.codes.length) {
-      // ONE merge policy, shared with triaged() above: a merge decides
-      // nothing about the survivor — it is thin with evidence nobody has
-      // read — and the folded-away names shed any verdict they carried
-      d.codes.forEach((c) => out.delete(c));
+    const codes = d.codes.map(norm);
+    // verdicts about a code that goes on existing: dealt with, do not re-ask.
+    // "remove" belongs here — rejecting a code's excerpts leaves the code in
+    // the book with none, which is exactly the shape the queue is looking for,
+    // and asking about the code you just withdrew is the definition of nagging.
+    if (["keep", "define", "park", "remove"].includes(d.kind)) codes.forEach((c) => out.set(c, { kind: d.kind, at }));
+    else if (d.kind === "rename") {
+      const [now, before] = codes;
+      const v = out.get(before);
+      if (v && now !== before) { out.delete(before); out.set(now, v); }
     }
+    // Bringing a code back is the un-verdict: it leaves the card open again.
+    // A merge marks NOBODY as read. The name folded away is out of the book,
+    // and the survivor just had someone else's excerpts poured into it — if it
+    // is still thin after that, it is thin with evidence nobody has read, which
+    // is exactly what this queue is for. A deleted name sheds its verdict for
+    // the other reason: it is gone, and a code someone types later with the
+    // same name is a new code that deserves its turn.
+    else if (d.kind === "unpark" || d.kind === "merge" || d.kind === "delete") codes.forEach((c) => out.delete(c));
   });
   return out;
 }
+
+/** codes this queue has already had a verdict on */
+export const triaged = (ledger: Decision[]): Set<string> => new Set(lastVerdicts(ledger).keys());
 
 /** every thin code, decided or not — the thing you walk back and forth through */
 export function tailSequence(
@@ -126,7 +117,7 @@ export function tailQueue(
 ): string[] {
   const done = triaged(ledger);
   const thin = liveCodes(codebook as never)
-    .filter((c) => (stats[c]?.segs ?? 0) <= limit && !done.has(c));
+    .filter((c) => (stats[c]?.segs ?? 0) <= limit && !done.has(norm(c)));
   // thinnest first, so the queue front-loads the codes with least to read
   return thin.sort((a, b) => (stats[a]?.segs ?? 0) - (stats[b]?.segs ?? 0) || a.localeCompare(b));
 }
@@ -142,7 +133,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
   const seq = useMemo(() => tailSequence(codebook, stats, limit, scope), [codebook, stats, limit, scope]);
   const verdicts = useMemo(() => lastVerdicts(ledger), [ledger]);
   const thin = seq.length;
-  const done = seq.filter((c) => verdicts.has(c)).length;
+  const done = seq.filter((c) => verdicts.has(norm(c))).length;
   return (
     <>
       {/* Scope leads, and the size filter follows it — never the other way. The
@@ -217,16 +208,16 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
   // null = follow the work: sit on the first card with no verdict yet
   const [cursor, setCursor] = useState<string | null>(null);
 
-  const at = cardAt(seq, cursor, (c) => verdicts.has(c));
+  const at = cardAt(seq, cursor, (c) => verdicts.has(norm(c)));
   const code = seq[at];
-  const verdict = code ? verdicts.get(code) : undefined;
-  const left = seq.filter((c) => !verdicts.has(c)).length;
+  const verdict = code ? verdicts.get(norm(code)) : undefined;
+  const left = seq.filter((c) => !verdicts.has(norm(c))).length;
   // moving to another card abandons a half-finished fold
   useEffect(() => { setFolding(false); }, [code]);
 
   const go = useCallback((delta: number) => {
     setCursor((cur) => {
-      const from = cardAt(seq, cur, (c) => verdicts.has(c));
+      const from = cardAt(seq, cur, (c) => verdicts.has(norm(c)));
       return seq[Math.max(0, Math.min(seq.length - 1, from + delta))] ?? null;
     });
   }, [seq, verdicts]);
@@ -264,7 +255,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     if (what === "fold" && !into) { setFolding(true); return; }
     // changing your mind: the verdict this card already carries is taken back
     // first, so a code never holds two
-    const cur = lastVerdicts(st.ledger).get(code);
+    const cur = lastVerdicts(st.ledger).get(norm(code));
     if (cur?.kind === "keep" && what !== "fold") st.retractVerdict(cur.at);
     if (cur?.kind === "park" && what !== "park") st.setParked(code, false);
 
@@ -286,7 +277,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     // move on to the next card with no verdict yet, or simply the next one —
     // named by its code, since this card may have just left the sequence
     const now = lastVerdicts(useStore.getState().ledger);
-    setCursor(seq.find((c, i) => i > at && !now.has(c)) ?? seq[Math.min(at + 1, seq.length - 1)] ?? null);
+    setCursor(seq.find((c, i) => i > at && !now.has(norm(c))) ?? seq[Math.min(at + 1, seq.length - 1)] ?? null);
   }, [code, segs.length, seq, at]);
 
   /** take the verdict off this card and leave it undecided */
