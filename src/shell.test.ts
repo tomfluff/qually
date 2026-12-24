@@ -14,3 +14,11 @@ test("a reading position is only recorded once the top headroom has its real hei
   expect(src("./components/TranscriptView.tsx"))
     .toMatch(/positioned\.has\(active\) && !positioning\.current && Math\.abs\(v\.getItemOffset\(1\) - \(pad \?\? 0\)\) < 2/);
 });
+
+test("a coder name typed in Settings signs the work however the dialog closes", () => {
+  // Escape unmounts the field and React fires no blur then: the name showed as
+  // set while every coding stayed "(default)"
+  const s = src("./components/SettingsButton.tsx");
+  expect(s).toMatch(/nameEdited\.current = true; setUi\(\{ coderName/);
+  expect(s).toMatch(/if \(!open && nameEdited\.current\) \{ nameEdited\.current = false; claimUnattributed\(\); \}/);
+});

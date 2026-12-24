@@ -43,11 +43,15 @@ export function SettingsButton() {
     // sample AT the new level: App's mirror effect runs before this timeout
     setTimeout(() => earcon.code(), 0);
   };
+  const nameEdited = useRef(false); // coder name typed but not yet committed
+  const claimUnattributed = useStore((s) => s.claimUnattributed);
   // Esc can close the modal mid-drag — React fires no blur on unmount, so an
   // uncommitted drag value would silently vanish. Commit it on close instead.
+  // A name typed just before Esc likewise: it showed as set, and signed nothing.
   useEffect(() => {
     if (!open && dragSpeed !== null) { setUi({ scrollSpeed: dragSpeed / 100 }); setDragSpeed(null); }
     if (!open && dragVol !== null) { setUi({ soundVolume: dragVol / 100 }); setDragVol(null); }
+    if (!open && nameEdited.current) { nameEdited.current = false; claimUnattributed(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const ref = useRef<HTMLDivElement>(null);
@@ -80,7 +84,6 @@ export function SettingsButton() {
   const scrollSpeed = useStore((s) => s.ui.scrollSpeed);
   const loopEdit = useStore((s) => s.ui.loopEdit);
   const loopSpeed = useStore((s) => s.ui.loopSpeed);
-  const claimUnattributed = useStore((s) => s.claimUnattributed);
   const setUi = useStore((s) => s.setUi);
   const dark = useStore((s) => s.ui.dark);
   const toggleTheme = useStore((s) => s.toggleTheme);
@@ -308,8 +311,8 @@ export function SettingsButton() {
                 <label className="srow">
                   <span>Coder name</span>
                   <input type="text" className="settext" value={coderName} placeholder="Your name"
-                    onChange={(e) => setUi({ coderName: e.target.value })}
-                    onBlur={() => claimUnattributed()} />
+                    onChange={(e) => { nameEdited.current = true; setUi({ coderName: e.target.value }); }}
+                    onBlur={() => { nameEdited.current = false; claimUnattributed(); }} />
                 </label>
                 <div className="settings-note">Written as <code>proposed_by</code> on your segments — how two coders are told apart in the exported CSV.</div>
                 <div className="set-h">Lanes</div>
