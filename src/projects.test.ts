@@ -887,3 +887,25 @@ it("a tab whose project another tab has saved since stops saving over it, and sa
   expect(nameAt(data, FIRST)).toBe("Study, as the other tab left it");
   expect(t.s().overtaken).toBe(true);
 });
+
+it("a project another tab made or renamed is listed by its own name", async () => {
+  vi.useFakeTimers();
+  const data = new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")]]);
+  const t = await boot(data);
+  // meanwhile, in another tab: a new project, and its own copy of the index
+  data.set(`${FIRST}:b`, envelope("Study B", "Bob"));
+  data.set("qually-projects", { active: `${FIRST}:b`, meta: { [`${FIRST}:b`]: { name: "Study B", transcripts: 1, used: 5 } } });
+  t.s().setProjectNotes("still here"); // this tab's save writes the index it knows
+  await vi.advanceTimersByTimeAsync(600);
+  const row = async () => (await t.listProjects()).find((p) => p.key === `${FIRST}:b`);
+  expect(await row()).toMatchObject({ name: "Study B", transcripts: 1 });
+  // a rename there is heard here, so this tab's next save can't put the old name back
+  data.set(`${FIRST}:b`, envelope("Study B, twice renamed", "Bob"));
+  t.savedElsewhere(`${FIRST}:b|7`);
+  t.s().setProjectNotes("still here too");
+  await vi.advanceTimersByTimeAsync(600);
+  expect(await row()).toMatchObject({ name: "Study B, twice renamed" });
+  data.set(`${FIRST}:b`, envelope("Study B, renamed", "Bob"));
+  data.set("qually-projects", { active: FIRST, meta: { [`${FIRST}:b`]: { name: "Study B, renamed", transcripts: 1, used: 9 } } });
+  expect(await row()).toMatchObject({ name: "Study B, renamed", used: 9 });
+});

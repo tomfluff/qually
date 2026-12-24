@@ -212,7 +212,10 @@ export const markLoaded = (state: unknown) => { known = workOf(state); };
 let onOvertaken: () => void = () => {};
 export const setOnOvertaken = (fn: () => void) => { onOvertaken = fn; };
 export const savedElsewhere = (mark: string | null) => {
-  if (!hydrated || mark?.split("|")[0] !== index.active) return;
+  const key = mark?.split("|")[0] ?? "";
+  // another project: only what the list says about it is out of date here
+  if (key !== index.active) { delete index.meta[key]; return; }
+  if (!hydrated) return;
   pending = null; // built on the older copy: it must not land either
   stopSaving();
   onOvertaken();
@@ -318,9 +321,22 @@ export const listProjects = async (): Promise<ProjectEntry[]> => {
   const keys = new Set(typeof indexedDB === "undefined" ? [] : (await idbKeys()).filter(isProjectKey));
   keys.add(index.active); // a brand-new project has no envelope until its first write
   if (!keys.has(FIRST_KEY) && hasLegacyCopy(FIRST_KEY)) keys.add(FIRST_KEY); // presence only: no 5 MB parse per opening
+  if (typeof indexedDB !== "undefined") {
+    // Another tab keeps its own copy of the index, and each save writes one over
+    // the other: take the newer entry for each project from disk, and where
+    // neither has one ask the project itself, or it is listed as "Untitled".
+    const ix = await idbGet(INDEX).catch(() => undefined) as { meta?: Record<string, Meta> } | undefined;
+    for (const key of keys) {
+      const disk = ix?.meta?.[key];
+      if (disk && disk.used > (index.meta[key]?.used ?? -1)) index.meta[key] = disk;
+      if (index.meta[key] || key === index.active) continue;
+      const v = await idbGet(key).catch(() => undefined);
+      if (v !== undefined) index.meta[key] = { ...metaOf(v), used: 0 }; // when is not known
+    }
+  }
   return [...keys].sort().map((key) => {
     const m = index.meta[key];
-    return { key, name: m?.name ?? "", transcripts: m?.transcripts ?? null, used: m?.used ?? null };
+    return { key, name: m?.name ?? "", transcripts: m?.transcripts ?? null, used: m?.used || null };
   });
 };
 
