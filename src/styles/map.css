@@ -355,6 +355,11 @@
 /* under the bar, like Find: centred at the top it sat beneath the bar's controls.
    The run strip and a skipped-rename note stack in one panel. */
 .react-flow__panel.top.mapNotes { top:66px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+/* The revision plan holds the left of that row (up to its own max-width), so
+   the strip starts beside it, and lies over a plan dragged into its way. */
+.mapCanvas:has(.mapPlan) .react-flow__panel.top.mapNotes { --plan-w:min(56ch, 46vw);
+  left:calc(var(--plan-w) + 15px); transform:none; z-index:6; max-width:calc(100% - var(--plan-w) - 45px); }
+.mapCanvas:has(.mapPlan) .mapFocusNote { max-width:100%; }
 /* A short map (a landscape phone, 200% zoom) has no room for a wrapped strip
    AND the selection toolbar at the bottom: the buttons keep to one row beside
    the message, which shows two lines and scrolls for the rest (a scroller
