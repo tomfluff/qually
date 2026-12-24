@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useStore, liveCodes, linesOf } from "../state/store";
+import { useStore, draftWaiting, liveCodes, linesOf } from "../state/store";
 import { SCROLL_BASE, wheelPixels } from "../scrollSpeed";
 import { useClampToViewport, useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
 import { MAP_VIEW_ITEMS, currentMapView, openMapView, type MapView } from "./CodeMapView";
@@ -558,8 +558,7 @@ type AssistPanelId = (typeof ASSIST_GROUPS)[number]["items"][number]["id"];
 
 // What each panel HAS in it right now, said before you go there — the same
 // slot the Code map's view menu uses. Only the counts that are cheap to derive
-// and honest: a panel whose state lives in the view itself (Merge's proposals)
-// says nothing rather than guessing.
+// and honest: each one is the number of rows the panel will show.
 function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
   const segments = useStore((s) => s.segments);
   const stretches = useStore((s) => s.stretches);
@@ -571,6 +570,7 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
   const summaries = useStore((s) => s.summaries);
   const tailLimit = useStore((s) => s.ui.tailLimit) as TailLimit;
   const lang = useStore((s) => s.ui.lang);
+  const mergeProposals = useStore((s) => s.mergeProposals);
   // the panel's own list, transcription errors included, so the number here
   // is the number of rows you will find there. Its own memo, without the
   // segments: coding a line changes no mark's count, only its "coded as",
@@ -588,7 +588,7 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
   return useMemo(() => {
     const out: Partial<Record<AssistPanelId, string>> = {};
     if (notices) out.observations = `${notices} to review`;
-    const cand = segments.filter((x) => x.status === "candidate").length;
+    const cand = segments.filter((x) => x.status === "candidate" && transcripts[x.pid]).length;
     if (cand) out.suggest = `${cand} candidate${cand === 1 ? "" : "s"}`;
     const sect = stretches.filter((x) => x.status === "candidate").length;
     if (sect) out.sections = `${sect} to review`;
@@ -597,14 +597,18 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
     const pids = Object.keys(transcripts).length;
     if (pids) out.summary = `${written} of ${pids} written`;
     const undef = liveCodes(codebook).filter((c) => !(codebook[c]?.def ?? "").trim()).length;
-    if (undef) out.describe = `${undef} without one`;
+    const drafts = liveCodes(codebook).filter((c) => draftWaiting(codebook[c])).length;
+    if (drafts || undef) out.describe = drafts ? `${drafts} to review` : `${undef} without one`;
+    // as the panel lists them: a pair whose code is gone is not shown
+    const pairs = mergeProposals.filter((p) => Object.hasOwn(codebook, p.from) && Object.hasOwn(codebook, p.into)).length;
+    if (pairs) out.merge = `${pairs} to review`;
     const stats = codeStats(segments, transcripts);
     const left = tailQueue(codebook, stats, ledger, tailLimit).length;
     if (left) out.tail = `${left} left to read`;
     if (answers.length) out.ask = `${answers.length} answered`;
     if (ledger.length) out.decisions = `${ledger.length} recorded`;
     return out;
-  }, [notices, subs, segments, stretches, transcripts, codebook, ledger, answers, summaries, tailLimit]);
+  }, [notices, subs, segments, stretches, transcripts, codebook, ledger, answers, summaries, tailLimit, mergeProposals]);
 }
 
 // The Map tab's menu: the seven views, the working three flat and the derived
