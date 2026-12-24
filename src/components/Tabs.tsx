@@ -432,7 +432,9 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
         + (foreign ? `; ${foreign} belong to other transcripts` : "")
         + (noPid && many ? `; this file names no transcript, so every row went to ${pid}` : "");
       announce(msg);
-      if (added) onClose(); else setNote(msg);
+      // rows left out, or placed by guess, are said on screen as well as aloud:
+      // closing on them told only a screen reader
+      if (added && !skipped && !foreign && !(noPid && many)) onClose(); else setNote(msg);
     } catch (e) {
       setErr(`Couldn't read that file: ${(e as Error).message}`);
     }
