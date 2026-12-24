@@ -318,6 +318,12 @@ const ChipNode = memo(function ChipNode({ data, selected }: NodeProps<ChipNodeT>
 });
 const LOOSE = "\u0000loose";
 
+// Showing the whole map means all of it: the floating bar covers the top 58px
+// of the canvas, and a group's caption (its name, its fold arrow) floats above
+// the box React Flow measures. Fitted evenly, the first capsule's verdict sat
+// under the bar.
+const FIT = { padding: { top: "100px", x: 0.15, bottom: 0.15 } } as const;
+
 // Four targets, not a cycle: the old button stepped to "the next corner", so
 // putting the minimap somewhere meant clicking until it landed there. Each
 // corner is now its own radio, drawn where it puts the minimap; the label
@@ -1047,7 +1053,7 @@ function MapInner() {
     remembered.compareDims = next; setCompareOnState(next);
     // the regrouped piles land elsewhere; bring them on screen, with margin
     // enough that the top caption clears the floating pill
-    requestAnimationFrame(() => requestAnimationFrame(() => fitView({ duration: 200, padding: 0.15 })));
+    requestAnimationFrame(() => requestAnimationFrame(() => fitView({ duration: 200, ...FIT })));
   };
   const [compareMenu, setCompareMenu] = useState<{ left: number; y: number } | null>(null);
   const transcripts = useStore((s) => s.transcripts);
@@ -3187,7 +3193,7 @@ function MapInner() {
           <ReactFlow<MapNode>
             defaultNodes={initialNodes} nodeTypes={nodeTypes}
             colorMode={dark ? "dark" : "light"}
-            fitView={!initialViewport} fitViewOptions={{ padding: 0.15 }}
+            fitView={!initialViewport} fitViewOptions={FIT}
             defaultViewport={initialViewport ?? undefined}
             onMoveEnd={onMoveEnd}
             minZoom={0.1} maxZoom={3}
@@ -3202,7 +3208,7 @@ function MapInner() {
             onNodeDoubleClick={onNodeDoubleClick}
             onNodeContextMenu={onNodeContextMenu}
             onPaneContextMenu={onPaneContextMenu}>
-            <Controls showInteractive={false} />
+            <Controls showInteractive={false} fitViewOptions={FIT} />
             {/* the MiniMap re-scans the store on every write; unmounting it for
                 the duration of a box-drag costs one render at gesture start/end
                 instead of aggregate scans per membership change (codex consult) */}
@@ -3335,7 +3341,7 @@ function MapInner() {
             let tries = 0;
             const frameIt = () => {
               if (committedView.current !== "areas") { if (tries++ < 12) requestAnimationFrame(frameIt); return; }
-              void fitView({ duration: 200 });
+              void fitView({ duration: 200, ...FIT });
             };
             requestAnimationFrame(frameIt);
           }} />
@@ -3615,12 +3621,12 @@ function MapInner() {
                   setBucketRev((r) => r + 1);
                   earcon.settle();
                   announce("Map laid out fresh");
-                  requestAnimationFrame(() => fitView({ duration: 200 }));
+                  requestAnimationFrame(() => fitView({ duration: 200, ...FIT }));
                   return;
                 }
                 if (slot && useStore.getState().resetMapLayout(slot)) {
                   earcon.settle();
-                  requestAnimationFrame(() => fitView({ duration: 200 }));
+                  requestAnimationFrame(() => fitView({ duration: 200, ...FIT }));
                 }
               }}>Re-layout</button>
             <button className="btn" onClick={() => setConfirmRelayout(null)}>Cancel</button>

@@ -166,3 +166,9 @@ test("a drop on the map says what changed, not that a loose code left a group", 
   expect(map).toContain("if (was >= 0) freed++; else placed++;");
   expect(map).toMatch(/if \(was !== \(view === "areas" \? d!\.ai : view === "themes" \? d!\.gi : d!\.ci\)\) \{ joined\+\+;/);
 });
+
+test("every fit of the whole map leaves room for the bar and the captions above the groups", () => {
+  const map = code("./components/CodeMapView.tsx");
+  expect(map).toMatch(/<Controls [^>]*fitViewOptions=\{FIT\}/);
+  expect(map.match(/fitView\(\{ duration: 200[^)]*\)/g)?.every((c) => c.includes("...FIT"))).toBe(true);
+});
