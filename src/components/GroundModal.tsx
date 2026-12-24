@@ -145,7 +145,7 @@ export function GroundModal({ initial, onClose }: {
     send: async (i, { signal, runId }) => {
       const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
-      const { recs, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
+      const { recs, unusable, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       const st = useStore.getState();
       // the run is one undo step, taken before its first landing: Ctrl+Z
@@ -162,7 +162,7 @@ export function GroundModal({ initial, onClose }: {
       moved.current += grounded + emptied;
       record();
       // a segment with no single span standing out is a finding, not a failure
-      return { got: { landed: grounded + emptied }, usage };
+      return { got: { landed: grounded + emptied, unusable }, usage };
     },
   };
   // One Decisions row per run, written as its first change lands (after the
@@ -193,6 +193,7 @@ export function GroundModal({ initial, onClose }: {
         {runState.phase === "ended" ? (
           <RunReceipt name="Ground codes" noun={noun} {...runner.receipt(spec)}
             where={<>in the excerpts here and in each segment's popover</>}
+            unusableWhy="it quoted words that are not in the excerpt"
             onUndo={Object.values(aiGrounds).some((r) => r.hash && r.runId === runState.runId) ? undoRun : undefined} onClose={onClose}>
             {counts.emptied > 0 && (
               <p className="about-lede">{counts.emptied} earlier grounding{counts.emptied === 1 ? " was" : "s were"} replaced

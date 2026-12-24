@@ -139,7 +139,9 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   Sort into areas their layout. "Nothing landed" stays true.
 - **Unusable answers are explained per feature** (`unusableWhy` on the receipt):
   Suggest and Find name a line or code not sent; Scan quotes words not in the
-  line; Contextualize a quote not found once, or a term not in the brief.
+  line; Contextualize a quote not found once, or a term not in the brief; Ground
+  codes quotes words not in the excerpt (the segment keeps the grounding it had,
+  and stays eligible).
 - **An answer that arrives as Stop is pressed** is logged with its cost and
   ignored: the request stays "in flight" on the receipt.
 - **Summarize** ends in "Draft ready" (focus on that heading, never on Use).

@@ -71,7 +71,7 @@ const SCHEMA = {
 
 export async function groundChunk(opts: {
   key: string; model: string; items: GroundItem[]; redaction: Redaction; signal?: AbortSignal;
-}): Promise<{ recs: Record<number, GroundRec>; usage: Usage }> {
+}): Promise<{ recs: Record<number, GroundRec>; unusable: number; usage: Usage }> {
   const { data, usage } = await callJson<{ items: { sid: number; quotes: string[] }[] }>({
     key: opts.key,
     model: opts.model,
@@ -82,7 +82,9 @@ export async function groundChunk(opts: {
     signal: opts.signal,
   });
 
-  return { recs: sanitizeGroundReply(opts.items, data.items ?? [], opts.redaction), usage };
+  const reply = data.items ?? [];
+  const recs = sanitizeGroundReply(opts.items, reply, opts.redaction);
+  return { recs, unusable: reply.filter((r) => !recs[r.sid]).length, usage };
 }
 
 // The trust boundary, separated so it's testable without the network.
@@ -95,6 +97,8 @@ export async function groundChunk(opts: {
 // run, and reported to the researcher as having no evidence for their own
 // coding. Being re-sent is the right outcome for an unanswered item: it costs a
 // second look, where the alternative quietly retires a question nobody answered.
+// An answer whose every quote is words the excerpt does not hold is no answer
+// either: only an explicit empty list says "no single span".
 export function sanitizeGroundReply(
   items: GroundItem[],
   reply: { sid: number; quotes: string[] }[],
@@ -116,6 +120,7 @@ export function sanitizeGroundReply(
       if (!quotes.includes(q)) quotes.push(q);
       if (quotes.length === 3) break;
     }
+    if (r.quotes?.length && !quotes.length) continue;
     recs[it.sid] = { hash: groundHash(it.code, it.excerpt), quotes };
   }
   return recs;

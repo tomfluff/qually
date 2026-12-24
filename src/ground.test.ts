@@ -48,6 +48,16 @@ test("an item with no quotes field gets an empty record, not a crash", () => {
   expect(recs[1].quotes).toEqual([]);
 });
 
+// ...while an answer made only of words that are not in the excerpt says neither:
+// recording it as "no evidence" retired the segment, and a re-ground wiped good quotes.
+test("an answer whose every quote is unusable gets no record", () => {
+  const recs = sanitizeGroundReply(items, [
+    { sid: 1, quotes: ["I zoomed in a lot", "[REDACTED_9] gridlines"] }, { sid: 2, quotes: [] },
+  ], red);
+  expect(recs[1]).toBeUndefined();
+  expect(recs[2].quotes).toEqual([]);
+});
+
 test("quotes cap at 3 and dedupe", () => {
   const recs = sanitizeGroundReply([items[0]], [
     { sid: 1, quotes: ["zoomed", "zoomed", "counted", "gridlines", "cope"] },
