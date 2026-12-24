@@ -2485,8 +2485,10 @@ function MapInner() {
   // The camera only moves when the new layout left you looking at empty canvas,
   // and then it pans (same zoom) to the content rather than zooming out to it.
   const switchView = useCallback((next: MapView) => {
-    if (next === view) return;
+    // picked, even when it is already the default's view: from here on it stays,
+    // instead of following the pending work away from what the menu says
     setViewOverride(next);
+    if (next === view) return;
     cancelAnimationFrame(settleFrame.current);
     let tries = 0;
     const settle = () => {

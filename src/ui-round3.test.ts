@@ -146,3 +146,10 @@ test("merging a selection on the map is one undo step, whatever its size", () =>
   expect(Object.keys(get().codebook).sort()).toEqual(["A", "B", "X"]);
   expect(get().ledger.every((d) => d.undone)).toBe(true);
 });
+
+// picking Consolidate while pending work had already opened it pinned nothing:
+// settling the last proposal moved the map to Themes under a menu that still
+// ticked Consolidate
+test("a map view picked from the menu stays picked, even when it was already showing", () => {
+  expect(code("./components/CodeMapView.tsx")).toMatch(/setViewOverride\(next\);\s*if \(next === view\) return;/);
+});
