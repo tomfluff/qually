@@ -52,6 +52,10 @@ export function lastVerdicts(ledger: Decision[]): Map<string, { kind: Decision["
   ledger.forEach((d, at) => {
     if (d.undone) return;
     const codes = d.codes.map(norm);
+    // A Keep that brought the code back is two rows, and undo strikes only the
+    // first: with the code set aside again, the Keep after it does not stand
+    const was = ledger[at - 1];
+    if (d.kind === "keep" && was?.undone && was.kind === "unpark" && norm(was.codes[0]) === codes[0]) return;
     // verdicts about a code that goes on existing: dealt with, do not re-ask.
     // "remove" belongs here — rejecting a code's excerpts leaves the code in
     // the book with none, which is exactly the shape the queue is looking for,

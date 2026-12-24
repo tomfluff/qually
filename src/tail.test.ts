@@ -157,3 +157,13 @@ describe("where the queue's cursor lands", () => {
     expect(cardAt([], null, open)).toBe(0);
   });
 });
+
+// Set aside, then Keep (which brings it back), then Ctrl+Z: the code is set aside
+// again, and the card went on saying "You kept this one".
+it("a Keep whose bringing back was undone no longer stands: the code is set aside", () => {
+  const rows = (undone: boolean) => [d("park", ["stray"]), d("unpark", ["stray"], { undone }), d("keep", ["stray"])];
+  expect(lastVerdicts(rows(true)).get("stray")?.kind).toBe("park");
+  expect(lastVerdicts(rows(false)).get("stray")?.kind).toBe("keep"); // and Redo
+  // another code's undone row says nothing about this one
+  expect(lastVerdicts([d("unpark", ["other"], { undone: true }), d("keep", ["stray"])]).get("stray")?.kind).toBe("keep");
+});
