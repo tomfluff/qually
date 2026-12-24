@@ -1545,7 +1545,7 @@ export const useStore = create<State>()(
             if (cols.includes("segment_ref")) {
               mark();
               const refused = importSegments(get, set, rows).length;
-              if (refused) skipped.push(`${f.name}: ${refused === 1 ? "1 segment row wasn't" : `${refused} segment rows weren't`} imported — the segment_ref can't be read, or ends far past the last line of its loaded transcript`);
+              if (refused) skipped.push(`${f.name}: ${refused === 1 ? "1 segment row wasn't" : `${refused} segment rows weren't`} imported — no code is named, or the segment_ref can't be read, or ends far past the last line of its loaded transcript`);
             }
             // isMarkerRows FIRST: an events CSV is schema-loose and keeps every
             // column its recorder wrote, so one carrying `code` and `status`
@@ -4476,8 +4476,9 @@ function importTranscript(get: Get, set: Set_, pid: string, rows: Record<string,
 
 function importCodebook(get: Get, set: Set_, rows: Record<string, string>[]) {
   rows.forEach((r) => {
-    if (!r.code) return;
-    const key = ensureCode(get, set, r.code);
+    const code = (r.code ?? "").trim();
+    if (!code) return;
+    const key = ensureCode(get, set, code);
     const cb = get().codebook;
     // Column PRESENCE decides, not truthiness: `||` meant a file that
     // deliberately blanked a definition could never clear the one in the app.
@@ -4586,7 +4587,9 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]): Re
     // The WIDTH of a span is no test: line ids may be timestamps (project.ts SPAN_SLACK)
     const lines = s0.transcripts[pid].lines;
     if (end > (lines.length ? lines[lines.length - 1].id : 0) + SPAN_SLACK) { refused.push(r); continue; }
-    const canon = ensure(r.code);
+    const code = (r.code ?? "").trim();
+    if (!code) { refused.push(r); continue; }
+    const canon = ensure(code);
     // an imported row with no coder is NOT yours — mark it "(default)", never your name
     const coder = (r.proposed_by || "").trim() || "(default)";
     const status = r.status || "accepted", notes = r.notes || "";

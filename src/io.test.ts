@@ -47,3 +47,18 @@ test("a row with more cells than the header is refused, not cut short at the com
   await S().importFiles([csv("P02.csv", "line_id,speaker,text\n1,P,fine,, \n")]);
   expect(S().transcripts.P02.lines[0].text).toBe("fine");
 });
+
+const coded = () => S().importFiles([csv("P01.csv", "line_id,speaker,text,codes\n1,P,uno,x\n2,P,dos,x\n3,P,tres,\n")]);
+
+test("a segments row that names no code is refused and said, never a nameless code", async () => {
+  await coded();
+  await expect(S().importFiles([csv("s.csv", "segment_ref,code,proposed_by\nP01:1,,Ann\nP01:2,  ,Ann\nP01:3, y ,Ann\n")]))
+    .rejects.toThrow(/2 segment rows weren't imported/);
+  expect(Object.keys(S().codebook)).toEqual(["x", "y"]);
+  expect(S().segments.map((x) => x.code)).toEqual(["x", "y"]);
+  // no code column at all was "Cannot read properties of undefined"
+  await expect(S().importFiles([csv("s.csv", "segment_ref,pid\nP01:1,P01\n")])).rejects.toThrow(/1 segment row wasn't imported/);
+  // the codebook door keeps to the same rule
+  await S().importFiles([csv("cb.csv", "code,short_def\n  z ,def\n ,nothing\n")]);
+  expect(Object.keys(S().codebook)).toEqual(["x", "y", "z"]);
+});
