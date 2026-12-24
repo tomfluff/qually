@@ -1471,6 +1471,8 @@ function StretchMenu({ x, y, start, end, after, pid, onAddEvent, edit, onEditLin
 }) {
   const fs = useStore((s) => s.ui.sidebarFontSize);
   const stretches = useStore((s) => s.stretches);
+  // with no timecode anywhere an event can't follow a line: it goes to the top
+  const timed = useStore((s) => s.transcripts[pid]?.lines.some((l) => l.ts.trim()));
   const stColors = useStore((s) => s.ui.stretchColors);
   const dark = useStore((s) => s.ui.dark);
   // the dimension list offers THIS transcript's axes first — the gutter the menu
@@ -1551,7 +1553,7 @@ function StretchMenu({ x, y, start, end, after, pid, onAddEvent, edit, onEditLin
       {mode === "menu" ? (<>
         <button onClick={() => { onAddEvent(); onClose(); }}>
           <span className="stLead"><Icon name="file-plus" size={15} /></span>
-          Add event after line {after}…
+          {timed ? `Add event after line ${after}…` : "Add event…"}
         </button>
         <button onClick={() => { onEditLine(); onClose(); }}>
           <span className="stLead"><Icon name="pencil" size={15} /></span>
