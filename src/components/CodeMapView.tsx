@@ -3297,7 +3297,7 @@ function MapInner() {
                           : `Accept all ${plan.filter((a) => a.action === "rename").length} renames`}</button>
                     )}
                     <button className="btn" onClick={() => setPlan([])}
-                      title="Discard every remaining proposal">Clear</button>
+                      title="Clear the renames and rejections listed here; merge groups stay">Clear</button>
                   </>}
                   <button className="btn iconbtn mapPlanMin" onClick={() => setPlanMin((m) => !m)}
                     aria-expanded={!planMin}
