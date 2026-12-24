@@ -112,7 +112,8 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       let plan: ReconcilePlan; let usage: Usage;
       let fresh: { clusters: number; actions: number } | undefined;
-      let gone = 0, unusable = 0;
+      let gone = 0;
+      let unusable: number;
       let meta: { replaced: number; unreviewed: string[]; model?: string } | undefined;
       if (focusMode) {
         const r = await reconcileFocus({
