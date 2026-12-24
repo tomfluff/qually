@@ -76,3 +76,7 @@ test("words in Help don't run into the code or bold text beside them", () => {
   expect(s).not.toMatch(/[\w,;:]\n\s*<(b|code|i|em|kbd)>(?!\s)/);
   expect(s).not.toMatch(/<\/(b|code|i|em|kbd)>\n\s*[\w(]/);
 });
+
+test("the Welcome import button keeps its icon and words on one line", () => {
+  expect(src("./components/Welcome.tsx")).toMatch(/className="btn primary iconlabel welcome-import"/);
+});
