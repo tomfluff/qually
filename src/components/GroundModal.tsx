@@ -219,7 +219,7 @@ export function GroundModal({ initial, onClose }: {
               {todo.length > 0 && (
                 <p className="ai-sends">
                   <b>This sends {todo.length} coded excerpt{todo.length === 1 ? "" : "s"} from{" "}
-                  {pids.join(", ")}.</b>
+                  {pids.join(", ")}, with {todo.length === 1 ? "its code name and definition" : "their code names and definitions"}.</b>
                 </p>
               )}
               {/* the shared readout: last attempt and how it ended, then coverage */}
