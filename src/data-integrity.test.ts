@@ -324,3 +324,13 @@ test("a coding resized onto its twin becomes one coding when the drag ends", () 
   S().undo();
   expect(S().segments.map((x) => [x.start, x.end])).toEqual([[1, 1], [1, 2]]);
 });
+
+test("switching the hotbar's mode or recolouring a section keeps your redo", () => {
+  S().ensureCode("Alpha"); S().undo();
+  S().setHotbarMode("pinned"); S().setStretchColor("intro", "#112233"); // neither is in the history
+  S().redo();
+  expect(Object.keys(S().codebook)).toEqual(["Alpha"]);
+  expect(S().hotbar.mode).toBe("pinned");
+  expect(S().ui.stretchColors).toEqual({ intro: "#112233" });
+  S().setHotbarMode("auto");
+});

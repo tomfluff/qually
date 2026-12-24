@@ -3334,8 +3334,7 @@ export const useStore = create<State>()(
         return true;
       },
       setStretchColor: (value, color) =>
-        set({ ui: { ...get().ui, stretchColors: { ...get().ui.stretchColors, [value.toLowerCase().trim()]: color } },
-          redoStack: [] }),
+        set({ ui: { ...get().ui, stretchColors: { ...get().ui.stretchColors, [value.toLowerCase().trim()]: color } } }),
       setCodePlan: (plan) => { get().pushUndo(); set({ codePlan: plan }); },
       resetMapLayout: (stage) => {
         const s = get();
@@ -4210,7 +4209,7 @@ export const useStore = create<State>()(
         set(pruneGrounds(get())); // the dedup above deletes rows
       },
       toggleTheme: () => set({ ui: { ...get().ui, dark: !get().ui.dark } }),
-      setHotbarMode: (mode) => { set({ hotbar: { ...get().hotbar, mode }, redoStack: [] }); set({ hotbarCache: hotbarCodes(get()) }); },
+      setHotbarMode: (mode) => { set({ hotbar: { ...get().hotbar, mode } }); set({ hotbarCache: hotbarCodes(get()) }); },
       setZen: (v) => set({ ui: { ...get().ui, zen: v } }),
 
       exportCSV: () => {
