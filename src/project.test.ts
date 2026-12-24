@@ -790,3 +790,20 @@ test("a pair proposed both ways loads once, as first written", () => {
   ] });
   expect(p.mergeProposals!.map((m) => [m.from, m.into])).toEqual([["a", "b"], ["a", "c"]]);
 });
+
+test("lines, events and sections a file loses on the way in are named before it is opened", () => {
+  const file = (over: object) => JSON.stringify({ format: FORMAT, version: 1, savedAt: "", segments: [], codebook: {},
+    transcripts: { P01: { lines: [{ id: 1, ts: "", speaker: "P", text: "a" }, { id: "2", ts: "", speaker: "P", text: "b" }] } }, ...over });
+  const quoted = parseProject(file({}));
+  expect(quoted.transcripts.P01.lines.map((l) => l.id)).toEqual([1, 2]); // a quoted id is still the id
+  expect(quoted.warnings).toEqual([]);
+  const p = parseProject(file({
+    transcripts: { P01: { lines: [{ id: 1, ts: "", speaker: "P", text: "a" }, { ts: "", speaker: "P", text: "no id" }] } },
+    markers: [{ mid: 1, pid: "P01", event: "marker", code: "", label: "", t: "12" }],
+    stretches: [{ pid: "P02", start: 1, end: 1, dim: "phase", value: "x" }],
+    segments: [{ sid: 1, pid: "P02", start: 1, end: 1, code: "c", status: "accepted" }],
+  }));
+  expect(p.warnings).toHaveLength(4);
+  expect(p.warnings!.join("; ")).toMatch(/1 transcript line could.*1 session event could.*1 section could.*1 coded segment is on “P02”/);
+  expect(p.segments).toHaveLength(1);
+});

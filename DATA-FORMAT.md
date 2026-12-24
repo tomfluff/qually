@@ -72,8 +72,8 @@ times still run downwards, and it prints its timecode in the transcript's own
 shape (`24:32` next to `24:16`, not `0:24:32`).
 
 Events can also be added by hand: right-click a transcript line (or press **E**
-on the selected line) to open the add-event modal — time prefilled to that
-line's end, type picked from the existing ones or typed fresh, note free-text.
+on the selected line) to open the add-event modal — time prefilled to a
+second before the next line starts, type picked from the existing ones or typed fresh, note free-text.
 Hand-added events export and round-trip like recorded ones.
 
 An event shows up three ways — its own row in the transcript, an entry in the

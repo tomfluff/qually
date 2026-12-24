@@ -160,6 +160,9 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
   const canRedo = useStore((s) => s.redoStack.length > 0);
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState("");
+  // what an import refused, or has to say about a file: a paragraph, and the
+  // status line has a few letters' room ("0…" at 1333px)
+  const [problem, setProblem] = useState("");
 
   // One row, always (see fitLevels). Re-measured when the window resizes and
   // when anything in the row changes size: the status line, the coder's or the
@@ -190,12 +193,13 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
   }, [pendingCount]);
   // "Imported 3 files" is about the project it happened in; the toolbar
   // outlives a project switch, so the line must not
-  useEffect(() => onProjectSwap(() => setStatus("")), []);
+  useEffect(() => onProjectSwap(() => { setStatus(""); setProblem(""); }), []);
 
   const doImport = async (files: FileList | null) => {
     if (!files?.length) return;
     const n = files.length; // capture before await; the caller clears the live FileList (value="")
     const before = countPending(useStore.getState());
+    setProblem("");
     try {
       await importFiles(files);
       // a project file or a coded re-import is only STAGED by importFiles — a modal
@@ -215,7 +219,7 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
       // Shown as written, no "import:" in front: the batch's list also carries notes
       // about files that DID land (renamed, or sent to another door)
       const msg = (e as Error).message;
-      setStatus(msg); announce(msg, { assertive: true });
+      setStatus(""); setProblem(msg); announce(msg, { assertive: true });
     }
   };
 
@@ -260,6 +264,15 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
       <input ref={fileRef} type="file" multiple accept=".csv,.json" style={{ display: "none" }}
         onChange={(e) => { doImport(e.target.files); e.target.value = ""; }} />
       <CoderPrompt />
+      {/* visual only, as the status line is: announced in doImport */}
+      {problem && (
+        <div className="savewarn importwarn">
+          <Icon name="alert-triangle" size={16} />
+          <span>{problem}</span>
+          <button className="btn iconbtn" onClick={() => setProblem("")} title="Dismiss"
+            aria-label="Dismiss import message"><Icon name="x" size={14} /></button>
+        </div>
+      )}
     </div>
   );
 }

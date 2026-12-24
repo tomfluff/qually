@@ -153,11 +153,15 @@ export function statsOf(p: Project): ProjectStats {
 // the same value, so the white screen comes back every time the app is opened.
 // The same reasoning, and the same cure, as the markers filter below: fix it
 // once, at the boundary, rather than guarding every reader.
+const lost = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"} could not be read`;
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
-function cleanTranscripts(t: Project["transcripts"]): Project["transcripts"] {
-  return Object.fromEntries(Object.entries(t).map(([pid, tr]) => [pid, {
+function cleanTranscripts(t: Project["transcripts"], note?: (s: string) => void): Project["transcripts"] {
+  let read = 0, kept = 0;
+  const out = Object.fromEntries(Object.entries(t).map(([pid, tr]) => [pid, {
     ...tr,
     lines: (Array.isArray(tr?.lines) ? tr.lines : [])
+      // a quoted number is still the id, as it is for a segment
+      .map((l) => (read++, typeof l?.id === "string" ? { ...l, id: int(l.id) as number } : l))
       // a line with no id is not a line: every range, binary search and segment
       // in the project is keyed by it
       .filter((l): l is Line => !!l && Number.isFinite((l as Line).id))
@@ -167,6 +171,7 @@ function cleanTranscripts(t: Project["transcripts"]): Project["transcripts"] {
       // QuAlly would quietly lose its new field on a load-and-save. An unknown
       // field is inert; a known field of the wrong type is the danger.
       .map((l) => {
+        kept++;
         const out: Line = { ...l, id: l.id, ts: str(l.ts) ?? "", speaker: str(l.speaker) ?? "P",
           text: str(l.text) ?? "" };
         // the optional four: absent where the file says something that is not
@@ -188,6 +193,8 @@ function cleanTranscripts(t: Project["transcripts"]): Project["transcripts"] {
         return out;
       }),
   }]));
+  if (read > kept) note?.(lost(read - kept, "transcript line"));
+  return out;
 }
 
 export class ProjectError extends Error {}
@@ -278,7 +285,7 @@ function cleanSegments(v: unknown, transcripts: Project["transcripts"], note?: (
         : STATUSES.has(text(x.status)) ? text(x.status) : "candidate",
     });
   }
-  if (dropped) note?.(`${dropped} segment row${dropped === 1 ? "" : "s"} could not be read`);
+  if (dropped) note?.(lost(dropped, "segment row"));
   return out;
 }
 
@@ -499,9 +506,9 @@ export function parseProject(text: string): Project {
   // disk is untouched until they do, which is exactly why they have to be told
   // before they get that far.
   const warnings: string[] = [];
-  const transcripts = cleanTranscripts(p.transcripts);
+  const transcripts = cleanTranscripts(p.transcripts, (m) => warnings.push(m));
   // tolerate fields added after v1 being absent
-  return {
+  const out: Project = {
     warnings,
     format: FORMAT, version: p.version, savedAt: p.savedAt ?? "",
     transcripts,
@@ -647,4 +654,15 @@ export function parseProject(text: string): Project {
     answers: cleanAnswers(p.answers),
     speakers: cleanSpeakers(p.speakers), // may be absent — openProject re-guesses the interviewer
   };
+  // the counts the dialog shows are of what is left, so what went is said here
+  for (const [raw, kept, what] of [[p.markers, out.markers, "session event"], [p.stretches, out.stretches, "section"]] as const) {
+    const gone = (Array.isArray(raw) ? raw.length : 0) - (kept?.length ?? 0);
+    if (gone > 0) warnings.push(lost(gone, what));
+  }
+  // kept, and saved again, but nothing in the app can show them
+  const away = out.segments.filter((x) => !Object.hasOwn(transcripts, x.pid));
+  if (away.length) warnings.push(`${away.length} coded segment${away.length === 1 ? " is" : "s are"} on ${
+    [...new Set(away.map((x) => `“${x.pid}”`))].join(", ")}, which the file doesn't hold, so nothing shows ${
+    away.length === 1 ? "it" : "them"} until that transcript is imported`);
+  return out;
 }

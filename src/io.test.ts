@@ -8,6 +8,8 @@ import { fileSlug } from "./download";
 import { uniqueNames } from "./zip";
 
 let useStore: typeof import("./state/store").useStore;
+let linesOf: typeof import("./state/store").linesOf;
+let noticeRows: typeof import("./state/store").noticeRows;
 const S = () => useStore.getState();
 const csv = (name: string, body: string) => new File([body], name);
 
@@ -20,7 +22,7 @@ beforeAll(async () => {
     clear: () => { for (const k in mem) delete mem[k]; },
     key: () => null, length: 0,
   } as Storage;
-  ({ useStore } = await import("./state/store"));
+  ({ useStore, linesOf, noticeRows } = await import("./state/store"));
 });
 
 beforeEach(() => S().newProject());
@@ -244,4 +246,29 @@ test("two cells that open with a quote mark of their own do not swallow the rows
     .rejects.toThrow(/P01\.csv: .*row 2/);
   // a real line break in quotes, and words after a one-line quote, still read
   expect(parseCSV('a,b\n1,"x\ny" \n2,"Yes" she said\n').map((r) => r.b.trim())).toEqual(["x\ny", "Yes she said"]);
+});
+
+test("AI observations export: a line marked in both readings writes both, and a corrected line's old marks are not counted", async () => {
+  await S().importFiles([csv("J01.csv", "line_id,speaker,text,text_en\n1,P,uno,one\n2,P,dos,two\n")]);
+  const mark = (quote: string, id: number, reading: "source" | "en") => S().addFlags("J01",
+    { [id]: [{ quote, reason: "why", lens: "evaluation" }] },
+    linesOf(S().transcripts, reading, "J01").filter((l) => l.id === id), ["evaluation"]);
+  mark("uno", 1, "source"); mark("one", 1, "en"); mark("dos", 2, "source");
+  const out = () => parseCSV(S().exportNotices()).map((r) => [r.line_id, r.quote, r.line]);
+  expect(out()).toEqual([["1", "uno", "uno"], ["2", "dos", "dos"], ["1", "one", "one"]]);
+  expect(noticeRows(S())).toHaveLength(3);
+  S().editLine("J01", 2, "doce");
+  expect(noticeRows(S())).toHaveLength(2);
+});
+
+test("a file separated by semicolons or tabs is refused for that, not for a comma in someone's words", async () => {
+  const lines = (sep: string) => `line_id${sep}speaker${sep}text\n1${sep}P${sep}Well, I zoom in, then pan\n`;
+  await expect(S().importFiles([csv("P01.csv", lines(";"))])).rejects.toThrow(/P01\.csv: its columns are separated by semicolons/);
+  await expect(S().importFiles([csv("P01.csv", lines("\t"))])).rejects.toThrow(/separated by tabs/);
+  expect(S().transcripts).toEqual({});
+});
+
+test("a project file whose name ends in .csv is offered as the project it is", async () => {
+  await S().importFiles([csv("backup.csv", JSON.stringify({ ...JSON.parse(S().exportProject()), projectName: "Mine" }))]);
+  expect(S().pendingProject?.projectName).toBe("Mine");
 });

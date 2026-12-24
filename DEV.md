@@ -70,7 +70,9 @@ envelope per project: the first project (the one a single-project build saved) k
 `coding-app-state`, later ones are `coding-app-state:<id>`. A small `qually-projects`
 record says which one is open and holds each one's name, transcript count and last
 use for the Projects menu; the list itself is derived from the envelope keys present,
-so a lost index cannot hide a project. Writes are throttled and flushed when the page
+so a lost index cannot hide a project. Each tab also keeps its own open project in
+sessionStorage (`qually-open`), so a reload stays on it while another tab is on
+another one. Writes are throttled and flushed when the page
 is hidden or unloaded. Moving between projects (`src/state/projects.ts`) saves the
 project being left under its own key, points autosave at the next and swaps the store
 in one synchronous step, one move at a time. With one project open in two tabs, the

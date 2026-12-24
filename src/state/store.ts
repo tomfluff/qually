@@ -1624,7 +1624,8 @@ export const useStore = create<State>()(
           try {
             // a project file goes through the same one entry point; the modal confirms
             // before it replaces the workspace
-            if (/\.json$/i.test(f.name)) {
+            // (by what is in it too: one renamed .csv was read as a broken transcript)
+            if (/\.json$/i.test(f.name) || /^\s*\{/.test(text)) {
               const p = parseProject(text);
               // one dialog, one file: a second one took the first's place unseen
               if (staged) skipped.push(`${f.name} wasn't opened: project files open one at a time`);
@@ -2834,41 +2835,7 @@ export const useStore = create<State>()(
         return toCSV(rows, fields);
       },
 
-      exportNotices: () => {
-        const s = get();
-        const rows: Record<string, string>[] = [];
-        // every loaded transcript, not just open tabs — a closed tab's noticings are
-        // still project data; tabs first to keep the familiar row order
-        const pids = [...s.tabs, ...Object.keys(s.transcripts).filter((p) => !s.tabs.includes(p))];
-        for (const pid of pids) {
-          if (!s.transcripts[pid]) continue;
-          // A mark is hashed against the text it was made on, so it validates in
-          // ONE reading. The screen shows the current reading and rightly hides
-          // the rest — but a file called "every observation" that quietly holds
-          // half of them because of a display switch is a worse answer, so this
-          // asks in both and writes each mark against the words it was made on.
-          // both readings that EXIST, not both that are currently selected: which
-          // switch happens to be thrown when the file is written is not a fact
-          // about the study, and must not decide what the file contains
-          const readings = [linesOf(s.transcripts, "source", pid),
-            ...(hasTranslation(s.transcripts[pid].lines) ? [linesOf(s.transcripts, "en", pid)] : [])];
-          const seen = new Set<string>();
-          for (const l of readings.flat()) {
-            const f = facing(s.aiFlags[`${pid}:${l.id}`], l.text);
-            if (!f || f.hash !== hashLine(l.text)) continue;
-            // a line whose two readings are identical (untranslated) appears in
-            // both passes and would otherwise export its marks twice
-            if (seen.has(`${l.id}`)) continue;
-            seen.add(`${l.id}`);
-            for (const sp of f.spans) {
-              const lens = sp.lens ?? "transcription";
-              if (isRepair(sp)) continue;
-              rows.push({ pid, line_id: String(l.id), speaker: l.speaker, lens, quote: sp.quote, note: sp.reason, line: l.text });
-            }
-          }
-        }
-        return toCSV(rows, ["pid", "line_id", "speaker", "lens", "quote", "note", "line"]);
-      },
+      exportNotices: () => toCSV(noticeRows(get()), ["pid", "line_id", "speaker", "lens", "quote", "note", "line"]),
 
       exportProject: () => {
         const s = get();
@@ -4315,6 +4282,45 @@ function logInterrupted() {
   if (lost.length) useStore.setState((st) => ({ aiLog: [...st.aiLog, ...lost.map((x) => ({
     ...x.call, at: x.at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" as const,
   }))] }));
+}
+
+/** The observations as they export: only marks whose words are still on the
+    line (a correction leaves the old ones behind). The Export menu counts
+    these too, so its number is the file's. */
+export function noticeRows(s: Pick<State, "tabs" | "transcripts" | "aiFlags">): Record<string, string>[] {
+  const rows: Record<string, string>[] = [];
+  // every loaded transcript, not just open tabs — a closed tab's noticings are
+  // still project data; tabs first to keep the familiar row order
+  const pids = [...s.tabs, ...Object.keys(s.transcripts).filter((p) => !s.tabs.includes(p))];
+  for (const pid of pids) {
+    if (!s.transcripts[pid]) continue;
+    // A mark is hashed against the text it was made on, so it validates in
+    // ONE reading. The screen shows the current reading and rightly hides
+    // the rest — but a file called "every observation" that quietly holds
+    // half of them because of a display switch is a worse answer, so this
+    // asks in both and writes each mark against the words it was made on.
+    // both readings that EXIST, not both that are currently selected: which
+    // switch happens to be thrown when the file is written is not a fact
+    // about the study, and must not decide what the file contains
+    const readings = [linesOf(s.transcripts, "source", pid),
+      ...(hasTranslation(s.transcripts[pid].lines) ? [linesOf(s.transcripts, "en", pid)] : [])];
+    const seen = new Set<string>();
+    for (const l of readings.flat()) {
+      const f = facing(s.aiFlags[`${pid}:${l.id}`], l.text);
+      if (!f || f.hash !== hashLine(l.text)) continue;
+      // a line whose two readings are identical (untranslated) appears in
+      // both passes and would otherwise export its marks twice; one marked
+      // in both readings has two records, and both belong in the file
+      if (seen.has(`${l.id}:${f.hash}`)) continue;
+      seen.add(`${l.id}:${f.hash}`);
+      for (const sp of f.spans) {
+        const lens = sp.lens ?? "transcription";
+        if (isRepair(sp)) continue;
+        rows.push({ pid, line_id: String(l.id), speaker: l.speaker, lens, quote: sp.quote, note: sp.reason, line: l.text });
+      }
+    }
+  }
+  return rows;
 }
 
 /** Whether the open project holds anything at all: what would be saved of it
