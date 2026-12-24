@@ -181,3 +181,7 @@ test("confirming a Japanese word while renaming a group on the map does not end 
 test("a new group from a selection gets a number no group already has", () => {
   expect(code("./components/CodeMapView.tsx")).toContain("while (codeGroups.some((g) => g.name === `Group ${n}`)) n++;");
 });
+
+test("comparing on the map falls back to every dimension when the ticked ones are gone", () => {
+  expect(code("./components/CodeMapView.tsx")).toContain("return on.length ? on : allDims;");
+});

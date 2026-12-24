@@ -1044,9 +1044,12 @@ function MapInner() {
   // nor split a code's excerpts under a boundary nobody has agreed to
   // (coverageOf holds the same line internally — see stretches.ts)
   const allDims = useMemo(() => stretchDims(evidence(stretches)), [stretches]);
-  const activeDims = useMemo(
-    () => (compareOn ?? allDims).filter((d) => allDims.includes(d)),
-    [compareOn, allDims]);
+  const activeDims = useMemo(() => {
+    // the ticked ones may all be gone (their stretches deleted or renamed):
+    // back to every axis, not a divide by nothing that piles it all in one
+    const on = allDims.filter((d) => compareOn?.includes(d));
+    return on.length ? on : allDims;
+  }, [compareOn, allDims]);
   const toggleCompareDim = (d: string) => {
     const cur = new Set(activeDims);
     cur.has(d) ? cur.delete(d) : cur.add(d);
