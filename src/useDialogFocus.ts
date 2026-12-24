@@ -194,15 +194,14 @@ export function refocusNeighbour(from: HTMLElement, row: string, acts: string,
   const mine = from.closest(row);
   const rows = mine ? [...document.querySelectorAll(row)] : [];
   const i = rows.indexOf(mine as Element);
-  // the same action on the neighbour when it has one (Reject moves to the next
-  // Reject), else its first
-  const target = [rows[i + 1], rows[i - 1]].map((r) => {
-    const btns = [...(r?.querySelectorAll<HTMLElement>(acts) ?? [])];
-    return btns.find((b) => b.textContent === from.textContent) ?? btns[0];
-  }).find(Boolean);
+  const near = [...rows.slice(i + 1), ...rows.slice(0, Math.max(i, 0)).reverse()];
+  const label = from.textContent;
   requestAnimationFrame(() => {
     if (!focusLost()) return; // the user already moved on
-    (target?.isConnected ? target : firstEnabled(fallback) ?? lastResort())?.focus();
+    // the nearest row still here (one verdict can take several), and the same
+    // action on it when it has one (Reject moves to the next Reject), else its first
+    const btns = [...(near.find((r) => r.isConnected && r.querySelector(acts))?.querySelectorAll<HTMLElement>(acts) ?? [])];
+    (btns.find((b) => b.textContent === label) ?? btns[0] ?? firstEnabled(fallback) ?? lastResort())?.focus();
   });
 }
 

@@ -1413,11 +1413,20 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
   const errors = notices.filter(repair).length;
   const uncoded = notices.filter((n) => !n.codedAs && !repair(n)).length;
 
+  // the box unmounts under the caret: back to its own row, or on to the next
+  // when the coding takes this one off the list
+  const leaveBox = (rowGoes: boolean) => {
+    const box = document.activeElement;
+    if (box instanceof HTMLElement && box.closest(".nCode"))
+      (rowGoes ? refocusNeighbour : focusGroupRow)(box, ".nInst", ".nActs button");
+    setCoding(null);
+  };
   const codeInstance = (n: Notice, code: string) => {
     const st = useStore.getState();
+    leaveBox(onlyUncoded);
     st.pushUndo();
     st.addSegment(n.pid, n.id, n.id, code);
-    setCoding(null);
+    announce(`Coded ${n.pid}:${n.id} as ${code}`);
   };
 
   // group headers: transcripts in tab order, lenses in the order the scan lists them
@@ -1465,7 +1474,7 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
                 {coding === key ? (
                   <div className="nCode">
                     <CodeCombobox autoFocus placeholder="Code this line…"
-                      onPick={(c) => codeInstance(n, c)} onClose={() => setCoding(null)} />
+                      onPick={(c) => codeInstance(n, c)} onClose={() => leaveBox(false)} />
                   </div>
                 ) : (
                   <div className="nFoot">

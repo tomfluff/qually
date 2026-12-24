@@ -81,3 +81,15 @@ test("Accept all and Write in all hand focus to the next transcript's own", () =
   expect(view).toMatch(/refocusNeighbour\(e\.currentTarget, "\.bGroup", "\.nGrp button"\); useStore\.getState\(\)\.acceptSections\(pid\)/);
   expect(view).toMatch(/if \(skip\) focusGroupRow\(from\); else refocusNeighbour\(from, "\.bGroup", "\.nGrp button"\);/);
 });
+
+// Picking a code, or Escape, unmounted the box under the caret and left focus
+// on the page body, with nothing said about the coding
+test("coding an observation, or changing your mind, keeps your place in the list", () => {
+  const view = code("./components/AssistView.tsx");
+  expect(view).toMatch(/onPick=\{\(c\) => codeInstance\(n, c\)\} onClose=\{\(\) => leaveBox\(false\)\}/);
+  expect(view).toMatch(/leaveBox\(onlyUncoded\);/);
+  expect(view).toMatch(/announce\(`Coded \$\{n\.pid\}:\$\{n\.id\} as \$\{code\}`\)/);
+  // coding a line takes every one of its observations off the list, so the
+  // very next row can be leaving too
+  expect(code("./useDialogFocus.ts")).toMatch(/\.find\(\(r\) => r\.isConnected/);
+});
