@@ -206,3 +206,21 @@ test("a header with a comma round-trips through CSV", () => {
   const out = toCSV([{ "custom,field": "1", event: "marker" }], ["custom,field", "event"]);
   expect(parseCSV(out)[0]).toEqual({ "custom,field": "1", event: "marker" });
 });
+
+test("signing your work keeps the note of a coding that folds into one you had signed", () => {
+  S().ensureCode("Alpha");
+  S().addSegment("P01", 1, 1, "Alpha", "Dana");
+  S().addSegment("P01", 1, 1, "Alpha", "(default)", "accepted", "written before I signed");
+  S().setUi({ coderName: "Dana" });
+  S().claimUnattributed();
+  expect(S().segments.map((x) => [x.proposedBy, x.notes])).toEqual([["Dana", "written before I signed"]]);
+});
+
+test("signing an imported batch keeps the note of a coding that folds into another", () => {
+  S().ensureCode("Alpha");
+  S().addSegment("P01", 1, 1, "Alpha", "Dana");
+  S().addSegment("P01", 1, 1, "Alpha", "(default)", "accepted", "from the file");
+  useStore.setState({ pendingImportSign: { sids: [S().segments[1].sid] } });
+  S().resolveImportSign("Dana");
+  expect(S().segments.map((x) => [x.proposedBy, x.notes])).toEqual([["Dana", "from the file"]]);
+});

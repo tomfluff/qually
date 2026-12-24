@@ -1233,17 +1233,25 @@ const withNote = (kept: Segment, gone: Segment): Segment =>
   gone.notes?.trim() && !`\n${kept.notes ?? ""}\n`.includes(`\n${gone.notes}\n`)
     ? { ...kept, notes: kept.notes ? kept.notes + "\n" + gone.notes : gone.notes } : kept;
 
+// Rows an edit has made identical become one, the first, with every note.
+// status IS part of the identity: a span may carry the same code from the same
+// coder both accepted and rejected, and folding those would silently delete a
+// "no" that was recorded. NUL-joined, like segKey and for the same reason: a
+// code or coder name CONTAINING "|" must not collide two distinct rows.
+function foldTwins(segments: Segment[]): Segment[] {
+  const out = new Map<string, Segment>();
+  for (const x of segments) {
+    const key = [x.pid, x.start, x.end, norm(x.code), x.proposedBy, x.status].join("\u0000");
+    const kept = out.get(key);
+    out.set(key, kept ? withNote(kept, x) : x);
+  }
+  return [...out.values()];
+}
+
 function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: string, into: string) {
   if (norm(from) === norm(into)) return;
   const s = get();
   if (!Object.hasOwn(s.codebook, from) || !Object.hasOwn(s.codebook, into)) return;
-  const merged = new Map<string, Segment>();
-  for (const seg of s.segments) {
-    const x = norm(seg.code) === norm(from) ? { ...seg, code: into } : seg;
-    const key = [x.pid, x.start, x.end, norm(x.code), x.proposedBy, x.status].join("\u0000");
-    const kept = merged.get(key);
-    merged.set(key, kept ? withNote(kept, x) : x);
-  }
   const cb = { ...s.codebook }; delete cb[from];
   if (!cb[into].def && s.codebook[from].def)
     cb[into] = { ...cb[into], def: s.codebook[from].def, defAi: s.codebook[from].defAi };
@@ -1251,7 +1259,7 @@ function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: str
     // the survivor may have just inherited a definition
     ...staleGrounds(s, cb),
     codebook: cb,
-    segments: [...merged.values()],
+    segments: foldTwins(s.segments.map((x) => norm(x.code) === norm(from) ? { ...x, code: into } : x)),
     hotbar: { ...s.hotbar, pinned: s.hotbar.pinned.filter((c) => c !== from) },
     codeAreas: s.codeAreas.map((g) => ({ ...g, codes: g.codes.filter((c) => c !== from) }))
       .filter((g) => g.codes.length > 0),
@@ -1653,19 +1661,8 @@ export const useStore = create<State>()(
         if (!p || !by || by === "(default)") return;
         const target = new Set(p.sids);
         get().pushUndo();
-        const seen = new Set<string>();
-        const segments = get().segments
-          .map((s) => (target.has(s.sid) ? { ...s, proposedBy: by } : s))
-          .filter((s) => {
-            // status IS part of the identity: a span may carry the same code
-            // from the same coder both accepted and rejected — mergeInto keeps
-            // both deliberately, and dropping it here meant signing your work
-            // silently deleted a "no" you had recorded.
-            // NUL-joined, like segKey and for the same reason: a code or coder
-            // name CONTAINING "|" must not collide two distinct rows into one key
-            const k = [s.pid, s.start, s.end, norm(s.code), s.proposedBy, s.status].join("\u0000");
-            return seen.has(k) ? false : (seen.add(k), true);
-          });
+        const segments = foldTwins(get().segments
+          .map((s) => (target.has(s.sid) ? { ...s, proposedBy: by } : s)));
         set({ segments });
         set(pruneGrounds(get())); // the dedup above deletes rows
       },
@@ -4047,19 +4044,8 @@ export const useStore = create<State>()(
         // resolveImportSign's identical pass (pushUndo also clears redo, which
         // would otherwise restore "(default)" over the name you just claimed)
         get().pushUndo();
-        const seen = new Set<string>();
-        const segments = get().segments
-          .map((s) => (s.proposedBy.trim() && s.proposedBy !== "(default)" ? s : { ...s, proposedBy: by }))
-          .filter((s) => {
-            // status IS part of the identity: a span may carry the same code
-            // from the same coder both accepted and rejected — mergeInto keeps
-            // both deliberately, and dropping it here meant signing your work
-            // silently deleted a "no" you had recorded.
-            // NUL-joined, like segKey and for the same reason: a code or coder
-            // name CONTAINING "|" must not collide two distinct rows into one key
-            const k = [s.pid, s.start, s.end, norm(s.code), s.proposedBy, s.status].join("\u0000");
-            return seen.has(k) ? false : (seen.add(k), true);
-          });
+        const segments = foldTwins(get().segments
+          .map((s) => (s.proposedBy.trim() && s.proposedBy !== "(default)" ? s : { ...s, proposedBy: by })));
         set({ segments });
         set(pruneGrounds(get())); // the dedup above deletes rows
       },
