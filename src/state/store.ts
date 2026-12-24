@@ -870,6 +870,8 @@ export interface State {
   openProject: (p: Project) => void;
   setPendingProject: (p: Project | null) => void;
   setSegmentRange: (sid: number, start: number, end: number) => void;
+  /** the drag is over: a coding left exactly on its twin folds into it */
+  endSegmentResize: () => void;
   /** per drag-move like setSegmentRange: the caller owns the one pushUndo */
   setStretchRange: (i: number, start: number, end: number) => void;
   deleteSegment: (sid: number) => void;
@@ -2926,6 +2928,12 @@ export const useStore = create<State>()(
         set({ stretches: get().stretches.map((x, k) => k === i ? { ...x, start, end } : x), redoStack: [] }),
       setSegmentRange: (sid, start, end) =>
         set({ segments: get().segments.map((x) => x.sid === sid ? { ...x, start, end } : x), redoStack: [] }),
+      endSegmentResize: () => {
+        const segments = foldTwins(get().segments);
+        if (segments.length === get().segments.length) return;
+        set({ segments });
+        set(pruneGrounds(get()));
+      },
       deleteSegment: (sid) => {
         const seg = get().segments.find((x) => x.sid === sid);
         get().pushUndo();

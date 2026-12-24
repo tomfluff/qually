@@ -292,3 +292,16 @@ test("undo leaves the hotbar's mode as you set it", () => {
   expect(S().hotbar.mode).toBe("pinned");
   S().setHotbarMode("auto");
 });
+
+test("a coding resized onto its twin becomes one coding when the drag ends", () => {
+  S().ensureCode("Alpha");
+  S().addSegment("P01", 1, 1, "Alpha", "Dana", "accepted", "first");
+  S().addSegment("P01", 1, 2, "Alpha", "Dana", "accepted", "second");
+  const sid = S().segments[1].sid;
+  S().pushUndo(); S().setSegmentRange(sid, 1, 1); // the drag, as the view runs it
+  expect(S().segments).toHaveLength(2);           // crossing it mid-drag must not fold
+  S().endSegmentResize();
+  expect(S().segments.map((x) => [x.start, x.end, x.notes])).toEqual([[1, 1, "first\nsecond"]]);
+  S().undo();
+  expect(S().segments.map((x) => [x.start, x.end])).toEqual([[1, 1], [1, 2]]);
+});

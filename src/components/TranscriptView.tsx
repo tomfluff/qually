@@ -1099,7 +1099,9 @@ export function TranscriptView() {
     };
     const up = () => {
       document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
-      if (snapped) earcon.settle(); // one mark per completed drag, not per crossed line
+      if (!snapped) return;
+      if (projectGeneration() === home) useStore.getState().endSegmentResize();
+      earcon.settle(); // one mark per completed drag, not per crossed line
     };
     document.addEventListener("mousemove", move);
     document.addEventListener("mouseup", up);
