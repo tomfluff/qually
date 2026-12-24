@@ -62,9 +62,11 @@ export function alignLines(oldLines: Line[], newLines: Line[]): Alignment {
   for (let i = 0; i < p; i++) map.set(oldLines[i].id, newLines[i].id);
   for (let i = 0; i < s; i++) map.set(oldLines[oldLines.length - 1 - i].id, newLines[newLines.length - 1 - i].id);
 
+  let exact = p + s;
   const aMid = a.slice(p, a.length - s), bMid = b.slice(p, b.length - s);
   if (aMid.length && bMid.length && aMid.length * bMid.length <= MAX_CELLS) {
     const anchors = lcsPairs(aMid, bMid).map(([i, j]) => [i + p, j + p] as [number, number]);
+    exact += anchors.length;
     for (const [i, j] of anchors) map.set(oldLines[i].id, newLines[j].id);
 
     // Gaps between anchors: a line edited in place doesn't anchor, but it sits
@@ -82,7 +84,9 @@ export function alignLines(oldLines: Line[], newLines: Line[]): Alignment {
     }
   }
 
-  return { map, overlap: map.size / oldLines.length };
+  // With not one line the same, pairing the lines off by position says nothing:
+  // another interview of the same length would read as "100% in common".
+  return { map, overlap: exact ? map.size / oldLines.length : 0 };
 }
 
 // A segment survives if any of its lines survives: clamp to the outermost lines
@@ -100,6 +104,9 @@ export function remapSegment(seg: { start: number; end: number }, map: Map<numbe
   }
   return first === Infinity ? null : { start: map.get(first)!, end: map.get(last)! };
 }
+
+/** below this share of lines in common, it is another transcript */
+export const DIFFERENT = 0.25;
 
 export interface ImportPreview {
   total: number;     // segments currently on this transcript
@@ -141,6 +148,6 @@ export function previewImport(
     map, overlap, total: segs.length, remapped, dropped: segs.length - remapped,
     corrections: lostCorrections(oldLines, newLines, map),
     sections: stretches.length, sectionsDropped: stretches.length - stKept,
-    different: overlap < 0.25,
+    different: overlap < DIFFERENT,
   };
 }

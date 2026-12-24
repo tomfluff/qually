@@ -182,3 +182,19 @@ test("a hand-edited project file with fields of the wrong type opens with those 
   expect(open({ transcripts: { P01: { lines } }, stretches: [{ pid: "P01", start: 1, end: 2, dim: "d", value: "v" }] }).stretches).toHaveLength(1);
   expect(() => open({ transcripts: 5 })).toThrow(ProjectError);
 });
+
+// The converter prompt names every file transcript.csv, so a second interview
+// arrives under the first one's name.
+test("a different transcript under a loaded one's name asks, even when nothing is coded yet", async () => {
+  const file = (lines: string[]) => csv("transcript.csv", "line_id,speaker,text\n" + lines.map((t, i) => `${i + 1},P,${t}\n`).join(""));
+  await S().importFiles([file(["uno", "dos", "tres"])]);
+  await S().importFiles([file(["uno", "dos!", "tres", "cuatro"])]); // the same one, corrected: just goes in
+  expect(S().pendingImports).toHaveLength(0);
+  expect(S().transcripts.transcript.lines).toHaveLength(4);
+  // same number of lines, same speaker, not one line in common
+  await S().importFiles([file(["ichi", "ni", "san", "yon"])]);
+  expect(S().transcripts.transcript.lines[0].text).toBe("uno");
+  expect(S().pendingImports[0].preview.different).toBe(true);
+  S().resolveImport("new");
+  expect(S().tabs).toEqual(["transcript", "transcript (2)"]);
+});

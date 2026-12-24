@@ -36,9 +36,11 @@ export function ImportModal() {
         {p.different ? (
           <>
             <div className="imp-warn">
-              <b>This looks like a different transcript.</b> Only {pct}% of the coded transcript's
-              lines appear in the new file. Updating would throw away most of your coding for
-              little gain — import it as a separate transcript instead.
+              <b>This looks like a different transcript.</b> Only {pct}% of the loaded transcript's
+              lines appear in the new file. {p.total + p.sections > 0
+                ? <>Updating would throw away most of your coding for
+                  little gain — import it as a separate transcript instead.</>
+                : <>Updating would replace its text — import it as a separate transcript to keep both.</>}
             </div>
             <p className="about-lede">
               It has <b>{p.total} coded segment{p.total === 1 ? "" : "s"}</b>, of which only{" "}

@@ -8,7 +8,7 @@ import { collapseRuns, formatSegRef, norm, type CodedLine } from "../contract/se
 import { excerptOf, RESEARCHER } from "../contract/excerpt";
 import { mergeGroups, type Group } from "../merge";
 import { replaceAllIn, scopeFilter, type LineScope } from "../search";
-import { alignLines, previewImport, remapSegment, type ImportPreview } from "../align";
+import { DIFFERENT, alignLines, previewImport, remapSegment, type ImportPreview } from "../align";
 import { AiError, DEFAULT_MODEL } from "../ai/openai";
 import { hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
@@ -1600,7 +1600,11 @@ export const useStore = create<State>()(
               // which file the loaded one came from is not kept: either one
               // landing on the other asks, so Import as new can keep both
               const twoFiles = RESERVED_VIEWS.some((v) => pid === transcriptPid(v));
-              if (old && (twoFiles || segs.length || s.stretches.some((x) => x.pid === pid)
+              // another interview under the same name (the converter prompt calls
+              // every file transcript.csv) must not take the loaded one's place
+              // unasked, coded or not
+              const otherText = !!old?.lines.length && alignLines(old.lines, lines).overlap < DIFFERENT;
+              if (old && (twoFiles || otherText || segs.length || s.stretches.some((x) => x.pid === pid)
                 || s.answers.some((a) => a.points.some((pt) => pt.refs.some((r) => r.startsWith(`${pid}:`))))
                 || old.lines.some((l) => l.orig !== undefined) || losesTranslation)) {
                 const { map: _m, ...preview } = previewImport(segs, old.lines, lines,
