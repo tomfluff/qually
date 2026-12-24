@@ -193,9 +193,8 @@ export function DescribeModal({ initial, onClose }: {
                 {dropped.length > 0 && (
                   <p className="descDropped">
                     {dropped.length === (initial?.length ?? 0)
-                      ? <>None of the {dropped.length} code{dropped.length === 1 ? "" : "s"} you picked
-                        {dropped.length === 1 ? " has" : " have"} coded excerpts yet — tick others below.</>
-                      : <>{dropped.length} of the codes you picked {dropped.length === 1 ? "has" : "have"} no
+                      ? <>{dropped.join(", ")} {dropped.length === 1 ? "has" : "have"} no coded excerpts yet — tick others below.</>
+                      : <>{dropped.length} code{dropped.length === 1 ? " has" : "s have"} no
                         coded excerpts yet and {dropped.length === 1 ? "is" : "are"} not listed: {dropped.join(", ")}.</>}
                   </p>
                 )}
