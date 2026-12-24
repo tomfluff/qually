@@ -1641,7 +1641,7 @@ function SectionList({ onRun }: { onRun: (pid: string) => void }) {
                 can truthfully say about one session, not about six. */}
             <button className="nBtn" style={{ marginLeft: "auto" }}
               title={`Accept every proposed section in ${pid} — one Ctrl+Z takes it back`}
-              onClick={(e) => { refocus(e.currentTarget); useStore.getState().acceptSections(pid); }}>
+              onClick={(e) => { refocusNeighbour(e.currentTarget, ".bGroup", ".nGrp button"); useStore.getState().acceptSections(pid); }}>
               Accept all {cands.filter((c) => c.st.pid === pid).length}
             </button>
           </div>
@@ -1790,7 +1790,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
   const refocus = (from: HTMLElement) => refocusNeighbour(from, ".nInst", ".nActs button");
   const c = lensOf(SUBST_LENS)?.color;
   const writeAll = (pid: string, from: HTMLElement, skip?: typeof suspicious) => {
-    if (skip) focusGroupRow(from); else refocus(from);
+    if (skip) focusGroupRow(from); else refocusNeighbour(from, ".bGroup", ".nGrp button");
     const n = useStore.getState().applyFixes(pid, SUBST_LENS, lang, skip);
     // counted AFTER the write, from what is actually pending: a line whose write
     // would have dropped a skipped mark is left whole (see applyFixes), so its

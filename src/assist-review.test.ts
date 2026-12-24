@@ -73,3 +73,11 @@ test("Ask's scope remembers what was unticked, so what turns up later is in", ()
   expect(view).toMatch(/new Set\(askPidList\.filter\(\(p\) => !askOffPids\.includes\(p\)\)\)/);
   expect(view).toMatch(/new Set\(askCodeList\.map\(\(c\) => c\.id\)\.filter\(\(c\) => !askOffCodes\.includes\(c\)\)\)/);
 });
+
+// A group's button is in no row, so the walk to the next one found nothing and
+// focus went to the left pane, with another transcript's group still waiting
+test("Accept all and Write in all hand focus to the next transcript's own", () => {
+  const view = code("./components/AssistView.tsx");
+  expect(view).toMatch(/refocusNeighbour\(e\.currentTarget, "\.bGroup", "\.nGrp button"\); useStore\.getState\(\)\.acceptSections\(pid\)/);
+  expect(view).toMatch(/if \(skip\) focusGroupRow\(from\); else refocusNeighbour\(from, "\.bGroup", "\.nGrp button"\);/);
+});
