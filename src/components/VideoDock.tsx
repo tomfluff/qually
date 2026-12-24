@@ -127,6 +127,17 @@ export function loadGeom(): Geom {
   } catch { return DEFAULT; }
 }
 
+// The typed text is held while the field is in use: shown back as a number, a
+// lone "-" became 0 and the next digit a POSITIVE offset, so -5 couldn't be typed.
+function OffsetInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input type="number" step={1} value={draft ?? value} aria-label="Offset in seconds"
+      onChange={(e) => { setDraft(e.target.value); onChange(+e.target.value || 0); }}
+      onBlur={() => setDraft(null)} />
+  );
+}
+
 // The dock is ONE tree around ONE <video>, portaled into a host element that
 // MOVES between two homes: App's level (floating) and the sidebar's slot under
 // Events (docked). Rendering into a different container would remount the
@@ -748,8 +759,7 @@ export function VideoDock() {
   const stepper = (
     <div className="stepper">
       <button onClick={() => setOffset(offset - 1)} title="−1s" aria-label="Decrease offset by 1 second">−</button>
-      <input type="number" step={1} value={offset} aria-label="Offset in seconds"
-        onChange={(e) => setOffset(+e.target.value || 0)} />
+      <OffsetInput value={offset} onChange={setOffset} />
       <button onClick={() => setOffset(offset + 1)} title="+1s" aria-label="Increase offset by 1 second">+</button>
     </div>
   );

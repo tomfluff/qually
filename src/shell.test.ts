@@ -46,3 +46,9 @@ test("Help names the Settings tab that holds code patterns", () => {
 test("a stamp in Notes goes through the field, so Ctrl+Z can take it back", () => {
   expect(src("./components/NotesView.tsx")).toMatch(/if \(document\.execCommand\("insertText", false, ins\)\) return;/);
 });
+
+test("the video offset keeps what is being typed, so a negative one can be typed", () => {
+  const v = src("./components/VideoDock.tsx");
+  expect(v).toMatch(/value=\{draft \?\? value\}/);
+  expect(v).toMatch(/onChange=\{\(e\) => \{ setDraft\(e\.target\.value\); onChange\(\+e\.target\.value \|\| 0\); \}\}/);
+});
