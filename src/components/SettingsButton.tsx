@@ -340,7 +340,7 @@ export function SettingsButton() {
                     ))}
                   </div>
                 </div>
-                <div className="settings-note">The <b>!</b> on a segment whose excerpt keeps only its dominant speaker.</div>
+                <div className="settings-note">The <b>!</b> on a segment where a speaker the excerpt leaves out has 40% or more of the text.</div>
                 {/* section marks are not lanes: lanes carry CODES, these say
                     what a span of lines belongs to (condition, task, …) */}
                 <div className="set-h">Section marks</div>

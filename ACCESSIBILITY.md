@@ -210,7 +210,7 @@ most valuable thing anyone could do for this project:
 | Which code a segment is | code hue | one of six **patterns** on the lane bar — **opt-in**, see the caveat below |
 | Line is selected | accent tint | a **rail** down the left edge |
 | Segment is rejected | faded hue | vertical **stripes** + an outline, and a `REJ` tag in Browse |
-| Mixed-speaker excerpt | amber | a **`!`** badge |
+| Near-balanced speakers in a segment | amber | a **`!`** badge |
 | AI: likely mis-transcription | amber | **dotted** underline |
 | AI: which noticing lens | lens hue | **underline style** (wavy / double / dashed / thick / boxed / over-and-under for a proposed substitution) |
 | Mark is an unjudged AI proposal | faded hue | **stripes** on its gutter band (its label pill is welded to that band), and on the minimap a **hairline border** around a ghost fill |
