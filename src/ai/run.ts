@@ -24,8 +24,9 @@ export const addTally = (a: RunTally, b: Partial<RunTally>): RunTally => ({
 
 export type RunEnd =
   | { kind: "done" }
-  | { kind: "stopped" }
-  | { kind: "failed"; at: number; error: string };
+  /** billed: what the request in flight cost is known, and in the tally */
+  | { kind: "stopped"; billed?: boolean }
+  | { kind: "failed"; at: number; error: string; billed?: boolean };
 
 /** The four ways a finished run can have landed nothing, plus "some". */
 export type Yield = "landed" | "nothing-found" | "all-unusable" | "all-decided" | "mixed-nothing";
@@ -75,9 +76,10 @@ export function requestStory(statuses: ReqStatus[], end: RunEnd, landed: number,
       : `${landed} ${landed === 1 ? noun[0] : noun[1]} landed and ${landed === 1 ? "is" : "are"} kept.`}`);
   }
   if (inflight.length) {
+    const billed = end.kind !== "done" && end.billed;
     out.push(end.kind === "stopped"
-      ? `${reqs(inflight, total, label)} had left your device when you stopped; it may be billed, and its answer was ignored.`
-      : `${reqs(inflight, total, label)} failed after it left your device; it may be billed.`);
+      ? `${reqs(inflight, total, label)} had left your device when you stopped; it ${billed ? "was" : "may be"} billed, and its answer was ignored.`
+      : `${reqs(inflight, total, label)} failed after it left your device; it ${billed ? "was" : "may be"} billed.`);
   }
   if (never.length) {
     out.push(`${reqs(never, total, label)} ${never.length === 1 ? "was" : "were"} never sent.`);

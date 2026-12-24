@@ -114,7 +114,12 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
           </>
         )}
         {children}
-        <div className="imp-stats"><div>Cost: <b>${tally.costUsd.toFixed(4)}</b> · every request is in the AI log</div></div>
+        {/* the total holds only what OpenAI reported: a request cut off on the way may be billed on top */}
+        <div className="imp-stats"><div>
+          {end.kind !== "done" && !end.billed && statuses.includes("inflight")
+            ? <>Cost so far: <b>${tally.costUsd.toFixed(4)}</b>, not counting the request that {end.kind === "failed" ? "failed" : "was stopped"}</>
+            : <>Cost: <b>${tally.costUsd.toFixed(4)}</b></>} · every request is in Export → AI log (.csv)
+        </div></div>
       </div>
       <div className="imp-actions">
         {landed && onReview && <button className="btn primary" onClick={onReview}>{reviewLabel ?? "Review on the map"}</button>}

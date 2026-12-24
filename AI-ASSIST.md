@@ -123,7 +123,8 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   which carries the count ("Done: 4 candidate codings"), never to a button. A
   failure is `role=alert`, in one place. Stopped and Failed say which requests
   finished and what they landed (kept), which one was in flight (it left the
-  device and may be billed; its answer is ignored), and which were never sent.
+  device and may be billed; its answer is ignored), and which were never sent. When
+  its cost never came back, the total says it leaves that request out.
 - **Try again** resends only the requests that never completed, under the same
   run, and only while the approved inputs are unchanged (a fingerprint of lines,
   codes, speakers, model and redaction terms). Beside it on every Stopped or Failed

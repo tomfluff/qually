@@ -214,7 +214,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               </div>
               <pre className="nicescroll sumDraft">{draft}</pre>
             </div>
-            <div className="imp-stats"><div>Cost: <b>${cost.toFixed(4)}</b> · every request is in the AI log</div></div>
+            <div className="imp-stats"><div>Cost: <b>${cost.toFixed(4)}</b> · every request is in Export → AI log (.csv)</div></div>
           </div>
           <div className="imp-actions">
             <button className="btn primary" onClick={() => saveDraft(pid)}>

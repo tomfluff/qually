@@ -22,3 +22,19 @@ it("says 'they named' after several unusable answers, and 'it named' after one",
   expect(receipt(0, 3)).toContain("all 3 answers were unusable (they named");
   expect(receipt(0, 1)).toContain("its one answer was unusable (it named");
 });
+
+it("says the cost leaves out a request whose cost never came back, and only then", () => {
+  const ended = (statuses: RunState["statuses"], end: RunState["end"]) => renderToStaticMarkup(createElement(RunReceipt, {
+    name: "Suggest codes", noun: ["candidate coding", "candidate codings"], where: "waiting", onClose: () => {},
+    state: { phase: "ended", runId: "r", statuses, tally: { ...emptyTally(), costUsd: 0.01 }, end, fingerprint: "", at: "" } as RunState,
+  })).replace(/<[^>]+>/g, "");
+  expect(ended(["done", "inflight"], { kind: "failed", at: 1, error: "x" }))
+    .toContain("Cost so far: $0.0100, not counting the request that failed");
+  expect(ended(["inflight"], { kind: "stopped" })).toContain("not counting the request that was stopped");
+  // the answer could not be used, but OpenAI said what it cost
+  const known = ended(["done", "inflight"], { kind: "failed", at: 1, error: "x", billed: true });
+  expect(known).toContain("it was billed");
+  expect(known).toContain("Cost: $0.0100 ");
+  // stopped between requests: nothing was on the way
+  expect(ended(["done", "never"], { kind: "stopped" })).toContain("Cost: $0.0100 ");
+});

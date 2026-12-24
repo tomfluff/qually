@@ -96,6 +96,7 @@ export function useAiRun() {
     earcon.aiStart();
     let i = -1;
     let mark = "";
+    let billed = false; // the request that ended the run came back with its cost
     try {
       for (const k of which) {
         // Stop between requests: nothing more is sent, and the next one never left
@@ -125,6 +126,7 @@ export function useAiRun() {
           // cost (above), and ignored: send() landed nothing. The request stays
           // "in flight" for the receipt, which says exactly that.
           tally = addTally(tally, { costUsd: usage.costUsd });
+          billed = true;
           i = -1;
           throw Object.assign(new Error("stopped"), { name: "AbortError" });
         }
@@ -146,13 +148,13 @@ export function useAiRun() {
       // whether or not an answer came back (logAiIncomplete).
       if (i >= 0) useStore.getState().logAiIncomplete(e, { ...spec.call(i), runId: base.runId });
       if (mark) clearOnceSaved(mark);
-      if (e instanceof AiError && e.usage) tally = addTally(tally, { costUsd: e.usage.costUsd });
+      if (e instanceof AiError && e.usage) { tally = addTally(tally, { costUsd: e.usage.costUsd }); billed = true; }
       const stopped = (e as Error)?.name === "AbortError";
       if (!stopped) earcon.error();
       put({
         phase: "ended", statuses: [...statuses], tally,
-        end: stopped ? { kind: "stopped" } : {
-          kind: "failed", at,
+        end: stopped ? { kind: "stopped", billed } : {
+          kind: "failed", at, billed,
           // an AiError is already worded for the researcher; anything else is not
           error: e instanceof AiError ? e.message : `Unexpected error: ${e instanceof Error ? e.message : String(e)}`,
         },
