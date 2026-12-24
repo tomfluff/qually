@@ -85,13 +85,13 @@ export function SegmentPopover({ sid, x, y, onClose }: {
       <div>
         <span className="swatch" style={{ display: "inline-block", width: 11, height: 11, borderRadius: 3, background: codebook[seg.code]?.color || "#999", marginRight: 6 }} />
         <strong>{seg.code}</strong>
-        <span className="meta">  ·  {seg.pid}:{range}  ·  {seg.proposedBy}/{seg.status}</span>
+        <span className="meta">  ·  {seg.pid}:{range}  ·  {seg.proposedBy === "(default)" ? "no name" : seg.proposedBy} · {seg.status}</span>
       </div>
       {closeCall && (
-        <div className="pop-warn"><Icon name="alert-triangle" size={14} /> Near-balanced speakers — {droppedText} {droppedLines === 1 ? "is" : "are"} not in this excerpt. Check this segment.</div>
+        <div className="pop-warn"><Icon name="alert-triangle" size={14} /> Two speakers share this segment almost evenly. {droppedText} {droppedLines === 1 ? "is" : "are"} not in the excerpt.</div>
       )}
       {!closeCall && dropped.length > 0 && (
-        <div className="pop-drop">{droppedText} {droppedLines === 1 ? "is" : "are"} not in this excerpt.</div>
+        <div className="pop-drop">{droppedText} {droppedLines === 1 ? "is" : "are"} not in the excerpt.</div>
       )}
       {grounds.length > 0 && (
         <div className="pop-grounds">
@@ -99,7 +99,7 @@ export function SegmentPopover({ sid, x, y, onClose }: {
           {grounds.map((q, i) => <span key={i} className="pop-ground">“{q}”</span>)}
         </div>
       )}
-      <textarea value={seg.notes} placeholder="Notes" onChange={(e) => setNotes(sid, e.target.value)} />
+      <textarea value={seg.notes} placeholder="Add a note" onChange={(e) => setNotes(sid, e.target.value)} />
       <div className="row">
         <button className="btn danger" onClick={() => { deleteSegment(sid); onClose(); }}>Delete</button>
         {seg.status !== "accepted" && seg.status !== "rejected" ? (
@@ -115,7 +115,7 @@ export function SegmentPopover({ sid, x, y, onClose }: {
           </button>
         )}
         <button className="btn copy" onClick={() => { const t = segText(); if (t) navigator.clipboard.writeText(t); }}
-          title="Copy the segment (Ctrl+C)"><Icon name="copy" size={16} /></button>
+          title="Copy (Ctrl+C)"><Icon name="copy" size={16} /></button>
         <button className="btn iconclose" onClick={onClose} title="Close"><Icon name="x" size={16} /></button>
       </div>
     </div>

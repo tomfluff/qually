@@ -81,7 +81,7 @@ export function EventList({ pid }: { pid: string }) {
         </button>
         {open && (
           <button className="sortchip" onClick={() => setUi({ eventSort: sort === "type" ? "time" : "type" })}
-            title={sort === "type" ? "Grouped by type — switch to time order" : "In time order — switch to grouping by type"}
+            title={sort === "type" ? "Sort by time" : "Group by type"}
             aria-label={sort === "type" ? "Grouped by type. Switch to time order." : "In time order. Switch to grouping by type."}>
             {sort === "type" ? "By type" : "By time"}
           </button>
@@ -103,7 +103,7 @@ export function EventList({ pid }: { pid: string }) {
                     {/* right = folded shut, down = spilled open — the file-tree convention */}
                     <Icon name={closed ? "chevron-right" : "chevron-down"} size={fs - 1} />
                     <span className="evdot" style={{ background: markerColor(key, colors) }}
-                      title="Right-click to recolor"
+                      title="Right-click to recolour"
                       onContextMenu={(e) => {
                         e.preventDefault(); e.stopPropagation();
                         openColorPicker(markerColor(key, colors),
@@ -171,7 +171,7 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
         openColorPicker(markerColor(evkey, colors),
           (v) => useStore.getState().setMarkerColor(evkey, v), { x, y }, opener.current); // the menu's own spot: Enter has no pointer position
       }}>
-        <span className="evdot" style={{ background: markerColor(evkey, colors) }} /> Change color…
+        <span className="evdot" style={{ background: markerColor(evkey, colors) }} /> Recolour…
       </button>
     </div>
   );

@@ -54,8 +54,8 @@ test("a narrow dock goes icon-only first, then moves Offset into the ⋯ menu, n
   expect(tsx).toMatch(/className="vmorerow">\s*<span className="vlabel">Offset<\/span>\{stepper\}/);
   expect(tsx).toMatch(/<div className="vminor">[\s\S]*?\{stepper\}/);
   // the labelled buttons keep their names when the labels go
-  expect(tsx).toMatch(/className="vbtn vlab" [^>]*aria-label="Go to the transcript line playing now"/);
-  expect(tsx).toMatch(/className="vbtn vlab accentline" [^>]*aria-label="Add a session event at the playhead"/);
+  expect(tsx).toMatch(/className="vbtn vlab" [^>]*aria-label="Go to the line playing now"/);
+  expect(tsx).toMatch(/className="vbtn vlab accentline" [^>]*aria-label="Add an event at the current time"/);
 
   // a wide dock keeps everything, a narrow one steps only as far as its gates say
   expect(vdockLevel(460, 12.4, "float")).toBe(0);
@@ -286,7 +286,7 @@ test("the video divider saves only a real change, never 0 from a drag, and a dou
   expect(ev).toMatch(/const reset = onReset && \(\(\) => \{ onReset\(\); preview\?\.\(null\); \}\);/);
   expect(ev).toMatch(/onDoubleClick=\{reset\}/);
   expect(ev).toMatch(/if \(e\.key === "Enter" && reset\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); reset\(\); return; \}/);
-  expect(tsx).toMatch(/hint="[^"]*Double-click or press Enter for its natural height\."/);
+  expect(tsx).toMatch(/hint="[^"]*Double-click or press Enter to reset\."/);
   expect(tsx).toMatch(/onReset=\{\(\) => useStore\.getState\(\)\.setUi\(\{ videoDockHeight: 0 \}\)\}/);
 });
 

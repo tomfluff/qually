@@ -767,9 +767,9 @@ export function VideoDock() {
   // observation. `time` re-renders on timeupdate, so this tracks.
   const preRoll = playheadSec() === null;
   const markTitle = preRoll
-    ? "The playhead is before the transcript starts \u2014 nothing to mark yet"
-    : "Add a session event at the playhead";
-  const syncTitle = "Select the transcript line playing now, and scroll to it";
+    ? "The video hasn't reached the transcript yet"
+    : "Add an event at the current time (E)";
+  const syncTitle = "Go to the line playing now";
   const stepper = (
     <div className="stepper">
       <button onClick={() => setOffset(offset - 1)} title="−1s" aria-label="Decrease offset by 1 second">−</button>
@@ -792,8 +792,8 @@ export function VideoDock() {
   // and the floating panel. Offered only where docking can hold (see canDock).
   const dockToggle = canDock && (
     <button className="vbtn icononly ghost vdocktoggle" onClick={() => setDocked(!docked)}
-      title={docked ? "Undock: float the video over the transcript" : "Dock the video in the sidebar, under Events"}
-      aria-label={docked ? "Undock the video, float it over the transcript" : "Dock the video in the sidebar"}>
+      title={docked ? "Float over the transcript" : "Dock in the sidebar"}
+      aria-label={docked ? "Float the video over the transcript" : "Dock the video in the sidebar"}>
       <Icon name={docked ? "dock-out" : "dock-in"} size={fs + 2} />
     </button>
   );
@@ -821,7 +821,7 @@ export function VideoDock() {
           the picture's height — the codes give the room, never Events */}
       {docked && !shut && cur && (
         <HeightGrip height={picH} label="Resize the video" {...VIDEO_H} room={codesRoom}
-          hint="Drag, or use the arrow keys, to resize. Double-click or press Enter for its natural height."
+          hint="Drag or use the arrow keys. Double-click or press Enter to reset."
           onReset={() => useStore.getState().setUi({ videoDockHeight: 0 })}
           target={(g) => g.parentElement!.querySelector("video")!}
           // null: back to the stored height (a drag that ended where it began, a reset)
@@ -848,8 +848,8 @@ export function VideoDock() {
               {/* top control: find the current playback position in the transcript.
                   Floating, the strip is also a drag handle (like vhead) — buttons/inputs opt out. */}
               <button className="vbtn vlab" onClick={syncToLine} title={syncTitle}
-                aria-label="Go to the transcript line playing now">
-                <Icon name="target" size={fs + 2} /> <span className="vlbl">Transcript</span>
+                aria-label="Go to the line playing now">
+                <Icon name="target" size={fs + 2} /> <span className="vlbl">Find line</span>
               </button>
               {/* the twin of "Transcript": that one takes the playhead TO the text,
                   this one leaves a note AT the playhead. Only offered while you're
@@ -857,8 +857,8 @@ export function VideoDock() {
                   that transcript, so marking from another tab would file it wrong. */}
               {owning && (
                 <button className="vbtn vlab accentline" disabled={preRoll} onClick={markAt}
-                  title={markTitle} aria-label="Add a session event at the playhead">
-                  <Icon name="bookmark" size={fs + 2} /> <span className="vlbl">Mark</span>
+                  title={markTitle} aria-label="Add an event at the current time">
+                  <Icon name="bookmark" size={fs + 2} /> <span className="vlbl">Add event</span>
                 </button>
               )}
               <span style={{ flex: 1 }} />
@@ -885,8 +885,8 @@ export function VideoDock() {
       ) : (!shut && (
         <div className="vbody">
           <div className="vempty">
-            <div>{unplayable?.pid === pid ? `This browser can't play ${unplayable.name}.` : `No media loaded for ${pid}.`}</div>
-            <button className="btn" style={{ marginTop: 8 }} onClick={() => fileRef.current?.click()}>Choose video/audio</button>
+            <div>{unplayable?.pid === pid ? `This browser can't play ${unplayable.name}.` : `No video or audio for ${pid} yet.`}</div>
+            <button className="btn" style={{ marginTop: 8 }} onClick={() => fileRef.current?.click()}>Choose a file…</button>
           </div>
         </div>
       ))}
@@ -919,11 +919,11 @@ export function VideoDock() {
             {(shut || docked) && owning && (
               <>
                 <button className="vbtn icononly vshort" data-act="sync" onClick={syncToLine} title={syncTitle}
-                  aria-label="Go to the transcript line playing now">
+                  aria-label="Go to the line playing now">
                   <Icon name="target" size={fs + 2} />
                 </button>
                 <button className="vbtn icononly accentline vshort" data-act="mark" disabled={preRoll} onClick={markAt}
-                  title={markTitle} aria-label="Add a session event at the playhead">
+                  title={markTitle} aria-label="Add an event at the current time">
                   <Icon name="bookmark" size={fs + 2} />
                 </button>
                 {!docked && moreButton}
@@ -935,7 +935,7 @@ export function VideoDock() {
             </button>
             {"pictureInPictureEnabled" in document && document.pictureInPictureEnabled && (
               <button className={"vbtn icononly vpip" + (pip ? " on" : "")} data-act="pip" onClick={() => void togglePip()}
-                title={pip ? "Bring the video back to the dock" : "Pop the video out — a floating window you can move to another screen; every control here still drives it"}
+                title={pip ? "Bring the video back" : "Open in its own window. These controls still work."}
                 aria-label={pip ? "Exit picture-in-picture" : "Open picture-in-picture"} aria-pressed={pip}>
                 <Icon name="pip" size={fs + 2} />
               </button>
@@ -975,7 +975,7 @@ export function VideoDock() {
         {!docked && onTranscript && (
           <button className="vbtn icononly ghost" onClick={toggleShut}
             title={shut ? "Expand" : "Collapse to audio"}
-            aria-label={shut ? "Expand the video dock" : "Collapse the video dock to audio"}
+            aria-label={shut ? "Show the video" : "Collapse the video to audio"}
             aria-expanded={!shut}>
             <Icon name={shut ? "chevron-up" : "chevron-down"} size={fs + 3} />
           </button>
@@ -995,7 +995,7 @@ export function VideoDock() {
               </button>
               <button className="vspeeditem" data-act="mark" disabled={preRoll} title={markTitle}
                 onClick={() => { setMoreMenu(null); markAt(); }}>
-                <Icon name="bookmark" size={fs + 2} /> Mark an event here
+                <Icon name="bookmark" size={fs + 2} /> Add event here
               </button>
             </>
           )}
@@ -1022,7 +1022,7 @@ export function VideoDock() {
           sidebar's own edge sizes it. */}
       {cur && !shut && !docked && (
         <div className="vresize" onMouseDown={startResize} title="Resize"
-          role="slider" tabIndex={0} aria-label="Video dock width"
+          role="slider" tabIndex={0} aria-label="Video width"
           aria-valuemin={Math.round(wb.min)} aria-valuemax={Math.round(wb.max)}
           aria-valuenow={Math.round(renderedW)}
           onKeyDown={(e) => {

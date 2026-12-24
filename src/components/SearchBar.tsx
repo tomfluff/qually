@@ -221,7 +221,7 @@ export function SearchBar() {
     if (unseen()) { goTo(cur); return; }
     const next = replaceOccurrence(line.text, query, cur.occ, replText);
     if (next === line.text) { // it already reads that way — say so, don't claim an edit
-      announce("Already written that way — moved on");
+      announce("Already the same. Moved to the next.");
       step(1);
       return;
     }
@@ -305,8 +305,8 @@ export function SearchBar() {
           {scope === "tab" && (
             <button className="btn iconbtn" aria-expanded={repOpen} aria-controls="searchReplaceRow"
               onClick={() => setRepOpen((v) => !v)}
-              title={repOpen ? "Hide replace" : "Replace what you find"}
-              aria-label={repOpen ? "Hide replace" : "Replace what you find"}>
+              title={repOpen ? "Hide replace" : "Replace"}
+              aria-label={repOpen ? "Hide replace" : "Show replace"}>
               <Icon name="replace" size={16} />
             </button>
           )}
@@ -315,7 +315,7 @@ export function SearchBar() {
           <button className={"btn iconbtn filt" + (filtered ? " on" : "")}
             aria-expanded={filtOpen} aria-controls="searchFilterRow"
             onClick={() => setFiltOpen((v) => !v)}
-            title={filtered ? `Filtered to ${filtSays}` : "Search only one speaker, or a stretch of the session"}
+            title={filtered ? `Filtered to ${filtSays}` : "Filter by speaker or range"}
             aria-label={filtered ? `Filter, on: ${filtSays}` : "Filter what is searched"}>
             <Icon name="filter" size={16} />
           </button>
@@ -345,7 +345,7 @@ export function SearchBar() {
                   dropped — a select whose value is in no option renders blank
                   while the filter goes on hiding every hit */}
               {speaker && !speakers.includes(speaker) &&
-                <option value={speaker}>{speaker} — not in this transcript</option>}
+                <option value={speaker}>{speaker} (not in this transcript)</option>}
             </select>
             <label className="searchfiltlab" htmlFor="searchRange">Range</label>
             <input id="searchRange" ref={rangeRef} className="searchinput searchrange" value={range}
@@ -360,13 +360,12 @@ export function SearchBar() {
                 a disabled button onto <body> — park it on the range field, the
                 same rescue Replace performs when the list empties */}
             <button className="btn" disabled={!speaker && !range.trim()}
-              onClick={() => { narrow({ speaker: "", range: "" }); rangeRef.current?.focus(); }}
-              title="Search the whole transcript again">Clear</button>
+              onClick={() => { narrow({ speaker: "", range: "" }); rangeRef.current?.focus(); }}>Clear</button>
             {/* role=alert, not status: the span mounts already holding its text,
                 and screen readers only announce a live region INSERTED with
                 content when it is an alert (same as AddEventModal's error) */}
             {badRange && <span className="searchbad" id="searchRangeErr" role="alert">
-              Reads as lines <b>12-40</b> or times <b>3:00-12:30</b>. One end may be left off.
+              Use lines (<b>12-40</b>) or times (<b>3:00-12:30</b>). Either end can be blank.
             </span>}
           </div>
         </div>
@@ -378,7 +377,7 @@ export function SearchBar() {
         // line can tell. Replace all is there for when they have seen enough.
         <div className="searchrow searchrep" id="searchReplaceRow">
           <div className="searchmain">
-            <input ref={replRef} className="searchinput" value={repl} placeholder={wrap ? "Beacon" : "Replace with…"}
+            <input ref={replRef} className="searchinput" value={repl} placeholder={wrap ? "Name or word" : "Replace with…"}
               aria-label={wrap ? "Replace with, wrapped in square brackets" : "Replace with"}
               onChange={(e) => setRepl(e.target.value)}
               onKeyDown={(e) => {
@@ -388,16 +387,16 @@ export function SearchBar() {
               aria-label="Wrap the replacement in square brackets"
               onClick={() => setWrap((v) => !v)}
               title={wrap
-                ? "Writing it in as [a substitution] — your word, not the participant's. Click to insert it plain."
-                : "Inserting the text as typed. Click to wrap it in square brackets."}>
+                ? "Adds [brackets] to show the word is yours. Click to turn off."
+                : "Add [brackets] to show the word is yours"}>
               <Icon name="brackets" size={18} />
             </button>
             <button className="btn" onClick={replaceOne} disabled={!tabMatches.length || !repl.trim()}
-              title="Replace this one and move to the next (Enter)">Replace</button>
+              title="Replace and go to next (Enter)">Replace</button>
             <button className="btn" onClick={() => step(1)} disabled={!tabMatches.length}
-              title="Leave this one as it is and move to the next">Skip</button>
+              title="Go to next without replacing">Skip</button>
             <button className="btn" onClick={replaceEvery} disabled={!tabMatches.length || !repl.trim()}
-              title={`Replace every occurrence ${filtered ? `within the filter (${filtSays})` : `in ${active}`} — one undo takes it all back`}>All</button>
+              title={`Replace all ${filtered ? `within the filter (${filtSays})` : `in ${active}`}. You can undo this.`}>Replace all</button>
           </div>
         </div>
       )}

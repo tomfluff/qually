@@ -144,7 +144,7 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
         {/* the NOTE leads and takes focus: it is the only field you always fill in.
             Time arrives prefilled from the line, and the type is often left blank. */}
         <textarea className="signinput addev-text" rows={3} value={text} autoFocus
-          aria-label="The note" placeholder="What you observed…"
+          aria-label="The note" placeholder="What happened?"
           onChange={(e) => setText(e.target.value)} />
         {/* labeled: "custom" in a bare box and a bare timecode were two mystery
             fields to anyone seeing the card cold */}
@@ -154,7 +154,7 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
           </label>
           <label className="addev-field addev-field-time"><span className="addev-lab">Time</span>
             <input className="signinput addev-time" value={time}
-              aria-label="Event time, on the transcript clock"
+              aria-label="Event time in the transcript"
               aria-invalid={err !== null} aria-describedby={err ? "addev-err" : undefined}
               onChange={(e) => { setTime(e.target.value); setErr(null); }} />
           </label>
@@ -183,8 +183,8 @@ function TypeCombobox({ value, onChange }: { value: string; onChange: (v: string
       value={value}
       onChange={onChange}
       options={types.map(([name, count]) => ({ name, count, color: markerColor(name, colors) }))}
-      placeholder="Custom"
-      ariaLabel="Event type — pick an existing one or write a new one"
+      placeholder="New type"
+      ariaLabel="Event type. Pick one or write a new one"
       listId="addev-types"
       className="addev-typewrap"
       openOn="focus"

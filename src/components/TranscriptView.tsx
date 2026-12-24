@@ -362,7 +362,7 @@ export function TranscriptView() {
       band.title = `${st.dim}: ${st.value} · lines ${st.start}–${st.end}`;
       // compact: no pill, so the band stands in for it — its label, its click
       if (ctx.compact) {
-        band.title += st.status === "candidate" ? " — proposed; click to accept or reject" : " — click to edit";
+        band.title += st.status === "candidate" ? ". Suggested: click to accept or reject" : ". Click to edit";
         band.dataset.si = String(ctx.si.get(st) ?? -1);
       }
       band.style.cssText = `left:${baseX + ctx.leadIn + col * ctx.colW + ctx.pillW}px;` +
@@ -422,8 +422,8 @@ export function TranscriptView() {
       el.className = "stFloatLabel" + (st.status === "candidate" ? " stCand" : "");
       el.textContent = st.value;
       el.title = st.status === "candidate"
-        ? `Proposed: ${st.dim}: ${st.value} · lines ${st.start}–${st.end} — click to accept or reject`
-        : `${st.dim}: ${st.value} · lines ${st.start}–${st.end} — click to edit`;
+        ? `${st.dim}: ${st.value} · lines ${st.start}–${st.end}. Suggested: click to accept or reject`
+        : `${st.dim}: ${st.value} · lines ${st.start}–${st.end}. Click to edit`;
       const c = stretchColorOf(st.value, ctx.colors, ctx.dark);
       el.style.cssText = `left:${baseX + ctx.leadIn + col * ctx.colW}px;` +
         `font-size:${ctx.labelPx}px;background:${c};color:${inkOn(c)};width:${ctx.pillW}px;`;
@@ -1185,7 +1185,7 @@ export function TranscriptView() {
   };
 
   if (!transcript) {
-    return <div className="empty">Import transcript CSVs to begin (Import, in the toolbar).</div>;
+    return <div className="empty">Import a transcript to begin.</div>;
   }
 
   const { shorts, spkWidth, lidWidth } = spkCols!; // guarded by the !transcript return above
@@ -1317,8 +1317,8 @@ export function TranscriptView() {
         stretches={stretchCtx?.list ?? []} stretchDimList={stretchCtx?.dims ?? []} />
         {selOff && (
           <button ref={returnRef} className={`backtosel ${selOff}`} onClick={backToSelection}
-            style={{ fontSize: sidebarFontSize }} aria-label="Scroll back to your selected line(s)">
-            <Icon name={selOff === "up" ? "arrow-up" : "arrow-down"} size={sidebarFontSize + 2} /> <span className="retlbl">return</span>
+            style={{ fontSize: sidebarFontSize }} aria-label="Back to selection">
+            <Icon name={selOff === "up" ? "arrow-up" : "arrow-down"} size={sidebarFontSize + 2} /> <span className="retlbl">Back to selection</span>
           </button>
         )}
       <ReadingSettings active={active} groups={groups} />
@@ -1456,7 +1456,7 @@ function MarkerRow({ marker, offset, tsSample, colors, showLid, stretchW, onEdit
           onBlur={save} />
       ) : (
         <span className="mklabel" onDoubleClick={() => { setValue(marker.label); setEditing(true); }}
-          title="Double-click to edit">
+          title="Double-click to edit the note. Right-click to recolour.">
           {/* no note yet: the TYPE stands in as the text, not a "(no text)" shrug —
               it's what the hotkey recorded, and the only honest thing to show.
               Bracketed italics say "stand-in", not the note's own words. */}
@@ -1579,27 +1579,27 @@ function StretchMenu({ x, y, start, end, after, pid, onAddEvent, edit, onEditLin
         </button>
         <button onClick={() => { onEditLine(); onClose(); }}>
           <span className="stLead"><Icon name="pencil" size={15} /></span>
-          Edit the text of line {edit}…
+          Edit line {edit}…
         </button>
         <button onClick={() => setMode("mark")}>
           <span className="stLead"><Icon name="bookmark" size={15} /></span>
-          Mark {span} as…
+          Mark {span} as a section…
         </button>
       </>) : (<>
         {/* the same contract the event card states in its own header: no Back
             row, because Escape cancels and clicking away closes, as everywhere */}
-        <div className="ctxhead">Mark {span} as
+        <div className="ctxhead">Section for {span}
           <span className="stHint">Enter to save · Esc to cancel</span></div>
         <div className="stForm">
           {/* Autofocus must not unfurl a list over the menu before it is asked
               for; typing, clicking, or Down is the explicit request. */}
           <CreatableCombobox value={dim} onChange={setDim} options={dimOptions} listId="stretch-dims"
-            placeholder="condition" ariaLabel="Dimension — pick an existing one or write a new one"
+            placeholder="condition" ariaLabel="Section type. Pick one or write a new one"
             className="stComboWrap" openOn="click" openOnArrowDown
             createLabel={(name) => `New “${name}”`}
             autoFocus onCommit={() => ref.current?.querySelectorAll("input")[1]?.focus()} />
           <CreatableCombobox value={value} onChange={setValue} options={valueOptions} listId="stretch-values"
-            placeholder="baseline" ariaLabel="Value — pick an existing one or write a new one"
+            placeholder="baseline" ariaLabel="Section label. Pick one or write a new one"
             className="stComboWrap" openOn="click" openOnArrowDown
             createLabel={(name) => `New “${name}”`} onCommit={mark} />
           <button className="btn primary" disabled={!dim.trim() || !value.trim()} onClick={mark}>Mark</button>
@@ -1630,7 +1630,7 @@ function StretchMenu({ x, y, start, end, after, pid, onAddEvent, edit, onEditLin
               announce(`Accepted ${st.dim}: ${st.value}, lines ${st.start} to ${st.end}`);
               onClose();
             }}>Accept</button>
-            <button className="btn" title="Not this — and do not propose it again"
+            <button className="btn" title="Reject. It won't be suggested again. Ctrl+Z undoes it."
               onClick={() => {
                 useStore.getState().setStretchStatus(i, "rejected");
                 announce(`Rejected ${st.dim}: ${st.value}, lines ${st.start} to ${st.end}`);
@@ -1641,8 +1641,8 @@ function StretchMenu({ x, y, start, end, after, pid, onAddEvent, edit, onEditLin
         </div>
       ) : (
         <button key={i} className="stUnmark"
-          title={`Remove this mark (lines ${st.start}–${st.end})`}
-          onClick={() => { useStore.getState().unmarkStretch(i); announce(`Unmarked ${st.dim}: ${st.value}`); onClose(); }}>
+          title={`Remove this section (lines ${st.start}–${st.end})`}
+          onClick={() => { useStore.getState().unmarkStretch(i); announce(`Removed section ${st.dim}: ${st.value}`); onClose(); }}>
           <span className="stLead"><span className="stDot" style={{ background: stretchColorOf(st.value, stColors, dark) }} /></span>
           {st.dim}: {st.value} <span className="stRange">{st.start}–{st.end}</span>
           <Icon name="x" size={14} />
@@ -1701,7 +1701,7 @@ function StretchPillMenu({ x, y, si, onClose }: {
   if (st.status === "candidate") {
     return (
       <div ref={ref} className="ctxmenu stretchMenu" role="dialog"
-        aria-label={`Proposed section ${st.dim}: ${st.value}, lines ${st.start} to ${st.end}`}
+        aria-label={`Suggested section ${st.dim}: ${st.value}, lines ${st.start} to ${st.end}`}
         onKeyDown={arrows} style={{ left: x, top: y, fontSize: fs }}>
         <div className="ctxhead">{st.dim}: {st.value} <span className="stRange">{st.start}–{st.end}</span></div>
         <div className="stCandRow" style={{ border: "none", background: "none", padding: 0 }}>
@@ -1712,7 +1712,7 @@ function StretchPillMenu({ x, y, si, onClose }: {
               announce(`Accepted ${st.dim}: ${st.value}, lines ${st.start} to ${st.end}`);
               onClose();
             }}>Accept</button>
-            <button className="btn" title="Not this — and do not propose it again"
+            <button className="btn" title="Reject. It won't be suggested again. Ctrl+Z undoes it."
               onClick={() => {
                 useStore.getState().setStretchStatus(si, "rejected");
                 announce(`Rejected ${st.dim}: ${st.value}, lines ${st.start} to ${st.end}`);
@@ -1731,10 +1731,10 @@ function StretchPillMenu({ x, y, si, onClose }: {
       <div className="stForm">
         {/* Focus lands in this menu without opening suggestions over its rows. */}
         <CreatableCombobox value={dim} onChange={setDim} options={dimOptions} listId="stretch-pill-dims"
-          placeholder="condition" ariaLabel="Dimension" className="stComboWrap"
+          placeholder="condition" ariaLabel="Section type" className="stComboWrap"
           openOn="click" openOnArrowDown createLabel={(name) => `New “${name}”`} />
         <CreatableCombobox value={value} onChange={setValue} options={valueOptions} listId="stretch-pill-values"
-          placeholder="baseline" ariaLabel="Value" className="stComboWrap"
+          placeholder="baseline" ariaLabel="Section label" className="stComboWrap"
           openOn="click" openOnArrowDown createLabel={(name) => `New “${name}”`} onCommit={save} />
         <button className="btn primary" disabled={!changed || !dim.trim() || !value.trim()} onClick={save}>Save</button>
       </div>
@@ -1751,15 +1751,15 @@ function StretchPillMenu({ x, y, si, onClose }: {
         }, at);
       }}>
         <span className="stLead"><span className="stDot" style={{ background: cur }} /></span>
-        Change colour…
+        Recolour…
       </button>
       <button onClick={() => {
         useStore.getState().unmarkStretch(si);
-        announce(`Unmarked ${st.dim}: ${st.value}`);
+        announce(`Removed section ${st.dim}: ${st.value}`);
         onClose();
       }}>
         <span className="stLead"><Icon name="trash" size={15} /></span>
-        Remove this mark <span className="stRange">{st.start}–{st.end}</span>
+        Remove section <span className="stRange">{st.start}–{st.end}</span>
       </button>
     </div>
   );
@@ -1885,7 +1885,7 @@ function Row({ group, selected, spkOff, cols, laned, codebook, onRowDown, onRowC
     lanes.push(
       // a real (keyboard-reachable) control on the segment's FIRST line only: one Tab
       // stop per segment opens its popover; the continuation bars stay decorative
-      <span key={i} className={cls} data-sid={seg.sid} data-tip={`${seg.code} (${seg.start}-${seg.end})${rej ? " — rejected" : ""}${cand ? ` — suggested by ${seg.proposedBy}` : ""}${parkedCode ? " · set aside" : ""}${cc ? " · ⚠ near-balanced speakers" : ""}`}
+      <span key={i} className={cls} data-sid={seg.sid} data-tip={`${seg.code} (${seg.start}-${seg.end})${rej ? " · rejected" : ""}${cand ? ` · suggested by ${seg.proposedBy}` : ""}${parkedCode ? " · set aside" : ""}${cc ? " · ⚠ two speakers, check excerpt" : ""}`}
         style={style}
         {...(isStart ? {
           role: "button" as const, tabIndex: 0,
@@ -2162,7 +2162,7 @@ function ReadingSettings({ active, groups }: { active: string; groups: Group[] }
                     number says how mixed rather than leaving it to be found
                     inside a quote later */}
                 {id === "en" && noEnglish > 0 && (
-                  <span className="focusgap">{noEnglish} as spoken</span>
+                  <span className="focusgap">{noEnglish} not translated</span>
                 )}
                 {ui.lang === id && " ✓"}
               </button>
@@ -2176,11 +2176,11 @@ function ReadingSettings({ active, groups }: { active: string; groups: Group[] }
           says that — the same answer the Codebook's Options button gives. */}
       <button ref={btnRef} className="focustoggle" onClick={() => setMenu((m) => !m)}
         aria-expanded={menu} aria-haspopup="menu"
-        aria-label={`Reading settings for this transcript${nonDefault ? " — some are changed" : ""}`}
+        aria-label={`Reading settings for this transcript${nonDefault ? ", some changed" : ""}`}
         title={[focus && `Focused on ${focus}`,
           ui.stretchView !== "show" && `Sections ${ui.stretchView === "dim" ? "dimmed" : "hidden"}`,
           ui.lang === "en" && "Reading English"]
-          .filter(Boolean).join(" · ") || "How this transcript reads"}>
+          .filter(Boolean).join(" · ") || "Reading settings"}>
         <Icon name="settings" size={17} />
         {nonDefault && <span className="focusdot" aria-hidden="true" />}
       </button>
@@ -2257,7 +2257,7 @@ export function LineEditor({ line, nextTs, onDone, field = "text" }: {
           screen-reader user has nothing else to tell them apart */}
       <textarea ref={taRef} rows={1} value={value}
         aria-label={field === "en"
-          ? (writing ? `Write the English for line ${line.id}` : `Correct the English of line ${line.id}`)
+          ? (writing ? `Write the translation of line ${line.id}` : `Correct the translation of line ${line.id}`)
           : `Correct line ${line.id}`}
         placeholder={writing ? line.text : undefined}
         onChange={(e) => { setValue(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${e.target.scrollHeight}px`; }}
@@ -2267,15 +2267,15 @@ export function LineEditor({ line, nextTs, onDone, field = "text" }: {
         }}
         onBlur={() => save(value)} />
       <span className="editbar" style={{ fontSize: sidebarFs }}>
-        {field === "en" && <b className="editWhat">{writing ? "new English" : "English"}</b>}
+        {field === "en" && <b className="editWhat">{writing ? "New translation" : "Translation"}</b>}
         <kbd>Enter</kbd> save · <kbd>Esc</kbd> cancel
         {hasVideo() && (
           <>
             {/* mousedown preventDefault: the textarea must NOT blur (blur saves + closes) */}
             <button className={"editloop" + (loopOn ? " on" : "")} onMouseDown={(e) => e.preventDefault()}
               onClick={toggleLoop} aria-pressed={loopOn}
-              title={loopOn ? "Stop looping this utterance" : "Loop this utterance while you edit"}>
-              {loopOn ? "⏸ stop loop" : "▶ loop"} {loopDur(line.ts, nextTs)}
+              title={loopOn ? "Stop the loop" : "Loop this line while you edit"}>
+              {loopOn ? "⏸ Stop loop" : "▶ Loop"} {loopDur(line.ts, nextTs)}
             </button>
             <button className="editloop editspeed" onMouseDown={(e) => e.preventDefault()}
               onClick={cycleSpeed} title="Loop speed (also in Settings → Media)">
@@ -2288,7 +2288,7 @@ export function LineEditor({ line, nextTs, onDone, field = "text" }: {
         {!writing && line.orig !== undefined && (
           <button className="editrevert" onMouseDown={(e) => e.preventDefault()}
             onClick={() => save(line.orig!)}>
-            ↺ was: “{line.orig}”
+            ↺ Restore “{line.orig}”
           </button>
         )}
       </span>
