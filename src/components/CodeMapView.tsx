@@ -208,43 +208,43 @@ const VIEWS: Record<MapView, ViewSpec> = {
     // coders, which is a different thing QuAlly may yet want the word for.
     // The KEY stays `reconcile`: it names a layout slot saved in every
     // project file, and renaming it would cost a migration for nothing.
-    label: "Consolidate", hint: "near-duplicate codes fold into one", layout: "reconcile",
-    drag: "Dragging a code in or out of a capsule changes what gets merged",
-    take: { mode: "merge", label: "Propose a merge", what: "A merge makes them ONE code — it lands as a proposal you can still edit" },
+    label: "Consolidate", hint: "Merge codes that mean the same", layout: "reconcile",
+    drag: "Drag a code in or out to change the merge",
+    take: { mode: "merge", label: "Propose a merge", what: "Combines them into one code. You review it first." },
   },
   themes: {
-    label: "Themes", hint: "codes filed together as islands", layout: "themes",
-    drag: "Dragging a code between islands changes its theme",
-    take: { mode: "group", label: "Group as theme", what: "They stay separate codes, filed together as a theme" },
+    label: "Themes", hint: "Group codes into themes", layout: "themes",
+    drag: "Drag a code to change its theme",
+    take: { mode: "group", label: "Group as theme", what: "They stay separate codes" },
   },
   areas: {
-    label: "Areas", hint: "shelves for finding your way around", layout: "areas",
-    drag: "Dragging a code files it into an area",
-    take: { mode: "area", label: "Group as area", what: "They stay separate codes, filed together in an area" },
+    label: "Areas", hint: "Sort codes into broad areas", layout: "areas",
+    drag: "Drag a code to move it to an area",
+    take: { mode: "area", label: "Group as area", what: "They stay separate codes" },
   },
   pids: {
-    label: "By document count", hint: "which codes span transcripts", layout: null,
-    drag: "Drag a group to rearrange; the codes inside stay put",
+    label: "By transcripts", hint: "How many transcripts each code is in", layout: null,
+    drag: "Drag a group to move it",
     take: null,
   },
   segs: {
-    label: "By segment count", hint: "which codes rest on few excerpts", layout: null,
-    drag: "Drag a group to rearrange; the codes inside stay put",
+    label: "By excerpts", hint: "How many excerpts each code has", layout: null,
+    drag: "Drag a group to move it",
     take: null,
   },
   defs: {
-    label: "By definition", hint: "which codes have one, read in place", layout: null,
-    drag: "Drag a group to rearrange; the codes inside stay put",
+    label: "By definition", hint: "Which codes have a definition", layout: null,
+    drag: "Drag a group to move it",
     take: null,
   },
   speaker: {
-    label: "By speaker", hint: "whose voice a code lives in", layout: null,
-    drag: "Drag a group to rearrange; the codes inside stay put",
+    label: "By speaker", hint: "Who each code comes from", layout: null,
+    drag: "Drag a group to move it",
     take: null,
   },
   compare: {
-    label: "By comparison", hint: "where each code's evidence comes from", layout: null,
-    drag: "Drag a group to rearrange; the codes inside stay put",
+    label: "By section", hint: "Which sections each code appears in", layout: null,
+    drag: "Drag a group to move it",
     take: null,
   },
 };
@@ -405,10 +405,10 @@ function SelectionHud({ canEvict, onSelectionChanged }: { canEvict: boolean; onS
     // have.
     if (!navigator.clipboard) {
       if (document.execCommand("copy")) announce(said);
-      else announce("Could not copy — press Ctrl+C instead", { assertive: true });
+      else announce("Couldn't copy. Press Ctrl+C instead.", { assertive: true });
       return;
     }
-    navigator.clipboard.writeText(t).then(() => announce(said), () => announce("Could not copy"));
+    navigator.clipboard.writeText(t).then(() => announce(said), () => announce("Couldn't copy. Press Ctrl+C instead."));
   };
   // Ctrl/Cmd+C with the map open. On the copy EVENT, like the transcript's own
   // copy (App.tsx): it needs no clipboard permission and works where
@@ -467,12 +467,12 @@ function SelectionHud({ canEvict, onSelectionChanged }: { canEvict: boolean; onS
       <span className="mapSelCount">{sel.length} selected</span>
       {inMerge.length > 0 && canEvict && (
         <button className="btn" onClick={evictSelected}
-          title="Move the selected codes out of their merge groups (they park beside them)">
+          title="Take these codes out of the suggested merge">
           Remove from merge
         </button>
       )}
       <button className="btn" onClick={copySelected}
-        title="Copy the selected code names, one per line (Ctrl+C)">Copy names</button>
+        title="Copy, one name per line (Ctrl+C)">Copy names</button>
       <button className="btn" onClick={() => openInCodebook(sel)}>Open in Codebook</button>
     </Panel>
   );
@@ -560,7 +560,7 @@ const IslandNode = memo(function IslandNode({ id, data }: NodeProps<IslandNodeT>
           <span className={"mapIslandName" + (data.gi === -1 ? " loose" : "")}
             tabIndex={0} role="button" ref={spanRef}
             aria-label={`${data.name}. Arrow keys move this group, Shift for a bigger step`}
-            title="Drag, or focus and use the arrow keys, to move this group"
+            title="Drag or use the arrow keys to move"
             onKeyDown={islandArrowKeys(id)}>{data.name}</span>
         ) : editing ? (
           <input className="mapIslandEdit nodrag" value={draft} autoFocus
@@ -574,7 +574,7 @@ const IslandNode = memo(function IslandNode({ id, data }: NodeProps<IslandNodeT>
             }} />
         ) : (
           <>
-            <span className="mapIslandName" title="Drag or arrow-key to move the group; double-click or Enter to rename"
+            <span className="mapIslandName" title="Drag or use the arrow keys to move. Double-click or Enter to rename."
               tabIndex={0} role="button" ref={spanRef}
               aria-label={`${data.name}. Enter renames; arrow keys move this group`}
               onKeyDown={(e) => {
@@ -583,7 +583,7 @@ const IslandNode = memo(function IslandNode({ id, data }: NodeProps<IslandNodeT>
               }}
               onDoubleClick={() => { setDraft(bare); setEditing(true); }}>{data.name}</span>
             <button className="mapIslandX nodrag"
-              title={isArea ? "Dissolve this area (codes go back to Unassigned)" : "Dissolve this group (codes stay)"}
+              title={isArea ? "Ungroup. The codes become Unassigned." : "Ungroup. The codes stay."}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={dissolve}>×</button>
           </>
@@ -655,7 +655,7 @@ const HaloNode = memo(function HaloNode({ data }: NodeProps<HaloNodeT>) {
           // NO `nodrag` here: the caption is the halo's documented drag handle,
           // and the name is most of the caption — RF's own drag threshold
           // separates a click from a drag
-          <span className="mapIslandName" title="The merged code's name — double-click or Enter to rename"
+          <span className="mapIslandName" title="The merged code's name. Double-click or Enter to rename."
             tabIndex={0} role="button" ref={spanRef} aria-label={`Rename ${data.name}`}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === "F2" || e.key === " ") { e.preventDefault(); setDraft(data.name); setEditing(true); } }}
             onDoubleClick={(e) => { e.stopPropagation(); setDraft(data.name); setEditing(true); }}>{data.name}</span>
@@ -671,7 +671,7 @@ const HaloNode = memo(function HaloNode({ data }: NodeProps<HaloNodeT>) {
           </span>
         )}
         <span className="mapHaloCount">{data.count}</span>
-        <button className="mapHaloArrow nodrag" title={data.open ? "Fold the details" : "Reasoning and the verdict"}
+        <button className="mapHaloArrow nodrag" title={data.open ? "Hide details" : "Show details"}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => toggleCard(data.ci)}>{data.open ? "▾" : "▸"}</button>
       </div>
@@ -699,7 +699,7 @@ const focusAfterCard = (ci: number, also: string[] = []) => {
     const node = ids.map((id) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)).find(Boolean);
     const hit = node && (node.tabIndex >= 0 ? node : node.querySelector<HTMLElement>("[tabindex='0'], button:not([disabled])"));
     if (!hit && ids.length && tries++ < 12) { requestAnimationFrame(go); return; }
-    (hit ?? document.querySelector<HTMLElement>('[aria-label="Choose map view"]'))?.focus();
+    (hit ?? document.querySelector<HTMLElement>('[aria-label="Choose a map view"]'))?.focus();
   };
   requestAnimationFrame(go);
 };
@@ -724,7 +724,7 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   const name = c.newName ?? c.survivor;
   const skip = () => {
     st().dismissCluster(data.ci); earcon.skip(); focusAfterCard(data.ci);
-    announce(`Rejected merging into “${name}”. Neither Consolidate nor Find duplicates will propose it again.`);
+    announce(`Rejected. Merging into “${name}” won't be suggested again.`);
   };
   // the glimpse described a membership; if the group changed since, say so
   // rather than silently presenting an outdated description
@@ -740,8 +740,7 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
           moments are usually two lenses, not one idea typed twice */}
       {data.co !== undefined && data.co >= 2 && (
         <div className="mapCardCo">
-          These two land on the same lines {data.co}× — co-coding often marks two
-          different things about one moment.
+          Used on the same lines {data.co} times. They may mean different things.
         </div>
       )}
       {(data.gen === "against" || c.against || c.againstWeak) && (
@@ -750,41 +749,41 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
         <div className={"mapCardAgainst" + (c.againstWeak && data.gen !== "against" ? " weak" : "")}>
           <span className="mapNoteWho">
             {c.againstWeak && data.gen !== "against" ? "No real case against" : "The case against"}
-            {againstStale && <span className="mapGlimpseStale" title="The group's members changed after this was written — ask again for a fresh one">may be outdated</span>}
+            {againstStale && <span className="mapGlimpseStale" title="The group changed since this was written. Ask again.">may be outdated</span>}
           </span>
           {/* an AI's words, labelled as such like the glimpse below */}
-          {data.gen === "against" ? <NoteGen says="Reading the codes and their excerpts…" label="Arguing against this merge" />
+          {data.gen === "against" ? <NoteGen says="Writing…" label="Arguing against this merge" />
             : <><Provenance model={c.againstModel} at={c.againstAt} /><div>{c.against}</div></>}
         </div>
       )}
       {(data.gen === "describe" || c.desc) && (
         <div className="mapCardGlimpse">
-          <span className="mapNoteWho">AI glimpse{stale && <span className="mapGlimpseStale" title="The group's members changed after this was written — re-run “Describe this group” for a fresh one">may be outdated</span>}</span>
+          <span className="mapNoteWho">AI description{stale && <span className="mapGlimpseStale" title="The group changed since this was written. Ask again.">may be outdated</span>}</span>
           {data.gen === "describe"
-            ? <NoteGen says="Reading the codes and their excerpts…" label="Describing this group" />
+            ? <NoteGen says="Writing…" label="Describing this group" />
             : <><Provenance model={c.descModel} at={c.descAt} /><div>{c.desc}</div></>}
         </div>
       )}
       <div className="mapCardActions">
         <button className="btn primary" disabled={!canAccept}
-          onClick={() => { st().applyCluster(data.ci); earcon.accept(); focusAfterCard(data.ci, [holder ?? name]); announce(`Merged ${c.codes.length} codes into “${holder ?? name}”. Ctrl+Z takes it back.`); }}
+          onClick={() => { st().applyCluster(data.ci); earcon.accept(); focusAfterCard(data.ci, [holder ?? name]); announce(`Merged ${c.codes.length} codes into “${holder ?? name}”. Ctrl+Z undoes it.`); }}
           aria-label={holder ? `Accept merge: ${c.codes.length} codes into the existing “${holder}”`
             : `Accept merge: ${c.codes.length} codes into “${name}”`}
-          title={!canAccept ? "A merge needs at least 2 members"
-            : holder ? `“${holder}” already exists: all ${c.codes.length} codes fold into it — one undo step`
-            : `Merge ${c.codes.length} codes into ${c.newName ?? c.survivor} — one undo step`}>
+          title={!canAccept ? "A merge needs at least 2 codes"
+            : holder ? `“${holder}” already exists. All ${c.codes.length} codes merge into it. You can undo this.`
+            : `Merges ${c.codes.length} codes into “${c.newName ?? c.survivor}”. You can undo this.`}>
           {holder ? `Accept merge into existing “${holder}”` : "Accept merge"}
         </button>
         {c.codes.length === 2 && (
           // only for a pair: the question is "what separates THESE two", and
           // three codes at once is a different, worse question
           <button className="btn" onClick={() => tellApart(c.cid, c.codes as [string, string], c.survivor, c.newName, c.source, c.model)}
-            title="Read both sides and write the line between them — or find that you cannot">
+            title="Read both and say how they differ">
             Tell them apart…
           </button>
         )}
         <button className="btn" onClick={skip} aria-label={`Reject: merge ${c.codes.length} codes into “${name}”`}
-          title="Reject this merge: the codes stay as they are, and neither Consolidate nor Find duplicates proposes it again">Reject</button>
+          title="Reject. The codes stay as they are, and this won't be suggested again.">Reject</button>
       </div>
     </div>
   );
@@ -820,8 +819,8 @@ const SimilarNode = memo(function SimilarNode({ data }: NodeProps<SimilarNodeT>)
       {data.rows.length === 0 && (
         <div className="mapSimEmpty">
           {data.ai === "done"
-            ? "No relatives found. This code is doing its own work."
-            : "Nothing here shares wording with this code. A semantic look may still find relatives."}
+            ? "No similar codes found."
+            : "No similar names. AI can look for similar meanings."}
         </div>
       )}
       <div className="mapSimList nicescroll">
@@ -836,8 +835,8 @@ const SimilarNode = memo(function SimilarNode({ data }: NodeProps<SimilarNodeT>)
                 {home && (
                   <span className="mapSimHome"
                     title={home.startsWith("merge: ")
-                      ? `Already in the merge proposal “${home.slice(7)}” — taking it here removes it from that one`
-                      : `Already in the theme island “${home}” — a merge leaves that alone, grouping moves it here`}>
+                      ? `Already in the suggested merge “${home.slice(7)}”. Picking it here moves it.`
+                      : `Already in the theme “${home}”. Grouping moves it; merging doesn't.`}>
                     {home.startsWith("merge: ") ? "in a merge" : "in a group"}
                   </span>
                 )}
@@ -855,7 +854,7 @@ const SimilarNode = memo(function SimilarNode({ data }: NodeProps<SimilarNodeT>)
         // are theme material, which is why there is no checkbox here: folding
         // a companion into a merge is exactly the mistake this list prevents
         <div className="mapSimCo">
-          <div className="mapSimCoHead">On the same lines <span>· theme material, not merge</span></div>
+          <div className="mapSimCoHead">Often used together <span>· group them, don't merge</span></div>
           {data.companions.slice(0, 6).map((c) => (
             <div key={c.name} className="mapSimCoRow">
               <b>{c.name}</b>
@@ -873,12 +872,12 @@ const SimilarNode = memo(function SimilarNode({ data }: NodeProps<SimilarNodeT>)
             {data.ai === "busy" ? "Reading the codebook…" : "Find similar codes"}
           </span>
           {data.ai !== "busy" && (
-            <span className="mapSimAiCost">≈{data.inTok.toLocaleString()} tokens · ≈${data.costEst.toFixed(4)}</span>
+            <span className="mapSimAiCost">about ${data.costEst.toFixed(4)}</span>
           )}
         </button>
       )}
       {data.ai === "done" && data.cost != null && (
-        <div className="mapSimNote">AI pass done · ${data.cost.toFixed(4)} · logged</div>
+        <div className="mapSimNote">AI search done, ${data.cost.toFixed(4)}</div>
       )}
       {/* ONE filing action, the one this view can show. Offering merge and
           group side by side made the same panel mean different things in
@@ -917,8 +916,8 @@ const nodeTypes = { chip: ChipNode, island: IslandNode, halo: HaloNode, card: Ca
 // app uses: a sparkle for the model, two sheets for the offline wording pass,
 // a hand-drawn pencil for one you made yourself.
 const SOURCE_MARK: Record<DecisionSource, { icon: string; label: string }> = {
-  ai: { icon: "sparkle", label: "Proposed by the AI" },
-  wording: { icon: "copy", label: "Matched on wording, on this machine" },
+  ai: { icon: "sparkle", label: "Suggested by the AI" },
+  wording: { icon: "copy", label: "Found by similar names; nothing was sent" },
   you: { icon: "pencil", label: "You proposed this merge" },
 };
 
@@ -1207,7 +1206,7 @@ function MapInner() {
   const startMapJob = useCallback((job: MapJob) => {
     setMapJob(job);
     // Send leaves focus on the map node; the strip with Stop has to be named
-    announce(`${job.progress} Stop is under the map's bar.`);
+    announce(`${job.progress} Stop is below the toolbar.`);
     mapRun.start(job.spec);
   }, [mapRun.start]); // eslint-disable-line react-hooks/exhaustive-deps -- start is stable
   const patchJob = useCallback((p: Partial<MapJob>) => setMapJob((j) => j && { ...j, ...p }), []);
@@ -1224,7 +1223,7 @@ function MapInner() {
   const mapBusy = useRef(false);
   mapBusy.current = mapRun.busy;
   useEffect(() => () => {
-    if (mapBusy.current && jobRef.current) announce(`Leaving the map stopped “${jobRef.current.name}”. Nothing was written.`, { assertive: true });
+    if (mapBusy.current && jobRef.current) announce(`“${jobRef.current.name}” stopped because you left the map.`, { assertive: true });
   }, []);
   // card fold/unfold arrives from the node components as an event
   useEffect(() => {
@@ -1619,7 +1618,7 @@ function MapInner() {
       const piles = [...byLabel.entries()]
         .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
         .map(([v, list]) => ({
-          name: v || (stretches.length ? "unmarked" : "unmarked — select lines in a transcript and right-click to mark stretches"),
+          name: v || (stretches.length ? "No section" : "No section. To add one, select lines in a transcript and right-click."),
           key: `${activeDims.join("+")}:${v || "\u0000unmarked"}`, list, cover: tipOf,
         }));
       return { nodes: withSimilar(pileNodes(piles, {
@@ -2039,7 +2038,7 @@ function MapInner() {
   // (the run strip at the top belongs to AI runs, so this has its own note)
   const [skipNote, setSkipNote] = useState<string | null>(null);
   const skipped = (names: string[], speak = true) => {
-    const text = names.map((n) => `“${n}” already exists — rename skipped`).join(". ");
+    const text = names.map((n) => `Rename skipped: “${n}” already exists`).join(". ");
     setSkipNote(text);
     if (speak) announce(text);
     return text;
@@ -2058,8 +2057,8 @@ function MapInner() {
     const done = rows.length - taken.length;
     // one announcement: a second, queued politely, would cancel the first
     announce(`${done} rename${done === 1 ? "" : "s"} applied`
-      + (taken.length ? `; ${skipped(taken, false)}` : "")
-      + (left ? `; ${left} left to decide one by one` : ""));
+      + (taken.length ? `. ${skipped(taken, false)}` : "")
+      + (left ? `. ${left} left to decide one by one` : ""));
     keepPlanFocus();
   };
   // a verdict unmounts its row (or the whole plan, with the last one): keep
@@ -2078,7 +2077,7 @@ function MapInner() {
       const btns = [...(near?.querySelectorAll<HTMLElement>("button") ?? [])];
       (btns.find((b) => b.textContent === label) ?? btns[0]
         ?? acceptAllRef.current ?? document.querySelector<HTMLElement>(".mapPlanRow button, .mapPlanHead button")
-        ?? document.querySelector<HTMLElement>('[aria-label="Choose map view"]'))?.focus();
+        ?? document.querySelector<HTMLElement>('[aria-label="Choose a map view"]'))?.focus();
     });
   };
   const skipAction = (a: CodeAction) => {
@@ -2116,7 +2115,7 @@ function MapInner() {
   useEffect(() => {
     if (!gateGone) return;
     setConfirmAi(null);
-    announce("That group changed while its request was open, so nothing was sent. Open it again from the group's menu.", { assertive: true });
+    announce("The group changed, so nothing was sent. Try again from its menu.", { assertive: true });
     focusMapSoon();
   }, [gateGone, focusMapSoon]);
   // A card's note: the same payload, two questions (what the group means, the
@@ -2143,7 +2142,7 @@ function MapInner() {
         lines: inputs.length, redactions: countRed(inputs, red) }),
       send: async (_i, { signal }) => {
         const key = runKey();
-        if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+        if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
         const at = new Date().toISOString();
         const r = against
           ? await argueAgainst({ key, model, codes: inputs, redaction: red, signal })
@@ -2151,16 +2150,16 @@ function MapInner() {
         if (signal.aborted) return { got: {}, usage: r.usage };
         const s2 = useStore.getState();
         if (!s2.codeClusters.some((c) => c.cid === cid)) {
-          patchJob({ done: `The ${against ? "merge" : "group"} was settled before the answer came back, so it was not written.` });
+          patchJob({ done: "You decided this merge before the answer arrived, so the answer was dropped." });
           return { got: { skipped: 1 }, usage: r.usage };
         }
         if ("against" in r) {
           s2.setClusterNote(cid, { against: r.against, againstWeak: r.weak, againstCodes: sent, againstModel: model, againstAt: at });
-          patchJob({ done: r.weak ? "No real case against this merge: the card says so." : "The case against this merge is on the card.",
+          patchJob({ done: r.weak ? "The AI found no real case against this merge." : "Added to the merge card.",
             focus: haloIdOf(cid), card: cid });
         } else {
           s2.setClusterNote(cid, { desc: r.glimpse, descCodes: sent, descModel: model, descAt: at });
-          patchJob({ done: "The group's description is on its card.", focus: haloIdOf(cid), card: cid });
+          patchJob({ done: "Added to the group's card.", focus: haloIdOf(cid), card: cid });
         }
         return { got: { landed: 1 }, usage: r.usage };
       },
@@ -2192,8 +2191,8 @@ function MapInner() {
       ticked: new Set(rows.filter((m) => !homeOf(m.name)).map((m) => m.name)),
     });
     announce(rows.length
-      ? `${rows.length} code${rows.length === 1 ? "" : "s"} with similar wording to ${source}`
-      : `No codes share wording with ${source}. Find similar codes asks the AI for matches in meaning.`);
+      ? `${rows.length} code${rows.length === 1 ? "" : "s"} with a name similar to ${source}`
+      : `No similar names for ${source}. AI can look for similar meanings.`);
   }, [homeOf]);
   // The paid second look is protected by the same full disclosure gate as the
   // other AI assists. Its result still lands in the tethered map panel, where
@@ -2243,7 +2242,7 @@ function MapInner() {
       }];
       st.setCodeClusters(next);
       earcon.join();
-      announce(`Proposed merging ${members.length} codes into one — showing it on the map`);
+      announce(`Proposed merging ${members.length} codes into one. It is on the map.`);
       // take the researcher to the proposal, or nothing appears to have happened
       showNodes(haloIdsFor(useStore.getState().codeClusters, [next[next.length - 1]]), "reconcile", null);
     } else if (mode === "area") {
@@ -2259,7 +2258,7 @@ function MapInner() {
       while (areas.some((g) => g.name === label)) label = `${cur.source} ${n++}`;
       st.setCodeAreas([...areas, { name: label, codes: members }], st.codeAreasFp);
       earcon.join();
-      announce(`Filed ${members.length} codes in a new area “${label}” — showing it on the map`);
+      announce(`Area “${label}” added with ${members.length} codes. It is on the map.`);
       showNodes([`area:${label}`], "areas", null);
     } else {
       const groups = st.codeGroups
@@ -2267,7 +2266,7 @@ function MapInner() {
         .filter((g) => g.codes.length > 0);
       st.setCodeGroups([...groups, { name: cur.source, codes: members }]);
       earcon.join();
-      announce(`Grouped ${members.length} codes as “${cur.source}” — showing it on the map`);
+      announce(`Grouped ${members.length} codes as “${cur.source}”. It is on the map.`);
       // islands live in the Themes stage: land there, or the group is made and
       // the map looks unchanged
       showNodes([`island:${useStore.getState().codeGroups.length - 1}`], "themes", null);
@@ -2315,8 +2314,8 @@ function MapInner() {
     if (!fams.length) {
       earcon.nothing();
       announce(st.codeClusters.length
-        ? "No new wording matches beyond what is already proposed."
-        : "No wording matches — nothing in the book is spelled nearly the same.", { assertive: true });
+        ? "No new matches."
+        : "No codes have similar names.", { assertive: true });
       return;
     }
     const fresh = fams.map((f) => ({
@@ -2328,9 +2327,7 @@ function MapInner() {
     st.setCodeClusters([...st.codeClusters, ...fresh]);
     earcon.accept();
     const one = fams.length === 1;
-    announce(`${fams.length} wording match${one ? "" : "es"} proposed — `
-      + `${fams.filter((f) => f.tier === "typed-twice").length} where one name's words sit inside the other's. `
-      + `Nothing is merged until you accept it.`, { assertive: true });
+    announce(`${fams.length} possible merge${one ? "" : "s"} by name. Accept or reject ${one ? "it" : "each one"}.`, { assertive: true });
     setViewOverride("reconcile");
     // take the researcher to what just appeared, or the map looks unchanged
     requestAnimationFrame(() =>
@@ -2358,7 +2355,7 @@ function MapInner() {
       ? Object.keys(st.codebook).sort().join("\n") : st.codeAreasFp;
     st.setCodeAreas([...others, { name: label, codes: sel, ...(about ? { rationale: about } : {}) }], fp);
     earcon.join();
-    announce(`Filed ${sel.length} code${sel.length === 1 ? "" : "s"} in “${label}”${name ? "" : " — double-click the caption to name it"}`);
+    announce(`Filed ${sel.length} code${sel.length === 1 ? "" : "s"} in “${label}”${name ? "" : ". Double-click the caption to name it"}`);
     showNodes([`area:${label}`], "areas", null);
     return label;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- showNodes is declared below (stable enough; same idiom as runSweep)
@@ -2375,18 +2372,18 @@ function MapInner() {
         lines: codes.length, redactions: countRed(codes, red) }),
       send: async (_i, { signal }) => {
         const key = runKey();
-        if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+        if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
         const r = await nameArea({ key, model, codes, redaction: red, signal });
         if (signal.aborted) return { got: {}, usage: r.usage };
         // codes deleted or merged away while it read them are not filed
         const live = sel.filter((c) => Object.hasOwn(useStore.getState().codebook, c));
         if (!live.length) {
-          patchJob({ done: "These codes were removed before the answer came back, so no area was made." });
+          patchJob({ done: "No area was made: those codes were removed first." });
           return { got: { skipped: 1 }, usage: r.usage };
         }
         // makeArea announces what it filed; the strip says it again on screen
         const label = makeArea(live, r.name, r.about);
-        patchJob({ done: `Made the area “${label}”. One Ctrl+Z takes it back.`, quiet: true,
+        patchJob({ done: `Area “${label}” added. Ctrl+Z undoes it.`, quiet: true,
           // the new area's caption, where its name can be read and changed
           focus: [`area:${label}`, ...live] });
         return { got: { landed: 1 }, usage: r.usage };
@@ -2408,7 +2405,7 @@ function MapInner() {
         lines: inputs.length, redactions: countRed(inputs, red) }),
       send: async (_i, { signal }) => {
         const key = runKey();
-        if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+        if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
         const r = await reconcileFocus({ key, model, focus, context, redaction: red, signal });
         if (signal.aborted) return { got: {}, usage: r.usage };
         const s2 = useStore.getState();
@@ -2432,19 +2429,19 @@ function MapInner() {
         // map looking unchanged and unexplained
         const skipped = nC + nA + refusedN === 0 && !gone && !r.plan.unusable && !r.reviewed.length;
         const verdict = nC + nA === 0 && refusedN
-          ? "Nothing new: you had already rejected what the AI proposed."
+          ? "Nothing new. You had already rejected what the AI suggested."
           : nC + nA === 0 && gone
-          ? "Nothing landed: what the AI proposed was about codes renamed or deleted while it ran."
+          ? "Nothing added: those codes changed while it ran."
           : nC + nA === 0 && r.plan.unusable
-          ? "Nothing landed: what the AI proposed did not match your codebook."
+          ? "Nothing added: the AI's answer didn't match your codebook."
           : skipped
-          ? `The AI skipped ${focus.length === 1 ? "this code" : "these codes"}, so there is no answer. Ask again.`
+          ? `The AI skipped ${focus.length === 1 ? "this code" : "these codes"}. Try again.`
           : nC + nA === 0
-          ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : r.unreviewed.length ? "the codes it reviewed" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
-          : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
+          ? `No changes suggested for ${focus.length === 1 ? "this code" : r.unreviewed.length ? "the codes it reviewed" : "these codes"}.`
+          : `${nC} merge${nC === 1 ? "" : "s"} and ${nA} other change${nA === 1 ? "" : "s"} to review on the map.`;
         const cleared = merged.replaced > 0
-          ? ` ${merged.replaced} pending proposal${merged.replaced === 1 ? "" : "s"} that touched ${focus.length === 1 ? "it" : "them"} ${merged.replaced === 1 ? "was" : "were"} cleared.` : "";
-        const missed = r.unreviewed.length && !skipped ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
+          ? ` ${merged.replaced} earlier suggestion${merged.replaced === 1 ? "" : "s"} about ${focus.length === 1 ? "it" : "them"} ${merged.replaced === 1 ? "was" : "were"} cleared.` : "";
+        const missed = r.unreviewed.length && !skipped ? ` The AI skipped ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"}.` : "";
         // which nodes the run produced, so "Show" has somewhere to go: the
         // halos for fresh clusters, else the chips the actions touched
         // by new id, not by the answer's membership: D3 may have trimmed a
@@ -2482,7 +2479,7 @@ function MapInner() {
       focusMapSoon(job.focus ?? [], job.show ? ".mapFocusNote:not(.mapSkipNote) button" : undefined);
       return;
     }
-    announce(mapEnd.kind === "stopped" ? `${job.name} stopped. Nothing was written.`
+    announce(mapEnd.kind === "stopped" ? `${job.name} stopped. Nothing changed.`
       : `${job.name} failed: ${mapEnd.error}`, { assertive: mapEnd.kind === "failed" });
     // to the strip's first button (Try again, else Dismiss) from where Send
     // left the keyboard on the map, or from nowhere; never from a control the
@@ -2526,7 +2523,7 @@ function MapInner() {
       const pick = new Set(live.flatMap((n) =>
         n.type === "halo" ? getNodes().filter((x) => x.parentId === n.id).map((x) => x.id) : [n.id]));
       rfSetNodes((ns) => ns.map((n) => ({ ...n, selected: n.type === "chip" && pick.has(n.id) })));
-      if (say === "auto") announce(`Showing ${live.length === 1 ? "the proposal" : `${live.length} proposals`} on the map`);
+      if (say === "auto") announce(`Showing ${live.length === 1 ? "the suggestion" : `${live.length} suggestions`}`);
       else if (say) announce(say);
     };
     settleFrame.current = requestAnimationFrame(tick);
@@ -2571,7 +2568,7 @@ function MapInner() {
       const spec2 = VIEWS[next];
       const containers = ns.filter((n) => n.type === "halo" || n.type === "island").length;
       announce(`${spec2.label}. ${containers
-        ? `${containers} ${next === "reconcile" ? "merge capsule" : next === "themes" ? "island" : "pile"}${containers === 1 ? "" : "s"}, `
+        ? `${containers} ${next === "reconcile" ? "suggested merge" : next === "themes" ? "theme" : "group"}${containers === 1 ? "" : "s"}, `
         : ""}${codes.length} codes. ${spec2.drag}.${moved ? " Moved the view to where they are." : ""}`);
       // focus lands somewhere predictable — never on whichever chip happened to
       // be under the pointer
@@ -3112,7 +3109,7 @@ function MapInner() {
             way to CHANGE it, but the answer to "what am I looking at" belongs
             on the thing itself — every action to the right reads differently
             depending on it. */}
-        <span className="mapMode" title={spec.label + " — " + spec.hint + ". Switch view from the Map tab."}>
+        <span className="mapMode" title={spec.hint + ". Change view from the Map tab."}>
           {spec.label}
         </span>
         <span className="mapBarDivider" role="separator" aria-orientation="vertical" />
@@ -3151,7 +3148,7 @@ function MapInner() {
             setMapSetMenu(null); setHelpOpen(false); setCompareMenu(null);
             setLayoutMenu(layoutMenu ? null : { left: r.left, y: r.bottom + 8 });
           }}
-          title="Reset or clean up the arrangement you are looking at">
+          title="Reset or tidy this view">
           <Icon name="refresh" size={16} /> <span className="blabel">Layout</span>
           <Icon name={layoutMenu ? "chevron-up" : "chevron-down"} size={13} />
         </button>
@@ -3162,10 +3159,10 @@ function MapInner() {
         )}
         {view === "reconcile" && (
           <button className="btn iconlabel" onClick={runSweep}
-            title="Find codes whose names share wording — on this machine, free, no key. Proposals only.">
+            title="Finds codes with similar names. Free, and nothing is sent.">
             {/* two sheets, not a magnifier: this is about finding the code you
                 wrote twice, and the search icon reads as "filter the map" */}
-            <Icon name="copy" size={16} /> <span className="blabel">Match on wording</span>
+            <Icon name="copy" size={16} /> <span className="blabel">Match similar names</span>
           </button>
         )}
         {view === "reconcile" && (
@@ -3176,21 +3173,21 @@ function MapInner() {
               const sel = [...remembered.selected].filter((c) => Object.hasOwn(codebook, c));
               setAiOpen({ scope: sel.length ? { focus: sel } : "all", selected: sel });
             }}
-            title="The same question asked of a model: merge groups and per-code revisions, for your review">
-            <Icon name="sparkle" size={16} /> <span className="blabel">Match with AI</span>
+            title="Suggests merges, renames and removals. Asks before sending.">
+            <Icon name="sparkle" size={16} /> <span className="blabel">Consolidate with AI</span>
           </button>
         )}
         {view === "themes" && (
           <button className="btn iconlabel" onClick={() => setThemeAiOpen(true)}
-            title="Group your codes into themes with AI: you approve what is sent, the themes are applied at once, and one undo takes them back">
-            <Icon name="sparkle" size={16} /> <span className="blabel">Group with AI</span>
+            title="Groups your codes into themes. Applied at once; you can undo it. Asks before sending.">
+            <Icon name="sparkle" size={16} /> <span className="blabel">Group into themes</span>
           </button>
         )}
         {/* the count view is where you SEE the codes with few excerpts; this is the way into
             reading it, with the size you are looking at carried across */}
         {view === "segs" && (
           <button className="btn iconlabel" onClick={() => openTailQueue(1)}
-            title="Read the codes resting on one excerpt, one at a time, in Assist">
+            title="Check rarely used codes in Assist">
             <Icon name="list" size={16} /> <span className="blabel">Review codes with few excerpts</span>
           </button>
         )}
@@ -3201,8 +3198,8 @@ function MapInner() {
               setLayoutMenu(null); setMapSetMenu(null); setHelpOpen(false);
               setCompareMenu(compareMenu ? null : { left: r.left, y: r.bottom + 8 });
             }}
-            title="Tick the dimensions the piles divide by — several combine (condition · phase)">
-            <Icon name="eye" size={16} /> <span className="blabel">Divide by {activeDims.join(" · ")}</span>
+            title="Choose which section types to group by">
+            <Icon name="eye" size={16} /> <span className="blabel">Group by {activeDims.join(" · ")}</span>
             <Icon name={compareMenu ? "chevron-up" : "chevron-down"} size={13} />
           </button>
         )}
@@ -3211,13 +3208,13 @@ function MapInner() {
           <button className={"btn iconlabel" + (topicsStale && topicGroups.length > 0 ? " stale" : "")}
             onClick={() => setTopicAiOpen(true)}
             title={topicGroups.length === 0
-              ? "Ask the AI to sort the whole map into broad areas — or make areas yourself: select codes and right-click"
+              ? "Sorts all codes into broad areas. Applied at once; you can undo it. Asks before sending."
               : topicsStale
-                ? "The codebook changed since these areas were worked out — re-run to refresh them"
-                : "Ask the AI to work the areas out again"}>
+                ? "Your codebook changed since the last sort"
+                : "Sorts all codes into areas again. Asks before sending."}>
             <Icon name="sparkle" size={16} />
             <span className="blabel">{topicGroups.length === 0 ? "Sort into areas"
-              : topicsStale ? "Re-run areas (stale)" : "Re-run areas"}</span>
+              : topicsStale ? "Sort again (codebook changed)" : "Sort again"}</span>
           </button>
         )}
       </div>
@@ -3244,7 +3241,7 @@ function MapInner() {
           if (n) onNodeDragStop(null, n, sel);
         }}>
         {codes.length === 0
-          ? <div className="empty">No codes yet — the map draws itself as you code.</div>
+          ? <div className="empty">No codes yet. Start coding and they appear here.</div>
           : (
           <ReactFlow<MapNode>
             defaultNodes={initialNodes} nodeTypes={nodeTypes}
@@ -3290,10 +3287,10 @@ function MapInner() {
                       {mapEnd?.kind === "failed"
                         ? <span className="mapRunFailed" title={`${mapJob.name} failed: ${mapEnd.error}`}><b>{mapJob.name} failed:</b> {mapEnd.error}</span>
                         : mapEnd?.kind === "stopped"
-                          ? <span title={`${mapJob.name} stopped. Nothing was written.`}>{mapJob.name} stopped. Nothing was written.</span>
+                          ? <span title={`${mapJob.name} stopped. Nothing changed.`}>{mapJob.name} stopped. Nothing changed.</span>
                           : <span title={mapJob.done}>{mapJob.done}</span>}
                       {mapRun.state.tally.costUsd > 0 && (
-                        <span className="mapFocusCost">${mapRun.state.tally.costUsd.toFixed(4)} · logged</span>
+                        <span className="mapFocusCost">${mapRun.state.tally.costUsd.toFixed(4)}</span>
                       )}
                       {mapEnd?.kind === "done" && mapJob.show && (
                         <button className="btn primary" onClick={() => showNodes(mapJob.show!)}>
@@ -3335,26 +3332,25 @@ function MapInner() {
                 style={{ transform: `translate(${planPos.x}px, ${planPos.y}px)` }}>
                 <div className="mapPlanHead" onPointerDown={dragPlan}
                   onDoubleClick={() => setPlanPos({ x: 0, y: 0 })}
-                  title="Drag to move this panel; double-click to send it home">
-                  <b>Revision plan</b> <span className="mapPlanCount">{plan.length}</span>
+                  title="Drag to move this panel. Double-click to put it back.">
+                  <b>Suggested changes</b> <span className="mapPlanCount">{plan.length}</span>
                   {!planMin && <>
-                    <span className="mapPlanKey">✎ rename · ⊘ reject · merge groups show as halos</span>
                     {/* D8: bulk covers renames only; a row that rejects a code's
                         excerpts is always taken one at a time */}
                     {plan.some((a) => a.action === "rename") && (
                       <button ref={acceptAllRef} className="btn"
-                        title="Apply every remaining rename; rows that reject excerpts stay to decide one by one"
+                        title="Applies every rename. Removals stay for you to decide."
                         onClick={() => acceptAll(plan.filter((a) => a.action === "rename"))}>
                         {plan.filter((a) => a.action === "rename").length === 1 ? "Accept the rename"
                           : `Accept all ${plan.filter((a) => a.action === "rename").length} renames`}</button>
                     )}
                     <button className="btn" onClick={() => setPlan([])}
-                      title="Clear the renames and rejections listed here; merge groups stay">Clear</button>
+                      title="Clears the renames and removals listed here. Merges stay.">Clear</button>
                   </>}
                   <button className="btn iconbtn mapPlanMin" onClick={() => setPlanMin((m) => !m)}
                     aria-expanded={!planMin}
-                    aria-label={planMin ? "Expand the revision plan" : "Minimize the revision plan"}
-                    title={planMin ? "Expand the revision plan" : "Minimize to just the header"}>
+                    aria-label={planMin ? "Show suggested changes" : "Hide suggested changes"}
+                    title={planMin ? "Show suggested changes" : "Hide suggested changes"}>
                     {planMin ? "▸" : "▾"}
                   </button>
                 </div>
@@ -3364,20 +3360,20 @@ function MapInner() {
                       <span className={"mapPlanKind " + a.action}>{a.action === "rename" ? "✎" : "⊘"}</span>
                       <span className="mapPlanText">
                         {a.action === "rename" ? <><b>{a.code}</b> → {a.newName}</>
-                          : <>reject <b>{a.code}</b>'s excerpts</>}
+                          : <>remove <b>{a.code}</b> (rejects its excerpts)</>}
                       </span>
                       <button className="btn ok" onClick={(ev) => {
                         keepPlanFocus(ev.currentTarget);
                         // a skip says so itself (applyAction → skipped)
                         if (!applyAction(a)) announce(a.action === "rename" ? `Renamed “${a.code}” to “${a.newName}”` : `Rejected “${a.code}”'s excerpts`);
-                      }} title={"Apply — " + a.rationale}
-                        aria-label={a.action === "rename" ? `Rename “${a.code}” to “${a.newName}”` : `Reject “${a.code}”'s excerpts`}>
-                        {a.action === "rename" ? "Rename" : "Apply"}</button>
+                      }} title={a.rationale}
+                        aria-label={a.action === "rename" ? `Rename “${a.code}” to “${a.newName}”` : `Remove “${a.code}”: rejects its excerpts`}>
+                        {a.action === "rename" ? "Rename" : "Remove"}</button>
                       <button className="btn" onClick={(ev) => {
-                        keepPlanFocus(ev.currentTarget); skipAction(a); announce("Proposal rejected. Nothing changed; it is recorded.");
+                        keepPlanFocus(ev.currentTarget); skipAction(a); announce("Rejected. Nothing changed.");
                       }}
-                        title="Reject this proposal: nothing changes, and it is recorded"
-                        aria-label={`Reject: ${a.action === "rename" ? `rename “${a.code}” to “${a.newName}”` : `reject “${a.code}”'s excerpts`}`}>Reject</button>
+                        title="Reject. Nothing changes."
+                        aria-label={`Reject: ${a.action === "rename" ? `rename “${a.code}” to “${a.newName}”` : `remove “${a.code}”`}`}>Reject</button>
                     </div>
                   ))}
                 </div>}
@@ -3495,8 +3491,8 @@ function MapInner() {
               redactions={countRed([...focus, ...context], red)}
               payload={() => renderFocusPayload(focus, context, red)}
               names={[...focus, ...context].map((c) => c.name)}
-              outcome={"Proposes merges or renames for these codes; each waits for you."
-                + (waiting ? ` Replaces the ${waiting === 1 ? "proposal" : `${waiting} proposals`} already waiting for ${n === 1 ? "it" : "them"}.` : "")}
+              outcome={"Suggests merges or renames for you to decide."
+                + (waiting ? ` Replaces the ${waiting === 1 ? "suggestion" : `${waiting} suggestions`} still waiting for ${n === 1 ? "it" : "them"}.` : "")}
               onSend={(model) => { const c = confirmFocus.codes; setConfirmFocus(null); focusMapSoon(c); startFocus(c, model); }}
               onCancel={() => { focusMapSoon(confirmFocus.codes); setConfirmFocus(null); }} />
           </div>
@@ -3517,7 +3513,7 @@ function MapInner() {
               redactions={countRed(codes, red)}
               payload={() => renderMergePayload(codes, red)}
               names={codes.map((c) => c.name)}
-              outcome="Creates an area with an AI-written name; one undo step. The grouping stays yours."
+              outcome="Adds an area with an AI-written name. Ctrl+Z undoes it."
               onSend={(model) => { const c = confirmArea.codes; setConfirmArea(null); focusMapSoon(c); startNameArea(c, model); }}
               onCancel={() => { focusMapSoon(confirmArea.codes); setConfirmArea(null); }} />
           </div>
@@ -3570,28 +3566,28 @@ function MapInner() {
               else is said where it happens (the drag line above, the
               Layout menu's own notes). */}
           <dl className="mapHelpList">
-            <dt>Drag here</dt><dd>{spec.drag}</dd>
-            <dt>Select</dt><dd>Drag a box. Ctrl adds to it.</dd>
-            <dt>Move</dt><dd>Space, middle or right-drag pans; wheel zooms.</dd>
-            <dt>Act</dt><dd>Right-click a selection. Double-click reads a code.</dd>
-            <dt>Capsules</dt><dd>A proposed merge — drag chips in or out.</dd>
-            <dt>Whole groups</dt><dd>Click one anywhere to take it and its codes; drag from inside it to move all you have picked.</dd>
-            <dt>Whose idea</dt><dd>Solid and tinted came from the AI, dashed from the wording pass, plain from you.</dd>
-            <dt>Merge vs group</dt><dd>A merge folds codes into one; a group keeps separate codes together.</dd>
+            <dt>Move things</dt><dd>{spec.drag}.</dd>
+            <dt>Select</dt><dd>Drag a box, or click a group. Ctrl adds.</dd>
+            <dt>Pan</dt><dd>Hold Space, or drag with the right button.</dd>
+            <dt>Zoom</dt><dd>Wheel.</dd>
+            <dt>Open the menu</dt><dd>Right-click.</dd>
+            <dt>Read a code</dt><dd>Double-click it.</dd>
+            {view === "reconcile" && <><dt>Merge outline</dt><dd>Solid: AI. Dashed: similar names. Plain: you.</dd></>}
+            <dt>Merge or group</dt><dd>A merge makes one code. A group keeps them separate.</dd>
           </dl>
         </div>
       )}
       {compareMenu && (
-        <div ref={compareRef} className="ctxmenu mapMenu" role="menu" aria-label="Divide the piles by"
+        <div ref={compareRef} className="ctxmenu mapMenu" role="menu" aria-label="Group by"
           onKeyDown={compareArrows}
           style={{ left: compareMenu.left, top: compareMenu.y, fontSize: sidebarFontSize }}>
-          <div className="ctxhead">Divide by</div>
+          <div className="ctxhead">Group by</div>
           {allDims.map((d) => {
             const on = activeDims.includes(d);
             return (
               <button key={d} role="menuitemcheckbox" aria-checked={on}
                 className={"mapCmpDim" + (on ? " on" : "")}
-                title={on && activeDims.length === 1 ? "At least one axis stays on" : undefined}
+                title={on && activeDims.length === 1 ? "Keep at least one ticked" : undefined}
                 onClick={() => toggleCompareDim(d)}>
                 <span className="mapCmpTick">{on ? "✓" : ""}</span>{d}
               </button>
@@ -3614,12 +3610,12 @@ function MapInner() {
                 <button key={sz} className={"seg" + (mapRing === sz ? " on" : "")}
                   role="radio" aria-checked={mapRing === sz}
                   onClick={() => setUi({ mapRing: sz })}
-                  title={`${MAP_RING_PX[sz]}px around every selected code`}>{sz}</button>
+                  title={`${MAP_RING_PX[sz]}px`}>{sz.toUpperCase().replace("SM", "S").replace("MD", "M").replace("LG", "L")}</button>
               ))}
             </div>
           </div>
           <div className="settings-note">
-            {MAP_RING_PX[mapRing]}px at every zoom — a selection stays findable zoomed out.
+            How thick the outline is around selected codes.
           </div>
           <div className="srow">
             <span id="mapmini-h">Minimap</span>
@@ -3646,16 +3642,16 @@ function MapInner() {
             setConfirmRelayout(at);   // resetting discards hand placement: confirm it
           }}>
             Reset layout
-            <span className="mapMenuNote">Back to the packed layout, in this view only</span>
+            <span className="mapMenuNote">Undo your arrangement in this view</span>
           </button>
           <button role="menuitem" onClick={() => { setLayoutMenu(null); cleanUpLayout(); }}>
             Clean up layout
-            <span className="mapMenuNote">Nudge things apart until nothing overlaps at this zoom</span>
+            <span className="mapMenuNote">Move overlapping groups apart</span>
           </button>
         </div>
       )}
       {confirmRelayout && (
-        <div ref={relayoutRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog" aria-label="Confirm re-layout"
+        <div ref={relayoutRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog" aria-label="Reset this layout?"
           aria-describedby="relayout-confirm-text"
           style={{ left: confirmRelayout.left, top: confirmRelayout.y, fontSize: sidebarFontSize }}>
           {/* the promise has to match the route: a grouping view's pile
@@ -3663,12 +3659,11 @@ function MapInner() {
               "undo brings it back" there would send Ctrl+Z at a real edit */}
           <div className="mapAiConfirmText" id="relayout-confirm-text">
             {slot ? <>
-              Lay the map out fresh? Every chip and group you placed by hand returns to the
-              packed layout. <b>One undo step brings it all back.</b>
+              Reset this layout? Codes and groups you moved go back to their default places.
+              You can undo this.
             </> : <>
-              Lay the groups out fresh? Every group you moved by hand returns to the packed
-              layout. <b>This one cannot be undone</b> — these positions last for the session
-              and are not part of the undo history.
+              Reset this layout? Groups you moved go back to their default places.{" "}
+              <b>You can't undo this.</b>
             </>}
           </div>
           <div className="mapCardActions">
@@ -3681,13 +3676,13 @@ function MapInner() {
                 // with Sounds off, and the already-packed case must answer too
                 if (!slot) {
                   if (!remembered.bucketPos[view]) {
-                    announce("The map is already in its packed layout");
+                    announce("The layout is already the default");
                     return;
                   }
                   delete remembered.bucketPos[view];
                   setBucketRev((r) => r + 1);
                   earcon.settle();
-                  announce("Map laid out fresh");
+                  announce("Layout reset");
                   requestAnimationFrame(() => fitView({ duration: 200, ...FIT }));
                   return;
                 }
@@ -3695,7 +3690,7 @@ function MapInner() {
                   earcon.settle();
                   requestAnimationFrame(() => fitView({ duration: 200, ...FIT, ...besidePlan(canvasRef.current, getNodesBounds(getNodes())) }));
                 }
-              }}>Re-layout</button>
+              }}>Reset layout</button>
             <button className="btn" onClick={() => setConfirmRelayout(null)}>Cancel</button>
           </div>
         </div>
@@ -3718,8 +3713,7 @@ function MapInner() {
               redactions={countRed(inputs, red)}
               payload={() => renderMergePayload(inputs, red)}
               names={inputs.map((c) => c.name)}
-              outcome={against ? "Writes a note on this merge card. Your codes don't change."
-                : "Writes a note on this group. Your codes don't change."}
+              outcome="Adds a note to this card. Your codes don't change."
               onSend={(model) => {
                 const ci = gateIndex(useStore.getState().codeClusters, confirmAi);
                 setConfirmAi(null);
@@ -3739,7 +3733,7 @@ function MapInner() {
             const list = clusters[menu.halo!.ci]?.codes.filter((c) => Object.hasOwn(codebook, c)) ?? [];
             openInCodebook(list); setMenu(null);
           }}>
-            Open these codes in Codebook
+            Open group in Codebook
           </button>
           {/* the sparkle IS the "this asks the AI" mark, app-wide — saying it
               in words too made every such row read as a category, not an act */}
@@ -3766,7 +3760,7 @@ function MapInner() {
               : codeGroups[menu.island!.gi]?.codes.filter((c) => Object.hasOwn(codebook, c)) ?? [];
             openInCodebook(list); setMenu(null);
           }}>
-            Open all grouped codes in Codebook
+            Open group in Codebook
           </button>
           {menu.island.gi !== -1 && (
             <button role="menuitem" onClick={() => { setAiOpen({ scope: menu.island!.gi }); setMenu(null); }}>
@@ -3805,8 +3799,8 @@ function MapInner() {
           {view === "defs" && (
             <button role="menuitem"
               onClick={() => { const sel = menu.sel; setMenu(null); setDescribeFor(sel); }}
-              title="Draft definitions for the selected codes from how you used them — reviewed before anything is sent">
-              <Icon name="sparkle" size={16} /> Define {menu.sel.length === 1 ? "this code" : `these ${menu.sel.length} codes`} with AI…
+              title="Drafts definitions from your excerpts. Asks before sending.">
+              <Icon name="sparkle" size={16} /> Draft {menu.sel.length === 1 ? "definition" : `${menu.sel.length} definitions`}…
             </button>
           )}
           {view === "areas" && (
@@ -3817,8 +3811,8 @@ function MapInner() {
           {view === "areas" && (
             <button role="menuitem"
               onClick={() => { setConfirmArea({ codes: menu.sel, x: menu.x, y: menu.y }); setMenu(null); }}
-              title="The grouping is yours — the AI only writes the label">
-              <Icon name="sparkle" size={16} /> New area, named by AI…
+              title="The AI only writes the name">
+              <Icon name="sparkle" size={16} /> New area with AI name…
             </button>
           )}
           {menu.sel.length > 1 && view === "reconcile" && (
@@ -3851,7 +3845,7 @@ function MapInner() {
               const c = menu.sel[0], { x, y } = menu;
               setMenu(null); setCodeActions({ code: c, x, y });
             }}>
-              <Icon name="dots" size={16} /> Other actions…
+              <Icon name="dots" size={16} /> More…
             </button>
           </>}
         </div>
