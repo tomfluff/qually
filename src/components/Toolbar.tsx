@@ -8,7 +8,6 @@ import { AboutButton } from "./AboutButton";
 import { DataFormatButton } from "./DataFormatButton";
 import { ExportMenu } from "./ExportMenu";
 import { ProjectMenu } from "./ProjectMenu";
-import { ProjectError } from "../project";
 import { announce } from "../announce";
 import { onProjectSwap } from "../sessionReset";
 import { Icon } from "./Icon";
@@ -212,9 +211,9 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
     } catch (e) {
       // a bad/newer project file must say so, not fail silently — and an error is the
       // one thing that should interrupt the reader, not queue behind it.
-      // "import:", not "import failed:" — the batch's list also carries notes
+      // Shown as written, no "import:" in front: the batch's list also carries notes
       // about files that DID land (renamed, or sent to another door)
-      const msg = e instanceof ProjectError ? e.message : `import: ${(e as Error).message}`;
+      const msg = (e as Error).message;
       setStatus(msg); announce(msg, { assertive: true });
     }
   };
