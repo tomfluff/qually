@@ -250,7 +250,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                   <span>requests <b>{jobs.length}</b></span>
                   <span>redacted <b>{redactions}</b></span>
                   <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                  <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                  <span>up to ≈ <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 {/* the declared labels, and the settled sections listed under
