@@ -1017,7 +1017,8 @@ export function TranscriptView() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups.length]);
+    // items, not groups: End counts the event rows between the lines too
+  }, [items.length]);
 
   // lane assignment for the active transcript (greedy interval graph)
   // rejected segments stay in the lanes (styled distinctly) so they can be re-accepted
