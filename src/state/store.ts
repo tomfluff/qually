@@ -1760,16 +1760,19 @@ export const useStore = create<State>()(
           let lineMap: Map<number, number> | null = null;
           if (choice === "update") {
             const { map } = previewImport(segs, s.transcripts[p.pid].lines, p.lines);
-            kept = segs.flatMap((seg) => {
+            // a line the new file dropped can leave two spans the same
+            kept = foldTwins(segs.flatMap((seg) => {
               const r = remapSegment(seg, map);
               return r ? [{ ...seg, start: r.start, end: r.end }] : [];
-            });
+            }));
             keptStretches = s.stretches
               .filter((x) => x.pid === p.pid)
               .flatMap((st) => {
                 const r = remapSegment(st, map);
                 return r ? [{ ...st, start: r.start, end: r.end }] : [];
-              });
+              })
+              .filter((x, i, all) => i === all.findIndex((y) => y.start === x.start && y.end === x.end
+                && y.dim === x.dim && y.value === x.value && y.status === x.status));
             lineMap = map;
           }
           const saved = { ...s.savedSelections };

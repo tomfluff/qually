@@ -208,3 +208,17 @@ test("a transcript that also has code and status columns is still a transcript",
 test("a CSV holding only its header is said to have no rows, not to be empty", async () => {
   await expect(useStore.getState().importFiles([csv("P01.csv", "line_id,text\n")])).rejects.toThrow("P01.csv has no rows");
 });
+
+test("updating a transcript folds two codings a removed line has made the same", async () => {
+  await S().importFiles([csv("P01.csv", "line_id,speaker,text\n1,P,uno\n2,P,dos\n3,P,tres\n")]);
+  S().ensureCode("x");
+  S().addSegment("P01", 1, 2, "x", "Dana", "accepted", "both lines");
+  S().addSegment("P01", 1, 1, "x", "Dana", "accepted", "first line");
+  S().markStretch({ pid: "P01", start: 1, end: 2, dim: "phase", value: "a" });
+  S().markStretch({ pid: "P01", start: 1, end: 1, dim: "phase", value: "a" });
+  await S().importFiles([csv("P01.csv", "line_id,speaker,text\n1,P,uno\n2,P,tres\n")]);
+  S().resolveImport("update");
+  // left as two rows, the span counted and exported twice
+  expect(S().segments.map((x) => [x.start, x.end, x.notes])).toEqual([[1, 1, "both lines\nfirst line"]]);
+  expect(S().stretches).toHaveLength(1);
+});
