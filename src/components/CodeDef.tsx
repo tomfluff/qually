@@ -18,6 +18,16 @@ import { onProjectSwap } from "../sessionReset";
 // line opens again with the draft in place. Save and Cancel end it.
 const drafts = new Map<string, string>();
 onProjectSwap(() => drafts.clear()); // the next project reuses code names
+// A rename (or its undo) keeps the codebook entry under a new name: the draft goes
+// with it. Runs before the views re-render, so the line reopens with its text.
+useStore.subscribe((s, was) => {
+  if (!drafts.size || s.codebook === was.codebook) return;
+  for (const [code, text] of [...drafts]) {
+    if (Object.hasOwn(s.codebook, code) || !Object.hasOwn(was.codebook, code)) continue;
+    const to = Object.keys(s.codebook).find((c) => s.codebook[c] === was.codebook[code]);
+    if (to) { drafts.delete(code); drafts.set(to, text); }
+  }
+});
 
 // The right-click route needs a surface of its own — it fires from the code
 // sidebar and the lane, where there is no definition on screen to edit in place.
