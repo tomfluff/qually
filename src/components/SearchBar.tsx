@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Virtualizer } from "virtua";
 import { linesOf, useStore } from "../state/store";
-import { findMatches, replaceOccurrence, scopeFilter, parseRange } from "../search";
+import { findMatches, hitSnippet, replaceOccurrence, scopeFilter, parseRange } from "../search";
 import { Icon } from "./Icon";
 import { announce } from "../announce";
 import { searchHighlight } from "./SearchHighlight";
@@ -140,7 +140,7 @@ export function SearchBar() {
       for (const l of linesOf(transcripts, lang, pid)) {
         if (!inScope(l)) continue;
         const c = findMatches(l.text, query).length;
-        if (c) hits.push({ line: l.id, text: l.text, count: c });
+        if (c) hits.push({ line: l.id, text: hitSnippet(l.text, query), count: c });
       }
       if (hits.length) groups.push({ pid, hits, total: hits.reduce((a, h) => a + h.count, 0) });
     }

@@ -22,6 +22,14 @@ export function findMatches(text: string, query: string): [number, number][] {
   return out;
 }
 
+/** A line for the one-line result list, starting just before its first match.
+    The row is cut off at the panel's edge, so a match late in a long line was
+    listed as a hit with nothing on screen showing why. */
+export function hitSnippet(text: string, query: string): string {
+  const at = findMatches(text, query)[0]?.[0] ?? 0;
+  return at > 24 ? "…" + text.slice(at - 12) : text;
+}
+
 /** One occurrence replaced, by its index among the matches in this line.
     Occurrence indices come from findMatches, so this is the same counting the
     search bar shows and steps through. Out-of-range index: text unchanged. */

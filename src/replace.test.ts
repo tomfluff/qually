@@ -3,7 +3,7 @@
 // Find and replace: the substitution convention ("the first system" becomes
 // "[Beacon]"), the provenance it leaves, and its one-gesture undo.
 import { beforeAll, test, expect } from "vitest";
-import { findMatches, replaceOccurrence, replaceAllIn } from "./search";
+import { findMatches, hitSnippet, replaceOccurrence, replaceAllIn } from "./search";
 import { subSpans, withSubs } from "./markup";
 import type { ReactElement, ReactNode } from "react";
 
@@ -126,4 +126,12 @@ test("a case fold that changes length still replaces the right span", () => {
 test("and finds it at the right offset in the first place", () => {
   expect(findMatches("İstanbul was mentioned", "was")).toEqual([[9, 12]]);
   expect(findMatches("İstanbul", "İst")).toEqual([[0, 3]]);
+});
+
+test("a result row starts near its match, so a late one is not cut off the panel", () => {
+  const long = "Okay, so for the first part I am going to give you a line chart as a data table.";
+  const row = hitSnippet(long, "table");
+  expect(row).toBe("…t as a data table.");
+  expect(findMatches(row, "table")).toHaveLength(1); // still marked in the row
+  expect(hitSnippet("The table thing", "table")).toBe("The table thing");
 });
