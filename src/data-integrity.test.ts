@@ -293,6 +293,25 @@ test("undo leaves the hotbar's mode as you set it", () => {
   S().setHotbarMode("auto");
 });
 
+test("the hotbar's digits stay on their codes through undo, a new code and a rename", () => {
+  for (const c of ["Alpha", "Beta", "Gamma"]) S().ensureCode(c);
+  S().refreshHotbar();
+  for (const n of [1, 2]) { S().selectLine(n); S().applyCode("Gamma"); }
+  S().selectLine(3); S().applyCode("Beta"); // a slip
+  S().undo();
+  expect(S().hotbarCache).toEqual(["Alpha", "Beta", "Gamma"]);
+  S().ensureCode("Delta");
+  expect(S().hotbarCache).toEqual(["Alpha", "Beta", "Gamma", "Delta"]);
+  S().renameCode("Beta", "Bee");
+  expect(S().hotbarCache).toEqual(["Alpha", "Bee", "Gamma", "Delta"]);
+  S().setParked("Bee", true);
+  expect(S().hotbarCache).toEqual(["Alpha", "Gamma", "Delta"]);
+  S().undo(); S().undo();
+  expect(S().hotbarCache).toEqual(["Alpha", "Beta", "Gamma", "Delta"]);
+  S().refreshHotbar(); // the refresh tile is what re-sorts by use
+  expect(S().hotbarCache[0]).toBe("Gamma");
+});
+
 test("a coding resized onto its twin becomes one coding when the drag ends", () => {
   S().ensureCode("Alpha");
   S().addSegment("P01", 1, 1, "Alpha", "Dana", "accepted", "first");

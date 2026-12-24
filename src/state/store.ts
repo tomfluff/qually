@@ -982,7 +982,7 @@ function idsBetween(gs: Group[], i: number, j: number): number[] {
 interface Snap {
   sectionRun?: string;
   kind?: undefined;
-  segments: Segment[]; codebook: State["codebook"]; hotbar: State["hotbar"];
+  segments: Segment[]; codebook: State["codebook"]; hotbar: State["hotbar"]; hotbarCache?: string[];
   active: string; markers: Marker[]; aiGrounds: Record<number, GroundRec>;
   markerColors: Record<string, string>;
   codeGroups: CodeGroup[]; codeAreas: CodeGroup[]; codeAreasFp: string;
@@ -1031,7 +1031,7 @@ const typedAt = new Map<number, number>();
 function snapshot(s: State): Snap {
   return {
     seq: ++snapSeq,
-    segments: s.segments, codebook: s.codebook, hotbar: s.hotbar, active: s.active,
+    segments: s.segments, codebook: s.codebook, hotbar: s.hotbar, hotbarCache: s.hotbarCache, active: s.active,
     markers: s.markers,
     // grounding rides with the segments it belongs to: deleting a segment drops
     // its grounding, and an undo that brought the segment back without it made
@@ -1405,7 +1405,9 @@ function restore(get: () => State, set: (p: Partial<State>) => void, o: Snap) {
     // in-memory snapshot usable; one from before the ledger leaves it alone.
     ledger: typeof o.ledgerLen === "number" ? ledgerAt(cur.ledger, o.ledgerLen, o.ledgerUndone) : cur.ledger,
     ui: o.markerColors ? { ...cur.ui, markerColors: o.markerColors } : cur.ui,
-    hotbarCache: hotbarCodes(next), selection: sel, active, savedSelections: saved,
+    // a step that changed the codes puts the tiles back too; any other leaves them be
+    hotbarCache: steadyHotbar(next, o.codebook === cur.codebook ? cur.hotbarCache : o.hotbarCache ?? cur.hotbarCache),
+    selection: sel, active, savedSelections: saved,
     // One cache must own the scroll after a tab change, or the tab's remembered anchor
     // (restored in a rAF) races the selection-follow (synchronous) and wins -- landing you
     // nowhere near what you just undid. `jump` is that ownership token; the positioning
@@ -1458,6 +1460,16 @@ function hotbarCodes(s: State): string[] {
   const count: Record<string, number> = Object.create(null);
   s.segments.filter((x) => x.status === "accepted").forEach((x) => { count[x.code] = (count[x.code] || 0) + 1; });
   return liveCodes(s.codebook).sort((a, b) => (count[b] || 0) - (count[a] || 0)).slice(0, 9);
+}
+
+// The digit keys must not move under a coder's hand: re-sorting by usage is the
+// refresh tile's job. Codes already on the hotbar keep their places, and usage
+// only decides who takes a free one.
+function steadyHotbar(s: State, was: string[]): string[] {
+  if (s.hotbar.mode === "pinned") return hotbarCodes(s);
+  const live = new Set(liveCodes(s.codebook));
+  const kept = [...new Set(was)].filter((c) => live.has(c));
+  return [...kept, ...hotbarCodes(s).filter((c) => !kept.includes(c))].slice(0, 9);
 }
 
 // The study's half of `ui`, kept per project: the speaker map and colour
@@ -3896,7 +3908,7 @@ export const useStore = create<State>()(
         if (existing) { get().mergeCode(code, existing, why, source, model, undoable); return; }
         if (undoable) get().pushUndo();
         renameInto(get, set, code, name);
-        set({ hotbarCache: hotbarCodes(get()) });
+        set({ hotbarCache: steadyHotbar(get(), s.hotbarCache.map((c) => c === code ? name : c)) });
         get().logDecision({ kind: "rename", codes: [name, code], source: source ?? "you",
           why: why || `Renamed from “${code}”`, ...(model ? { model } : {}),
           now: countCode(get(), name) });
@@ -3942,7 +3954,7 @@ export const useStore = create<State>()(
           mapPositions: mapLayouts(s.mapPositions,
             (rec) => Object.fromEntries(Object.entries(rec).map(([k, v]) => [r(k), v]))),
         });
-        set({ hotbarCache: hotbarCodes(get()) });
+        set({ hotbarCache: steadyHotbar(get(), s.hotbarCache.map(r)) });
         const msg = `${ren.size} code name${ren.size === 1 ? "" : "s"} now start ${style === "lower" ? "lowercase" : "with a capital"}`;
         announce(msg);
         return msg;
@@ -3969,7 +3981,7 @@ export const useStore = create<State>()(
           mergeProposals: s.mergeProposals.filter((p) => p.from !== code && p.into !== code),
           mapPositions: mapLayouts(s.mapPositions, (rec) => dropKey(rec, code)),
         });
-        set({ ...pruneGrounds(get()), hotbarCache: hotbarCodes(get()) });
+        set({ ...pruneGrounds(get()), hotbarCache: steadyHotbar(get(), get().hotbarCache) });
         get().logDecision({ kind: "delete", codes: [code], source: "you",
           why: why || `Deleted the code and its ${lost} coding${lost === 1 ? "" : "s"}`, moved: lost });
       },
@@ -3982,7 +3994,7 @@ export const useStore = create<State>()(
         // duplicates the merge should collapse (matches addSegment's dedup).
         // The definition carries over when the survivor has none.
         mergeInto(get, set, from, into);
-        set({ ...pruneGrounds(get()), hotbarCache: hotbarCodes(get()) });
+        set({ ...pruneGrounds(get()), hotbarCache: steadyHotbar(get(), get().hotbarCache) });
         get().logDecision({ kind: "merge", codes: [into, from], source: source ?? "you",
           why: why || `Merged “${from}” into “${into}”`, ...(model ? { model } : {}),
           moved, now: countCode(get(), into) });
@@ -3996,7 +4008,7 @@ export const useStore = create<State>()(
         if (!Object.hasOwn(s.codebook, code) || !!cur.parked === parked) return;
         get().pushUndo();
         set({ codebook: { ...s.codebook, [code]: { ...cur, parked: parked || undefined } } });
-        set({ hotbarCache: hotbarCodes(get()),
+        set({ hotbarCache: steadyHotbar(get(), get().hotbarCache),
           ...(parked ? { codeClusters: normalizeClusters(get(), get().codeClusters) } : {}) });
         get().logDecision({ kind: parked ? "park" : "unpark", codes: [code], source: "you",
           now: countCode(get(), code),
@@ -4424,7 +4436,7 @@ function ensureCode(get: Get, set: Set_, code: string): string {
     color: pickNewColor(Object.values(cb).map((c) => c.color)), def: "", status: "candidate",
   } } });
   // a newly created code should appear in the hotbar immediately (no manual refresh)
-  set({ hotbarCache: hotbarCodes(get()) });
+  set({ hotbarCache: steadyHotbar(get(), get().hotbarCache) });
   return code;
 }
 
