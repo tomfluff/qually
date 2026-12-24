@@ -198,3 +198,9 @@ test("a different transcript under a loaded one's name asks, even when nothing i
   S().resolveImport("new");
   expect(S().tabs).toEqual(["transcript", "transcript (2)"]);
 });
+
+test("a transcript that also has code and status columns is still a transcript", async () => {
+  await S().importFiles([csv("P01.csv", "line_id,speaker,text,code,status\n1,P,uno,greeting,done\n")]);
+  expect(S().tabs).toEqual(["P01"]);
+  expect(Object.keys(S().codebook)).toEqual([]);
+});

@@ -1568,7 +1568,9 @@ export const useStore = create<State>()(
               // unrecognized when we recognized it perfectly well.
               skipped.push(`${f.name} is a session events file — load it from the transcript tab's right-click menu (Load events…), so it attaches to the right participant`);
             }
-            else if (cols.includes("short_def") || (cols.includes("code") && cols.includes("status"))) {
+            // ...and a file of lines is a transcript, whatever else it carries.
+            else if (!(cols.includes("line_id") && cols.includes("text"))
+              && (cols.includes("short_def") || (cols.includes("code") && cols.includes("status")))) {
               mark(); importCodebook(get, set, rows);
             } else if (cols.includes("line_id") && cols.includes("text")) {
               // Blank line_id coerces to 0 and non-numeric ones vanish row-by-row —
