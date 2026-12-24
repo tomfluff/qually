@@ -207,6 +207,8 @@ export function VideoDock() {
   const lastTab = useRef("");
   useEffect(() => { if (onTranscript) lastTab.current = pid; });
   const [media, setMedia] = useState<Record<string, { url: string; name: string }>>({});
+  // a file the browser couldn't open, named where the picture would have been
+  const [unplayable, setUnplayable] = useState<{ pid: string; name: string } | null>(null);
   const wantPid = onTranscript ? pid : lastTab.current;
   // The pin is the FALLBACK, not an override: a transcript with its own media
   // takes the element (swapping src keeps the floating window — PiP follows the
@@ -357,7 +359,7 @@ export function VideoDock() {
     for (const m of Object.values(media)) URL.revokeObjectURL(m.url);
     lastTime.current = {}; lastTab.current = ""; vidPidRef.current = "";
     switching.current = true;
-    setMedia({}); setPlaying(false); setTime(0); setPip(false); setPipPid(""); setSpeedMenu(null); setMoreMenu(null);
+    setMedia({}); setUnplayable(null); setPlaying(false); setTime(0); setPip(false); setPipPid(""); setSpeedMenu(null); setMoreMenu(null);
   }), [media]);
 
   // Debounced: geom changes on every mousemove of a drag, and localStorage.setItem is
@@ -546,10 +548,22 @@ export function VideoDock() {
 
   const pickMedia = (f: File | undefined) => {
     if (!f) return;
+    setUnplayable(null);
     setMedia((m) => {
       if (m[pid]) URL.revokeObjectURL(m[pid].url);
       return { ...m, [pid]: { url: URL.createObjectURL(f), name: f.name } };
     });
+  };
+
+  // Not a video or audio file, or a format this browser can't decode: a player that
+  // never plays says nothing, so take it away and name the file.
+  const onMediaError = () => {
+    const v = videoRef.current;
+    if (!cur || v?.error?.code !== MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED || v.src !== cur.url) return;
+    URL.revokeObjectURL(cur.url);
+    setMedia((m) => { const next = { ...m }; delete next[vidPid]; return next; });
+    setUnplayable({ pid: vidPid, name: cur.name });
+    announce(`This browser can't play ${cur.name}.`, { assertive: true });
   };
 
   // The dock is positioned by TRANSFORM, permanently (see `pos` below) — the drag and
@@ -864,14 +878,14 @@ export function VideoDock() {
               video's dimensions don't affect the collapsed bar's auto width */}
           <video ref={videoRef} src={cur.url} controls aria-label={cur.name}
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-            onTimeUpdate={onTimeUpdate} onLoadedMetadata={onLoaded}
+            onTimeUpdate={onTimeUpdate} onLoadedMetadata={onLoaded} onError={onMediaError}
             // docked, 100% of its grid row, which gives way first on a short sidebar (video.css)
             style={{ width: shut ? 0 : "100%", height: shut ? 0 : docked ? "100%" : "auto", display: "block", background: "#000" }} />
         </div>
       ) : (!shut && (
         <div className="vbody">
           <div className="vempty">
-            <div>No media loaded for {pid}.</div>
+            <div>{unplayable?.pid === pid ? `This browser can't play ${unplayable.name}.` : `No media loaded for ${pid}.`}</div>
             <button className="btn" style={{ marginTop: 8 }} onClick={() => fileRef.current?.click()}>Choose video/audio</button>
           </div>
         </div>

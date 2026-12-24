@@ -52,3 +52,9 @@ test("the video offset keeps what is being typed, so a negative one can be typed
   expect(v).toMatch(/value=\{draft \?\? value\}/);
   expect(v).toMatch(/onChange=\{\(e\) => \{ setDraft\(e\.target\.value\); onChange\(\+e\.target\.value \|\| 0\); \}\}/);
 });
+
+test("a file the browser can't play is named instead of leaving a dead player", () => {
+  const v = src("./components/VideoDock.tsx");
+  expect(v).toMatch(/<video[^>]*?[\s\S]{0,400}onError=\{onMediaError\}/);
+  expect(v).toMatch(/This browser can't play/);
+});
