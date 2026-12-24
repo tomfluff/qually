@@ -130,7 +130,7 @@ export function DataFormatButton() {
                   them. Other columns are kept and written back on export.</p>
                 <p className="fmt-note">Times are on the <b>video</b> clock, so events follow the dock's
                   offset. Each appears as a row in the transcript, in the sidebar's <b>Events</b> list,
-                  and as a coloured rule on the minimap. Double-click to edit, right-click to recolour
+                  and as a coloured tick on the minimap. Double-click to edit, right-click to recolour
                   its type. Add one by hand with <kbd>E</kbd>, or right-click a line.</p>
               </section>
 
