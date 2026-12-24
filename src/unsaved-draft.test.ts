@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AiModal } from "./components/AiModal";
-import { onlyHere } from "./components/SummarizeModal";
+import { onlyHere, unusedDrafts } from "./components/SummarizeModal";
 
 const clickBeside = (props: { busy?: boolean; unsaved?: boolean }) => {
   vi.stubGlobal("HTMLElement", class {});
@@ -33,4 +33,10 @@ it("a summary you replaced is held here too, until you close the dialog on purpo
   expect(onlyHere(drafts, new Map())).toBe(true);            // not used yet
   expect(onlyHere(drafts, saved("what I wrote"))).toBe(true); // its way back is this dialog
   expect(onlyHere(drafts, saved(null))).toBe(false);         // saved over nothing
+});
+
+it("a new request keeps the drafts not used yet, and lets go of the saved ones", () => {
+  const drafts = new Map([["P01", "used"], ["P02", "not yet"], ["P03", "redrafted"]]);
+  const saves = new Map([["P01", { text: "used" }], ["P03", { text: "an earlier draft" }]]);
+  expect([...unusedDrafts(drafts, saves).keys()]).toEqual(["P02", "P03"]);
 });
