@@ -52,6 +52,14 @@ test("two AI areas with the same name are kept apart", () => {
   expect(new Set(out.map((g) => g.name)).size).toBe(2);
 });
 
+test("a code an AI group lists twice is in it once, and is no group on its own", () => {
+  const codes = ["a", "b", "c"].map((name) => ({ name, def: "", excerpts: [] }));
+  expect(sanitizeClusterReply(codes, [
+    { name: "One", codes: ["a", "a"], rationale: "" },
+    { name: "Two", codes: ["b", "c", " b"], rationale: "" },
+  ]).map((g) => g.codes)).toEqual([["b", "c"]]);
+});
+
 test("adding a lens to a scan does not bring back a dismissed mark", () => {
   const line = S().transcripts.P01.lines[0];
   const mark = { quote: "ugh", reason: "frustration", lens: "emotion" };

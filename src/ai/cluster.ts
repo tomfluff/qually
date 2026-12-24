@@ -107,8 +107,8 @@ export function sanitizeClusterReply(
   const names = new Set<string>();
   const out: ClusterGroup[] = [];
   for (const g of reply) {
-    const members = (g.codes ?? [])
-      .map((c) => (c ?? "").trim())
+    // a Set: a code the model listed twice is one member, not a group of two
+    const members = [...new Set((g.codes ?? []).map((c) => (c ?? "").trim()))]
       .filter((c) => known.has(c) && !taken.has(c));
     if (members.length < 2) continue;
     members.forEach((c) => taken.add(c));
