@@ -42,3 +42,7 @@ test("Help names the Settings tab that holds code patterns", () => {
   const named = /Settings → (\w+) → <i>Code patterns/.exec(src("./components/AboutButton.tsx"))![1];
   expect(tabs).toContain(`"${named}"`);
 });
+
+test("a stamp in Notes goes through the field, so Ctrl+Z can take it back", () => {
+  expect(src("./components/NotesView.tsx")).toMatch(/if \(document\.execCommand\("insertText", false, ins\)\) return;/);
+});

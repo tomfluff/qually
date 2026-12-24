@@ -163,6 +163,11 @@ export function NotesView() {
     const a = ta.selectionStart ?? notes.length, b = ta.selectionEnd ?? a;
     const pre = notes.slice(0, a), post = notes.slice(b);
     const ins = (pre && !pre.endsWith("\n") ? "\n" : "") + line + "\n";
+    // typed in, not set: replacing the value from outside empties the field's own
+    // undo history, so Ctrl+Z could take back neither the stamp nor what came before
+    ta.focus();
+    ta.setSelectionRange(a, b);
+    if (document.execCommand("insertText", false, ins)) return;
     setNotes(pre + ins + post);
     requestAnimationFrame(() => {
       ta.focus();
