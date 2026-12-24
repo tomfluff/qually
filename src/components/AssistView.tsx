@@ -32,7 +32,7 @@ import { openSummary } from "./SummaryView";
 import type { MergeProposal } from "../ai/dedupe";
 import { segExcerpt } from "../contract/excerpt";
 import { DefEditor, DefLine } from "./CodeDef";
-import { codeStats, sortCodes, SORTS, type CodeStat, type SortBy } from "../codeStats";
+import { codeStats, followOff, sortCodes, SORTS, type CodeStat, type SortBy } from "../codeStats";
 import { useDismiss, useMenuArrows, useMenuToggleFocus } from "../usePopover";
 import { Icon } from "./Icon";
 import { DecisionsList, DecisionsSide } from "./DecisionsPanel";
@@ -67,6 +67,8 @@ const remembered = {
   // since, is in scope
   askOffPids: [] as string[],
   askOffCodes: [] as string[],
+  // the project those names were unticked in, to follow a rename made since
+  askSeen: null as (Pick<State, "transcripts" | "codebook" | "segments"> & { gen: number }) | null,
   askQ: "",
   // Where each panel's list was parked. Module scope for the same reason the rest
   // of this cache is: the view unmounts on a tab change, so following a citation
@@ -81,7 +83,7 @@ const remembered = {
 onProjectSwap(() => {
   Object.assign(remembered, {
     obsSel: null, suggestSel: null,
-    defSel: [], defAnchor: null, askOffPids: [], askOffCodes: [], askQ: "",
+    defSel: [], defAnchor: null, askOffPids: [], askOffCodes: [], askSeen: null, askQ: "",
     scroll: {}, leftScroll: {}, suggestAt: null,
   });
 });
@@ -138,6 +140,13 @@ export function AssistView() {
   const [defOpen, setDefOpen] = useState(remembered.defOpen);
   const [askOffPids, setAskOffPids] = useState(remembered.askOffPids);
   const [askOffCodes, setAskOffCodes] = useState(remembered.askOffCodes);
+  const [askSeen, setAskSeen] = useState(() => remembered.askSeen ?? { transcripts, codebook, segments, gen: projectGeneration() });
+  if ((askSeen.transcripts !== transcripts || askSeen.codebook !== codebook) && askSeen.gen === projectGeneration()) {
+    const off = followOff({ pids: askOffPids, codes: askOffCodes }, askSeen, { transcripts, codebook, segments });
+    setAskSeen({ transcripts, codebook, segments, gen: askSeen.gen });
+    if (off.pids.some((p, i) => p !== askOffPids[i])) setAskOffPids(off.pids);
+    if (off.codes.some((c, i) => c !== askOffCodes[i])) setAskOffCodes(off.codes);
+  }
   const [askQ, setAskQ] = useState(remembered.askQ);
   const [askOpen, setAskOpen] = useState(false);
   // restore before paint, so the list never flashes at the top on the way back
@@ -150,8 +159,8 @@ export function AssistView() {
   // which code's definition is open in an editor right now (deliberately NOT
   // remembered across tab changes — the editor unmounts with the view)
   const [editingDef, setEditingDef] = useState<string | null>(null);
-  useEffect(() => { Object.assign(remembered, { obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askOffPids, askOffCodes, askQ }); },
-    [obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askOffPids, askOffCodes, askQ]);
+  useEffect(() => { Object.assign(remembered, { obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askOffPids, askOffCodes, askSeen, askQ }); },
+    [obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askOffPids, askOffCodes, askSeen, askQ]);
 
   // Definitions panel: every code, split by whether it has a definition yet —
   // the split IS the worklist, so it's the sidebar's grouping. Both groups (and
@@ -233,9 +242,9 @@ export function AssistView() {
     [...tabs, ...Object.keys(transcripts).filter((p) => !tabs.includes(p))].filter((p) => transcripts[p]),
     [tabs, transcripts]);
 
-  // Ask scope, resolved. null means "all of it", so a transcript or code added
-  // after the panel was last touched is in scope by default rather than silently
-  // outside it. Codes are those actually USED in the transcripts in scope —
+  // Ask scope, resolved: everything but what was ticked off, so a transcript or
+  // code added after the panel was last touched is in scope by default rather
+  // than silently outside it. Codes are those actually USED in the transcripts in scope —
   // offering a code with no excerpts there would be offering nothing.
   const answers = useStore((s) => s.answers);
   const askPidList = allPids;

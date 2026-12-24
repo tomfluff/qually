@@ -3,7 +3,7 @@
 // The Codebook's selection is held by code NAME, so a rename, merge, case sweep
 // or undo made anywhere else used to empty the page being read.
 import { beforeAll, beforeEach, expect, test } from "vitest";
-import { followCodes } from "./codeStats";
+import { followCodes, followOff } from "./codeStats";
 
 let useStore: typeof import("./state/store").useStore;
 beforeAll(async () => {
@@ -40,4 +40,25 @@ test("it follows a merge to the survivor, and a sweep of first letters", () => {
 
 test("a deleted code keeps its place, so undoing the delete brings it back selected", () => {
   expect(after("alpha", () => useStore.getState().deleteCode("alpha"))).toBe("alpha");
+});
+
+test("what is left out of a question stays out under its new name, but a merge leaves nothing out", () => {
+  const { lines } = { lines: [{ id: 1, speaker: "P", text: "x" }] as never[] };
+  useStore.setState({ transcripts: { P01: { lines }, P02: { lines } } as never, tabs: ["P01", "P02"] });
+  const follow = (off: { pids: string[]; codes: string[] }, act: () => void) => {
+    const was = useStore.getState();
+    act();
+    return followOff(off, was, useStore.getState());
+  };
+  const s = useStore.getState();
+  expect(follow({ pids: ["P01"], codes: ["alpha"] }, () => {
+    s.renameTranscript("P01", "Maya"); s.renameCode("alpha", "gamma");
+  })).toEqual({ pids: ["Maya"], codes: ["gamma"] });
+  // renamed, then a line corrected: the codings still say which it is
+  expect(follow({ pids: ["Maya"], codes: [] }, () => {
+    s.renameTranscript("Maya", "P09"); s.editLine("P09", 1, "y");
+  }).pids).toEqual(["P09"]);
+  expect(follow({ pids: ["P02"], codes: ["gamma"] }, () => {
+    s.deleteTranscript("P02"); s.mergeCode("gamma", "beta");
+  })).toEqual({ pids: ["P02"], codes: ["gamma"] });
 });

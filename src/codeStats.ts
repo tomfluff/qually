@@ -67,3 +67,20 @@ export function followCodes(names: string[], was: Coded, now: Coded): string[] {
     return (moved && codes.find((c) => norm(c) === norm(moved.code))) ?? name;
   });
 }
+
+export type AskOff = { pids: string[]; codes: string[] };
+type Scoped = Coded & Pick<State, "transcripts">;
+/** What you left out of a question stays left out under its new name. Only a
+    rename: what is merged into a code that is in, is in. */
+export function followOff(off: AskOff, was: Scoped, now: Scoped): AskOff {
+  const pids = off.pids.map((p) => {
+    if (Object.hasOwn(now.transcripts, p) || !Object.hasOwn(was.transcripts, p)) return p;
+    // a rename keeps the transcript itself, and its codings
+    const sids = new Set(was.segments.filter((s) => s.pid === p).map((s) => s.sid));
+    return Object.keys(now.transcripts).find((x) => now.transcripts[x] === was.transcripts[p])
+      ?? now.segments.find((s) => sids.has(s.sid))?.pid ?? p;
+  });
+  const codes = followCodes(off.codes, was, now)
+    .map((c, i) => (c !== off.codes[i] && Object.hasOwn(was.codebook, c) ? off.codes[i] : c));
+  return { pids, codes };
+}
