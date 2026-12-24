@@ -76,7 +76,7 @@ test("reconcileDrop leaves OTHER clusters' survivors alone", () => {
   const st = useStore.getState();
   st.setCodeClusters([
     { survivor: "beta", codes: ["beta", "alpha"], rationale: "" },   // deliberate: beta despite less evidence
-    { survivor: "gamma", codes: ["gamma", "alpha"], rationale: "" }, // (alpha lands in the first; see below)
+    { survivor: "gamma", codes: ["gamma", "delta"], rationale: "" },
   ]);
   const before = useStore.getState().codeClusters;
   expect(before[0].survivor).toBe("beta");
@@ -434,4 +434,20 @@ test("a pre-cid file's clusters take their index as their id", async () => {
   // that a stale stored position might still name
   const fresh = stampCids([{ survivor: "a", codes: ["a", "b"], rationale: "" }]);
   expect(fresh[0].cid).toBeGreaterThanOrEqual(2);
+});
+
+// "Propose merging these 2 codes" with one of them already in a capsule put it
+// in both: one chip drawn, two proposals counting it, and accepting the first
+// silently thinned the second
+test("a new capsule takes its codes out of the ones already there", () => {
+  const cl = (codes: string[]) => ({ survivor: codes[0], codes, rationale: "r" });
+  useStore.setState({ codeClusters: [] });
+  useStore.getState().setCodeClusters([cl(["alpha", "beta", "gamma"])]);
+  useStore.getState().setCodeClusters([...useStore.getState().codeClusters, cl(["alpha", "delta"])]);
+  expect(useStore.getState().codeClusters.map((c) => [c.survivor, c.codes]))
+    .toEqual([["beta", ["beta", "gamma"]], ["alpha", ["alpha", "delta"]]]);
+  // a pair that loses one is no merge any more
+  useStore.getState().setCodeClusters([...useStore.getState().codeClusters, cl(["beta", "epsilon"])]);
+  expect(useStore.getState().codeClusters.map((c) => c.codes)).toEqual([["alpha", "delta"], ["beta", "epsilon"]]);
+  useStore.setState({ codeClusters: [] });
 });

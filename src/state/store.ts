@@ -3677,13 +3677,21 @@ export const useStore = create<State>()(
       },
       setClusterNote: (cid, note) => set({ codeClusters: get().codeClusters.map((c) =>
         (c.cid === cid ? { ...c, ...note } : c)) }),
-      setCodeClusters: (clusters) => { get().pushUndo(); set({ codeClusters: stampCids(clusters)
-        // one policy for every cluster entering the store: a survivor that is
-        // still a member holds (renaming a halo or storing a glimpse must not
-        // silently flip a merge's direction), and anything else falls back to
-        // the best-evidenced member
-        .filter((c) => c.codes.length >= 2)
-        .map((c) => ({ ...c, survivor: bestSurvivor(get(), c.codes, c.survivor) })) }); },
+      setCodeClusters: (clusters) => {
+        get().pushUndo();
+        // a code is in ONE capsule: the last to claim it wins, because a new
+        // proposal is appended after the ones it may take codes from
+        const owner = new Map(clusters.flatMap((c, i) => c.codes.map((x) => [x, i] as const)));
+        set({ codeClusters: stampCids(clusters)
+          .map((c, i) => (c.codes.every((x) => owner.get(x) === i) ? c
+            : { ...c, codes: c.codes.filter((x) => owner.get(x) === i) }))
+          // one policy for every cluster entering the store: a survivor that is
+          // still a member holds (renaming a halo or storing a glimpse must not
+          // silently flip a merge's direction), and anything else falls back to
+          // the best-evidenced member
+          .filter((c) => c.codes.length >= 2)
+          .map((c) => ({ ...c, survivor: bestSurvivor(get(), c.codes, c.survivor) })) });
+      },
       setLastPid: (pid) => set({ lastPid: pid }),
       // Newest first: the list is a record of what you asked, read most-recent
       // down. Not undoable — an answer costs an API call, and Ctrl+Z after some
