@@ -197,11 +197,11 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                 <p className="ai-sends">
                   {focusMode ? (
                     <b>This sends the WHOLE codebook — {codes.length} focus code{codes.length === 1 ? "" : "s"} with
-                    up to {exN} excerpts each, plus {contextCodes.length} context codes with definitions and 2 excerpts
-                    each.</b>
+                    up to {exN} excerpts each, plus {contextCodes.length} context codes with definitions and up to 2 excerpts
+                    each, from any transcript and speaker.</b>
                   ) : (
                     <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
-                    and up to {exN} excerpts each.</b>
+                    and up to {exN} excerpts each, from any transcript and speaker.</b>
                   )}
                 </p>
               )}

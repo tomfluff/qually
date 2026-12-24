@@ -151,7 +151,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
               {enough && (
                 <p className="ai-sends">
                   <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
-                  and up to {MERGE_EXEMPLARS} excerpts each.</b>
+                  and up to {MERGE_EXEMPLARS} excerpts each, from any transcript and speaker.</b>
                 </p>
               )}
               <RunReadoutLine name="Group into themes and Sort into areas" task="group" />

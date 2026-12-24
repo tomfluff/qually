@@ -184,7 +184,7 @@ export function DescribeModal({ initial, onClose }: {
                     sentence itself is in the pinned footer (SendFooter). */}
                 <p className="ai-sends">
                   <b>This sends {sent.length} code{sent.length === 1 ? "" : "s"} — names, current definitions,
-                  and up to {DESC_EXEMPLARS} excerpts each.</b> A definition you already wrote is
+                  and up to {DESC_EXEMPLARS} excerpts each, from any transcript and speaker.</b> A definition you already wrote is
                   replaced only if you accept its draft.
                 </p>
                 <p className="ai-readout">Draft definitions: {runReadout(describeLog, localDay)}
