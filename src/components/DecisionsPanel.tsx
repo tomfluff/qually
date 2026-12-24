@@ -15,6 +15,7 @@ import { aiSpend, foldDecisions, originCounts, methodsParagraph, proposalCounts,
   type AiSpend, type OriginCounts, type ProposalCounts } from "../provenance";
 import { preselectBrowse } from "./BrowseView";
 import { Icon } from "./Icon";
+import { modelName } from "../ai/openai";
 
 const KIND_LABEL: Record<Decision["kind"], string> = {
   merge: "merged", rename: "renamed", remove: "withdrew", delete: "deleted",
@@ -286,7 +287,7 @@ export function DecisionsList() {
                     thing that says which session it was */}
                 {d.pid && <span className="dvSize">transcript {d.pid}</span>}
                 <span className={"dvSrc " + d.source}>{SOURCE_LABEL[d.source] ?? d.source}</span>
-                {d.model && <span className="dvModel">{d.model}</span>}
+                {d.model && <span className="dvModel">{modelName(d.model)}</span>}
                 <span className="dvWhen">{when(d.at)}</span>
                 {d.undone && <span className="dvUndone"><Icon name="undo" size={13} /> reversed</span>}
               </div>

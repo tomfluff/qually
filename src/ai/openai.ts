@@ -26,6 +26,9 @@ export const MODELS: Model[] = [
 ];
 export const DEFAULT_MODEL = "gpt-5.6-luna";
 export const modelOf = (id: string) => MODELS.find((m) => m.id === id) ?? MODELS[0];
+/** The name shown for a model, stored by id or by name. An id no longer in MODELS
+    shows as is rather than borrowing another model's name. */
+export const modelName = (model: string) => MODELS.find((m) => m.id === model || m.name === model)?.name ?? model;
 
 // ~4 chars/token for Latin script — but roughly ONE token per character for CJK,
 // which is the direction that matters: an under-estimate lets a request through

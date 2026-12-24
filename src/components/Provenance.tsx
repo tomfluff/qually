@@ -1,11 +1,10 @@
-import { MODELS } from "../ai/openai";
+import { modelName } from "../ai/openai";
 import { localDay } from "../format";
 
 /** The visible "AI · Luna · 2026-12-18" every AI proposal carries (ProposalRow,
-    D2): whose idea it was, and when. An id no longer in MODELS shows as is
-    rather than borrowing another model's name. */
+    D2): whose idea it was, and when. */
 export function Provenance({ model, at }: { model?: string; at?: string }) {
-  const name = model ? MODELS.find((m) => m.id === model || m.name === model)?.name ?? model : null;
+  const name = model ? modelName(model) : null;
   // one date format app-wide: the researcher's local day (format.ts)
   const day = at && !Number.isNaN(new Date(at).getTime()) ? localDay(at) : null;
   return (

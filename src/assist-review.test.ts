@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AskList } from "./components/AskPanel";
+import { modelName } from "./ai/openai";
 import { useStore, type Answer } from "./state/store";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -92,4 +93,11 @@ test("coding an observation, or changing your mind, keeps your place in the list
   // coding a line takes every one of its observations off the list, so the
   // very next row can be leaving too
   expect(code("./useDialogFocus.ts")).toMatch(/\.find\(\(r\) => r\.isConnected/);
+});
+
+// One run read "Luna" on its codings and "gpt-5.6-luna" on its definitions
+test("Decisions names a model the way every proposal does", () => {
+  expect(["gpt-5.6-luna", "Luna", "gpt-4-retired"].map(modelName)).toEqual(["Luna", "Luna", "gpt-4-retired"]);
+  expect(code("./components/DecisionsPanel.tsx")).toMatch(/dvModel">\{modelName\(d\.model\)\}/);
+  expect(code("./components/Provenance.tsx")).toMatch(/modelName\(model\)/);
 });
