@@ -162,12 +162,16 @@ test("the level comes from the dock's width and font size alone", () => {
 test("the level never goes back down as the dock narrows, in any mode or text size", () => {
   for (const mode of ["float", "shut", "docked"] as const)
     for (const fs of [11, 12.4, 13, 16, 20, 28, 36]) {
+      // the falls are gathered and asserted once: the arithmetic is instant, but
+      // an expect() per step was 96,000 of them, seconds on a busy machine
       let prev = 0;
+      const fell: number[] = [];
       for (let w = 1200; w >= 60; w -= 0.25) {
         const n = vdockLevel(w, fs, mode);
-        expect(n).toBeGreaterThanOrEqual(prev);
+        if (n < prev) fell.push(w);
         prev = n;
       }
+      expect(fell).toEqual([]);
       expect(prev).toBe(VDOCK_GATES[mode].length); // the narrowest takes the last level
     }
   // the gates themselves only step down

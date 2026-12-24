@@ -17,6 +17,7 @@ Transcripts import as CSV, one row per line. A header row is required.
 | `text` | The spoken text for that line. **Required.** |
 | `text_en` | An English translation of that line. A transcript carrying one can be read in either language — from the ⚙ button at its bottom right, or by right-clicking its tab — and the choice is not display-only: what you read is also what a code quotes, what an export writes, and what the AI is sent. Per line — an empty cell leaves that line as it was spoken, and the switch counts how many. In the Codebook, **Show the original** puts the source back under any excerpt. Reading in English, double-clicking a line edits the TRANSLATION (and writes one where the line has none); the spoken text is only editable while reading Source. Optional. |
 | `text_en_original` | Written by QuAlly, not by you: the translation as it was imported, present only where you have since corrected it in the app — `text_en` then carries the corrected text. Mirrors what `original` does for `text`. Optional. |
+| `transcript_name` | Written by QuAlly, not by you: in a CSV bundle, the name of a transcript whose file could not be called that (`a/b`, or `Case` beside `case`). Importing the file gives the name back; the column is ignored in a file whose own name does not match it. Optional. |
 | `codes` | Pre-existing codes, `;`-separated, or empty. Loaded as coded segments. Optional. |
 
 It is real RFC-4180 CSV, saved as UTF-8 (in Excel, "CSV UTF-8"; any other
@@ -139,7 +140,8 @@ through the project file, where they ride with everything else.
   translation.
 - **Round-trip:** re-importing an exported `coded-segments.csv` (with the same
   transcripts loaded) restores the segments; rows for transcripts you haven't
-  loaded pass through untouched on the next export.
+  loaded are kept, named by the import, and pass through untouched on the next
+  export.
 - **Formula guard:** an exported cell that starts with `=`, `+`, `-`, `@`, a
   tab, a carriage return or `'` gets a leading `'`, so a spreadsheet shows it as
   text instead of running it (plain numbers like `-3.5` are left alone). Import

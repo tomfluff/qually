@@ -16,6 +16,16 @@
 const K = "qually-ai-inflight";
 const P = `${K}:`;
 
+// A reload ends the request too, and its failure still reaches this page on the
+// way out, sometimes in time to be saved: the same reload was then logged as
+// "failed" or as "interrupted" by luck. While the page is going, the mark stands.
+let going = false;
+export const pageGoing = () => going;
+if (typeof addEventListener === "function") {
+  addEventListener("pagehide", () => { going = true; });
+  addEventListener("pageshow", () => { going = false; });
+}
+
 export interface InflightCall { model: string; task: string; pid: string; lines: number; redactions: number; runId?: string }
 interface Mark { project: string; at: string; call: InflightCall; tab?: string }
 

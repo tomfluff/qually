@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AiError, holdAi, type Usage } from "../ai/openai";
 import { getKey } from "../ai/key";
-import { clearInflight, markInflight, type InflightCall } from "../ai/inflight";
+import { clearInflight, markInflight, pageGoing, type InflightCall } from "../ai/inflight";
 import { addTally, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
 import { earcon } from "../earcons";
 import { useStore } from "../state/store";
@@ -23,9 +23,8 @@ import { activeKey, saveNow, saving } from "../state/persistence";
 let dispatching = "";
 export const runKey = () => dispatching;
 
-// A mark goes only once its row is on disk. A reload rejects the fetch while the
-// page is torn down, so the row below is written to a store nobody will save.
-// Nor is a tab's that stopped saving because another tab saved this project.
+// A mark goes only once its row is on disk, which a tab that stopped saving
+// (another tab saved this project) never gets it to.
 const clearOnceSaved = (mark: string) => {
   saveNow().then(() => { if (saving()) clearInflight(mark); }, () => { /* the next open logs it */ });
 };
@@ -149,8 +148,10 @@ export function useAiRun() {
       // Only the request in flight: the earlier ones logged themselves, and
       // the later ones never left. It was dispatched, so the data left
       // whether or not an answer came back (logAiIncomplete).
-      if (i >= 0) useStore.getState().logAiIncomplete(e, { ...spec.call(i), runId: base.runId });
-      if (mark) clearOnceSaved(mark);
+      // (Not while the page is being left: the next open logs it, from its mark.)
+      const leaving = !!mark && pageGoing();
+      if (i >= 0 && !leaving) useStore.getState().logAiIncomplete(e, { ...spec.call(i), runId: base.runId });
+      if (mark && !leaving) clearOnceSaved(mark);
       if (e instanceof AiError && e.usage) { tally = addTally(tally, { costUsd: e.usage.costUsd }); billed = true; }
       const stopped = (e as Error)?.name === "AbortError";
       if (!stopped) earcon.error();

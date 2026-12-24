@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-import { describe, expect, it } from "vitest";
-import { renderSummaryPayload, estimateSummaryTokens } from "./ai/summarize";
+import { describe, expect, it, test, vi } from "vitest";
+import { renderSummaryPayload, estimateSummaryTokens, summarize } from "./ai/summarize";
 import { redactor } from "./ai/redact";
 import { parseProject, FORMAT, VERSION } from "./project";
 
@@ -68,4 +68,16 @@ describe("project file — summaries round-trip", () => {
   it("defaults to none for files written before summaries existed", () => {
     expect(parseProject(JSON.stringify(base)).summaries).toEqual({});
   });
+});
+
+// It read "Nothing found" and offered only Close, for a request that had been paid for.
+test("a summary that comes back empty is a failure with its cost, so it can be tried again", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({
+    output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ summary: "  \n" }) }] }],
+    usage: { input_tokens: 1000, output_tokens: 10 },
+  })));
+  const e = await summarize({ key: "k", model: "gpt-5.6-luna", events: [], excerpts: [], context: "", redaction: redactor([]) }).catch((x) => x);
+  vi.unstubAllGlobals();
+  expect(e.message).toMatch(/empty summary/);
+  expect(e.usage?.inTok).toBe(1000);
 });

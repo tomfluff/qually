@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import { parseCSV } from "./contract/csv";
 import { ProjectError, parseProject } from "./project";
 import { fileSlug } from "./download";
-import { uniqueNames } from "./zip";
+import { transcriptFiles, uniqueNames, zipName } from "./zip";
 
 let useStore: typeof import("./state/store").useStore;
 let linesOf: typeof import("./state/store").linesOf;
@@ -232,7 +232,7 @@ test("importing a file that changes nothing leaves no undo step, and keeps redo"
     csv("other.csv", "segment_ref,code,proposed_by,status\nP09:1,x,Dana,accepted\n")]; // parked: outside undo
   S().ensureCode("y"); S().undo();
   const steps = S().undoStack.length;
-  await S().importFiles(files);
+  await expect(S().importFiles(files)).rejects.toThrow(/other\.csv: 1 coded segment is kept/);
   expect(S().undoStack).toHaveLength(steps);
   expect(S().redoStack).toHaveLength(1);
   await S().importFiles([csv("codebook.csv", "code,short_def\nx,now defined\n")]); // a change is one step
@@ -271,4 +271,41 @@ test("a file separated by semicolons or tabs is refused for that, not for a comm
 test("a project file whose name ends in .csv is offered as the project it is", async () => {
   await S().importFiles([csv("backup.csv", JSON.stringify({ ...JSON.parse(S().exportProject()), projectName: "Mine" }))]);
   expect(S().pendingProject?.projectName).toBe("Mine");
+});
+
+// The bundle's own files, unzipped and imported together: a transcript whose name
+// can't be a file name came back under another one, and its codings showed nowhere.
+test("a CSV bundle brings every transcript back under its own name, with its codings", async () => {
+  const names = ["a/b", "Case", "case", "CON", "P01", "P01 (2)", ` dots.. `, "あ".repeat(120)];
+  await S().importFiles(names.map((_, i) => csv(`t${i}.csv`, `line_id,text\n1,words number ${i}\n`)));
+  names.forEach((n, i) => { S().addSegment(`t${i}`, 1, 1, "x"); if (`t${i}` !== n) expect(S().renameTranscript(`t${i}`, n)).toBe(null); });
+  const pids = Object.keys(S().transcripts), was = S().segments.map((x) => x.pid).sort();
+  const files = transcriptFiles(pids, S().exportTranscript), coding = S().exportCSV();
+  // only a file that had to be called something else says so inside
+  expect(files.find((f) => f.name === "transcripts/P01.csv")!.text).not.toContain("transcript_name");
+  S().newProject();
+  await S().importFiles([csv("coded-segments.csv", coding), ...files.map((f) => csv(f.name.replace("transcripts/", ""), f.text))]);
+  expect(Object.keys(S().transcripts).sort()).toEqual([...pids].sort());
+  expect(S().segments.map((x) => x.pid).sort()).toEqual(was);
+  expect(S().extSegRows).toEqual([]);
+});
+
+test("a transcript_name column in someone else's CSV renames nothing", async () => {
+  await S().importFiles([csv("session 4.csv", "line_id,text,transcript_name\n1,hello,P01\n")]);
+  expect(Object.keys(S().transcripts)).toEqual(["session 4"]);
+});
+
+test("a bundle's file names are ones Windows and a disk accept", () => {
+  expect(["CON", "nul.csv", "com1", "console", "Conrad"].map(zipName)).toEqual(["_CON", "_nul.csv", "_com1", "console", "Conrad"]);
+  expect(new TextEncoder().encode(zipName("あ".repeat(120)) + " (12).csv").length).toBeLessThan(255);
+});
+
+test("importing coding for a transcript that isn't loaded says what it kept, and for which", async () => {
+  const seg = (...refs: string[]) => csv("coded-segments.csv", "segment_ref,code\n" + refs.map((r) => `${r},x\n`).join(""));
+  await expect(S().importFiles([seg("a/b:1", "a/b:2")])).rejects.toThrow(/2 coded segments are kept .* no transcript called “a\/b” is loaded/);
+  await expect(S().importFiles([seg("P2:1", "P3:1", "P4:1", "P5:1")])).rejects.toThrow(/aren't loaded: “P2”, “P3”, “P4” and 1 more/);
+  expect(S().extSegRows).toHaveLength(6);
+  // the transcript in the same batch, after its coding: nothing is waiting
+  await S().importFiles([seg("P9:1"), csv("P9.csv", "line_id,text\n1,hi\n")]);
+  expect(S().segments.map((x) => x.pid)).toEqual(["P9"]);
 });

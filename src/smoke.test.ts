@@ -111,8 +111,8 @@ test("re-importing a row whose status/notes changed asks first; consent applies 
 
 test("segments parked for an unloaded transcript dedup, then become real on transcript import", async () => {
   const row = 'segment_ref,pid,excerpt,code,proposed_by,status,notes\nLATER:1-2,LATER,,magnification,claude,accepted,\n';
-  await useStore.getState().importFiles([new File([row], "coded-segments.csv")]);
-  await useStore.getState().importFiles([new File([row], "coded-segments.csv")]); // twice
+  await expect(useStore.getState().importFiles([new File([row], "coded-segments.csv")])).rejects.toThrow(/“LATER” is loaded/);
+  await expect(useStore.getState().importFiles([new File([row], "coded-segments.csv")])).rejects.toThrow(/“LATER” is loaded/); // twice
   expect(useStore.getState().extSegRows.length).toBe(1); // deduped
   await useStore.getState().importFiles([new File([
     "line_id,timestamp,speaker,text,codes\n1,00:00:01,P,aa,\n2,00:00:02,P,bb,\n",
