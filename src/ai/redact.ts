@@ -27,12 +27,31 @@ const PLACEHOLDER_RE = /\[REDACTED_\d+\]/;
 export const restore = (r: Redaction | undefined, text: string) => (r ? r.restore(text) : text);
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// One name, however it was typed: accents composed or not (macOS file names
-// are not), a straight or curled apostrophe, any run of spaces (Japanese uses
-// a full-width one). They look the same on screen, so a miss would be silent.
-const canon = (s: string) => s.normalize("NFC").toLowerCase().replace(/[’ʼ]/g, "'").replace(/\s+/g, " ");
-const spellings = (t: string) => `(?:${[...new Set([t.normalize("NFC"), t.normalize("NFD")])]
-  .map((f) => esc(f).replace(/['’ʼ]/g, "['’ʼ]").replace(/\s+/g, "\\s+")).join("|")})`;
+// Scripts written without spaces between words (Hangul: its particles attach).
+const UNSPACED = "[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Hang}\\p{scx=Thai}\\p{scx=Laoo}\\p{scx=Khmr}\\p{scx=Mymr}]";
+// (a letter: Unicode also lists the tilde of a decomposed "João" as Thai)
+const NOSPACE = new RegExp(`(?=\\p{L})${UNSPACED}`, "u");
+const JA = "[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}]";
+// One name, however it was typed. These look the same on screen, or are the
+// same name to anyone reading, so a miss would be silent: accents composed or
+// not (macOS file names are not), a straight, curled or opening apostrophe, any
+// hyphen, full-width letters, any run of spaces, and the space between a
+// Japanese or Korean family and given name, there or not.
+const APOS = "'‘’ʼ", HYPH = "-‐‑";
+const narrow = (s: string) => s.replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+  .replace(new RegExp(`[${APOS}]`, "g"), "'").replace(/[‐‑]/g, "-");
+const canon = (s: string) => narrow(s.normalize("NFC")).toLowerCase()
+  .replace(new RegExp(`(?<=${UNSPACED})\\s+(?=${UNSPACED})`, "gu"), "").replace(/\s+/g, " ");
+const letter = (c: string) => c === "'" ? `[${APOS}＇]` : c === "-" ? `[${HYPH}－]`
+  : /[!-~]/.test(c) ? `[${esc(c)}${String.fromCharCode(c.charCodeAt(0) + 0xfee0)}]` : esc(c);
+// a Vietnamese keyboard composes the letter and types its tone apart
+const TONE = /[\u0300\u0301\u0303\u0309\u0323]/g;
+const toned = (t: string) => t.normalize("NFD").replace(/(\P{M})(\p{M}+)/gu,
+  (_, b: string, m: string) => (b + m.replace(TONE, "")).normalize("NFC") + (m.match(TONE) ?? []).join(""));
+const spellings = (t: string) => `(?:${[...new Set([t.normalize("NFC"), t.normalize("NFD"), toned(t)])]
+  .map((f) => narrow(f).replace(new RegExp(`(?<=${UNSPACED})\\s+(?=${UNSPACED})|(?<=${JA})(?=${JA})`, "gu"), "\u0000")
+    .replace(/\s+/g, " ")
+    .replace(/[^]/gu, (c) => (c === "\u0000" ? "\\s*" : c === " " ? "\\s+" : letter(c)))).join("|")})`;
 
 /** The names in a typed or pasted list: commas (Japanese ones too), semicolons,
     new lines or tabs between them. The one place that decides, for the Settings
@@ -56,7 +75,8 @@ export function redactor(terms: string[]): Redaction {
     placeholder.set(canon(t), p);
     back.set(p, t);
   });
-  const byLength = [...list].sort((a, b) => b.length - a.length);
+  const size = (t: string) => canon(t).normalize("NFD").length; // however it was typed
+  const byLength = [...list].sort((a, b) => size(b) - size(a));
   // NOT \b: JS \b only knows [A-Za-z0-9_], so a term starting or ending in a
   // non-ASCII letter (José, Łukasz, 田中) never matched and the real name went to
   // the API unredacted. Unicode lookarounds are the word boundary instead; terms
@@ -64,11 +84,13 @@ export function redactor(terms: string[]): Redaction {
   // find, and over-redacting beats leaking.
   // The same letters end a spaced-script name too: "Kenさん" is Ken, and so is
   // the "_" of a file name ("P01_Maya"), so neither counts as part of a word.
-  const UNSPACED = "[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Hang}\\p{scx=Thai}\\p{scx=Laoo}\\p{scx=Khmr}\\p{scx=Mymr}]";
-  const NOSPACE = new RegExp(UNSPACED, "u");
   const W = `(?!${UNSPACED})[\\p{L}\\p{N}]`;
-  const pat = (t: string) => (NOSPACE.test(t) ? spellings(t) : `(?<!${W})${spellings(t)}(?!${W})`);
-  const re = new RegExp(`(${byLength.map(pat).join("|")})`, "giu");
+  // The bare terms go first: where both kinds match at one place, the bare one
+  // ("Kenさん") is the longer. One boundary around the rest, not one each, so a
+  // long list stays quick.
+  const bare = byLength.filter((t) => NOSPACE.test(t)).map(spellings);
+  const words = byLength.filter((t) => !NOSPACE.test(t)).map(spellings);
+  const re = new RegExp([...bare, ...(words.length ? [`(?<!${W})(?:${words.join("|")})(?!${W})`] : [])].join("|"), "giu");
   const backRe = new RegExp(`\\[REDACTED_\\d+\\]`, "g");
   return {
     // a match whose lowercase is not the term's (the long s of "Weiſs") still goes

@@ -110,6 +110,25 @@ describe("redaction", () => {
     expect(redactor(["Weiss"]).redact("Herr Weiſs")).not.toContain("Wei");
     expect(u.count("José".normalize("NFD") + " and O\u2019Brien")).toBe(2);
   });
+
+  it("redacts a listed name in full-width letters, with or without the space in a Japanese or Korean name, and with other hyphens and apostrophes", () => {
+    const u = redactor(["Ken", "田中 太郎", "佐藤花子", "이 수진", "Anne-Marie", "O'Brien", "Nguyễn"]);
+    expect(u.redact("Ｋｅｎさん")).toBe("[REDACTED_1]さん");
+    expect(redactor(["Ｋｅｎ"]).redact("Ken said")).toBe("[REDACTED_1] said");
+    expect(u.redact("田中太郎さんと佐藤 花子さん")).toBe("[REDACTED_2]さんと[REDACTED_3]さん");
+    expect(u.redact("이수진 씨")).toBe("[REDACTED_4] 씨");
+    expect(u.redact("Anne\u2011Marie met O\u2018Brien")).toBe("[REDACTED_5] met [REDACTED_6]");
+    expect(u.redact("Nguy\u00ea\u0303n left")).toBe("[REDACTED_7] left"); // a Vietnamese keyboard's own mix
+    expect(u.redact("MarlowCross")).toBe("MarlowCross");
+    expect(redactor(["Marlow Cross"]).redact("MarlowCross")).toBe("MarlowCross"); // spaced scripts keep their space
+  });
+
+  it("takes the longer name first whichever way each was typed", () => {
+    expect(redactor(["Nguyễn".normalize("NFD"), "Nguyễn A"]).redact("Nguyễn A left")).toBe("[REDACTED_2] left");
+    expect(redactor(["Ken", "Kenさん"]).redact("Kenさん、Ken")).toBe("[REDACTED_2]、[REDACTED_1]");
+    // a decomposed tilde does not make a name one that matches inside words
+    expect(redactor(["João".normalize("NFD")]).redact("Joãozinho")).toBe("Joãozinho");
+  });
 });
 
 describe("content hash", () => {
