@@ -445,7 +445,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
         <Icon name="pin" size={fs + 2} /> {pinned ? "Unpin" : "Pin to front"}
       </button>
       <button role="menuitem" onClick={() => evRef.current?.click()}>
-        <Icon name="upload" size={fs + 2} /> Load events
+        <Icon name="upload" size={fs + 2} /> Load events…
         {evCount > 0 && <span className="ctxcount">{evCount}</span>}
       </button>
       <input ref={evRef} type="file" accept=".csv,text/csv" hidden
