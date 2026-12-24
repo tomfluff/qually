@@ -64,3 +64,12 @@ test("a citation whose material is gone is drawn as gone, not as a link that doe
   expect(html).toContain('title="Open P1:1"');
   expect(html).toContain('disabled="" title="No longer in the project">P1:7-8');
 });
+
+// Kept as the list of what was ON, the scope lost whatever was not on show at
+// the time: narrow to one transcript, untick a code, widen again, and the other
+// transcripts' codes stayed off; a transcript imported later was left out too
+test("Ask's scope remembers what was unticked, so what turns up later is in", () => {
+  const view = code("./components/AssistView.tsx");
+  expect(view).toMatch(/new Set\(askPidList\.filter\(\(p\) => !askOffPids\.includes\(p\)\)\)/);
+  expect(view).toMatch(/new Set\(askCodeList\.map\(\(c\) => c\.id\)\.filter\(\(c\) => !askOffCodes\.includes\(c\)\)\)/);
+});

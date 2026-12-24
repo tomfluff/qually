@@ -63,8 +63,10 @@ const remembered = {
   // Ask scope. null = "everything", resolved against the project at render — a
   // stored list would silently stop covering a transcript imported afterwards,
   // which is the wrong default for a question about the whole study.
-  askPids: null as string[] | null,
-  askCodes: null as string[] | null,
+  // what was ticked OFF, so anything not on show at the time, or imported
+  // since, is in scope
+  askOffPids: [] as string[],
+  askOffCodes: [] as string[],
   askQ: "",
   // Where each panel's list was parked. Module scope for the same reason the rest
   // of this cache is: the view unmounts on a tab change, so following a citation
@@ -79,7 +81,7 @@ const remembered = {
 onProjectSwap(() => {
   Object.assign(remembered, {
     obsSel: null, suggestSel: null,
-    defSel: [], defAnchor: null, askPids: null, askCodes: null, askQ: "",
+    defSel: [], defAnchor: null, askOffPids: [], askOffCodes: [], askQ: "",
     scroll: {}, leftScroll: {}, suggestAt: null,
   });
 });
@@ -134,8 +136,8 @@ export function AssistView() {
   const [defSel, setDefSel] = useState(remembered.defSel);
   const [defAnchor, setDefAnchor] = useState(remembered.defAnchor);
   const [defOpen, setDefOpen] = useState(remembered.defOpen);
-  const [askPids, setAskPids] = useState(remembered.askPids);
-  const [askCodes, setAskCodes] = useState(remembered.askCodes);
+  const [askOffPids, setAskOffPids] = useState(remembered.askOffPids);
+  const [askOffCodes, setAskOffCodes] = useState(remembered.askOffCodes);
   const [askQ, setAskQ] = useState(remembered.askQ);
   const [askOpen, setAskOpen] = useState(false);
   // restore before paint, so the list never flashes at the top on the way back
@@ -148,8 +150,8 @@ export function AssistView() {
   // which code's definition is open in an editor right now (deliberately NOT
   // remembered across tab changes — the editor unmounts with the view)
   const [editingDef, setEditingDef] = useState<string | null>(null);
-  useEffect(() => { Object.assign(remembered, { obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askPids, askCodes, askQ }); },
-    [obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askPids, askCodes, askQ]);
+  useEffect(() => { Object.assign(remembered, { obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askOffPids, askOffCodes, askQ }); },
+    [obsBy, obsSel, onlyUncoded, suggestBy, suggestSel, defScope, defSel, defAnchor, defOpen, askOffPids, askOffCodes, askQ]);
 
   // Definitions panel: every code, split by whether it has a definition yet —
   // the split IS the worklist, so it's the sidebar's grouping. Both groups (and
@@ -241,8 +243,8 @@ export function AssistView() {
   // a rename, and a scope holding a dead pid would disagree with the sidebar that
   // is meant to be showing it
   const onPids = useMemo(
-    () => new Set(askPids ? askPidList.filter((p) => askPids.includes(p)) : askPidList),
-    [askPids, askPidList]);
+    () => new Set(askPidList.filter((p) => !askOffPids.includes(p))),
+    [askOffPids, askPidList]);
   const askCodeList = useMemo(() => {
     const n = new Map<string, number>();
     for (const g of segments) {
@@ -252,8 +254,8 @@ export function AssistView() {
     return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([id, c]) => ({ id, n: c }));
   }, [segments, onPids]);
   const onCodes = useMemo(
-    () => new Set(askCodes ? askCodeList.map((c) => c.id).filter((c) => askCodes.includes(c)) : askCodeList.map((c) => c.id)),
-    [askCodes, askCodeList]);
+    () => new Set(askCodeList.map((c) => c.id).filter((c) => !askOffCodes.includes(c))),
+    [askOffCodes, askCodeList]);
   // filtered to what still EXISTS: a transcript or code deleted since the scope
   // was last touched would otherwise be recorded on the answer as material it
   // covered, which is exactly the claim the stored scope is there to make
@@ -487,21 +489,13 @@ export function AssistView() {
             </div>
             <ScopeGroup title="Transcripts" items={askPidList.map((p) => ({ id: p, label: p }))}
               on={onPids}
-              onToggle={(id) => setAskPids((prev) => {
-                const cur = new Set(prev ?? askPidList);
-                cur.has(id) ? cur.delete(id) : cur.add(id);
-                return askPidList.filter((p) => cur.has(p));
-              })}
-              onAll={(all) => setAskPids(all ? null : [])} />
+              onToggle={(id) => setAskOffPids((off) => off.includes(id) ? off.filter((p) => p !== id) : [...off, id])}
+              onAll={(all) => setAskOffPids(all ? [] : askPidList)} />
             <ScopeGroup title="Codes" unit="excerpts in the transcripts in scope"
               items={askCodeList.map((c) => ({ id: c.id, label: c.id, n: c.n, color: codebook[c.id]?.color }))}
               on={onCodes}
-              onToggle={(id) => setAskCodes((prev) => {
-                const cur = new Set(prev ?? askCodeList.map((c) => c.id));
-                cur.has(id) ? cur.delete(id) : cur.add(id);
-                return askCodeList.map((c) => c.id).filter((c) => cur.has(c));
-              })}
-              onAll={(all) => setAskCodes(all ? null : [])} />
+              onToggle={(id) => setAskOffCodes((off) => off.includes(id) ? off.filter((c) => c !== id) : [...off, id])}
+              onAll={(all) => setAskOffCodes(all ? [] : Object.keys(codebook))} />
           </>
         ) : panel === "describe" ? (
           <>
