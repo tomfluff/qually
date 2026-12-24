@@ -2254,7 +2254,7 @@ export function LineEditor({ line, nextTs, onDone, field = "text" }: {
               {loopOn ? "⏸ stop loop" : "▶ loop"} {loopDur(line.ts, nextTs)}
             </button>
             <button className="editloop editspeed" onMouseDown={(e) => e.preventDefault()}
-              onClick={cycleSpeed} title="Loop speed (also in Settings → Transcript)">
+              onClick={cycleSpeed} title="Loop speed (also in Settings → Media)">
               {loopSpeed}×
             </button>
           </>
