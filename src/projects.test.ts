@@ -1015,3 +1015,29 @@ it("a project another tab saves while this one is switching to it is not saved o
   expect(nameAt(data, B)).toBe("Study B, as the other tab left it");
   expect(t.s().overtaken).toBe(true);
 });
+
+it("with two projects open in two tabs, each tab reloads into its own", async () => {
+  vi.useFakeTimers();
+  const second = `${FIRST}:b`;
+  const data = new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")], [second, envelope("Study B", "Bo")],
+    ["qually-projects", { active: FIRST, meta: {} }]]);
+  const tab = (held = new Map<string, string>()) => vi.stubGlobal("sessionStorage", {
+    getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => { held.set(k, v); },
+    removeItem: (k: string) => { held.delete(k); } });
+  tab();
+  let app = await boot(data);
+  await app.switchProject(second);
+  await vi.advanceTimersByTimeAsync(1000);
+  // meanwhile the other tab, on Study A, saves: the shared pointer is its own
+  data.set("qually-projects", { active: FIRST, meta: {} });
+  app = await boot(data);
+  expect(app.s().projectName).toBe("Study B");
+  // deleted from the other tab: the pointer decides, as for a new tab
+  data.delete(second);
+  app = await boot(data);
+  expect(app.s().projectName).toBe("Study A");
+  // and a new tab opens the one last used
+  data.set(second, envelope("Study B", "Bo"));
+  tab();
+  expect((await boot(data)).s().projectName).toBe("Study A");
+});

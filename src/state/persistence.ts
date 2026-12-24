@@ -38,7 +38,7 @@ const isProjectKey = (k: unknown): k is string =>
 
 /** what the project list shows for a project it is not currently holding */
 interface Meta { name: string; transcripts: number; used: number }
-let index: { active: string; meta: Record<string, Meta> } = { active: FIRST_KEY, meta: {} };
+const index: { active: string; meta: Record<string, Meta> } = { active: FIRST_KEY, meta: {} };
 /** the envelope key every autosave goes to — the open project's */
 export const activeKey = () => index.active;
 // The one place this module reads the project's shape: the list's name and count.
@@ -102,13 +102,29 @@ const idbKeys = (): Promise<IDBValidKey[]> =>
     rq.onerror = () => rej(rq.error);
   }));
 
-/** boot's read: the index's pointer first, then the envelope it names */
+// Which project THIS tab has open. The index holds one pointer for every tab, and
+// each save writes it: with two projects open in two tabs, a reload opened
+// whichever had saved last.
+const TAB = "qually-open";
+const point = (key: string) => {
+  index.active = key;
+  try { sessionStorage.setItem(TAB, key); } catch { /* storage off: a reload follows the index */ }
+};
+const tabProject = async () => {
+  let key: string | null = null;
+  try { key = sessionStorage.getItem(TAB); } catch { /* as above */ }
+  return isProjectKey(key) && (await idbKeys()).includes(key) ? key : null; // not one deleted since
+};
+
+/** boot's read: this tab's project, or the index's pointer, then the envelope it names */
 let adopt = true; // cleared when boot's read times out — see below
 const readActive = async (): Promise<unknown> => {
   const ix = (await idbGet(INDEX)) as { active?: unknown; meta?: unknown } | undefined;
-  const key = ix && isProjectKey(ix.active) ? ix.active : index.active;
-  if (adopt)
-    index = { active: key, meta: ix?.meta && typeof ix.meta === "object" ? ix.meta as Record<string, Meta> : {} };
+  const key = await tabProject() ?? (ix && isProjectKey(ix.active) ? ix.active : index.active);
+  if (adopt) {
+    index.meta = ix?.meta && typeof ix.meta === "object" ? ix.meta as Record<string, Meta> : {};
+    point(key);
+  }
   // A LATE answer (boot already timed out and hydrated) must not change which
   // project is open under the store that booted — and one naming another
   // project can't prove ours empty, so it keeps the write gate shut.
@@ -132,7 +148,7 @@ const readActive = async (): Promise<unknown> => {
   const keys = found.sort((a, b) => (index.meta[b]?.used ?? 0) - (index.meta[a]?.used ?? 0));
   if (!keys.length) return undefined; // a genuine first run
   if (!adopt) return null;            // late: not ours to re-point, and not proof of empty
-  index.active = keys[0];
+  point(keys[0]);
   return idbGet(index.active);
 };
 // only the first project ever had a localStorage copy; a blocked probe is "no"
@@ -369,7 +385,7 @@ export const newProjectKey = () =>
     key. */
 export const enterProject = (key: string) => {
   flush();
-  index.active = key;
+  point(key);
   // failure only: the pointer landing says nothing about any project's edits
   idbWrite([[INDEX, index]]).catch(() => onSaveResult(false));
 };
