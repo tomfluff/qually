@@ -9,7 +9,7 @@
 // lines are here: read to follow the exchange, never rewritten.
 import { focusSoon } from "../useDialogFocus";
 import { useMemo, useState } from "react";
-import { linesOf, useStore } from "../state/store";
+import { linesOf, useStore, type Line, type LineFlags } from "../state/store";
 import { modelOf, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { eventRedactions } from "../ai/sections";
@@ -26,6 +26,12 @@ import { jobFingerprint, lineInputs, transcriptJobs, speakerCounts, runReadout }
 import { localDay } from "../format";
 
 type Voice = "rewrite" | "context" | "exclude";
+
+/** The substitutions waiting for a verdict on these lines, as they read now. */
+const subsWaiting = (pid: string, lines: Line[], flags: Record<string, LineFlags>) => lines.reduce((n, l) => {
+  const f = facing(flags[`${pid}:${l.id}`], l.text);
+  return f?.hash === hashLine(l.text) ? n + f.spans.filter((sp) => spanLens(sp) === SUBST_LENS).length : n;
+}, 0);
 
 export function ContextualizeModal({ pid: initial, choose, onClose }: {
   pid?: string; choose?: boolean; onClose: () => void;
@@ -68,6 +74,10 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
       return { pid, lines, brief, markers, offset, sections, terms, rewritable: rewrite.length, most, inTok, redactions };
     }), [all, transcripts, lang, briefs, allMarkers, video, stretches, red, context, excluded]);
   const jobs = rows.filter((j) => picked.has(j.pid));
+  // the undecided substitutions this run takes the place of: a re-read answers
+  // again for every line it may rewrite
+  const waiting = jobs.reduce((n, j) => n + subsWaiting(j.pid, j.lines.filter((l) => !context.has(l.speaker.trim())), aiFlags), 0);
+  const [replaced, setReplaced] = useState(0);
   const lines = jobs.flatMap((j) => j.lines);
   const markers = jobs.flatMap((j) => j.markers);
   const inTok = jobs.reduce((n, j) => n + j.inTok, 0);
@@ -80,6 +90,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
   const noun: [string, string] = ["substitution", "substitutions"];
   const spec: RunSpec = {
+    onAttempt: (kind) => { if (kind === "start") setReplaced(0); },
     requests: jobs.length, label: (i) => jobs[i].pid,
     fingerprint: () => jobFingerprint(jobs, [model.id, ai.redactTerms, speakers.filter(([s]) => context.has(s)).map(([s]) => s).sort()],
       (j) => [lineInputs(j, substBrief), j.markers, j.offset, j.lines.map((l) => l.ts), j.sections]),
@@ -100,7 +111,10 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
       // replacement recorded refuses every replacement of the quote) is the
       // one that decides, not a copy of it here
       const st = useStore.getState();
-      const landed = st.addFlags(pid, flags, lines.filter((l) => !context.has(l.speaker.trim())), [SUBST_LENS],
+      const read = lines.filter((l) => !context.has(l.speaker.trim()));
+      const before = subsWaiting(pid, read, st.aiFlags);
+      setReplaced((n) => n + before);
+      const landed = st.addFlags(pid, flags, read, [SUBST_LENS],
         { rescan: true, model: model.id, runId });
       const refused = Object.values(flags).reduce((n, f) => n + f.length, 0) - landed.length;
       return { got: { landed: landed.length, unusable: dropped, skipped: refused }, usage };
@@ -122,6 +136,10 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
           where={<>marked in {runner.where}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
             you write it in</>}
           reviewLabel="Review in Assist → Contextualize" onReview={review} undo="flags" onClose={onClose}>
+          {replaced > 0 && (
+            <p className="about-lede">{replaced} earlier substitution{replaced === 1 ? " that was" : "s that were"} waiting {replaced === 1 ? "was" : "were"} cleared.
+              Undo this run brings {replaced === 1 ? "it" : "them"} back.</p>
+          )}
           {runState.tally.landed > 0 && (
             <p className="about-lede">In the transcript, select a marked line and press <kbd>M</kbd> (or click the mark) to
               read the evidence and write it in.</p>
@@ -155,11 +173,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                   blocked={tokenLimit(CONTEXT_TOKEN_CAP)} meta={(j) => {
                     const p = j.pid;
                     const runs = aiLog.filter((c) => c.task === "contextualize" && c.pid === p);
-                    let pending = 0;
-                    for (const l of linesOf(transcripts, lang, p)) {
-                      const f = facing(aiFlags[`${p}:${l.id}`], l.text);
-                      if (f?.hash === hashLine(l.text)) pending += f.spans.filter((sp) => spanLens(sp) === SUBST_LENS).length;
-                    }
+                    const pending = subsWaiting(p, linesOf(transcripts, lang, p), aiFlags);
                     return <>{transcripts[p].lines.length} lines
                       {pending > 0 && <> · {pending} awaiting review</>}
                       {" · "}{runReadout(runs, localDay)} · {j.inTok.toLocaleString()} tokens
@@ -281,6 +295,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
           <SendFooter busy={busy} requests={jobs.length} doing="Reading the whole transcript" hideSend={!ready}
             run={runState} noun={noun} label={runner.label}
+            replaces={waiting > 0 && <>Replaces <b>{waiting} waiting substitution{waiting === 1 ? "" : "s"}</b>, even if it finds none.</>}
             onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>
       )}

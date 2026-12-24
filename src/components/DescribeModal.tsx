@@ -118,6 +118,8 @@ export function DescribeModal({ initial, onClose }: {
   const estCost = costOf(model, inTok, estimateTokens(" ".repeat(sent.length * 160)) + 300);
   const preview = useMemo(() => renderDescribePayload(sent, red), [sent, red]);
   const enough = sent.length >= 1;
+  const waitingHere = sent.filter((c) => Object.hasOwn(codebook, c.name) && draftWaiting(codebook[c.name])).length;
+  const [replaced, setReplaced] = useState(0);
 
   const noun: [string, string] = ["draft definition", "draft definitions"];
   const spec: RunSpec = {
@@ -132,8 +134,10 @@ export function DescribeModal({ initial, onClose }: {
       // Proposed, not written: each draft waits on its code in the Definitions
       // panel. The counts are what was KEPT, not what came back: a draft
       // identical to the stored definition proposes nothing.
+      const was = useStore.getState().codebook;
       const r = useStore.getState().landDefDrafts(
         drafts.map((d) => ({ code: d.code, def: d.definition })), { id: model.id, name: model.name }, runId);
+      setReplaced(r.waiting.filter((c) => draftWaiting(was[c])).length);
       return { got: { landed: r.waiting.length, skipped: r.same + r.rejected, unusable }, usage };
     },
   };
@@ -155,7 +159,12 @@ export function DescribeModal({ initial, onClose }: {
             for you to accept, edit or reject it</>}
           decided="matching your current definition, or one you had already rejected"
           reviewLabel="Review in Assist → Definitions"
-          onReview={review} undo="proposals" onClose={onClose} />
+          onReview={review} undo="proposals" onClose={onClose}>
+          {replaced > 0 && (
+            <p className="about-lede">{replaced} draft{replaced === 1 ? " that was" : "s that were"} waiting {replaced === 1 ? "was" : "were"} replaced.
+              Undo this run brings {replaced === 1 ? "it" : "them"} back.</p>
+          )}
+        </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
@@ -232,6 +241,7 @@ export function DescribeModal({ initial, onClose }: {
           ) : (
             <SendFooter busy={busy} requests={1} doing="Drafting" onSend={() => runner.start(spec)}
               run={runState} noun={noun}
+              replaces={waitingHere > 0 && <>New drafts replace the <b>{waitingHere} still waiting</b> for these codes.</>}
               disabled={!enough} blockedLabel="Tick at least one code"
               onStop={busy ? runner.stop : onClose} />
           )}

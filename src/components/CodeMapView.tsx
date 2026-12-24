@@ -2405,7 +2405,7 @@ function MapInner() {
           : nC + nA === 0
           ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
           : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
-        const cleared = nC + nA === 0 && merged.replaced > 0
+        const cleared = merged.replaced > 0
           ? ` ${merged.replaced} pending proposal${merged.replaced === 1 ? "" : "s"} that touched ${focus.length === 1 ? "it" : "them"} ${merged.replaced === 1 ? "was" : "were"} cleared.` : "";
         const missed = r.unreviewed.length ? ` ${r.unreviewed.length} code${r.unreviewed.length === 1 ? "" : "s"} came back unreviewed.` : "";
         // which nodes the run produced, so "Show" has somewhere to go: the
@@ -3427,6 +3427,9 @@ function MapInner() {
         const { focus, context } = focusInputs(confirmFocus.codes);
         const red = redactor(st.ai.redactTerms);
         const n = focus.length;
+        const asked = new Set(confirmFocus.codes);
+        const waiting = st.codeClusters.filter((c) => c.codes.some((x) => asked.has(x))).length
+          + st.codePlan.filter((a) => asked.has(a.code)).length;
         return (
           <div ref={focusConfirmRef} className="ctxmenu mapMenu mapAiConfirm" role="alertdialog"
             aria-label="Where does this belong (AI)" aria-describedby="focus-confirm-text"
@@ -3437,7 +3440,8 @@ function MapInner() {
               redactions={countRed([...focus, ...context], red)}
               payload={() => renderFocusPayload(focus, context, red)}
               names={[...focus, ...context].map((c) => c.name)}
-              outcome="Proposes merges or renames for these codes; each waits for you."
+              outcome={"Proposes merges or renames for these codes; each waits for you."
+                + (waiting ? ` Replaces the ${waiting === 1 ? "proposal" : `${waiting} proposals`} already waiting for ${n === 1 ? "it" : "them"}.` : "")}
               onSend={(model) => { const c = confirmFocus.codes; setConfirmFocus(null); focusMapSoon(c); startFocus(c, model); }}
               onCancel={() => { focusMapSoon(confirmFocus.codes); setConfirmFocus(null); }} />
           </div>

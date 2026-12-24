@@ -209,7 +209,7 @@ export function RunBar({ run, name }: { run: RunState; name: string }) {
     opens Settings → AI — the missing key used to surface only after Send. The
     same button element in both states, so closing Settings hands focus back to
     it and it is Send by then. */
-export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend, run, noun, label }: {
+export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, blockedLabel, title, stopRef, hideSend, run, noun, label, replaces }: {
   busy: boolean; requests: number; onSend: () => void; onStop: () => void;
   /** what the run is doing, said in its state line ("Scanning"); the busy
       button itself reads "Running…" in every gate */
@@ -223,6 +223,8 @@ export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, bl
   noun?: [string, string];
   /** what request i covers ("P02"), from the run's spec */
   label?: (i: number) => string;
+  /** undecided work this run's answer takes the place of, said before Send */
+  replaces?: ReactNode;
 }) {
   const hasKey = useHasKey();
   // Send disables itself (and the fieldset locks the body) the instant it is
@@ -244,6 +246,7 @@ export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, bl
   const send = `Send ${requests} request${requests === 1 ? "" : "s"} to OpenAI`;
   return (
     <>
+      {!hideSend && replaces && <p className="ai-consent">{replaces}</p>}
       {!hideSend && <p className="ai-consent">{CONSENT}</p>}
       {/* right above Stop, where focus is during a run */}
       {busy && run && <RunBar run={run} name={doing} />}

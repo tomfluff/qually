@@ -40,7 +40,9 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   const lang = useStore((s) => s.ui.lang);
   const codebook = useStore((s) => s.codebook);
   const ai = useStore((s) => s.ai);
-  const pendingN = useStore((s) => s.codeClusters.length + s.codePlan.length);
+  const codeClusters = useStore((s) => s.codeClusters);
+  const codePlan = useStore((s) => s.codePlan);
+  const pendingN = codeClusters.length + codePlan.length;
   const runner = useAiRun();
   const { state: runState, busy } = runner;
   // what this run produced, for the receipt's notes beyond the count
@@ -98,6 +100,10 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
   const preview = focusMode
     ? renderFocusPayload(codes, contextCodes, red)
     : renderMergePayload(codes, red);
+  // the pending proposals this scope's answer takes the place of
+  const inScope = new Set(codes.map((c) => c.name));
+  const touched = scope === "all" ? pendingN : codeClusters.filter((c) => c.codes.some((x) => inScope.has(x))).length
+    + codePlan.filter((a) => inScope.has(a.code)).length;
   const enough = focusMode ? codes.length >= 1 && contextCodes.length >= 1 : codes.length >= 4;
 
   const logPid = focusMode ? `(focus: ${codes.length} codes)`
@@ -148,13 +154,15 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       // D3: proposals that touched a pair you had rejected, as the store dropped them
       // (an answer that changes nothing — all of it stale, and no pending
       // work it replaces — is no undo step, as on the map)
+      const was = useStore.getState();
       const drop = ((meta ? nC + nA > 0 || meta.replaced > 0 : nC + nA > 0) ? onPlan(plan, scope, { runId, ...(meta ?? { replaced: 0, unreviewed: [], model: model.id }) }) : null)
         || { clusters: 0, actions: 0 };
       // what is waiting is what the store kept, so the breakdown and the total
       // agree: less what a code renamed or deleted while the request ran took
       const stale = (drop.stale ?? 0) + (drop.staleClusters ?? 0) + gone;
       const kC = Math.max(0, nC - drop.clusters - (drop.staleClusters ?? 0)), kA = Math.max(0, nA - drop.actions - (drop.stale ?? 0));
-      setDone({ clusters: kC, actions: kA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
+      setDone({ clusters: kC, actions: kA, ...(meta ? { unreviewed: meta.unreviewed.length } : {}),
+        replaced: proposalsGone(was, useStore.getState()) });
       return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions, unusable: unusable + stale }, usage };
     },
   };
@@ -170,7 +178,8 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
             unusableWhy="it named a code that is not in the codebook, or gave a code a name another one holds"
             onReview={onClose} undo="proposals" onClose={onClose}>
             {done?.replaced != null && done.replaced > 0 && (
-              <div className="settings-note">Replaced {done.replaced} pending proposal{done.replaced === 1 ? "" : "s"} that touched the reviewed codes.</div>
+              <p className="about-lede">{done.replaced} proposal{done.replaced === 1 ? "" : "s"} that {done.replaced === 1 ? "was" : "were"} waiting
+                on the map {done.replaced === 1 ? "was" : "were"} replaced. {runState.tally.landed ? "Undo this run" : "Ctrl+Z on the map"} brings {done.replaced === 1 ? "it" : "them"} back.</p>
             )}
             {done?.unreviewed != null && done.unreviewed > 0 && (
               <div className="settings-note"><b>{done.unreviewed}</b> focus code{done.unreviewed === 1 ? "" : "s"} came back unreviewed — treat their absence as oversight, not a keep.</div>
@@ -275,6 +284,9 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
             ) : (
               <SendFooter busy={busy} requests={1} doing="Consolidating" onSend={() => { setDone(null); runner.start(spec); }}
                 run={runState} noun={noun}
+                replaces={touched > 0 && (scope === "all"
+                  ? <>Replaces <b>{touched} waiting proposal{touched === 1 ? "" : "s"}</b>, unless it finds none.</>
+                  : <>Replaces <b>{touched} waiting proposal{touched === 1 ? "" : "s"}</b> for these codes, and any other it overlaps.</>)}
                 disabled={!askable} blockedLabel="Nothing to ask for" title={askable ? undefined : "Tick at least one thing the AI may propose"}
                 onStop={busy ? runner.stop : onClose} />
             )}
@@ -283,3 +295,9 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
     </AiModal>
   );
 }
+
+/** How many proposals waiting before a run landed are no longer there. */
+export const proposalsGone = (was: Plan, now: Plan) =>
+  was.codeClusters.filter((c) => !now.codeClusters.some((x) => x.cid === c.cid)).length
+  + was.codePlan.filter((a) => !now.codePlan.includes(a)).length;
+type Plan = Pick<ReturnType<typeof useStore.getState>, "codeClusters" | "codePlan">;

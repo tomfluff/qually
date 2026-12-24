@@ -143,6 +143,13 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
 - **An empty answer keeps what is waiting**: Find duplicates keeps its waiting
   pairs, Consolidate (whole codebook) its pending plan and placements, Group and
   Sort into areas their layout. "Nothing landed" stays true.
+- **What a re-run replaces is said before Send and on the receipt.** Contextualize
+  answers again for every line it may rewrite, so the substitutions still waiting there
+  go, even when it finds nothing. A whole-codebook Consolidate replaces the pending plan;
+  one scoped to some codes, and Where does this belong, replace what is waiting for the
+  codes they touch; a new draft definition replaces the one waiting. The gate's footer
+  gives the count (`replaces` on `SendFooter`), the receipt says how many went, and Undo
+  this run brings them back.
 - **Unusable answers are explained per feature** (`unusableWhy` on the receipt):
   Suggest and Find name a line or code not sent for coding, or repeat an answer; Scan quotes words not in the
   line; Contextualize a quote not found once, or a term not in the brief; Ground
