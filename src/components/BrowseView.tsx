@@ -598,7 +598,7 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
               </div>
             : ex?.text
             ? groundedText(ex.text, groundsFor(s, ex.text), codebook[code].color, uiGround)
-            : "(excerpt in coded-segments.csv)"
+            : ex && "(these lines have no text)" // not loaded: the line below says so
         }</div>
         {/* The source behind a translated excerpt. Its own control,
             not folded into the speaker expand above: they answer
