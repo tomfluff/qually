@@ -4403,7 +4403,7 @@ function rowsToLines(rows: Record<string, string>[]): Line[] {
 }
 
 // "interview-p3" -> "interview-p3 (2)" when the name is taken (import-as-new)
-function uniquePid(s: State, pid: string): string {
+export function uniquePid(s: State, pid: string): string {
   let n = 2;
   while (s.transcripts[`${pid} (${n})`]) n++;
   return `${pid} (${n})`;

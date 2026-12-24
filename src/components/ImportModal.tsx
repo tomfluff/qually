@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 import { useEffect, useState } from "react";
-import { useStore, type SegUpdate } from "../state/store";
+import { uniquePid, useStore, type SegUpdate } from "../state/store";
 import { useDialogFocus } from "../useDialogFocus";
 import { Icon } from "./Icon";
 
@@ -10,6 +10,7 @@ import { Icon } from "./Icon";
 export function ImportModal() {
   const pending = useStore((s) => s.pendingImports[0]);
   const resolve = useStore((s) => s.resolveImport);
+  const newName = useStore((s) => (s.pendingImports[0] ? uniquePid(s, s.pendingImports[0].pid) : ""));
   const dialogRef = useDialogFocus();
   if (!pending) return null;
 
@@ -80,7 +81,7 @@ export function ImportModal() {
             Update — keep the matched {both(p.remapped, p.sections - p.sectionsDropped)}
           </button>
           <button className={"btn" + (p.different ? " primary" : "")} onClick={() => resolve("new")}>
-            Import as new — keep both, name it “{pid} (2)”
+            Import as new — keep both, name it “{newName}”
           </button>
           <button className="btn danger" onClick={() => resolve("replace")}>
             Replace — discard all {both(p.total, p.sections)}
