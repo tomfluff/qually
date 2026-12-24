@@ -257,7 +257,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                     <pre className="nicescroll">{preview}</pre>
                   </div>
                   <div className="ai-facts">
-                    <span>codes <b>{codes.length}</b></span>
+                    <span>codes <b>{codes.length + contextCodes.length}</b></span>
                     <span>excerpts <b>{exCount}</b></span>
                     <span>redacted <b>{redactions}</b></span>
                     <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
