@@ -1850,6 +1850,19 @@ function MapInner() {
     };
     requestAnimationFrame(go);
   }, []);
+  // The similar-codes panel takes the pressed button with it, whichever one
+  // closed it: back to the code it was opened from (a no-op when the focus is
+  // somewhere already, as when Find opens over it).
+  const simFrom = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!similar && simFrom.current) {
+      // React Flow drops the panel a frame late: let go of its button now
+      const a = document.activeElement;
+      if (a instanceof HTMLElement && a.closest(".react-flow__node-similar")) a.blur();
+      focusMapSoon([simFrom.current]);
+    }
+    simFrom.current = similar?.source;
+  }, [similar, focusMapSoon]);
   // ── Find on the map ────────────────────────────────────────────────────
   // The map is the one view where "where is that code?" has no answer without
   // panning around hunting for it. Same contract as the transcript's search
