@@ -19,11 +19,11 @@ export function ImportModal() {
   // no line is the same, yet the lines pair off one by one (as many, by the same
   // speakers): Update keeps the coding, on whatever is said at each place now
   const byPlace = p.overlap === 0 && p.remapped + p.sections - p.sectionsDropped > 0;
-  // "3 coded segments" / "3 coded segments and 2 sections" — the buttons promise what they act on,
+  // "3 segments" / "3 segments and 2 sections" — the buttons promise what they act on,
   // and sections are discarded by Replace exactly as segments are
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
   const both = (segs: number, sections: number) =>
-    sections ? `${n(segs, "coded segment")} and ${n(sections, "section")}` : n(segs, "coded segment");
+    sections ? `${n(segs, "segment")} and ${n(sections, "section")}` : n(segs, "segment");
 
   return (
     <div className="about-backdrop" onMouseDown={() => resolve("cancel")}>
@@ -39,39 +39,36 @@ export function ImportModal() {
         {p.different ? (
           <>
             <div className="imp-warn">
-              <b>This looks like a different transcript.</b> Only {pct}% of the loaded transcript's
-              lines appear in the new file. {byPlace
+              <b>This looks like a different transcript.</b> Only {pct}% of its lines match
+              the new file. {byPlace
                 ? <>Updating would put your coding on whatever is now said at the same places. That is
-                  right only if this is the same interview with every line edited; otherwise import
-                  it as a separate transcript.</>
+                  right only if this is the same interview with every line edited. Otherwise import
+                  it as new.</>
                 : p.total + p.sections > 0
-                ? <>Updating would throw away most of your coding for
-                  little gain — import it as a separate transcript instead.</>
-                : <>Updating would replace its text — import it as a separate transcript to keep both.</>}
+                ? <>Updating would lose most of your coding. Import it as new
+                  instead.</>
+                : <>Updating would replace its text. Import it as new to keep both.</>}
             </div>
             <p className="about-lede">
-              It has <b>{p.total} coded segment{p.total === 1 ? "" : "s"}</b>, of which {byPlace ? "" : "only "}
-              <b>{p.remapped}</b> could be {byPlace ? "placed by position alone" : "re-anchored"}.
+              <b>{p.remapped}</b> of <b>{n(p.total, "coded segment")}</b> would be kept{byPlace ? ", by position alone" : ""}.
             </p>
           </>
         ) : (
           <>
             <p className="about-lede">
-              It has <b>{n(p.total, "coded segment")}</b>
-              {p.sections > 0 && <> and <b>{n(p.sections, "marked section")}</b></>}. Matching
-              them against the new file ({pct}% of lines in common):
+              {pct}% of its lines match the new file. If you update:
             </p>
             <div className="imp-stats">
-              <div><b>{p.remapped}</b> re-anchor onto the new lines</div>
+              <div><b>{p.remapped}</b> coded segment{p.remapped === 1 ? "" : "s"} kept</div>
               {p.dropped > 0 && (
                 <div className="imp-drop">
-                  <b>{p.dropped}</b> have no matching line left and would be dropped
+                  <b>{p.dropped}</b> coded segment{p.dropped === 1 ? "" : "s"} lost (no matching lines)
                 </div>
               )}
               {p.sections > 0 && (
                 <div className={p.sectionsDropped > 0 ? "imp-drop" : undefined}>
-                  <b>{p.sections - p.sectionsDropped}</b> of {n(p.sections, "section")} re-anchor
-                  {p.sectionsDropped > 0 && <>; <b>{p.sectionsDropped}</b> would be dropped</>}
+                  <b>{p.sections - p.sectionsDropped}</b> section{p.sections - p.sectionsDropped === 1 ? "" : "s"} kept
+                  {p.sectionsDropped > 0 && <>, <b>{p.sectionsDropped}</b> lost</>}
                 </div>
               )}
             </div>
@@ -88,17 +85,17 @@ export function ImportModal() {
 
         <div className="imp-actions">
           <button className={"btn" + (p.different ? "" : " primary")} onClick={() => resolve("update")}>
-            Update — {byPlace ? "keep, by position," : "keep the matched"} {both(p.remapped, p.sections - p.sectionsDropped)}
+            Update and keep {both(p.remapped, p.sections - p.sectionsDropped)}{byPlace ? " by position" : ""}
           </button>
           <button className={"btn" + (p.different ? " primary" : "")} onClick={() => resolve("new")}>
-            Import as new — keep both, name it “{newName}”
+            Import as new “{newName}” and keep both
           </button>
           <button className="btn danger" onClick={() => resolve("replace")}>
-            Replace — discard all {both(p.total, p.sections)}
+            Replace and lose {both(p.total, p.sections)}
           </button>
           <button className="btn" onClick={() => resolve("cancel")}>Cancel</button>
         </div>
-        <div className="imp-note">Undo can't reach across an import — this preview is your last check.</div>
+        <div className="imp-note">You can't undo this.</div>
       </div>
     </div>
   );
@@ -138,15 +135,13 @@ export function ImportSignModal() {
       <div className="about imp" ref={dialogRef} role="dialog" aria-modal="true"
         aria-labelledby="import-sign-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="about-head">
-          <h2 id="import-sign-title">{n} imported segment{n === 1 ? "" : "s"} {n === 1 ? "is" : "are"} unsigned</h2>
-          <button className="btn iconbtn" onClick={() => done(null)} title="Keep as (default) (Esc)">
+          <h2 id="import-sign-title">{n} imported segment{n === 1 ? "" : "s"} {n === 1 ? "has" : "have"} no coder name</h2>
+          <button className="btn iconbtn" onClick={() => done(null)} title="Leave without a name (Esc)">
             <Icon name="x" size={16} />
           </button>
         </div>
         <p className="about-lede">
-          {n === 1 ? "This segment" : "These segments"} came in signed <code>(default)</code> — whoever coded {it}{" "}
-          never set a name. If you know whose {n === 1 ? "it is" : "they are"}, sign {it} now; otherwise
-          keep <code>(default)</code>.
+          If you know who coded {it}, add their name now.
         </p>
         <label className="signfield"><span>Their name</span>
           <input className="signinput" autoFocus value={name} placeholder="Their name"
@@ -155,10 +150,10 @@ export function ImportSignModal() {
         </label>
         <div className="imp-actions">
           <button className="btn primary" disabled={!name.trim() || name.trim() === "(default)"}
-            onClick={() => done(name)}>Sign {it} as “{name.trim() || "…"}”</button>
-          <button className="btn" onClick={() => done(null)}>Keep as (default)</button>
+            onClick={() => done(name)}>Add “{name.trim() || "…"}”</button>
+          <button className="btn" onClick={() => done(null)}>Leave without a name</button>
         </div>
-        <div className="imp-note">{n === 1 ? "Only this imported row" : `Only these ${n} imported rows`} — your own segments aren't touched. One undo step.</div>
+        <div className="imp-note">This changes only the imported segment{n === 1 ? "" : "s"}. You can undo it.</div>
       </div>
     </div>
   );
@@ -176,14 +171,13 @@ export function SegUpdateModal() {
       <div className="about imp" ref={dialogRef} role="dialog" aria-modal="true"
         aria-labelledby="seg-update-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="about-head">
-          <h2 id="seg-update-title">The file disagrees with {n} segment{n === 1 ? "" : "s"} here</h2>
+          <h2 id="seg-update-title">{n} segment{n === 1 ? " differs" : "s differ"} from yours</h2>
           <button className="btn iconbtn" onClick={() => resolve(false)} title="Keep mine (Esc)">
             <Icon name="x" size={16} />
           </button>
         </div>
         <p className="about-lede">
-          New segments were imported. But for {n === 1 ? "one segment" : `${n} segments`} you already
-          have, the file carries a different status or note{n === 1 ? "" : "s"}:
+          New segments are in. {n === 1 ? "This one has" : `These ${n} have`} a different status or note in the file:
         </p>
         <div className="imp-stats">
           {updates.slice(0, 5).map((u) => {
@@ -200,13 +194,13 @@ export function SegUpdateModal() {
         </div>
         <div className="imp-actions">
           <button className="btn" onClick={() => resolve(true)}>
-            Overwrite with the file's version
+            Use the file's version
           </button>
           <button className="btn primary" onClick={() => resolve(false)}>
-            Keep mine — import only the new rows
+            Keep mine
           </button>
         </div>
-        <div className="imp-note">Overwriting is one undo step, so it can be taken back.</div>
+        <div className="imp-note">You can undo this.</div>
       </div>
     </div>
   );

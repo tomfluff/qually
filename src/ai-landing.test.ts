@@ -130,7 +130,7 @@ test("a new definition marks the code's grounding stale and keeps its quotes", (
 test("a transcript named like a view imports under a name that can open, and says so", async () => {
   for (const view of ["browse", "assist", "summary", "notes", "map"]) {
     await expect(S().importFiles([new File([`line_id,speaker,text\n1,P,hello ${view}\n`], `${view}.csv`)]))
-      .rejects.toThrow(`${view}.csv goes in as “${view} (transcript)”`);
+      .rejects.toThrow(`${view}.csv was imported as “${view} (transcript)”`);
     expect(S().transcripts[`${view} (transcript)`]?.lines[0].text).toBe(`hello ${view}`);
     expect(Object.hasOwn(S().transcripts, view)).toBe(false);
   }

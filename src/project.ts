@@ -482,15 +482,15 @@ export function onePerPair<T extends { from: string; into: string }>(list: T[]):
 export function parseProject(text: string): Project {
   let o: unknown;
   try { o = JSON.parse(text); }
-  catch { throw new ProjectError("That file isn't valid JSON."); }
+  catch { throw new ProjectError("This file is damaged or isn't a QuAlly project."); }
   const p = o as Partial<Project>;
-  if (p?.format !== FORMAT) throw new ProjectError("That JSON file isn't a QuAlly project.");
-  if (typeof p.version !== "number") throw new ProjectError("This project file has no version and can't be read.");
+  if (p?.format !== FORMAT) throw new ProjectError("This file isn't a QuAlly project.");
+  if (typeof p.version !== "number") throw new ProjectError("This project file is damaged and can't be opened.");
   if (p.version > VERSION) {
-    throw new ProjectError(`This project was saved by a newer version of QuAlly (file v${p.version}, this build reads v${VERSION}). Update QuAlly and try again.`);
+    throw new ProjectError("This project needs a newer version of QuAlly. Update QuAlly and try again.");
   }
   if (!isMap(p.transcripts) || !Array.isArray(p.segments) || !p.codebook) {
-    throw new ProjectError("This project file is missing its transcripts, segments, or codebook.");
+    throw new ProjectError("This project file is incomplete and can't be opened.");
   }
   // What the filters above had to throw away. A dropped segment is someone's
   // coding, and statsOf runs on the CLEANED project — so the open dialog would

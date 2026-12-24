@@ -212,24 +212,24 @@ it round-trips everything, including corrections and AI observations.
       {open && (
         <div className="exmenu nicescroll" role="group" aria-label="Export" style={box}>
           <div className="exsec">Save &amp; continue</div>
-          {item("Project (.qually.json)", "Transcripts, corrections, codes, AI observations. Load it to pick up where you left off.", doProject, true)}
+          {item("Project (.qually.json)", "Everything except video and audio. Use it to back up or carry on later.", doProject, true)}
           <div className="exsec">Share &amp; publish</div>
-          {item("All as CSVs (.zip)", "The whole bundle as spreadsheets, for a pipeline or a co-author.", doBundle)}
-          {item("Coded segments (.csv)", "Segments with computed excerpts.", withBase((b) => gated(() => { saveText(s().exportCSV(), `${b}-coded-segments.csv`); setOpen(false); })()))}
-          {item("Codebook (.csv)", "Codes with colors, definitions, status.", withBase((b) => { saveText(s().exportCodebook(), `${b}-codebook.csv`); setOpen(false); }))}
-          {editCount > 0 && item(`Transcript edits (.csv) · ${editCount}`, "Every correction to a line — transcription or translation.",
+          {item("All as CSVs (.zip)", "Every table below, plus the transcripts.", doBundle)}
+          {item("Coded segments (.csv)", "Each coded segment and its excerpt.", withBase((b) => gated(() => { saveText(s().exportCSV(), `${b}-coded-segments.csv`); setOpen(false); })()))}
+          {item("Codebook (.csv)", "Code names, definitions, colours and status.", withBase((b) => { saveText(s().exportCodebook(), `${b}-codebook.csv`); setOpen(false); }))}
+          {editCount > 0 && item(`Transcript edits (.csv) · ${editCount}`, "Every line you corrected.",
             withBase((b) => { saveText(s().exportEdits(), `${b}-transcript-edits.csv`); setOpen(false); }))}
-          {eventCount > 0 && item(`Session events (.csv) · ${eventCount}`, "Markers and field notes, with your edits, in the columns you loaded.",
+          {eventCount > 0 && item(`Events (.csv) · ${eventCount}`, "Your events, with the original columns.",
             withBase((b) => { saveText(s().exportMarkers(), `${b}-events.csv`); setOpen(false); }))}
-          {noticeCount > 0 && item(`AI observations (.csv) · ${noticeCount}`, "Instances the AI marked for review.",
+          {noticeCount > 0 && item(`AI observations (.csv) · ${noticeCount}`, "What the AI marked for review.",
             withBase((b) => { saveText(s().exportNotices(), `${b}-ai-observations.csv`); setOpen(false); }))}
-          {answerCount > 0 && item(`Answers (.csv) · ${answerCount}`, "One row per citation; joins to coded segments on the ref.",
+          {answerCount > 0 && item(`Answers (.csv) · ${answerCount}`, "Ask answers, one row per excerpt cited.",
             withBase((b) => { saveText(s().exportAnswers(), `${b}-answers.csv`); setOpen(false); }))}
-          {sectionCount > 0 && item(`Sections (.csv) · ${sectionCount}`, "Which part of the study each stretch of talk belongs to.",
+          {sectionCount > 0 && item(`Sections (.csv) · ${sectionCount}`, "Which part of the study each section covers.",
             withBase((b) => { saveText(s().exportSections(), `${b}-sections.csv`); setOpen(false); }))}
-          {aiCalls > 0 && item(`AI log (.csv) · ${aiCalls}`, "Every AI request: model, lines, cost. Your methods appendix.",
+          {aiCalls > 0 && item(`AI log (.csv) · ${aiCalls}`, "Every AI request, with model, lines and cost.",
             withBase((b) => { saveText(s().exportAiLog(), `${b}-ai-provenance.csv`); setOpen(false); }))}
-          {decisions > 0 && item(`Decisions (.csv) · ${decisions}`, "Every recorded codebook change and proposal disposition: the reason, count, and whose idea it was.",
+          {decisions > 0 && item(`Decisions (.csv) · ${decisions}`, "What you decided about the codebook, and why.",
             withBase((b) => { saveText(s().exportLedger(), `${b}-decisions.csv`); setOpen(false); }))}
         </div>
       )}
@@ -244,9 +244,9 @@ it round-trips everything, including corrections and AI observations.
               </button>
             </div>
             <p className="about-lede">
-              The project name leads every exported filename, with today's date —
-              like <code>{`${slug(nameDraft || "my-study")}-${localDay()}-coded-segments.csv`}</code>.
-              Set once; change it any time in Settings.
+              The name goes on every file you export, like{" "}
+              <code>{`${slug(nameDraft || "my-study")}-${localDay()}-coded-segments.csv`}</code>.
+              You can change it later.
             </p>
             <label className="signfield"><span>Project name</span>
               <input className="signinput" autoFocus value={nameDraft} placeholder="e.g. Voice-UI field study"
@@ -255,7 +255,7 @@ it round-trips everything, including corrections and AI observations.
             </label>
             <div className="imp-actions">
               <button className="btn primary" disabled={!nameDraft.trim()}
-                onClick={() => { s().setProjectName(nameDraft.trim()); nameGate(expBase(nameDraft.trim())); setNameGate(null); }}>Save &amp; export</button>
+                onClick={() => { s().setProjectName(nameDraft.trim()); nameGate(expBase(nameDraft.trim())); setNameGate(null); }}>Save and export</button>
               <button className="btn" onClick={() => { nameGate(expBase("")); setNameGate(null); }}>Skip for now</button>
             </div>
           </div>
@@ -266,14 +266,13 @@ it round-trips everything, including corrections and AI observations.
           <div className="about imp" ref={dialogRef} role="dialog" aria-modal="true"
             aria-labelledby="signgate-title" onMouseDown={(e) => e.stopPropagation()}>
             <div className="about-head">
-              <h2 id="signgate-title">Some segments aren't signed</h2>
+              <h2 id="signgate-title">Some segments have no coder name</h2>
               <button className="btn iconbtn" onClick={() => setGate(null)} title="Cancel (Esc)">
                 <Icon name="x" size={16} />
               </button>
             </div>
             <p className="about-lede">
-              Segments you coded without a name are signed <code>(default)</code> — set your name to
-              sign them, or export as is.
+              Add your name so your coding can be told apart from someone else's.
             </p>
             <label className="signfield"><span>Your name</span>
               <input className="signinput" autoFocus value={gateName} placeholder="Your name"
@@ -282,8 +281,8 @@ it round-trips everything, including corrections and AI observations.
             </label>
             <div className="imp-actions">
               <button className="btn primary" disabled={!gateName.trim() || gateName.trim() === "(default)"}
-                onClick={signAndRun}>Sign &amp; export</button>
-              <button className="btn" onClick={() => { gate?.(); setGate(null); }}>Keep (default) &amp; export</button>
+                onClick={signAndRun}>Add name and export</button>
+              <button className="btn" onClick={() => { gate?.(); setGate(null); }}>Export without a name</button>
             </div>
           </div>
         </div>

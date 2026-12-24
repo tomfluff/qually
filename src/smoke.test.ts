@@ -63,7 +63,7 @@ test("a wrong-format file rejects with a message naming it, instead of vanishing
   const s = useStore.getState();
   const tabsBefore = s.tabs.length;
   await expect(s.importFiles([new File(["just some prose\nnot a csv at all"], "notes.txt")]))
-    .rejects.toThrow(/notes\.txt doesn't match any QuAlly format/);
+    .rejects.toThrow(/notes\.txt can't be imported/);
   await expect(s.importFiles([new File([""], "empty.csv")]))
     .rejects.toThrow(/empty\.csv is empty/);
   expect(useStore.getState().tabs.length).toBe(tabsBefore); // nothing imported
@@ -126,7 +126,7 @@ test("a corrupt huge segment_ref range is refused (it would hang remap)", async 
   const row = 'segment_ref,pid,excerpt,code,proposed_by,status,notes\nP01:1-999999999,P01,,magnification,claude,accepted,\n';
   // refused, but never in silence
   await expect(useStore.getState().importFiles([new File([row], "coded-segments.csv")]))
-    .rejects.toThrow(/1 segment row wasn't imported/);
+    .rejects.toThrow(/1 row not imported/);
   expect(useStore.getState().segments.length).toBe(before);
   expect(useStore.getState().extSegRows.some((x) => x.segment_ref === "P01:1-999999999")).toBe(false);
 });
@@ -329,10 +329,10 @@ test("a transcript CSV with blank, non-numeric, or duplicate line_id is refused 
   const s = useStore.getState();
   await expect(s.importFiles([new File([
     "line_id,timestamp,speaker,text\n1,00:00:01,P,ok\n,00:00:02,P,blank id\n", // row 3 blank
-  ], "BADID.csv")])).rejects.toThrow(/BADID\.csv has a blank, non-numeric or out-of-range line_id on row 3/);
+  ], "BADID.csv")])).rejects.toThrow(/BADID\.csv: line_id must be a whole number, up to 15 digits\. Check row 3/);
   await expect(s.importFiles([new File([
     "line_id,timestamp,speaker,text\n1,00:00:01,P,a\n1,00:00:02,P,again\n",
-  ], "DUPID.csv")])).rejects.toThrow(/DUPID\.csv has a duplicate line_id on row 3/);
+  ], "DUPID.csv")])).rejects.toThrow(/DUPID\.csv: line_id is repeated on row 3/);
   expect(useStore.getState().transcripts.BADID).toBeUndefined(); // nothing half-imported
   expect(useStore.getState().transcripts.DUPID).toBeUndefined();
 });
@@ -464,7 +464,7 @@ test("out-of-order transcript rows import in id order, so lines stay selectable"
 test("a line_id past the safe-integer range is refused, not silently collapsed", async () => {
   await expect(useStore.getState().importFiles([new File([
     "line_id,timestamp,speaker,text\n9007199254740993,00:00:01,P,a\n9007199254740994,00:00:02,P,b\n",
-  ], "BIG.csv")])).rejects.toThrow(/out-of-range line_id/);
+  ], "BIG.csv")])).rejects.toThrow(/line_id must be a whole number/);
 });
 
 test("claiming unattributed work is undoable and kills a stale redo branch", () => {

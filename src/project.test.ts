@@ -100,7 +100,7 @@ test("a newer project file is refused, not half-loaded", () => {
 
 test("a non-project JSON file is refused", () => {
   expect(() => parseProject('{"hello":"world"}')).toThrow(/isn't a QuAlly project/);
-  expect(() => parseProject("not json at all")).toThrow(/valid JSON/);
+  expect(() => parseProject("not json at all")).toThrow(/damaged/);
 });
 
 test("the codebook CSV round-trips colors and definitions", async () => {

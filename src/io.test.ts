@@ -56,11 +56,11 @@ const coded = () => S().importFiles([csv("P01.csv", "line_id,speaker,text,codes\
 test("a segments row that names no code is refused and said, never a nameless code", async () => {
   await coded();
   await expect(S().importFiles([csv("s.csv", "segment_ref,code,proposed_by\nP01:1,,Ann\nP01:2,  ,Ann\nP01:3, y ,Ann\n")]))
-    .rejects.toThrow(/2 segment rows weren't imported/);
+    .rejects.toThrow(/2 rows not imported/);
   expect(Object.keys(S().codebook)).toEqual(["x", "y"]);
   expect(S().segments.map((x) => x.code)).toEqual(["x", "y"]);
   // no code column at all was "Cannot read properties of undefined"
-  await expect(S().importFiles([csv("s.csv", "segment_ref,pid\nP01:1,P01\n")])).rejects.toThrow(/1 segment row wasn't imported/);
+  await expect(S().importFiles([csv("s.csv", "segment_ref,pid\nP01:1,P01\n")])).rejects.toThrow(/1 row not imported/);
   // the codebook door keeps to the same rule
   await S().importFiles([csv("cb.csv", "code,short_def\n  z ,def\n ,nothing\n")]);
   expect(Object.keys(S().codebook)).toEqual(["x", "y", "z"]);

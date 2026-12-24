@@ -53,12 +53,12 @@ export function ColorPickerHost() {
   if (!req) return null;
   const pick = (c: string) => { req.onPick(c); setReq(null); };
   return (
-    <div className="clrpop" ref={setRef} role="dialog" aria-label="Pick a color"
+    <div className="clrpop" ref={setRef} role="dialog" aria-label="Pick a colour"
       style={{ left: req.x, top: req.y, fontSize: fs }}>
       <div className="clrgrid">
         {COLORS.map((c) => (
           <button key={c} className={"clrsw" + (c === req.value.toLowerCase() ? " on" : "")}
-            style={{ background: c }} aria-label={`Color ${c}`} onClick={() => pick(c)} />
+            style={{ background: c }} aria-label={`Colour ${c}`} onClick={() => pick(c)} />
         ))}
       </div>
       <label className="clrcustom">

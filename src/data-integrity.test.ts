@@ -85,7 +85,7 @@ test("loading a transcript that ends before a parked segment keeps it parked, an
     "segment_ref,pid,excerpt,code,proposed_by,status,notes\nP02:20001,P02,,Late,ana,accepted,keep me\n")]);
   expect(S().extSegRows.map((r) => r.segment_ref)).toEqual(["P02:20001"]);
   await expect(S().importFiles([csv("P02.csv", "line_id,speaker,text\n1,P,a\n100,P,b\n")]))
-    .rejects.toThrow(/1 coded segment for “P02” ends past/);
+    .rejects.toThrow(/1 coded segment points past the last line/);
   expect(S().extSegRows.map((r) => [r.segment_ref, r.notes])).toEqual([["P02:20001", "keep me"]]);
   expect(parseCSV(S().exportCSV()).some((r) => r.segment_ref === "P02:20001" && r.notes === "keep me")).toBe(true);
   // the full transcript places it
@@ -97,7 +97,7 @@ test("loading a transcript that ends before a parked segment keeps it parked, an
 test("a parked row with no pid column follows its transcript's rename", async () => {
   await S().importFiles([csv("segments.csv", "segment_ref,code,notes\nP02:20001,Late,keep me\n")]);
   await expect(S().importFiles([csv("P02.csv", "line_id,speaker,text\n1,P,a\n100,P,b\n")]))
-    .rejects.toThrow(/ends past/);
+    .rejects.toThrow(/points past/);
   expect(S().renameTranscript("P02", "Interview2")).toBeNull();
   expect(S().extSegRows.map((r) => r.segment_ref)).toEqual(["Interview2:20001"]);
   await S().importFiles([csv("P02.csv", "line_id,speaker,text\n1,P,a\n20001,P,b\n")]);
@@ -162,7 +162,7 @@ test("re-importing a file whose translation differs from one written in the app 
 });
 
 test("line ids that are equal as numbers are rejected as duplicates", async () => {
-  await expect(S().importFiles([csv("Dup.csv", "line_id,text\n1,first\n01,second\n")])).rejects.toThrow(/duplicate line_id/);
+  await expect(S().importFiles([csv("Dup.csv", "line_id,text\n1,first\n01,second\n")])).rejects.toThrow(/line_id is repeated/);
   expect(S().transcripts.Dup).toBeUndefined();
 });
 

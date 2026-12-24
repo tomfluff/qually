@@ -1636,7 +1636,7 @@ export const useStore = create<State>()(
             if (cols.includes("segment_ref")) {
               mark();
               const refused = importSegments(get, set, rows).length;
-              if (refused) skipped.push(`${f.name}: ${refused === 1 ? "1 segment row wasn't" : `${refused} segment rows weren't`} imported — no code is named, or the segment_ref can't be read, or ends far past the last line of its loaded transcript`);
+              if (refused) skipped.push(`${f.name}: ${refused === 1 ? "1 row" : `${refused} rows`} not imported. ${refused === 1 ? "It names" : "They name"} no code, or ${refused === 1 ? "its" : "their"} segment_ref isn't valid`);
             }
             // isMarkerRows FIRST: an events CSV is schema-loose and keeps every
             // column its recorder wrote, so one carrying `code` and `status`
@@ -1648,7 +1648,7 @@ export const useStore = create<State>()(
               // Events belong to ONE transcript and this entry point can't know which:
               // send the user to the door that does, rather than calling their file
               // unrecognized when we recognized it perfectly well.
-              skipped.push(`${f.name} is a session events file — load it from the transcript tab's right-click menu (Load events…), so it attaches to the right participant`);
+              skipped.push(`${f.name} has events. To import it, right-click its transcript's tab and choose Import events…`);
             }
             // ...and a file of lines is a transcript, whatever else it carries.
             else if (!(cols.includes("line_id") && cols.includes("text"))
@@ -1658,11 +1658,11 @@ export const useStore = create<State>()(
               // Blank line_id coerces to 0 and non-numeric ones vanish row-by-row —
               // a hand-edited CSV must be rejected loudly, not imported corrupted.
               const bad = badLineIds(rows);
-              if (bad) { skipped.push(`${f.name} ${bad}`); continue; }
+              if (bad) { skipped.push(`${f.name}: ${bad}`); continue; }
               const named = f.name.replace(/\.csv$/i, "");
               const pid = transcriptPid(named);
               // not a failure, but the researcher looks for the name they gave it
-              if (pid !== named) skipped.push(`${f.name} goes in as “${pid}”, since “${named}” is the name of a view`);
+              if (pid !== named) skipped.push(`${f.name} was imported as “${pid}”. “${named}” is reserved`);
               const s = get();
               const old = s.transcripts[pid];
               const segs = s.segments.filter((x) => x.pid === pid);
@@ -1698,13 +1698,13 @@ export const useStore = create<State>()(
                 mark();
                 const left = importTranscript(get, set, pid, rows);
                 if (left) skipped.push(left === 1
-                  ? `${f.name}: 1 coded segment for “${pid}” ends past this file's last line, so it stays parked (still in the export) until a fuller transcript places it`
-                  : `${f.name}: ${left} coded segments for “${pid}” end past this file's last line, so they stay parked (still in the export) until a fuller transcript places them`);
+                  ? `${f.name}: 1 coded segment points past the last line. It is kept and exported, but not shown`
+                  : `${f.name}: ${left} coded segments point past the last line. They are kept and exported, but not shown`);
               }
             } else {
               // an unrecognized file must say so, not vanish without a trace
               skipped.push(rows.length
-                ? `${f.name} doesn't match any QuAlly format — a transcript CSV needs "line_id" and "text" columns (see File format)`
+                ? `${f.name} can't be imported. A transcript needs line_id and text columns. See File format`
                 : `${f.name} ${text.trim() ? "has no rows" : "is empty"}`);
             }
           } catch (err) {
@@ -1847,7 +1847,7 @@ export const useStore = create<State>()(
         }
         // the direct import path lists this among its warnings; here the
         // consent modal has already closed, so it is said instead
-        if (left) announce(`${left} coded segment${left === 1 ? "" : "s"} for “${p.pid}” still end past this file's last line, so ${left === 1 ? "it stays" : "they stay"} parked until a fuller transcript places ${left === 1 ? "it" : "them"}`);
+        if (left) announce(`${left} coded segment${left === 1 ? " points" : "s point"} past the last line of “${p.pid}”. ${left === 1 ? "It is" : "They are"} kept and exported, but not shown`);
         // "replace" drops every segment on the transcript and "update" drops the
         // ones that no longer map: their grounding goes with them
         set({ ...pruneGrounds(get()), hotbarCache: hotbarCodes(get()) });
@@ -2162,8 +2162,8 @@ export const useStore = create<State>()(
       renameSpeaker: (fromRaw, toRaw) => {
         const s = get();
         const from = fromRaw.trim(), to = toRaw.trim();
-        if (!from) return "unknown speaker";
-        if (!to) return "the name can't be empty";
+        if (!from) return "That speaker no longer exists.";
+        if (!to) return "Type a name.";
         if (to === from) return null;
         const transcripts = { ...s.transcripts };
         let touched = 0;
@@ -2172,7 +2172,7 @@ export const useStore = create<State>()(
           transcripts[pid] = { lines: t.lines.map((l) => l.speaker.trim() === from ? { ...l, speaker: to } : l) };
           touched++;
         }
-        if (!touched) return "no lines carry that speaker";
+        if (!touched) return "No lines have that speaker.";
         // A MERGE (the name already belongs to someone) keeps the survivor's own
         // styling — including its defaults, so folding a quiet interviewer into a
         // participant doesn't quietly dim the participant. A plain rename carries
@@ -2209,12 +2209,12 @@ export const useStore = create<State>()(
       renameTranscript: (from, toRaw) => {
         const s = get();
         const to = toRaw.trim();
-        if (!s.transcripts[from]) return "unknown transcript";
-        if (!to) return "the name can't be empty";
+        if (!s.transcripts[from]) return "That transcript no longer exists.";
+        if (!to) return "Type a name.";
         if (to === from) return null;
-        if (!isTranscriptView(to)) return "that name is reserved";
-        if (to.includes(":")) return "no “:” — segment refs use it (P01:2-4)";
-        if (s.transcripts[to]) return "a transcript with that name already exists";
+        if (!isTranscriptView(to)) return "QuAlly uses that name. Pick another.";
+        if (to.includes(":")) return "Names can't contain a colon.";
+        if (s.transcripts[to]) return "Another transcript has that name.";
         const transcripts = { ...s.transcripts, [to]: s.transcripts[from] };
         delete transcripts[from];
         const aiFlags: typeof s.aiFlags = {};
@@ -2761,7 +2761,7 @@ export const useStore = create<State>()(
         const marker: Marker = { mid: s.nextMid, pid, event: "marker",
           code: m.code.trim(), label: m.label.trim(), t: m.t, detail: "", raw: {} };
         if (s.markers.some((x) => markerIdent(x) === markerIdent(marker))) {
-          announce("Already marked — an identical event exists at this time.");
+          announce("The same event is already here.");
           return;
         }
         get().pushUndo();
@@ -2820,7 +2820,7 @@ export const useStore = create<State>()(
         if (!n) return 0;
         get().pushUndo();
         set({ markers: rest });
-        announce(`${n} event${n === 1 ? "" : "s"} removed from ${pid}`);
+        announce(`${n} event${n === 1 ? "" : "s"} deleted from ${pid}`);
         return n;
       },
       // Round-trip: every column the source file carried, edits applied. Ordered by
@@ -3107,7 +3107,7 @@ export const useStore = create<State>()(
             // export's `why` column with something the researcher never wrote.
             why: "No reason recorded" });
         }
-        announce(`${doomed.length} ${status} coding${doomed.length === 1 ? "" : "s"} deleted`);
+        announce(`${doomed.length} ${status} segment${doomed.length === 1 ? "" : "s"} deleted`);
         return doomed.length;
       },
       setStatus: (sid, status) => {
@@ -3346,7 +3346,7 @@ export const useStore = create<State>()(
       resetMapLayout: (stage) => {
         const s = get();
         if (!Object.keys(s.mapPositions[stage]).length && !Object.keys(s.mapIslandPos[stage]).length) {
-          announce("The map is already in its packed layout"); return false;
+          announce("The layout is already the default"); return false;
         }
         get().pushUndo();
         // only THIS stage: the other one's layout is a different piece of work
@@ -3354,7 +3354,7 @@ export const useStore = create<State>()(
           mapPositions: { ...s.mapPositions, [stage]: {} },
           mapIslandPos: { ...s.mapIslandPos, [stage]: {} },
         });
-        announce("Map laid out fresh");
+        announce("Layout reset");
         return true;
       },
       undoGroupRun: ({ runId, before, row }) => {
@@ -3986,7 +3986,7 @@ export const useStore = create<State>()(
           if (next !== k && !Object.hasOwn(s.codebook, next)) ren.set(k, next);
         }
         if (!ren.size) {
-          const msg = "Code names already match that style";
+          const msg = "No change. The names already match.";
           announce(msg); return msg;
         }
         get().pushUndo();
@@ -4112,7 +4112,7 @@ export const useStore = create<State>()(
         const d = get().ledger[at];
         if (!d || d.undone || !INERT_DECISIONS.has(d.kind)) return;
         set({ ledger: get().ledger.map((x, i) => (i === at ? { ...x, undone: true } : x)) });
-        announce(`Took back: ${d.codes[0] ?? "that decision"}`);
+        announce(`Undone: ${d.codes[0] ?? "that decision"}`);
       },
       togglePin: (code) => {
         const p = get().hotbar.pinned;
@@ -4512,8 +4512,8 @@ function badLineIds(rows: Record<string, string>[]): string | null {
     else seen.add(+id);
   });
   const list = (ns: number[]) => ns.slice(0, 5).join(", ") + (ns.length > 5 ? ", …" : "");
-  if (bad.length) return `has a blank, non-numeric or out-of-range line_id on row${bad.length > 1 ? "s" : ""} ${list(bad)}`;
-  if (dup.length) return `has a duplicate line_id on row${dup.length > 1 ? "s" : ""} ${list(dup)}`;
+  if (bad.length) return `line_id must be a whole number, up to 15 digits. Check row${bad.length > 1 ? "s" : ""} ${list(bad)}`;
+  if (dup.length) return `line_id is repeated on row${dup.length > 1 ? "s" : ""} ${list(dup)}`;
   return null;
 }
 

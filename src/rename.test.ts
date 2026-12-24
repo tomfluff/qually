@@ -26,11 +26,11 @@ beforeAll(async () => {
 
 test("invalid names bounce with a message", () => {
   const st = useStore.getState();
-  expect(st.renameTranscript("P01", "")).toMatch(/empty/);
-  expect(st.renameTranscript("P01", "browse")).toMatch(/reserved/);
-  expect(st.renameTranscript("P01", "assist")).toMatch(/reserved/);
-  expect(st.renameTranscript("P01", "a:b")).toMatch(/:/);
-  expect(st.renameTranscript("nope", "X")).toMatch(/unknown/);
+  expect(st.renameTranscript("P01", "")).toMatch(/Type a name/);
+  expect(st.renameTranscript("P01", "browse")).toMatch(/uses that name/);
+  expect(st.renameTranscript("P01", "assist")).toMatch(/uses that name/);
+  expect(st.renameTranscript("P01", "a:b")).toMatch(/colon/);
+  expect(st.renameTranscript("nope", "X")).toMatch(/no longer exists/);
   expect(st.renameTranscript("P01", "P01")).toBeNull(); // no-op, not an error
   expect(useStore.getState().transcripts.P01).toBeDefined(); // nothing moved
 });
@@ -65,7 +65,7 @@ test("renaming onto an existing transcript is refused", async () => {
   await useStore.getState().importFiles([new File([
     "line_id,timestamp,speaker,text,codes\n1,00:00:01,Q,aa,\n",
   ], "P02.csv")]);
-  expect(useStore.getState().renameTranscript("P02", "S01")).toMatch(/exists/);
+  expect(useStore.getState().renameTranscript("P02", "S01")).toMatch(/Another transcript has that name/);
   expect(useStore.getState().transcripts.P02).toBeDefined();
 });
 
@@ -107,8 +107,8 @@ test("renameSpeaker rewrites every transcript and follows the speaker map", () =
 
 test("renameSpeaker bounces empty names and unknown speakers", () => {
   twoTranscripts();
-  expect(useStore.getState().renameSpeaker("P", "  ")).toMatch(/empty/);
-  expect(useStore.getState().renameSpeaker("nobody", "X")).toMatch(/no lines/);
+  expect(useStore.getState().renameSpeaker("P", "  ")).toMatch(/Type a name/);
+  expect(useStore.getState().renameSpeaker("nobody", "X")).toMatch(/No lines/);
   expect(useStore.getState().renameSpeaker("P", "P")).toBeNull(); // no-op
   expect(useStore.getState().transcripts.P01.lines[0].speaker).toBe("P");
 });
