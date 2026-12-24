@@ -3711,7 +3711,7 @@ function MapInner() {
           </button>
           {menu.island.gi !== -1 && (
             <button role="menuitem" onClick={() => { setAiOpen({ scope: menu.island!.gi }); setMenu(null); }}>
-              Reconcile “{menu.island.name}”…
+              Consolidate “{menu.island.name}”…
             </button>
           )}
         </div>
