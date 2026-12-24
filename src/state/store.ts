@@ -4040,6 +4040,8 @@ export const useStore = create<State>()(
       claimUnattributed: () => {
         const by = get().ui.coderName.trim();
         if (!by || by === "(default)") return;
+        // nothing unsigned: a name field left without a change must not cost the redo
+        if (get().segments.every((s) => s.proposedBy.trim() && s.proposedBy !== "(default)")) return;
         // relabel + dedup DELETES rows, so it goes on the undo stack like
         // resolveImportSign's identical pass (pushUndo also clears redo, which
         // would otherwise restore "(default)" over the name you just claimed)

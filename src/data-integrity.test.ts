@@ -224,3 +224,15 @@ test("signing an imported batch keeps the note of a coding that folds into anoth
   S().resolveImportSign("Dana");
   expect(S().segments.map((x) => [x.proposedBy, x.notes])).toEqual([["Dana", "from the file"]]);
 });
+
+test("leaving the name field with nothing to sign keeps your redo", () => {
+  S().setUi({ coderName: "Dana" });
+  S().ensureCode("Alpha");
+  S().selectLine(1); S().applyCode("Alpha");
+  S().undo();
+  const steps = S().undoStack.length;
+  S().claimUnattributed(); // what the field does on blur, changed or not
+  expect(S().undoStack).toHaveLength(steps);
+  S().redo();
+  expect(S().segments).toHaveLength(1);
+});
