@@ -168,7 +168,7 @@
    text-truncation */
 .set-modal .spkform { display:flex; align-items:center; gap:6px; flex-wrap:wrap;
   overflow:visible; white-space:normal; }
-.set-modal .spkform input { flex:1; min-width:8ch; padding:4px 7px; font:inherit;
+.set-modal .spkform input { flex:1; min-width:14ch; /* "Interviewer", whole */ padding:4px 7px; font:inherit;
   color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:6px; }
 /* the app's ring (about.css/summary.css), not the UA default */
 .set-modal .spkform input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
