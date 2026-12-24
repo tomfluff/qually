@@ -979,3 +979,39 @@ it("with nothing to save the crash screen says so, and downloads no empty file",
   expect(after).toContain("couldn&#x27;t save a copy");
   expect(offersRemoval(after)).toBe(false);
 });
+
+it("a project another tab saves while this one is still loading it is not saved over", async () => {
+  vi.useFakeTimers();
+  const data = new Map<string, unknown>([[FIRST, envelope("Study", "P")], [`${FIRST}:b`, envelope("Study B", "Bob")]]);
+  const slow = new Map([[FIRST, 2500]]);
+  const booting = boot(data, { slow });
+  const { savedElsewhere } = await import("./state/persistence");
+  savedElsewhere(`${FIRST}|1`); // the read is out: what it brings back is already behind
+  const t = await booting;
+  slow.clear();
+  data.set(FIRST, envelope("Study, as the other tab left it", "P"));
+  t.s().setProjectNotes("on the older copy");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(nameAt(data, FIRST)).toBe("Study, as the other tab left it");
+  expect(t.s().overtaken).toBe(true);
+});
+
+it("a project another tab saves while this one is switching to it is not saved over", async () => {
+  vi.useFakeTimers();
+  const B = `${FIRST}:b`;
+  const data = new Map<string, unknown>([[FIRST, envelope("Study", "P")], [B, envelope("Study B", "Bob")]]);
+  const slow = new Map<string, number>();
+  const t = await boot(data, { slow });
+  t.savedElsewhere(`${B}|1`); // before the read: the read brings it
+  slow.set(FIRST, 1000);      // B is read at once, then leaving FIRST takes a while to save
+  const moving = t.switchProject(B);
+  await vi.advanceTimersByTimeAsync(500);
+  data.set(B, envelope("Study B, as the other tab left it", "Bob"));
+  t.savedElsewhere(`${B}|2`);
+  await vi.advanceTimersByTimeAsync(1000);
+  await moving;
+  t.s().setProjectNotes("on the older copy");
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(nameAt(data, B)).toBe("Study B, as the other tab left it");
+  expect(t.s().overtaken).toBe(true);
+});

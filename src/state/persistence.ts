@@ -208,17 +208,26 @@ let workOf: (state: unknown) => unknown[] = (state) => [state];
 export const setWorkOf = (fn: (state: never) => unknown[]) => { workOf = fn as typeof workOf; };
 let known: unknown[] = []; // the work as last loaded or saved here
 /** the project as just loaded: what is on disk, so not a change */
-export const markLoaded = (state: unknown) => { known = workOf(state); };
+export const markLoaded = (state: unknown) => {
+  known = workOf(state);
+  if (heard.has(index.active)) overtake(); // ...unless it was saved again since it was read
+};
 let onOvertaken: () => void = () => {};
 export const setOnOvertaken = (fn: () => void) => { onOvertaken = fn; };
-export const savedElsewhere = (mark: string | null) => {
-  const key = mark?.split("|")[0] ?? "";
-  // another project: only what the list says about it is out of date here
-  if (key !== index.active) { delete index.meta[key]; return; }
-  if (!hydrated) return;
+const overtake = () => {
   pending = null; // built on the older copy: it must not land either
   stopSaving();
   onOvertaken();
+};
+// projects another tab saved while this one did not have them open: one still
+// being read (at boot, or on the way to it) would be opened already behind
+const heard = new Set<string>();
+export const savedElsewhere = (mark: string | null) => {
+  const key = mark?.split("|")[0] ?? "";
+  if (key !== index.active || !hydrated) heard.add(key);
+  // another project: only what the list says about it is out of date here
+  if (key !== index.active) { delete index.meta[key]; return; }
+  if (hydrated) overtake();
 };
 if (typeof window !== "undefined")
   window.addEventListener("storage", (e) => { if (e.key === SAVED) savedElsewhere(e.newValue); });
@@ -344,10 +353,12 @@ export const listProjects = async (): Promise<ProjectEntry[]> => {
 };
 
 /** another project's envelope: undefined = never written; THROWS when unreadable */
-export const readProject = async (key: string): Promise<StorageValue<unknown> | undefined> =>
-  (await Promise.race([idbGet(key) as Promise<StorageValue<unknown> | undefined>,
+export const readProject = async (key: string): Promise<StorageValue<unknown> | undefined> => {
+  heard.delete(key); // this read brings whatever was saved until now
+  return (await Promise.race([idbGet(key) as Promise<StorageValue<unknown> | undefined>,
     new Promise<never>((_, rej) => setTimeout(() => rej(new Error("IndexedDB read timed out")), 3000))]))
   ?? legacyCopy(key);
+};
 
 export const newProjectKey = () =>
   `${FIRST_KEY}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
