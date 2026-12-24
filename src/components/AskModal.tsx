@@ -119,7 +119,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
         {tooBig && (
           <p className="ai-err" style={{ marginTop: 8 }}>
             That's {inTok.toLocaleString()} tokens — more than one question can be answered
-            well from. Narrow the scope on the left (fewer transcripts, or fewer codes) and ask again.
+            well from. Cancel, then narrow the scope on the left (fewer transcripts, or fewer codes) and ask again.
           </p>
         )}
         <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
