@@ -389,7 +389,7 @@ export function SettingsButton() {
               <button className="btn zenbtn" onClick={() => { setZen(true); setOpen(false); }}>
                 <Icon name="eye-dotted" size={19} /> Enter zen mode
               </button>
-              <span className="set-foot-note">Hides the toolbar and every panel for distraction-free reading and coding. Press Esc to exit.</span>
+              <span className="set-foot-note">Hides the toolbar, tabs, sidebar and hotbar for distraction-free reading and coding. Press Esc to exit.</span>
             </div>
           </div>
         </div>

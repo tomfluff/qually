@@ -157,7 +157,7 @@ export function AboutButton() {
                     Settings → Coding → <i>Code patterns</i> to make which-code-is-which independent of hue.</li>
                   <li><b>Contrast:</b> text meets WCAG AA in both themes, and the app follows your system's
                     "increase contrast" and "reduce motion" settings.</li>
-                  <li><b>Less to look at:</b> zen mode hides the toolbar, tabs and sidebar, leaving the transcript (and the video dock, if you loaded media); the eye button hides AI highlights;
+                  <li><b>Less to look at:</b> zen mode hides the toolbar, tabs, sidebar and hotbar, leaving the transcript and its minimap (and the video dock, if you loaded media); the eye button hides AI highlights;
                     "Merge split lines" (in Settings) joins fragments into fewer, longer reading units.</li>
                 </ul>
               </section>
