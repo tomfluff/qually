@@ -66,6 +66,32 @@ describe("setting a code aside", () => {
     expect(useStore.getState().ledger).toHaveLength(0);
   });
 
+  // it has no chip on the map, but it stayed a member: "Accept merge" on the
+  // two codes in view merged the set-aside one away with them
+  it("leaves its merge capsule, so accepting the rest cannot merge it away", () => {
+    const entry = { color: "#444444", def: "", status: "candidate" };
+    useStore.setState({
+      codebook: { ...useStore.getState().codebook, third: entry },
+      codeClusters: [
+        { cid: 1, survivor: "stray", codes: ["stray", "small text", "third"], rationale: "r" },
+      ],
+    });
+    useStore.getState().setParked("stray", true);
+    const [c] = useStore.getState().codeClusters;
+    expect(c.codes).toEqual(["small text", "third"]);
+    expect(c.survivor).toBe("small text");
+    useStore.getState().applyCluster(0);
+    expect(useStore.getState().codebook.stray?.parked).toBe(true);
+    expect(useStore.getState().segments.some((x) => x.code === "stray")).toBe(true);
+    // and a pair with one side set aside is no longer a pending merge
+    useStore.setState({ codeClusters: [{ cid: 2, survivor: "third", codes: ["third", "small text"], rationale: "r" }],
+      codebook: { ...useStore.getState().codebook, third: entry, "small text": entry } });
+    useStore.getState().setParked("third", true);
+    expect(useStore.getState().codeClusters).toEqual([]);
+    useStore.getState().undo();
+    expect(useStore.getState().codeClusters).toHaveLength(1);
+  });
+
   it("is undoable", () => {
     useStore.getState().setParked("stray", true);
     useStore.getState().undo();

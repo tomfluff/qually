@@ -1169,7 +1169,9 @@ export function bestSurvivor(s: State, codes: string[], preferred?: string): str
 // Every cluster that enters the store from OUTSIDE a live gesture (project
 // open, persisted-session rehydration, migration) passes through here: dead
 // members drop, thin clusters drop, and the survivor policy applies with the
-// persisted choice preserved when still valid.
+// persisted choice preserved when still valid. A code you set aside is off the
+// map, so it leaves its capsule too: drawn nowhere, it was merged away all the
+// same when you accepted the codes you could see.
 // Session-scoped and monotonic: ids only have to be unique among the clusters
 // alive at one time, and they are never exported as a promise to anything else.
 // Seeded past whatever a loaded project already carries.
@@ -1192,7 +1194,7 @@ export function stampCids(clusters: CodeCluster[], opts: { fromFile?: boolean } 
 
 export function normalizeClusters(s: State, clusters: CodeCluster[]): CodeCluster[] {
   return clusters
-    .map((c) => ({ ...c, codes: c.codes.filter((k) => Object.hasOwn(s.codebook, k)) }))
+    .map((c) => ({ ...c, codes: c.codes.filter((k) => Object.hasOwn(s.codebook, k) && !s.codebook[k].parked) }))
     .filter((c) => c.codes.length >= 2)
     .map((c) => ({ ...c, survivor: bestSurvivor(s, c.codes, c.survivor) }));
 }
@@ -3623,7 +3625,7 @@ export const useStore = create<State>()(
             plan.push(...prior.actions.filter((a) => available(a.code) && (!a.into || Object.hasOwn(s.codebook, a.into))));
             if (prior.layout) Object.assign(patch, restoreLayout(s, "reconcile", prior.layout.positions, prior.layout.islands));
           }
-          patch.codeClusters = clusters;
+          patch.codeClusters = normalizeClusters(s, clusters); // a code set aside since stays out
           patch.codePlan = plan;
         }
         s.pushUndo();
@@ -3961,7 +3963,8 @@ export const useStore = create<State>()(
         if (!Object.hasOwn(s.codebook, code) || !!cur.parked === parked) return;
         get().pushUndo();
         set({ codebook: { ...s.codebook, [code]: { ...cur, parked: parked || undefined } } });
-        set({ hotbarCache: hotbarCodes(get()) });
+        set({ hotbarCache: hotbarCodes(get()),
+          ...(parked ? { codeClusters: normalizeClusters(get(), get().codeClusters) } : {}) });
         get().logDecision({ kind: parked ? "park" : "unpark", codes: [code], source: "you",
           now: countCode(get(), code),
           why: why || (parked
