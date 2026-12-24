@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { MODELS, modelOf, costOf } from "../ai/openai";
 import { getKey, onKeyChange } from "../ai/key";
+import { splitTerms } from "../ai/redact";
 import { termsInPlain, travelSummary, type TravelField } from "../ai/travels";
 import { announce, cancelAnnouncements } from "../announce";
 import { progressLine } from "../ai/run";
@@ -146,6 +147,18 @@ export function AiBody({ busy, children }: { busy: boolean; children: ReactNode 
 /** The one consent sentence, the same in every gate. */
 export const CONSENT = "This goes to OpenAI. Transcripts are participant data: send them only if your consent form and ethics approval allow it.";
 
+/** The consent sentence, and with it the one thing a gate's "redacted 0" cannot
+    say: with an empty list no name was looked for. */
+function Consent({ className = "" }: { className?: string }) {
+  const listed = useStore((s) => splitTerms(s.ai.redactTerms).length > 0);
+  return (
+    <p className={"ai-consent" + className}>
+      {CONSENT}
+      {!listed && <> <b>No names are hidden:</b> your redaction list in Settings → AI is empty.</>}
+    </p>
+  );
+}
+
 /** What this run sends without redaction, and where else its material comes
     from. Warns, without blocking, when a redaction term hides in those fields. */
 export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; sources?: ReactNode }) {
@@ -247,7 +260,7 @@ export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, bl
   return (
     <>
       {!hideSend && replaces && <p className="ai-consent">{replaces}</p>}
-      {!hideSend && <p className="ai-consent">{CONSENT}</p>}
+      {!hideSend && <Consent />}
       {/* right above Stop, where focus is during a run */}
       {busy && run && <RunBar run={run} name={doing} />}
       {/* always mounted, so the first line is spoken: a live region that
@@ -309,7 +322,7 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
         </details>
         <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: names }]} />
         <p className="mapAiOutcome">{outcome}</p>
-        <p className="ai-consent mapAiConsent">{CONSENT}</p>
+        <Consent className=" mapAiConsent" />
       </div>
       <div className="mapCardActions">
         {/* the same element with or without a key, so closing Settings hands

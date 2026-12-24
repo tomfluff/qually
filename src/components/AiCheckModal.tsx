@@ -233,12 +233,6 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                     <span>≈ <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
-                  {redactions === 0 && ai.redactTerms.length === 0 && (
-                    <div className="settings-note" style={{ marginTop: 6 }}>
-                      No redaction terms set. Add names, places and organisations in
-                      Settings → AI to replace them before sending.
-                    </div>
-                  )}
                 </>
               )}
             </AiBody>

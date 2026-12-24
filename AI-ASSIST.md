@@ -68,7 +68,8 @@ what it promises is said once:
   them only if your consent form and ethics approval allow it." Each gate keeps a
   plain statement of what it sends ("This sends 23 lines of P01…") above its
   controls; the consent itself can no longer scroll out of view while Send stays
-  visible (`SendFooter`).
+  visible (`SendFooter`). While no redaction terms are listed, it adds that no names are
+  hidden, in every gate and the map's confirms.
 - **Travels as written** (`TravelsAsWritten`, `ai/travels.ts`): code names, section
   labels and a contextualize brief's [terms] go out unredacted on purpose, so the
   model can name them back. The gate now says which of them this run sends, says

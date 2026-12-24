@@ -7,6 +7,8 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useStore } from "./state/store";
 import { hashLine, SUBST_LENS } from "./ai/flag";
+import { AiCheckModal } from "./components/AiCheckModal";
+import { MapAiGate } from "./components/AiModal";
 import { ContextualizeModal } from "./components/ContextualizeModal";
 import { DescribeModal } from "./components/DescribeModal";
 import { ReconcileModal, proposalsGone } from "./components/ReconcileModal";
@@ -30,6 +32,22 @@ afterEach(() => { Object.assign(state, previous); vi.unstubAllGlobals(); });
 const text = <P extends object>(gate: ComponentType<P>, props: P) =>
   renderToStaticMarkup(createElement(gate, props)).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
 const onClose = () => {};
+
+describe("with no redaction terms, every gate says no names are hidden", () => {
+  const WARN = "No names are hidden: your redaction list in Settings → AI is empty.";
+  const map = () => text(MapAiGate, { textId: "t", title: "Name this area", sends: "2 codes", inTok: 1, outTok: 1,
+    redactions: 0, payload: () => "", names: [], outcome: "", busy: false, onSend: () => {}, onCancel: () => {} });
+  const terms = (redactTerms: string[]) => Object.assign(state, { ai: { ...previous.ai, redactTerms } });
+
+  it("in a full gate and in the map's confirms, until a term is listed", () => {
+    for (const gate of [() => text(AiCheckModal, { pid: "P01", onClose }), () => text(ContextualizeModal, { pid: "P01", onClose }),
+      () => text(DescribeModal, { onClose }), map]) {
+      terms([]); expect(gate()).toContain(WARN);
+      terms([" , "]); expect(gate()).toContain(WARN); // a list with no name in it
+      terms(["Ann"]); expect(gate()).not.toContain(WARN);
+    }
+  });
+});
 
 describe("a gate says which undecided work its answer replaces", () => {
   const mark = (i: number) => [`P01:${lines[i].id}`, { hash: hashLine(lines[i].text), lenses: [SUBST_LENS],
