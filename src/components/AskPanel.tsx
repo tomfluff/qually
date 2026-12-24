@@ -98,8 +98,8 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
 
       {answers.length === 0 ? (
         <div className="empty">
-          No questions yet. Answers come from what you coded, never the raw transcripts,
-          and every point carries the refs it rests on.
+          No questions yet. Answers come from your coded excerpts and events, not the full
+          transcripts, and every point carries the refs it rests on.
         </div>
       ) : (
         <div className="mList">

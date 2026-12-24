@@ -107,13 +107,14 @@ export function AskModal({ question, scope, onAsked, onClose }: {
       ) : (<>
       <AiBody busy={busy}>
         <p className="about-lede">
-          Answers from your codes, excerpts and events — not from the transcripts.
+          Answers from your codes, coded excerpts and events, not from the full transcripts.
           Every point carries the refs it rests on.
         </p>
         <p className="ai-sends">
-          <b>This sends {items} item{items === 1 ? "" : "s"} — {corpus.excerpts.length} coded
-          excerpt{corpus.excerpts.length === 1 ? "" : "s"}, {corpus.events.length} event
-          {corpus.events.length === 1 ? "" : "s"} and your question.</b>
+          <b>This sends your question, {corpus.excerpts.length} coded
+          excerpt{corpus.excerpts.length === 1 ? "" : "s"}, {corpus.events.length} event{corpus.events.length === 1 ? "" : "s"},{" "}
+          {corpus.sections.length > 0 && <>{corpus.sections.length} marked section{corpus.sections.length === 1 ? "" : "s"}, </>}
+          and {corpus.codes.length} code{corpus.codes.length === 1 ? "" : "s"} with definitions.</b>
         </p>
         {tooBig && (
           <p className="ai-err" style={{ marginTop: 8 }}>
