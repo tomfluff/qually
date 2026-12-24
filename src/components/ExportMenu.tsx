@@ -120,7 +120,7 @@ export function ExportMenu() {
     setOpen(false);
   };
 
-  // Any export that carries proposed_by passes through here. If some codes are still
+  // Any export that carries proposed_by passes through here. If some segments are still
   // "(default)", offer to sign them first — but never block: "keep default" ships as-is.
   const gated = (run: () => void) => () => {
     if (!hasDefault) return run();
@@ -266,13 +266,13 @@ it round-trips everything, including corrections and AI observations.
           <div className="about imp" ref={dialogRef} role="dialog" aria-modal="true"
             aria-labelledby="signgate-title" onMouseDown={(e) => e.stopPropagation()}>
             <div className="about-head">
-              <h2 id="signgate-title">Some codes aren't signed</h2>
+              <h2 id="signgate-title">Some segments aren't signed</h2>
               <button className="btn iconbtn" onClick={() => setGate(null)} title="Cancel (Esc)">
                 <Icon name="x" size={16} />
               </button>
             </div>
             <p className="about-lede">
-              Codes you made without a name are signed <code>(default)</code> — set your name to
+              Segments you coded without a name are signed <code>(default)</code> — set your name to
               sign them, or export as is.
             </p>
             <label className="signfield"><span>Your name</span>

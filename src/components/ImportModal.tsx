@@ -16,11 +16,11 @@ export function ImportModal() {
 
   const { pid, preview: p } = pending;
   const pct = Math.round(p.overlap * 100);
-  // "3 codes" / "3 codes and 2 sections" — the buttons promise what they act on,
-  // and sections are discarded by Replace exactly as codes are
+  // "3 coded segments" / "3 coded segments and 2 sections" — the buttons promise what they act on,
+  // and sections are discarded by Replace exactly as segments are
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
-  const both = (codes: number, sections: number) =>
-    sections ? `${n(codes, "code")} and ${n(sections, "section")}` : n(codes, "code");
+  const both = (segs: number, sections: number) =>
+    sections ? `${n(segs, "coded segment")} and ${n(sections, "section")}` : n(segs, "coded segment");
 
   return (
     <div className="about-backdrop" onMouseDown={() => resolve("cancel")}>
@@ -130,13 +130,13 @@ export function ImportSignModal() {
       <div className="about imp" ref={dialogRef} role="dialog" aria-modal="true"
         aria-labelledby="import-sign-title" onMouseDown={(e) => e.stopPropagation()}>
         <div className="about-head">
-          <h2 id="import-sign-title">{n} imported code{n === 1 ? "" : "s"} {n === 1 ? "is" : "are"} unsigned</h2>
+          <h2 id="import-sign-title">{n} imported segment{n === 1 ? "" : "s"} {n === 1 ? "is" : "are"} unsigned</h2>
           <button className="btn iconbtn" onClick={() => done(null)} title="Keep as (default) (Esc)">
             <Icon name="x" size={16} />
           </button>
         </div>
         <p className="about-lede">
-          {n === 1 ? "This code" : "These codes"} came in signed <code>(default)</code> — whoever coded {it}{" "}
+          {n === 1 ? "This segment" : "These segments"} came in signed <code>(default)</code> — whoever coded {it}{" "}
           never set a name. If you know whose {n === 1 ? "it is" : "they are"}, sign {it} now; otherwise
           keep <code>(default)</code>.
         </p>
@@ -150,7 +150,7 @@ export function ImportSignModal() {
             onClick={() => done(name)}>Sign {it} as “{name.trim() || "…"}”</button>
           <button className="btn" onClick={() => done(null)}>Keep as (default)</button>
         </div>
-        <div className="imp-note">{n === 1 ? "Only this imported row" : `Only these ${n} imported rows`} — your own codes aren't touched. One undo step.</div>
+        <div className="imp-note">{n === 1 ? "Only this imported row" : `Only these ${n} imported rows`} — your own segments aren't touched. One undo step.</div>
       </div>
     </div>
   );

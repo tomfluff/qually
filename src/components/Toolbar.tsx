@@ -58,7 +58,7 @@ function CoderPrompt() {
           <button className="btn iconbtn" onClick={() => done(null)} title="Not now (Esc)"><Icon name="x" size={16} /></button>
         </div>
         <p className="about-lede">
-          Your name is written as <code>proposed_by</code> on every code you make — it's how your
+          Your name is written as <code>proposed_by</code> on every segment you code — it's how your
           coding is told apart from a second coder's in the export. Set it now, or code as{" "}
           <code>(default)</code> and decide later (the chip and export will remind you).
         </p>
@@ -89,7 +89,7 @@ function CoderChip() {
   if (editing) {
     return (
       <input className="coderchip-edit" autoFocus value={coderName} placeholder="Your name"
-        aria-label="Your name — stamped on every code you make"
+        aria-label="Your name — stamped on every segment you code"
         onChange={(e) => setUi({ coderName: e.target.value })}
         onBlur={() => { setEditing(false); claimUnattributed(); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }} />
@@ -98,8 +98,8 @@ function CoderChip() {
   return (
     <button className={"btn iconlabel coderchip" + (name ? "" : " unset")} onClick={() => setEditing(true)}
       title={name
-        ? `Coding as "${name}" — the name written as proposed_by on every code you make. Click to change.`
-        : "No name set — your codes are signed (default). Click to sign them as you."}>
+        ? `Coding as "${name}" — the name written as proposed_by on every segment you code. Click to change.`
+        : "No name set — your segments are signed (default). Click to sign them as you."}>
       <Icon name="pencil" size={14} /> <span className="blabel">{name || "(default)"}</span>
     </button>
   );
