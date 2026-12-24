@@ -16,6 +16,9 @@ export function ImportModal() {
 
   const { pid, preview: p } = pending;
   const pct = Math.round(p.overlap * 100);
+  // no line is the same, yet the lines pair off one by one (as many, by the same
+  // speakers): Update keeps the coding, on whatever is said at each place now
+  const byPlace = p.overlap === 0 && p.remapped + p.sections - p.sectionsDropped > 0;
   // "3 coded segments" / "3 coded segments and 2 sections" — the buttons promise what they act on,
   // and sections are discarded by Replace exactly as segments are
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
@@ -37,14 +40,18 @@ export function ImportModal() {
           <>
             <div className="imp-warn">
               <b>This looks like a different transcript.</b> Only {pct}% of the loaded transcript's
-              lines appear in the new file. {p.total + p.sections > 0
+              lines appear in the new file. {byPlace
+                ? <>Updating would put your coding on whatever is now said at the same places. That is
+                  right only if this is the same interview with every line edited; otherwise import
+                  it as a separate transcript.</>
+                : p.total + p.sections > 0
                 ? <>Updating would throw away most of your coding for
                   little gain — import it as a separate transcript instead.</>
                 : <>Updating would replace its text — import it as a separate transcript to keep both.</>}
             </div>
             <p className="about-lede">
-              It has <b>{p.total} coded segment{p.total === 1 ? "" : "s"}</b>, of which only{" "}
-              <b>{p.remapped}</b> could be re-anchored.
+              It has <b>{p.total} coded segment{p.total === 1 ? "" : "s"}</b>, of which {byPlace ? "" : "only "}
+              <b>{p.remapped}</b> could be {byPlace ? "placed by position alone" : "re-anchored"}.
             </p>
           </>
         ) : (
@@ -81,7 +88,7 @@ export function ImportModal() {
 
         <div className="imp-actions">
           <button className={"btn" + (p.different ? "" : " primary")} onClick={() => resolve("update")}>
-            Update — keep the matched {both(p.remapped, p.sections - p.sectionsDropped)}
+            Update — {byPlace ? "keep, by position," : "keep the matched"} {both(p.remapped, p.sections - p.sectionsDropped)}
           </button>
           <button className={"btn" + (p.different ? " primary" : "")} onClick={() => resolve("new")}>
             Import as new — keep both, name it “{newName}”
