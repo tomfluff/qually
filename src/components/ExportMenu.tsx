@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isUntitled, useStore } from "../state/store";
+import { isUntitled, noticeRows, useStore } from "../state/store";
 import { uniqueNames, zipTextFiles } from "../zip";
 import { fileSlug as slug, saveBlob } from "../download";
 import { Icon } from "./Icon";
-import { isRepair } from "../ai/flag";
 import { useDialogFocus } from "../useDialogFocus";
 import { onProjectSwap } from "../sessionReset";
 import { localDay } from "../format";
@@ -48,8 +47,8 @@ export function ExportMenu() {
   const decisions = useStore((s) => s.ledger.length);
   const answerCount = useStore((s) => s.answers.length);
   const sectionCount = useStore((s) => s.stretches.length);
-  const noticeCount = useStore((s) => Object.values(s.aiFlags)
-    .reduce((n, f) => n + [...f.spans, ...f.prevReading?.spans ?? []].filter((x) => !isRepair(x)).length, 0));
+  // what the file will hold; counted only while the menu shows it (it reads every line)
+  const noticeCount = useStore((s) => (open ? noticeRows(s).length : 0));
   const eventCount = useStore((s) => s.markers.length);
 
   // A parked export (and a name typed for it) belongs to the project it was
@@ -167,7 +166,7 @@ export function ExportMenu() {
     ]);
     if (editCount) files.push({ name: "transcript-edits.csv", text: st.exportEdits() });
     if (eventCount) files.push({ name: "events.csv", text: st.exportMarkers() });
-    if (noticeCount) files.push({ name: "ai-observations.csv", text: st.exportNotices() });
+    if (noticeRows(st).length) files.push({ name: "ai-observations.csv", text: st.exportNotices() });
     if (aiCalls) files.push({ name: "ai-provenance.csv", text: st.exportAiLog() });
     if (st.ledger.length) files.push({ name: "decisions.csv", text: st.exportLedger() });
     if (answerCount) files.push({ name: "answers.csv", text: st.exportAnswers() });
