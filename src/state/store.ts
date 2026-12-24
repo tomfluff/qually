@@ -8,7 +8,7 @@ import { collapseRuns, formatSegRef, norm, type CodedLine } from "../contract/se
 import { excerptOf, RESEARCHER } from "../contract/excerpt";
 import { mergeGroups, type Group } from "../merge";
 import { replaceAllIn, scopeFilter, type LineScope } from "../search";
-import { previewImport, remapSegment, type ImportPreview } from "../align";
+import { alignLines, previewImport, remapSegment, type ImportPreview } from "../align";
 import { AiError, DEFAULT_MODEL } from "../ai/openai";
 import { hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
@@ -4434,6 +4434,20 @@ function importTranscript(get: Get, set: Set_, pid: string, rows: Record<string,
   if (replacing) {
     const saved = { ...s.savedSelections };
     delete saved[pid];
+    // AI marks are kept under their line's id: they follow it to its new one, or
+    // one line added at the top would hide every observation below it (a mark
+    // shows only on the words it was made on). Nothing aligned, nothing moves.
+    const { map } = alignLines(s.transcripts[pid].lines, lines);
+    if (map.size) {
+      const aiFlags: State["aiFlags"] = {};
+      for (const [k, rec] of Object.entries(s.aiFlags)) {
+        const id = k.startsWith(`${pid}:`) ? k.slice(pid.length + 1) : "";
+        if (!/^\d+$/.test(id)) { aiFlags[k] = rec; continue; } // another transcript's
+        const to = map.get(+id);
+        if (to !== undefined) aiFlags[`${pid}:${to}`] = rec;
+      }
+      set({ aiFlags });
+    }
     forgetScroll(pid);
     set({
       undoStack: [], redoStack: [], selRun: false,

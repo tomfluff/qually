@@ -109,3 +109,21 @@ test("two project files picked together: the first is offered and the second is 
     .rejects.toThrow(/b\.qually\.json .*one at a time/);
   expect(S().pendingProject?.projectName).toBe("A");
 });
+
+test("AI observations follow their lines when a transcript is imported again", async () => {
+  const flag = (text: string) => ({ [2]: [{ quote: text, reason: "why", lens: "evaluation" }] });
+  const file = (extra: string) => csv("P01.csv", `line_id,speaker,text,codes\n1,P,uno,${extra}`);
+  const marked = () => Object.keys(S().aiFlags).filter((k) => S().aiFlags[k].spans.length);
+  // uncoded: the new file goes straight in
+  await S().importFiles([file("\n2,P,dos,\n")]);
+  S().addFlags("P01", flag("dos"), S().transcripts.P01.lines, ["evaluation"]);
+  await S().importFiles([csv("P01.csv", "line_id,speaker,text\n1,P,new first line\n2,P,uno\n3,P,dos\n")]);
+  expect(marked()).toEqual(["P01:3"]);
+  expect(parseCSV(S().exportNotices()).map((r) => [r.line_id, r.quote])).toEqual([["3", "dos"]]);
+  // coded: through Update
+  S().ensureCode("x"); S().addSegment("P01", 3, 3, "x");
+  await S().importFiles([file("\n2,P,dos,\n")]);
+  S().resolveImport("update");
+  expect(marked()).toEqual(["P01:2"]);
+  expect(S().segments.map((x) => x.start)).toEqual([2]);
+});
