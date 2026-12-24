@@ -332,8 +332,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               <div className="ai-warn" role="alert">
                 <b>This is too much to summarize in one request</b> (about {Math.round(inTok / 1000)}k
                 tokens; the limit is {Math.round(MAX_TOK / 1000)}k). A summary reads everything at
-                once, so there is no window to fall back to — untick events or codes above, or
-                summarize one transcript at a time.
+                once, so there is no window to fall back to — untick events or excerpts above.
               </div>
             )}
             <SendFooter busy={busy} requests={jobs.length} doing="Drafting" onSend={() => runner.start(spec)} disabled={tooBig}
