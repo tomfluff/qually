@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useStore } from "./state/store";
 import { parseProject } from "./project";
-import { pairKey } from "./sweep";
+import { pairKey, refusedPairs } from "./sweep";
 
 const book = (names: string[]) => Object.fromEntries(names.map((n) => [n, { color: "#4477aa", def: "", status: "candidate" }]));
 const reset = () => {
@@ -247,6 +247,20 @@ describe("final review fixes", () => {
     // taken back with Ctrl+Z: proposable again
     useStore.setState({ codePlan: [], ledger: useStore.getState().ledger.map((d) => ({ ...d, undone: true })) });
     expect(land([rename, remove])).toEqual([["magnifying", "tiny text"], 0]);
+  });
+
+  it("a pair kept apart in Tell them apart is proposed by neither finder again, until Ctrl+Z", () => {
+    const pair = [{ survivor: "small text", codes: ["small text", "tiny text"], rationale: "" }];
+    useStore.getState().setMergeProposals([{ from: "tiny text", into: "small text", rationale: "", tier: "duplicate" }]);
+    useStore.getState().defineBoth("small text", "tiny text", "one is print, one is screen", "ai", "m");
+    expect(useStore.getState().mergeProposals).toEqual([]);
+    expect(useStore.getState().applyReconcilePlan(pair, [], true, "ai", "m")).toMatchObject({ clusters: 1 });
+    expect(useStore.getState().codeClusters).toEqual([]);
+    expect(refusedPairs(useStore.getState().ledger).has(pairKey("tiny text", "small text"))).toBe(true); // what Find duplicates reads
+    useStore.getState().undo();
+    expect(useStore.getState().mergeProposals).toHaveLength(1);
+    useStore.getState().applyReconcilePlan(pair, [], true, "ai", "m");
+    expect(useStore.getState().codeClusters).toHaveLength(1);
   });
 
   it("a proposal from a run carries its date", () => {

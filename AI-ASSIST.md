@@ -442,7 +442,8 @@ record says which was which.
   keep / fold / set aside, walked in both directions. The ledger is its memory.
 - **What separates these two?** (`components/TellApartModal.tsx`). The
   researcher writes the distinguishing sentence BEFORE any model is asked, and
-  it becomes both codes' definitions. Failing to write it merges, with that
+  it becomes both codes' definitions. The `define` row refuses the pair like a
+  Reject, so neither finder proposes it again. Failing to write it merges, with that
   failure as the recorded reason.
 - **Argue against this merge** (`ai/reconcile.ts: argueAgainst`). Same model,
   opposite job: the strongest case that a proposed merge is wrong, with "no

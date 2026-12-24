@@ -4098,6 +4098,8 @@ export const useStore = create<State>()(
         // question, with the same provenance merging it would have carried
         get().logDecision({ kind: "define", codes: [a, b], source: source ?? "you", why: text,
           ...(model ? { model } : {}) });
+        // D3: the same pair waiting in Find duplicates is answered too
+        set({ mergeProposals: s.mergeProposals.filter((p) => pairKey(p.from, p.into) !== pairKey(a, b)) });
         announce(`${a} and ${b} kept apart, and that sentence is now the definition of both`);
       },
       // The counterpart to noteVerdict. These rows are invisible to undo by
