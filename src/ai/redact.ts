@@ -37,12 +37,27 @@ const JA = "[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}]";
 // not (macOS file names are not), a straight, curled or opening apostrophe, any
 // hyphen, full-width letters, any run of spaces, and the space between a
 // Japanese or Korean family and given name, there or not.
-const APOS = "'‘’ʼ", HYPH = "-‐‑";
-const narrow = (s: string) => s.replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-  .replace(new RegExp(`[${APOS}]`, "g"), "'").replace(/[‐‑]/g, "-");
+const APOS = "'‘’ʼ`´′", HYPH = "-‐‑–";
+// Half-width katakana (old systems, some phone keyboards): "ｹﾝ" is "ケン", and
+// "ｶﾞ" is the one letter "ガ". Unicode's own table, read backwards.
+const HALF = new Map<string, string>();
+for (let c = 0xff61; c <= 0xff9f; c++) {
+  const h = String.fromCharCode(c);
+  HALF.set(h.normalize("NFKC"), h);
+  for (const v of "ﾞﾟ") if ((h + v).normalize("NFKC").length === 1) HALF.set((h + v).normalize("NFKC"), h + v);
+}
+// Characters that take no room on screen (a soft hyphen from a PDF, a zero-width
+// space from a web page): inside a name they would hide it from the match.
+const UNSEEN = "[\\u00AD\\u200B-\\u200D\\u2060\\uFEFF]*";
+const narrow = (s: string) => s.replace(/[\uFF61-\uFF9F]+/g, (m) => m.normalize("NFKC"))
+  .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+  .replace(new RegExp(`[${APOS}]`, "g"), "'").replace(/[‐‑–]/g, "-");
 const canon = (s: string) => narrow(s.normalize("NFC")).toLowerCase()
   .replace(new RegExp(`(?<=${UNSPACED})\\s+(?=${UNSPACED})`, "gu"), "").replace(/\s+/g, " ");
-const letter = (c: string) => c === "'" ? `[${APOS}＇]` : c === "-" ? `[${HYPH}－]`
+// a hyphenated name is also written with a space ("Anne Marie"), and the dot in
+// a Japanese rendering of a foreign name with a space or nothing
+const letter = (c: string) => c === "'" ? `[${APOS}＇]` : c === "-" ? `(?:[${HYPH}－]|\\s+)`
+  : c === "・" ? "(?:[・･·]|\\s*)" : HALF.has(c) ? `(?:${c}|${HALF.get(c)})`
   : /[!-~]/.test(c) ? `[${esc(c)}${String.fromCharCode(c.charCodeAt(0) + 0xfee0)}]` : esc(c);
 // a Vietnamese keyboard composes the letter and types its tone apart
 const TONE = /[\u0300\u0301\u0303\u0309\u0323]/g;
@@ -51,7 +66,7 @@ const toned = (t: string) => t.normalize("NFD").replace(/(\P{M})(\p{M}+)/gu,
 const spellings = (t: string) => `(?:${[...new Set([t.normalize("NFC"), t.normalize("NFD"), toned(t)])]
   .map((f) => narrow(f).replace(new RegExp(`(?<=${UNSPACED})\\s+(?=${UNSPACED})|(?<=${JA})(?=${JA})`, "gu"), "\u0000")
     .replace(/\s+/g, " ")
-    .replace(/[^]/gu, (c) => (c === "\u0000" ? "\\s*" : c === " " ? "\\s+" : letter(c)))).join("|")})`;
+    .replace(/[^]/gu, (c) => (c === "\u0000" ? "\\s*" : c === " " ? "\\s+" : letter(c) + UNSEEN))).join("|")})`;
 
 /** The names in a typed or pasted list: commas (Japanese ones too), semicolons,
     new lines or tabs between them. The one place that decides, for the Settings
@@ -92,9 +107,15 @@ export function redactor(terms: string[]): Redaction {
   const words = byLength.filter((t) => !NOSPACE.test(t)).map(spellings);
   const re = new RegExp([...bare, ...(words.length ? [`(?<!${W})(?:${words.join("|")})(?!${W})`] : [])].join("|"), "giu");
   const backRe = new RegExp(`\\[REDACTED_\\d+\\]`, "g");
+  // A spelling the quick lookup does not know (a space for the hyphen, a hidden
+  // character inside): ask each name in turn, so it still gets its own number.
+  const slow = (m: string) => {
+    const i = list.findIndex((t) => new RegExp(`^${spellings(t)}$`, "iu").test(m));
+    return i < 0 ? "[REDACTED_0]" : placeholder.get(canon(list[i])) ?? "[REDACTED_0]";
+  };
   return {
     // a match whose lowercase is not the term's (the long s of "Weiſs") still goes
-    redact: (text) => text.replace(re, (m) => placeholder.get(canon(m)) ?? "[REDACTED_0]"),
+    redact: (text) => text.replace(re, (m) => placeholder.get(canon(m)) ?? slow(m)),
     restore: (text) => text.replace(backRe, (m) => back.get(m) ?? m),
     count: (text) => (text.match(re) ?? []).length,
     hasPlaceholder,

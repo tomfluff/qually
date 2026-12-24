@@ -123,6 +123,20 @@ describe("redaction", () => {
     expect(redactor(["Marlow Cross"]).redact("MarlowCross")).toBe("MarlowCross"); // spaced scripts keep their space
   });
 
+  it("redacts a listed name in half-width katakana, with a hidden character inside, and with another dash, apostrophe or dot", () => {
+    const u = redactor(["ケン", "マイケル・スミス", "O'Brien", "Anne-Marie", "Maya", "ガルシア"]);
+    expect(u.redact("ｹﾝさんとｶﾞﾙｼｱさん")).toBe("[REDACTED_1]さんと[REDACTED_6]さん");
+    expect(redactor(["ｹﾝ"]).redact("ケンさん")).toBe("[REDACTED_1]さん");
+    expect(u.redact("マイケル･スミスとマイケル スミスとマイケルスミス")).toBe("[REDACTED_2]と[REDACTED_2]と[REDACTED_2]");
+    expect(u.redact("O`Brien, O\u00b4Brien, O\u2032Brien")).toBe("[REDACTED_3], [REDACTED_3], [REDACTED_3]");
+    expect(u.redact("Anne\u2013Marie and Anne Marie")).toBe("[REDACTED_4] and [REDACTED_4]");
+    expect(u.redact("Ma\u00adya and M\u200baya")).toBe("[REDACTED_5] and [REDACTED_5]"); // soft hyphen, zero-width space
+    expect(u.count("Ma\u00adya")).toBe(1);
+    expect(u.restore(u.redact("Ma\u00adya said"))).toBe("Maya said");
+    // not looser than that: other words keep their letters
+    expect(u.redact("Mayan, Anne and Marie, OBrien")).toBe("Mayan, Anne and Marie, OBrien");
+  });
+
   it("takes the longer name first whichever way each was typed", () => {
     expect(redactor(["Nguyễn".normalize("NFD"), "Nguyễn A"]).redact("Nguyễn A left")).toBe("[REDACTED_2] left");
     expect(redactor(["Ken", "Kenさん"]).redact("Kenさん、Ken")).toBe("[REDACTED_2]、[REDACTED_1]");
