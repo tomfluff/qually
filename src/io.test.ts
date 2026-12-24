@@ -238,3 +238,10 @@ test("importing a file that changes nothing leaves no undo step, and keeps redo"
   S().undo();
   expect(S().codebook.x.def).toBe("");
 });
+
+test("two cells that open with a quote mark of their own do not swallow the rows between them", async () => {
+  await expect(S().importFiles([csv("P01.csv", 'line_id,speaker,text\n1,P," wide\n2,P,lost\n3,P," tall\n4,P,after\n')]))
+    .rejects.toThrow(/P01\.csv: .*row 2/);
+  // a real line break in quotes, and words after a one-line quote, still read
+  expect(parseCSV('a,b\n1,"x\ny" \n2,"Yes" she said\n').map((r) => r.b.trim())).toEqual(["x\ny", "Yes she said"]);
+});

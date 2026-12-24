@@ -21,25 +21,32 @@ export function parseCSV(text: string): Record<string, string>[] {
   let field = "";
   let q = false;
   let cellQuoted = false; // this cell already had its quoted part
+  let broken = false; // ...and that part ran over a line break
   let quoted = false; // row had a quoted field: a lone "" is a value, not a blank line
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) {
       if (c === '"') {
         if (text[i + 1] === '"') { field += '"'; i++; } else q = false;
-      } else field += c;
+      } else { field += c; if (c === "\n" || c === "\r") broken = true; }
     // Only at the start of a cell, as Python's csv reads it: a hand-made file's
     // unquoted `the 5" screen` opened a quote there and took every line up to the
     // next quote mark into that one cell. (Spaces before the quote are allowed:
     // `1, "a, b"` is how people type it.)
-    } else if (c === '"' && !cellQuoted && !field.trim()) { q = true; quoted = true; cellQuoted = true; }
+    } else if (c === '"' && !cellQuoted && !field.trim()) { q = true; quoted = true; cellQuoted = true; broken = false; }
     else if (c === ",") { row.push(field); field = ""; cellQuoted = false; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
       row.push(field); field = "";
       if (row.length > 1 || row[0] !== "" || quoted) rows.push(row.map(unguard));
       row = []; quoted = false; cellQuoted = false;
-    } else field += c;
+    } else {
+      // Words after the closing quote of a cell that ran on to another row: that
+      // quote opened a later cell (`" tall`), and the rows between are in this one
+      if (cellQuoted && broken && c.trim())
+        throw new Error(`the quoted text that starts on row ${rows.length + 1} runs into later rows: a cell with a quote mark in it must be in double quotes, with that mark doubled`);
+      field += c;
+    }
   }
   // Everything after that quote went into one cell: refuse it, never import it.
   // (Blank lines are not counted, as in the row numbers of every other refusal.)
