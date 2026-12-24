@@ -814,7 +814,7 @@ function CodeTitle({ code, defOpen, takeFocus, onFocused, onEditing, onRenamed }
           <span className="bTitleWarn" id={warnId} role="alert">
             “{collides}”{codebook[collides]?.parked ? " (a set-aside code)" : ""} already
             exists — saving MERGES this code into it.
-            {codebook[collides]?.parked && " Its excerpts leave the working codebook."}
+            {codebook[collides]?.parked && !codebook[code]?.parked && " It comes back into the working codebook."}
           </span>
         )}
       </span>

@@ -840,7 +840,7 @@ export function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
             {p.rationale && <div className="mWhy">{p.rationale}</div>}
             {/* said, not blocked: Swap keeps the other one */}
             {codebook[into]?.parked && !codebook[from]?.parked && (
-              <div className="mWhy"><span className="defStale">“{into}” is set aside, so these excerpts leave the working codebook.</span></div>
+              <div className="mWhy"><span className="defStale">“{into}” is set aside. Merging brings it back into the working codebook.</span></div>
             )}
             {/* refocus first: the verdict unmounts this card under the keyboard */}
             <div className="mActs">

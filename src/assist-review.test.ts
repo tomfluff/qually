@@ -112,16 +112,16 @@ test("the Assist menu counts what waits in Merge duplicates and Definitions", ()
   expect(tabs).toMatch(/x\.status === "candidate" && transcripts\[x\.pid\]/);
 });
 
-// Merging into a set-aside code takes live excerpts out of the working codebook
-// (the rename box warns about exactly this); the proposal did not say so
+// Merging into a set-aside code brings that code back (mergeInto in the store):
+// the proposal says so, and so does the rename box, which merges the same way
 test("a proposal that touches a set-aside code says so", () => {
   const list = (parked: string) => renderToStaticMarkup(createElement(MergeList, {
     proposals: [{ from: "tiny text", into: "small text", rationale: "", tier: "same" }] as never,
     codebook: Object.fromEntries(["tiny text", "small text"].map((c) => [c, { color: "", def: "", status: "accepted", parked: c === parked }])),
     onAccept: () => {}, onReject: () => {}, onFlip: () => {},
   }));
-  expect(list("small text")).toContain("“small text” is set aside, so these excerpts leave the working codebook.");
+  expect(list("small text")).toContain("“small text” is set aside. Merging brings it back into the working codebook.");
   expect(list("tiny text")).toContain("set aside");
-  expect(list("tiny text")).not.toContain("leave the working codebook");
+  expect(list("tiny text")).not.toContain("brings it back");
   expect(list("")).not.toContain("set aside");
 });
