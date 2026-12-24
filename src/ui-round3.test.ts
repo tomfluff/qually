@@ -172,3 +172,8 @@ test("every fit of the whole map leaves room for the bar and the captions above 
   expect(map).toMatch(/<Controls [^>]*fitViewOptions=\{FIT\}/);
   expect(map.match(/fitView\(\{ duration: 200[^)]*\)/g)?.every((c) => c.includes("...FIT"))).toBe(true);
 });
+
+test("confirming a Japanese word while renaming a group on the map does not end the rename", () => {
+  expect(code("./components/CodeMapView.tsx")
+    .match(/if \(e\.nativeEvent\.isComposing\) return;.*\s*if \(e\.key === "Enter"\) \{ rename\(\); refocus\(\); \}/g)).toHaveLength(2);
+});

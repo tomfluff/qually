@@ -549,6 +549,7 @@ const IslandNode = memo(function IslandNode({ id, data }: NodeProps<IslandNodeT>
             onChange={(e) => setDraft(e.target.value)}
             onBlur={rename}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return; // an IME's confirm-Enter is not a rename
               if (e.key === "Enter") { rename(); refocus(); }
               if (e.key === "Escape") { e.stopPropagation(); setDraft(data.name); setEditing(false); refocus(); }
             }} />
@@ -636,6 +637,7 @@ const HaloNode = memo(function HaloNode({ data }: NodeProps<HaloNodeT>) {
             onChange={(e) => setDraft(e.target.value)}
             onBlur={rename}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return; // an IME's confirm-Enter is not a rename
               if (e.key === "Enter") { rename(); refocus(); }
               if (e.key === "Escape") { e.stopPropagation(); setDraft(data.name); setEditing(false); refocus(); }
             }} />
