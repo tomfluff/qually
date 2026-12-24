@@ -51,13 +51,13 @@ before the column existed: there is nothing in it that could say otherwise, so
 every row attaches to the tab you dropped it on, and the app says so when more
 than one transcript is loaded.
 
-The format is deliberately loose. Only three things are required:
+The format is deliberately loose. Only two things are required, an `event` column and a time:
 
 | Column | Meaning |
 |---|---|
 | `event` | What kind of row this is (`marker`, `recording_start`, anything else). **Required** — it's how an events CSV is recognised. |
 | a time | `video_time_s` (preferred), else `rec_offset_s`, else `video_time_hms`. **Required**; a row with no readable time is skipped. |
-| `label` | The note itself. Editable in the app. |
+| `label` | The note itself. Editable in the app. Optional — an event without one shows its type. |
 | `code` | Groups and colours the events (`MAKE_PROGRESS`, `custom`, …). Optional — rows without one group under their `event`. |
 | `detail` | The recorder's own annotations (`slot=1;via=hotkey`). Shown on hover. |
 | `pid` | Which transcript the row belongs to. Written by the app's own export; optional on a recorder's file, where the drop target decides. |

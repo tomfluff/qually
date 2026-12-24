@@ -124,9 +124,9 @@ export function DataFormatButton() {
                 <p>A separate CSV of markers and field notes recorded while the session ran.
                   Load it from the <b>transcript tab's right-click menu → Load events…</b>, so it
                   attaches to the participant you picked rather than to a guess from the filename.</p>
-                <p className="fmt-note">Three things are needed: an <code>event</code> column, a time
-                  (<code>video_time_s</code>, <code>rec_offset_s</code> or <code>video_time_hms</code>),
-                  and the row's text in <code>label</code>. A <code>code</code> column groups and colours
+                <p className="fmt-note">Two things are needed: an <code>event</code> column and a time
+                  (<code>video_time_s</code>, <code>rec_offset_s</code> or <code>video_time_hms</code>).
+                  Put the note itself in <code>label</code>. A <code>code</code> column groups and colours
                   them. Other columns are kept and written back on export.</p>
                 <p className="fmt-note">Times are on the <b>video</b> clock, so events follow the dock's
                   offset. Each appears as a row in the transcript, in the sidebar's <b>Events</b> list,

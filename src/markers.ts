@@ -5,8 +5,8 @@
 // recorder's own CSV.
 //
 // Deliberately schema-loose. Every study's recorder writes a slightly different
-// file, so only three things are required — an `event` column, a time column, and
-// whatever text the row carries. Unknown columns are kept verbatim on the marker
+// file, so only two things are required — an `event` column and a time column.
+// Unknown columns are kept verbatim on the marker
 // (`raw`) and written back out on export, so importing into QuAlly never costs a
 // column the pipeline downstream still wants.
 //
