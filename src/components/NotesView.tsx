@@ -41,6 +41,18 @@ function stampLine(): string {
   return parts.join(" · ");
 }
 
+/** Escape and N out of Notes: back to where you were, with the keyboard on the
+    transcript. The field that held it goes with the page, so without this the
+    next arrow key reached nothing. */
+export function leaveNotes() {
+  const s = useStore.getState();
+  s.setActive(backFromNotes(s));
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body)
+      document.querySelector<HTMLElement>(".tviewlist")?.focus({ preventScroll: true });
+  });
+}
+
 export function NotesView() {
   const notes = useStore((s) => s.projectNotes);
   const setNotes = useStore((s) => s.setProjectNotes);
@@ -246,8 +258,7 @@ export function NotesView() {
             if (e.key !== "Escape") return;
             e.stopPropagation();
             if (findOpen) { setFindOpen(false); return; }
-            const st = useStore.getState();
-            st.setActive(backFromNotes(st));
+            leaveNotes();
           }}
           placeholder={"What are you noticing across the study?\n\nStamp context drops a line like “— 21 Aug 2026 14:30 · P07 · line 214 · video 0:14:03” so a memo keeps the moment it came from."}
           onScroll={(e) => { notesScroll = e.currentTarget.scrollTop; const m = mRef.current; if (m) m.scrollTop = e.currentTarget.scrollTop; }}

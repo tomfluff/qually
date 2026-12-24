@@ -3,7 +3,7 @@
 import { useEffect, useState, useLayoutEffect } from "react";
 import { installScrollSpeed } from "./scrollSpeed";
 import { setSounds, setVolume } from "./earcons";
-import { linesOf, useStore, isTranscriptView, backFromNotes } from "./state/store";
+import { linesOf, useStore, isTranscriptView } from "./state/store";
 import { Toolbar } from "./components/Toolbar";
 import { Tabs } from "./components/Tabs";
 import { CodeSidebar } from "./components/CodeSidebar";
@@ -12,7 +12,7 @@ import { TranscriptView } from "./components/TranscriptView";
 import { BrowseView } from "./components/BrowseView";
 import { AssistView } from "./components/AssistView";
 import { SummaryView } from "./components/SummaryView";
-import { NotesView } from "./components/NotesView";
+import { NotesView, leaveNotes } from "./components/NotesView";
 import { CodeMapView } from "./components/CodeMapView";
 import { VideoDock } from "./components/VideoDock";
 import { HotbarDock } from "./components/HotbarDock";
@@ -335,7 +335,7 @@ export function App() {
       // N: the Notes tab, and back — a mid-playback thought shouldn't need the mouse
       if ((e.key === "n" || e.key === "N") && s.tabs.length + Object.keys(s.transcripts).length > 0) {
         e.preventDefault();
-        s.setActive(s.active === "notes" ? backFromNotes(s) : "notes");
+        if (s.active === "notes") leaveNotes(); else s.setActive("notes");
         return;
       }
       // E with a line selected is the transcript list's own (it knows which group
