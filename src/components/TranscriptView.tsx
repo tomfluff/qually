@@ -1688,8 +1688,8 @@ function StretchPillMenu({ x, y, si, onClose }: {
   const changed = dim.trim() !== st.dim || value.trim() !== st.value;
   const save = () => {
     if (!changed || !dim.trim() || !value.trim()) return;
-    useStore.getState().editStretch(si, dim, value);
-    announce(`Now marked ${dim.trim()}: ${value.trim()}`);
+    announce(useStore.getState().editStretch(si, dim, value) ? `Now marked ${dim.trim()}: ${value.trim()}`
+      : `Not changed: these lines are already marked ${dim.trim()}: ${value.trim()}`);
     onClose();
   };
   const cur = stretchColorOf(st.value, stColors, dark);

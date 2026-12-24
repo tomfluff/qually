@@ -121,3 +121,11 @@ test("two sections made the same by a drag or an accept become one", () => {
   s().endStretchResize();
   expect(s().stretches).toHaveLength(2);
 });
+
+test("relabelling a section to one already marked there says so", () => {
+  const s = () => useStore.getState();
+  const own = { pid: "P01", start: 1, end: 2, dim: "phase", value: "task 1" };
+  useStore.setState({ stretches: [own, { ...own, value: "task 2" }] });
+  expect(s().editStretch(1, "phase", "task 1")).toBe(false);
+  expect(s().editStretch(1, "phase", "task 3")).toBe(true);
+});

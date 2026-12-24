@@ -792,7 +792,8 @@ export interface State {
   setCodeAreas: (areas: CodeGroup[], fp: string) => void;
   markStretch: (st: Stretch) => void;
   unmarkStretch: (i: number) => void;
-  editStretch: (i: number, dim: string, value: string) => void;
+  /** false when nothing changed: that label is already on those lines */
+  editStretch: (i: number, dim: string, value: string) => boolean;
   setStudyBrief: (pid: string, text: string) => void;
   clearStudyBrief: (pid: string) => void;
   setSubstBrief: (pid: string, text: string) => void;
@@ -3313,13 +3314,14 @@ export const useStore = create<State>()(
         const cur = get().stretches;
         const st = cur[i];
         const d = dim.trim(), v = value.trim();
-        if (!st || !d || !v || (st.dim === d && st.value === v)) return;
+        if (!st || !d || !v || (st.dim === d && st.value === v)) return false;
         const same = cur.filter((x, k) => k !== i && x.status !== "rejected" && x.pid === st.pid && x.start === st.start
           && x.end === st.end && x.dim === d && x.value === v);
-        if (same.some((x) => x.status !== "candidate")) return;
+        if (same.some((x) => x.status !== "candidate")) return false;
         get().pushUndo();
         // a proposal waiting to say the same thing is answered by yours
         set({ stretches: cur.map((x, k) => (k === i ? { ...x, dim: d, value: v } : x)).filter((x) => !same.includes(x)) });
+        return true;
       },
       setStretchColor: (value, color) =>
         set({ ui: { ...get().ui, stretchColors: { ...get().ui.stretchColors, [value.toLowerCase().trim()]: color } },
