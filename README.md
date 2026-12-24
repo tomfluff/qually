@@ -31,7 +31,7 @@ approve a request.
   texture as well as a hue — the sidebar swatch shows the same one, so it stays learnable.
 - **Contrast meets WCAG AA** for text in both themes, on every primary colour, and the app
   honours your system's *increase contrast* and *reduce motion* settings.
-- **Less to look at when you need it:** zen mode strips the chrome down to the transcript; "merge lines" joins
+- **Less to look at when you need it:** zen mode strips the chrome down to the transcript; "Merge split lines" joins
   fragments into fewer, longer reading units.
 
 Known gaps are tracked honestly in [`ACCESSIBILITY.md`](ACCESSIBILITY.md) — screen-reader
@@ -56,7 +56,7 @@ support in particular is **not** there yet.
   in your codebook, and sections use only the labels you declared in your brief. (The
   codebook consolidation pass is the exception, and says so: asked to merge or rename, it
   may propose a clearer name — which is still a proposal you accept or reject.)
-- **Merge partial lines**, line numbers, full/short speaker names, a resizable transcript
+- **Merge split lines**, line numbers, full/short speaker names, a resizable transcript
   minimap, and "near-balance" speaker warnings on mixed excerpts.
 - **Save & continue** — export a `.qually.json` project (transcripts + codebook + corrections)
   and reopen it later, or export everything as CSVs in a zip. Several projects can live in

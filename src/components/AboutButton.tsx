@@ -158,7 +158,7 @@ export function AboutButton() {
                   <li><b>Contrast:</b> text meets WCAG AA in both themes, and the app follows your system's
                     "increase contrast" and "reduce motion" settings.</li>
                   <li><b>Less to look at:</b> zen mode hides the toolbar, tabs and sidebar, leaving the transcript (and the video dock, if you loaded media); the eye button hides AI highlights;
-                    "merge lines" joins fragments into fewer, longer reading units.</li>
+                    "Merge split lines" (in Settings) joins fragments into fewer, longer reading units.</li>
                 </ul>
               </section>
 
@@ -178,7 +178,7 @@ export function AboutButton() {
                 <ul>
                   <li><b>Minimap</b> (right edge): a zoomed-out map of the transcript — code density in the lanes, a faint view of the text lines, and amber ticks for near-balanced segments. Click or drag to navigate.</li>
                   <li><b>Video dock</b> (in the sidebar, under Events, until you undock it; it floats in zen mode and narrow windows): click a timecode chip to play from that moment; collapse for audio-only.</li>
-                  <li><b>Settings:</b> zen mode, theme &amp; primary color, text sizes, line numbers, short/full speaker names, merge partial lines, lane width, warning-badge size, and hotbar &amp; command-palette position.</li>
+                  <li><b>Settings:</b> zen mode, theme &amp; primary color, text sizes, line numbers, short/full speaker names, merge split lines, lane width, mixed-speaker badge size, what the hotbar shows, and where popup cards open.</li>
                   <li>Drag the panel dividers to resize; drag lane bars past 5 and the text reflows.</li>
                 </ul>
               </section>
