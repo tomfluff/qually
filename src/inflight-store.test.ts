@@ -113,3 +113,22 @@ it("a mark stays until its row is on disk: a reload fails the request while the 
   expect(inflight.takeInflight(persistence.activeKey())).toEqual([]);
   save.mockRestore();
 });
+
+it("a tab that stopped saving keeps the mark: its row never reaches the disk", async () => {
+  const { useAiRun } = await import("./components/useAiRun");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  let run: ReturnType<typeof useAiRun> | undefined;
+  renderToStaticMarkup(createElement(() => { run = useAiRun(); return null; }));
+  const usage = { inTok: 1, outTok: 1, cachedTok: 0, writeTok: 0, costUsd: 0 };
+  const send = () => run!.start({ requests: 1, fingerprint: () => "", call: () => call, send: async () => ({ got: {}, usage }) });
+  persistence.stopSaving();
+  send();
+  await tick();
+  expect(inflight.takeInflight(persistence.activeKey())).toHaveLength(1);
+  for (const x of inflight.takeInflight(persistence.activeKey())) inflight.clearInflight(x.id);
+  persistence.markHydrated();
+  send();
+  await tick();
+  expect(inflight.takeInflight(persistence.activeKey())).toEqual([]);
+});

@@ -255,6 +255,9 @@ export const saveNow = async () => {
     after the drop (a save-health flag flip, the pagehide flush) would bring the
     project straight back. */
 export const stopSaving = () => { hydrated = false; };
+/** whether this session saves at all; when not, saveNow has nothing to write
+    and resolves without anything reaching the disk */
+export const saving = () => hydrated;
 
 // The tab can go away mid-burst; both fire before the page is actually gone.
 // (An in-flight IndexedDB transaction survives page teardown once committed: see idbWrite.)

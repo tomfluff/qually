@@ -14,7 +14,7 @@ import { clearInflight, markInflight, type InflightCall } from "../ai/inflight";
 import { addTally, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
 import { earcon } from "../earcons";
 import { useStore } from "../state/store";
-import { activeKey, saveNow } from "../state/persistence";
+import { activeKey, saveNow, saving } from "../state/persistence";
 
 // The key the request now leaving was approved under. Set only while a
 // request's send() runs its synchronous start, where every gate reads it:
@@ -25,7 +25,10 @@ export const runKey = () => dispatching;
 
 // A mark goes only once its row is on disk. A reload rejects the fetch while the
 // page is torn down, so the row below is written to a store nobody will save.
-const clearOnceSaved = (mark: string) => { saveNow().then(() => clearInflight(mark), () => { /* the next open logs it */ }); };
+// Nor is a tab's that stopped saving because another tab saved this project.
+const clearOnceSaved = (mark: string) => {
+  saveNow().then(() => { if (saving()) clearInflight(mark); }, () => { /* the next open logs it */ });
+};
 
 export interface RunSpec {
   /** how many requests the approved plan sends */
