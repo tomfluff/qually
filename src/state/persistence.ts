@@ -49,7 +49,7 @@ const metaOf = (value: unknown): Meta => {
 };
 
 // ONE connection, opened at hydration and kept. Two reasons, both load-bearing:
-//   1. pagehide durability — a put() ISSUED before teardown survives it, but an
+//   1. pagehide durability — a write COMMITTED before teardown survives it, but an
 //      indexedDB.open still waiting on its onsuccess does not. With the
 //      connection already open, flush() reaches put() in a microtask inside the
 //      pagehide task itself.
@@ -86,6 +86,10 @@ const idbWrite = (puts: [string, unknown][], dels: string[] = []): Promise<void>
     const tx = db.transaction(OBJ, "readwrite");
     for (const [k, v] of puts) tx.objectStore(OBJ).put(v, k);
     for (const k of dels) tx.objectStore(OBJ).delete(k);
+    // Said outright, not left to auto-commit: that waits for each put's success
+    // to come back to this page, and on pagehide there is no page to come back
+    // to, so the browser aborted the write and the last edits were lost.
+    tx.commit?.();
     tx.oncomplete = () => res();
     tx.onerror = () => rej(tx.error);
     tx.onabort = () => rej(tx.error); // a quota failure aborts at commit with no error event
@@ -215,7 +219,7 @@ export const saveNow = async () => {
 export const stopSaving = () => { hydrated = false; };
 
 // The tab can go away mid-burst; both fire before the page is actually gone.
-// (An in-flight IndexedDB transaction survives page teardown once issued.)
+// (An in-flight IndexedDB transaction survives page teardown once committed: see idbWrite.)
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });

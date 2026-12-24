@@ -12,12 +12,13 @@ afterEach(() => {
 it("opens autosave after an empty IndexedDB read even when legacy storage is blocked", async () => {
   vi.useFakeTimers();
   const writes: { key: IDBValidKey; value: unknown }[] = [];
+  const committed: number[] = []; // how many puts each commit() closed over
 
   const db = {
     transaction: () => {
       // forward declaration: `store` below closes over it, so it cannot be const
       // eslint-disable-next-line prefer-const
-      let tx: { objectStore: () => typeof store; oncomplete?: () => void; onerror?: () => void; error: null };
+      let tx: { objectStore: () => typeof store; commit: () => void; oncomplete?: () => void; onerror?: () => void; error: null };
       const store = {
         get: () => {
           const request: { result?: unknown; onsuccess?: () => void; onerror?: () => void } = {};
@@ -35,7 +36,7 @@ it("opens autosave after an empty IndexedDB read even when legacy storage is blo
           queueMicrotask(() => tx.oncomplete?.());
         },
       };
-      tx = { objectStore: () => store, error: null };
+      tx = { objectStore: () => store, commit: () => { committed.push(writes.length); }, error: null };
       return tx;
     },
   };
@@ -66,5 +67,8 @@ it("opens autosave after an empty IndexedDB read even when legacy storage is blo
   // the envelope, then the project index in the same transaction
   expect(writes.map((w) => w.key)).toEqual(["coding-app-state", "qually-projects"]);
   expect(writes[0].value).toEqual({ state: { active: "browse" }, version: 4 });
+  // committed by us, after both: a write left to auto-commit is aborted when the
+  // page is being torn down, which lost whatever was typed just before a reload
+  expect(committed).toEqual([2]);
   expect(saveResults).toEqual([true]);
 });
