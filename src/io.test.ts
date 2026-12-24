@@ -136,3 +136,15 @@ test("the re-import preview counts the corrections the new file does not have", 
   await S().importFiles([csv("P01.csv", "line_id,speaker,text,text_en\n1,P,uno,one\n2,P,dos,\n3,P,trois,\n")]);
   expect(S().pendingImports[0].preview.corrections).toBe(2); // line 1's text and line 2's translation
 });
+
+// Excel on a Japanese Windows saves "CSV" as Shift-JIS: it imported with every
+// line of speech turned to replacement characters, and said it had worked.
+test("a CSV that isn't UTF-8 is refused with the way out, not imported garbled", async () => {
+  const head = new TextEncoder().encode("line_id,speaker,text\n1,P,");
+  const sjis = new Uint8Array([...head, 0x8d, 0xdd, 0x91, 0xee, 0x0a]); // 在宅
+  await expect(S().importFiles([new File([sjis], "P01.csv")])).rejects.toThrow(/P01\.csv: .*UTF-8/);
+  expect(S().transcripts.P01).toBeUndefined();
+  // a replacement character that really is in the file is the file's business
+  await S().importFiles([csv("P02.csv", "line_id,text\n1,was \uFFFD here\n")]);
+  expect(S().transcripts.P02.lines[0].text).toBe("was \uFFFD here");
+});

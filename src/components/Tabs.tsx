@@ -13,6 +13,7 @@ import { hasTranslation, untranslated } from "../lineText";
 import { codeStats } from "../codeStats";
 import { tailQueue, type TailLimit } from "./TailQueue";
 import { parseCSV } from "../contract/csv";
+import { readText } from "../download";
 import { isMarkerRows } from "../markers";
 import { announce } from "../announce";
 import { projectGeneration } from "../sessionReset";
@@ -399,7 +400,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
     setErr(null); setNote(null);
     const home = projectGeneration();
     try {
-      const text = await f.text();
+      const text = await readText(f);
       // another project opened while it was read: this pid is not that project's.
       // Said aloud (this tab's own error line may be gone with it), in the words
       // importFiles uses for the same refusal

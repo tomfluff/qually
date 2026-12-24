@@ -25,6 +25,7 @@ import { forgetScroll, renameScroll, scrollFor } from "../scrollMemory";
 import { projectGeneration, projectSwapped } from "../sessionReset";
 import { PALETTE, pickNewColor, recolorPlan, conflictGraph } from "../codeColors";
 import { announce } from "../announce";
+import { readText } from "../download";
 // earcons imports this store back, but only reads it inside call bodies — the
 // cycle never resolves at module-eval time. Sounding undo HERE covers the
 // keyboard and the toolbar buttons at once, instead of at every caller.
@@ -1535,7 +1536,7 @@ export const useStore = create<State>()(
           `${name} and any after it weren't imported: the project changed while they were being read`].join("; "));
         for (const f of Array.from(files)) {
           let text: string;
-          try { text = await f.text(); }
+          try { text = await readText(f); }
           catch (err) { skipped.push(`${f.name}: ${err instanceof Error ? err.message : String(err)}`); continue; }
           if (projectGeneration() !== home) throw moved(f.name);
           try {

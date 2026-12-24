@@ -19,7 +19,8 @@ Transcripts import as CSV, one row per line. A header row is required.
 | `text_en_original` | Written by QuAlly, not by you: the translation as it was imported, present only where you have since corrected it in the app — `text_en` then carries the corrected text. Mirrors what `original` does for `text`. Optional. |
 | `codes` | Pre-existing codes, `;`-separated, or empty. Loaded as coded segments. Optional. |
 
-It is real RFC-4180 CSV: any `text` containing a comma, quote, or newline must be
+It is real RFC-4180 CSV, saved as UTF-8 (in Excel, "CSV UTF-8"; any other
+encoding is refused): any `text` containing a comma, quote, or newline must be
 double-quoted (and internal quotes doubled). Don't hand-write it — use the AI
 prompt below, which emits correctly-quoted CSV. A row with more cells than the
 header (an unquoted comma) or a quote that is never closed is refused, with its
