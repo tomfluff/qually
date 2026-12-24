@@ -281,9 +281,11 @@ export function AssistView() {
   // definitions are drafted from excerpts: a code without any is listed, not drafted
   const draftable = shownDefCodes.filter((c) => stats[c]?.segs).length;
 
-  // codes with at least one accepted segment — merge needs two to compare
+  // codes with at least one accepted segment — merge needs two to compare. Not
+  // the set-aside ones: the gates leave them out
   const mergeableCount = useMemo(() =>
-    new Set(segments.filter((s) => s.status === "accepted").map((s) => s.code)).size, [segments]);
+    new Set(segments.filter((s) => s.status === "accepted" && !codebook[s.code]?.parked).map((s) => s.code)).size,
+  [segments, codebook]);
   // a proposal is live only while BOTH its codes still exist (accepting one merge
   // can dissolve a code another proposal named — drop those rather than merge into a ghost)
   const liveProposals = proposals.filter((p) => Object.hasOwn(codebook, p.from) && Object.hasOwn(codebook, p.into));
