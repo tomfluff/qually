@@ -13,8 +13,8 @@
    half-clipped tab, which reads as a rendering fault rather than a boundary.
    overflow-y:hidden so the x-scroller cannot also grow a vertical bar; the menus
    opened from here are all position:fixed, so nothing gets clipped by it.
-   scroll-padding-inline matches the bar's own padding, so a tab scrolled into view
-   lands inset rather than flush against the edge. */
+   scroll-padding-inline clears the end chevrons (.tabScroll, 2em) and their fade, so
+   a tab scrolled into view never lands underneath one. */
 /* --tab-edge is --muted eased 25% back toward the ground: the full-strength line read
    as heavier than a seam should. Derived rather than hardcoded so it follows the theme
    AND the system increase-contrast override, which re-points --muted in base.css.
@@ -69,7 +69,7 @@
 #tabs { --tab-edge:color-mix(in srgb, var(--muted) 75%, var(--bg));
   display:flex; align-items:center; gap:2px; padding:6px 8px 0;
   border-bottom:2px solid var(--tab-edge); background:var(--panel); flex-wrap:nowrap;
-  overflow-x:auto; overflow-y:hidden; scroll-padding-inline:8px; }
+  overflow-x:auto; overflow-y:hidden; scroll-padding-inline:3em; }
 /* flex:none — inside a scroller a flex child would otherwise squeeze to fit instead
    of overflowing, and the tabs would shrink to slivers rather than scroll.
    2px on EVERY tab, not just the active one: the width has to be constant or
