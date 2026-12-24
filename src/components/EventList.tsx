@@ -166,10 +166,10 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
           </div>
         </div>
       )}
-      <button role="menuitem" onClick={(e) => {
+      <button role="menuitem" onClick={() => {
         onClose();
         openColorPicker(markerColor(evkey, colors),
-          (v) => useStore.getState().setMarkerColor(evkey, v), { x: e.clientX, y: e.clientY }, opener.current);
+          (v) => useStore.getState().setMarkerColor(evkey, v), { x, y }, opener.current); // the menu's own spot: Enter has no pointer position
       }}>
         <span className="evdot" style={{ background: markerColor(evkey, colors) }} /> Change color…
       </button>
