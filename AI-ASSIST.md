@@ -146,8 +146,8 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
 - **An answer that arrives as Stop is pressed** is logged with its cost and
   ignored: the request stays "in flight" on the receipt.
 - **Summarize** ends in "Draft ready" (focus on that heading, never on Use). A
-  draft not used yet is kept nowhere else, so a click beside the dialog does not
-  close it.
+  draft not used yet, and the summary one replaced, are kept nowhere else, so a
+  click beside the dialog does not close it.
   After Use or Replace the gate stays, with "Saved": Replace offers "Restore my
   previous summary" until the gate closes, which also marks the summary's
   Decisions row reversed. Summaries are outside Ctrl+Z, so this is their way back.

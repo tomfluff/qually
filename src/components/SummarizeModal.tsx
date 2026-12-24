@@ -148,11 +148,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     refocusSoon(".sumText", ".sumFab");
   };
   const cost = runState.tally.costUsd;
-  // a paid draft that was not used is kept only here
-  const unsaved = [...drafts].some(([p, text]) => saves.get(p)?.text !== text);
 
   return (
-    <AiModal title={pid ? <>Summarize session “{pid}”</> : <>Summarize session</>} busy={busy} unsaved={unsaved} onClose={onClose}>
+    <AiModal title={pid ? <>Summarize session “{pid}”</> : <>Summarize session</>} busy={busy} unsaved={onlyHere(drafts, saves)} onClose={onClose}>
       {runState.phase === "ended" && saved ? (
         <>
           <div className="ai-body nicescroll ai-receipt">
@@ -346,3 +344,8 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     </AiModal>
   );
 }
+
+/** Whether closing would lose words kept nowhere else: a paid draft not used
+    yet, or the summary of yours that one replaced. */
+export const onlyHere = (drafts: Map<string, string>, saves: Map<string, { prev: string | null; text: string }>) =>
+  [...drafts].some(([p, text]) => saves.get(p)?.text !== text) || [...saves.values()].some((x) => x.prev != null);

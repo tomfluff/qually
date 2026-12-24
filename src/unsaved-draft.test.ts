@@ -6,6 +6,7 @@ import { expect, it, vi } from "vitest";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AiModal } from "./components/AiModal";
+import { onlyHere } from "./components/SummarizeModal";
 
 const clickBeside = (props: { busy?: boolean; unsaved?: boolean }) => {
   vi.stubGlobal("HTMLElement", class {});
@@ -24,4 +25,12 @@ it("a click beside the dialog closes it, unless a draft in it is not saved", () 
   expect(clickBeside({})).toBe(1);
   expect(clickBeside({ busy: true })).toBe(0);
   expect(clickBeside({ unsaved: true })).toBe(0);
+});
+
+it("a summary you replaced is held here too, until you close the dialog on purpose", () => {
+  const drafts = new Map([["P01", "draft"]]);
+  const saved = (prev: string | null) => new Map([["P01", { prev, text: "draft" }]]);
+  expect(onlyHere(drafts, new Map())).toBe(true);            // not used yet
+  expect(onlyHere(drafts, saved("what I wrote"))).toBe(true); // its way back is this dialog
+  expect(onlyHere(drafts, saved(null))).toBe(false);         // saved over nothing
 });
