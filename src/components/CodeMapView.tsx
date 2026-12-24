@@ -3275,7 +3275,10 @@ function MapInner() {
                         </button>
                       )}
                       {mapEnd?.kind === "done" && mapJob.card !== undefined && view !== "reconcile" && (
-                        <button className="btn primary" onClick={() => showNodes(haloIdOf(mapJob.card!), "reconcile")}>Show the card</button>
+                        <button className="btn primary" onClick={() =>
+                          // the card with its group: it hangs below, and its buttons are at its foot
+                          showNodes([...haloIdOf(mapJob.card!), `card:${clusters.findIndex((c) => c.cid === mapJob.card)}`],
+                            "reconcile", "Showing the card on the map")}>Show the card</button>
                       )}
                       {/* Try again only while the inputs are the ones approved */}
                       {mapEnd?.kind !== "done" && canRetry && (
