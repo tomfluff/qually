@@ -37,3 +37,13 @@ test("a CSV whose last quote is never closed is refused, with the row it starts 
     .rejects.toThrow(/P01\.csv: .*row 3/);
   expect(S().transcripts.P01).toBeUndefined();
 });
+
+// `2,P,well, I zoom in` with no quotes around it: the import kept "well".
+test("a row with more cells than the header is refused, not cut short at the comma", async () => {
+  await expect(S().importFiles([csv("P01.csv", "line_id,speaker,text\n1,P,fine\n2,P,well, I zoom in\n")]))
+    .rejects.toThrow(/P01\.csv: .*row 3/);
+  expect(S().transcripts.P01).toBeUndefined();
+  // empty ones are only a spreadsheet's trailing commas
+  await S().importFiles([csv("P02.csv", "line_id,speaker,text\n1,P,fine,, \n")]);
+  expect(S().transcripts.P02.lines[0].text).toBe("fine");
+});

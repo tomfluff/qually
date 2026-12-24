@@ -47,6 +47,10 @@ export function parseCSV(text: string): Record<string, string>[] {
   if (field !== "" || row.length || quoted) { row.push(field); rows.push(row.map(unguard)); }
   if (!rows.length) return [];
   const head = rows[0].map((h) => h.trim());
+  // Text past the last column has nowhere to go: it is a comma in an unquoted
+  // cell, and dropping it would cut a line of speech short without a word.
+  const long = rows.findIndex((r) => r.slice(head.length).some((x) => x.trim()));
+  if (long > 0) throw new Error(`row ${long + 1} has more cells than the header — text with a comma in it must be in double quotes`);
   return rows.slice(1).map((r) =>
     Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""]))
   );
