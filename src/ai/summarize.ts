@@ -4,7 +4,7 @@
 // researcher's OWN material — the live event log and/or the coded excerpts, plus
 // an optional note of researcher context. The draft lands in the Summary tab's
 // text pane, where the researcher edits and owns it; nothing else changes.
-import { callJson, type Usage } from "./openai";
+import { AiError, callJson, type Usage } from "./openai";
 import { estimateTokens } from "./openai";
 import type { Redaction } from "./redact";
 
@@ -90,5 +90,8 @@ export async function summarize(opts: {
   });
   // placeholders map back to the real terms — the summary is a local artifact,
   // read by the researcher who listed those terms in the first place
-  return { summary: opts.redaction.restore((data.summary ?? "").trim()), usage };
+  const summary = opts.redaction.restore((data.summary ?? "").trim());
+  // no summary is no answer, not "nothing found": a failure can be tried again
+  if (!summary) throw Object.assign(new AiError("The model returned an empty summary."), { usage });
+  return { summary, usage };
 }
