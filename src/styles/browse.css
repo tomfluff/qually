@@ -242,8 +242,10 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 /* named, not :last-child — in the Set-aside header the COUNT is the last child,
    and a blanket rule there pinned the one thing that was supposed to give way */
 .cbSide .codeHead .sortchip { flex:none; }
-.cbFilterRow { position:relative; display:flex; gap:6px; align-items:stretch; margin-bottom:10px; }
-.cbFilterRow input[type=search] { flex:1; min-width:0; margin-bottom:0; }
+/* the field keeps room for its own label: at a large text size, where the two
+   buttons leave it less than that, they go to the next line */
+.cbFilterRow { position:relative; display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin-bottom:10px; }
+.cbFilterRow input[type=search] { flex:1 1 calc(4em + 22px); min-width:0; margin-bottom:0; }
 .cbFilterRow .btn { font-size:inherit; } /* the panel text setting, not .btn's fixed 1rem */
 .cbMenuWrap { flex:none; display:flex; }
 .cbMenuBtn { display:inline-flex; align-items:center; gap:3px; padding:0 8px; position:relative; }
