@@ -2156,7 +2156,7 @@ function loopDur(ts: string, nextTs: string | null): string {
   const win = loopWindow(ts, nextTs);
   return win === null ? "" : `${Math.round(win.e - win.s)}s`;
 }
-function LineEditor({ line, nextTs, onDone, field = "text" }: {
+export function LineEditor({ line, nextTs, onDone, field = "text" }: {
   line: Line; nextTs: string | null; onDone: () => void;
   /** which text this is correcting — the spoken line, or its translation */
   field?: "text" | "en";
@@ -2246,7 +2246,9 @@ function LineEditor({ line, nextTs, onDone, field = "text" }: {
             </button>
           </>
         )}
-        {line.orig !== undefined && (
+        {/* not while writing a missing translation: the original there is the
+            SPOKEN line's, and it would be saved as the English */}
+        {!writing && line.orig !== undefined && (
           <button className="editrevert" onMouseDown={(e) => e.preventDefault()}
             onClick={() => save(line.orig!)}>
             ↺ was: “{line.orig}”
