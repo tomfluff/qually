@@ -43,6 +43,7 @@ import { announce } from "../announce";
 import { Provenance } from "./Provenance";
 import { onProjectSwap } from "../sessionReset";
 import { relaxBoxes } from "../mapRelax";
+import { moveClear } from "../mapSpot";
 import { earcon } from "../earcons";
 import { norm } from "../contract/segments";
 import { cooccurrence, pairOf, companionsOf, type Companion } from "../cooccur";
@@ -576,21 +577,12 @@ const IslandNode = memo(function IslandNode({ id, data }: NodeProps<IslandNodeT>
     </div>
   );
 });
-// The least camera move that brings `el` fully into the canvas. Its floor is the
-// selection bar's top wherever the bar shows above it: the bar floats over the
-// canvas, and a panel panned flush to the canvas edge sat its own buttons under
-// "1 selected · Copy names". Top-left wins when `el` is larger than the canvas:
-// the header names the question and the list starts there.
-function intoView(el: Element, canvas: HTMLElement, pad = 12): { dx: number; dy: number } {
-  const r = el.getBoundingClientRect(), c = canvas.getBoundingClientRect();
-  const bar = canvas.querySelector<HTMLElement>(".mapSelPanel");
-  const b = bar && bar.style.visibility !== "hidden" ? bar.getBoundingClientRect() : null;
-  const floor = b && r.left < b.right && r.right > b.left ? Math.min(c.bottom, b.top) : c.bottom;
-  return {
-    dx: Math.min(0, c.right - pad - r.right) - Math.min(0, r.left - (c.left + pad)),
-    dy: Math.min(0, floor - pad - r.bottom) - Math.min(0, r.top - (c.top + pad)),
-  };
-}
+// The least camera move that brings `el` into clear view (see mapSpot.ts), past
+// everything that floats over the canvas, the bar included.
+const COVERS = ".mapBar, .mapFind, .mapNotes, .mapPlan, .mapSelPanel, .react-flow__minimap, .react-flow__controls";
+const intoView = (el: Element, canvas: HTMLElement) => moveClear(el.getBoundingClientRect(), canvas.getBoundingClientRect(),
+  [...canvas.parentElement!.querySelectorAll<HTMLElement>(COVERS)]
+    .filter((c) => c.style.visibility !== "hidden").map((c) => c.getBoundingClientRect()));
 // A halo: the capsule field that IS the merge proposal. Containment is
 // membership; the caption above names the merged code and is the halo's drag
 // handle and right-click target.
@@ -804,7 +796,7 @@ const SimilarNode = memo(function SimilarNode({ data }: NodeProps<SimilarNodeT>)
   };
   const n = data.ticked.size;
   return (
-    <div className="mapSimNode nodrag nowheel">
+    <div className="mapSimNode nodrag nowheel" data-ai={data.ai}>
       <div className="mapSimHead">
         <b>Similar to “{data.source}”</b>
         <button className="mapNoteX" aria-label="Close" onClick={() => simEvent("close")}>×</button>
@@ -2581,7 +2573,9 @@ function MapInner() {
     let frame = 0, tries = 0;
     const settle = () => {
       const canvas = canvasRef.current;
-      const el = canvas?.querySelector(".mapSimNode");
+      // the panel as it now is: one frame on it can still be the one before the AI
+      // pass, shorter, and measuring that left its buttons below the window
+      const el = canvas?.querySelector(`.mapSimNode[data-ai="${similar.ai}"]`);
       if (!canvas || !el) { if (tries++ < 12) frame = requestAnimationFrame(settle); return; }
       const { dx, dy } = intoView(el, canvas);
       if (!dx && !dy) return;
