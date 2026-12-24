@@ -3164,8 +3164,11 @@ export const useStore = create<State>()(
         // nothing, so it must not stop you marking the span yourself (addSegment
         // keeps a rejection beside a later coding the same way).
         const cur = get().stretches;
-        if (cur.some((x) => x.status !== "rejected" && x.pid === st.pid && x.start === st.start && x.end === st.end
-          && x.dim === st.dim && x.value === st.value)) return;
+        const i = cur.findIndex((x) => x.status !== "rejected" && x.pid === st.pid && x.start === st.start && x.end === st.end
+          && x.dim === st.dim && x.value === st.value);
+        // the same section as one still waiting for you: marking it is your yes
+        if (cur[i]?.status === "candidate") get().setStretchStatus(i, "accepted");
+        if (i >= 0) return;
         get().pushUndo();
         set({ stretches: [...cur, st] });
       },
@@ -3278,10 +3281,12 @@ export const useStore = create<State>()(
         const st = cur[i];
         const d = dim.trim(), v = value.trim();
         if (!st || !d || !v || (st.dim === d && st.value === v)) return;
-        if (cur.some((x, k) => k !== i && x.status !== "rejected" && x.pid === st.pid && x.start === st.start
-          && x.end === st.end && x.dim === d && x.value === v)) return;
+        const same = cur.filter((x, k) => k !== i && x.status !== "rejected" && x.pid === st.pid && x.start === st.start
+          && x.end === st.end && x.dim === d && x.value === v);
+        if (same.some((x) => x.status !== "candidate")) return;
         get().pushUndo();
-        set({ stretches: cur.map((x, k) => (k === i ? { ...x, dim: d, value: v } : x)) });
+        // a proposal waiting to say the same thing is answered by yours
+        set({ stretches: cur.map((x, k) => (k === i ? { ...x, dim: d, value: v } : x)).filter((x) => !same.includes(x)) });
       },
       setStretchColor: (value, color) =>
         set({ ui: { ...get().ui, stretchColors: { ...get().ui.stretchColors, [value.toLowerCase().trim()]: color } },

@@ -82,3 +82,18 @@ test("a section you rejected as a proposal can still be marked by hand", () => {
   s().editStretch(1, "phase", "task 1"); // relabelling one onto it, the same
   expect(s().stretches[1].value).toBe("task 1");
 });
+
+test("marking or relabelling a section to one the AI has waiting is not lost", () => {
+  const s = () => useStore.getState();
+  const own = { pid: "P01", start: 1, end: 2, dim: "phase", value: "task 1" };
+  const waiting = { ...own, status: "candidate" as const, proposedBy: "AI · Terra" };
+  useStore.setState({ stretches: [waiting] });
+  s().markStretch(own); // the menu announces it as marked
+  expect(s().stretches).toEqual([{ ...waiting, status: "accepted" }]);
+
+  useStore.setState({ stretches: [{ ...own, value: "task 2" }, waiting] });
+  s().editStretch(0, "phase", "task 1");
+  expect(s().stretches).toEqual([own]);
+  s().undo();
+  expect(s().stretches).toEqual([{ ...own, value: "task 2" }, waiting]);
+});
