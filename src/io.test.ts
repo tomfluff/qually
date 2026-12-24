@@ -204,3 +204,7 @@ test("a transcript that also has code and status columns is still a transcript",
   expect(S().tabs).toEqual(["P01"]);
   expect(Object.keys(S().codebook)).toEqual([]);
 });
+
+test("a CSV holding only its header is said to have no rows, not to be empty", async () => {
+  await expect(useStore.getState().importFiles([csv("P01.csv", "line_id,text\n")])).rejects.toThrow("P01.csv has no rows");
+});

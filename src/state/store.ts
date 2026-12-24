@@ -1658,7 +1658,7 @@ export const useStore = create<State>()(
               // an unrecognized file must say so, not vanish without a trace
               skipped.push(rows.length
                 ? `${f.name} doesn't match any QuAlly format — a transcript CSV needs "line_id" and "text" columns (see File format)`
-                : `${f.name} is empty`);
+                : `${f.name} ${text.trim() ? "has no rows" : "is empty"}`);
             }
           } catch (err) {
             // one malformed file must not abort the rest of the batch

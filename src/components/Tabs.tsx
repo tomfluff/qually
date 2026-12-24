@@ -412,6 +412,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
         return;
       }
       const rows = parseCSV(text);
+      if (!rows.length) { setErr(`${f.name} has no rows.`); return; }
       if (!isMarkerRows(rows)) {
         setErr("Not an events CSV — it needs an “event” column and a time (video_time_s, rec_offset_s, or video_time_hms).");
         return;
