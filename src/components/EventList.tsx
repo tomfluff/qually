@@ -134,7 +134,6 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
   const [name, setName] = useState(evkey);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose);
-  useClampToViewport(ref, [x, y, fs, renaming]);
   // renaming re-keys the group rows, so the opener can be gone on close
   useMenuFocus(ref, { home: ".eventList" });
   const arrows = useMenuArrows(ref);

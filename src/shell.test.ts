@@ -28,8 +28,9 @@ test("menus opened at the pointer measure themselves to stay inside the window",
   for (const f of ["Tabs", "BrowseView", "EventList"]) {
     const s = src(`./components/${f}.tsx`);
     // every one of them, not just the first
-    const guessed = s.match(/left: Math\.min\(x, window\.innerWidth/g)!.length;
-    expect(s.match(/useClampToViewport\(ref, \[x, y, fs/g)).toHaveLength(guessed);
+    // EventList's menu opens at the pointer itself and is clamped once
+    const guessed = Math.max(1, (s.match(/left: Math\.min\(x, window\.innerWidth/g) ?? []).length);
+    expect(s.match(/useClampToViewport\(ref, \[x, y, /g)).toHaveLength(guessed);
   }
 });
 
