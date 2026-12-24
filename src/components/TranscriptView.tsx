@@ -1344,6 +1344,14 @@ export function TranscriptView() {
   );
 }
 
+// A timecode's click. The focus goes back to the list: left on the button, the
+// next Space pressed the timecode again and restarted the line instead of pausing,
+// and [ and ] did nothing. (These buttons are out of the Tab order anyway.)
+function playFrom(e: MouseEvent, ts: string) {
+  seekVideo(ts);
+  e.currentTarget.closest<HTMLElement>(".tviewlist")?.focus({ preventScroll: true });
+}
+
 // A session event, in its own row between the lines. It reads in the transcript's
 // own column order — timecode, then who/what it is, then the words — so the eye
 // keeps its two anchors while the row itself stays unmistakably not-an-utterance:
@@ -1418,7 +1426,7 @@ function MarkerRow({ marker, offset, tsSample, colors, showLid, stretchW, onEdit
       }}>
       {showLid && <span className="lid" aria-hidden="true" />}
       <button className="ts" tabIndex={-1} title="Play from here"
-        onClick={() => seekVideo(lineTs)}>{lineTs}</button>
+        onClick={(e) => playFrom(e, lineTs)}>{lineTs}</button>
       {editing ? (
         <textarea className="mkedit" rows={1} autoFocus value={value} ref={taRef}
           aria-label={`Edit event note at ${lineTs}`}
@@ -1915,7 +1923,7 @@ function Row({ group, selected, spkOff, cols, laned, codebook, onRowDown, onRowC
       {showLid && <span className="lid">{lidLabel(group)}</span>}
       {/* out of the Tab order: tabbing walked every rendered timecode. Mouse users
           click it; keyboard users press Enter on the selected line (see the list). */}
-      <button className="ts" tabIndex={-1} onClick={(e) => { e.stopPropagation(); seekVideo(group.ts); }}
+      <button className="ts" tabIndex={-1} onClick={(e) => { e.stopPropagation(); playFrom(e, group.ts); }}
         title="Play from here">
         {group.ts.split(".")[0]}
       </button>

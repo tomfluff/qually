@@ -72,3 +72,11 @@ test("an open search moves the page only for a query, a step or a replace", () =
   // and a hit left off screen by that is shown before it is rewritten
   expect(bar).toContain("if (unseen()) { goTo(cur); return; }");
 });
+
+test("clicking a timecode leaves Space and the speed keys to the media", () => {
+  const view = src("./components/TranscriptView.tsx");
+  // every timecode button goes through playFrom, which hands the focus back
+  expect(view.match(/className="ts"/g)).toHaveLength(2);
+  expect(view.match(/playFrom\(e, /g)).toHaveLength(2);
+  expect(view).toMatch(/function playFrom[\s\S]{0,200}closest<HTMLElement>\("\.tviewlist"\)\?\.focus\(/);
+});
