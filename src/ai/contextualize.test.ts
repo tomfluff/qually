@@ -5,7 +5,7 @@
 // in it exactly once, and the replacement holds a bracketed term.
 import { describe, expect, it } from "vitest";
 import { redactor } from "./redact";
-import { sanitizeSubs, renderContext, redactProse, proseRedactions, gapsOf, measureGap, suspicious, SHORT_REFERENCE_WORDS, SHORT_REFERENCE_CHARS } from "./contextualize";
+import { briefTerms, sanitizeSubs, renderContext, redactProse, proseRedactions, gapsOf, measureGap, suspicious, SHORT_REFERENCE_WORDS, SHORT_REFERENCE_CHARS } from "./contextualize";
 import { SUBST_LENS } from "./flag";
 import type { Line } from "../state/store";
 
@@ -152,6 +152,12 @@ describe("onlyResolves, via sanitizeSubs — a fix is the quote with terms stand
 });
 
 describe("redactProse", () => {
+  it("full-width brackets name a term too, sent and written in the plain ones", () => {
+    const brief = "長野の［在宅勤務］と［出社］";
+    expect(briefTerms(brief)).toEqual(["[在宅勤務]", "[出社]"]);
+    expect(redactProse(brief, redactor(["長野"]))).toBe("[REDACTED_1]の[在宅勤務]と[出社]");
+  });
+
   it("redacts the brief's prose and leaves its [terms] plain, even a term that is a redaction word", () => {
     const r = redactor(["Acme", "Ann"]);
     expect(redactProse("Ann's study: [Acme] first, then [Harbor].", r)).toBe("[REDACTED_2]'s study: [Acme] first, then [Harbor].");

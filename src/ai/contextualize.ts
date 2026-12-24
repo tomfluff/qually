@@ -52,20 +52,24 @@ Rules:
 const BRACKET = /\[[^[\]\n]+\]/g;
 const BRACKET_KEEP = /(\[[^[\]\n]+\])/g; // split() keeps the terms as odd-indexed pieces
 
+// a Japanese keyboard types ［ ］, which look the same in the brief; the term is
+// sent, and written into the line, in the one kind of bracket the rest reads
+const plainBrackets = (s: string) => s.replace(/［/g, "[").replace(/］/g, "]");
+
 /** The vocabulary: every distinct `[term]` in the brief, as written. The gate
     shows this list as "these terms, and no others", and the sanitizer holds
     the reply to it. */
-export const briefTerms = (brief: string) => [...new Set(brief.match(BRACKET) ?? [])];
+export const briefTerms = (brief: string) => [...new Set(plainBrackets(brief).match(BRACKET) ?? [])];
 
 /** The brief's prose redacted, its [terms] left plain. A term is the
     researcher's vocabulary, not participant speech (the split sections.ts makes
     for labels); redacting it would send [[REDACTED_1]] and the sanitizer would
     then accept nothing, because it accepts only the terms as written. */
 export const redactProse = (brief: string, r: Redaction) =>
-  brief.split(BRACKET_KEEP).map((piece, i) => (i % 2 ? piece : r.redact(piece))).join("");
+  plainBrackets(brief).split(BRACKET_KEEP).map((piece, i) => (i % 2 ? piece : r.redact(piece))).join("");
 /** what redactProse actually substitutes — the count the gate and the log quote */
 export const proseRedactions = (brief: string, r: Redaction) =>
-  brief.split(BRACKET_KEEP).reduce((n, piece, i) => n + (i % 2 ? 0 : r.count(piece)), 0);
+  plainBrackets(brief).split(BRACKET_KEEP).reduce((n, piece, i) => n + (i % 2 ? 0 : r.count(piece)), 0);
 
 /** Exactly what one run sends. The brief goes through the redactor like any
     prose — it is about the study, and study prose names people. Bracketed
