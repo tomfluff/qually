@@ -94,7 +94,9 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
   const save = () => {
     const sec = eventSec(time, shown, exact);
     if (sec === null) { setErr("Time must look like 24:53 or 0:24:53."); return; }
-    if (marker) useStore.getState().updateMarker(marker.mid, { t: time === shown ? marker.t : sec + offset, code: type, label: text });
+    if (marker) useStore.getState().updateMarker(marker.mid, { t: time === shown ? marker.t : sec + offset,
+      // the field shows the event's KEY, "marker" for one with no type: left alone, it stays untyped
+      code: type === markerKey(marker) ? marker.code : type, label: text });
     else useStore.getState().addMarker(pid, { t: sec + offset, code: type, label: text });
     onClose();
   };
