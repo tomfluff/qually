@@ -3209,6 +3209,13 @@ function MapInner() {
       </div>
       <div className="mapCanvas" ref={canvasRef} tabIndex={-1}
         aria-label={`${spec.label} view. ${spec.drag}.`}
+        // React Flow's own Escape drops only the code that holds the focus, so the
+        // rest stayed picked and went along with the next merge or group
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          rfSetNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+          focusMapSoon();
+        }}
         // React Flow moves a focused, selected node (or the selection box) on
         // the arrows but fires no drag callback, so the move lived only in its
         // internal nodes and the next rebuild put it back. Commit on keyup
