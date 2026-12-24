@@ -9,6 +9,7 @@ import { announce } from "../announce";
 import { overlayOpen, useToggleMenu } from "../usePopover";
 import { onProjectSwap } from "../sessionReset";
 import { saveText } from "./ExportMenu";
+import { fileSlug } from "../download";
 import { Icon } from "./Icon";
 
 const displayName = (name: string) => name.trim() || UNTITLED;
@@ -161,8 +162,7 @@ export function ProjectMenu() {
   };
   const saveFirst = () => {
     const s = useStore.getState();
-    const slug = s.projectName.replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "") || "qually";
-    saveText(s.exportProject(), `${slug}.qually.json`, "application/json");
+    saveText(s.exportProject(), `${fileSlug(s.projectName)}.qually.json`, "application/json");
   };
   const importFile = async (files: FileList | null) => {
     if (!files?.length) return;

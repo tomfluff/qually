@@ -3,6 +3,7 @@
 // Files in and out: odd CSVs, odd project files, and the names files are given.
 import { beforeAll, beforeEach, expect, test } from "vitest";
 import { parseCSV } from "./contract/csv";
+import { fileSlug } from "./download";
 
 let useStore: typeof import("./state/store").useStore;
 const S = () => useStore.getState();
@@ -85,4 +86,12 @@ test("neighbouring lines are one coding when line ids have gaps, imported or cod
   S().selectLine(10); S().selectLine(30, { toggle: true });
   S().applyCode("z");
   expect(spans("z")).toEqual([[10, 10], [30, 30]]);
+});
+
+test("an exported file keeps a name written in any script, at a length a disk accepts", () => {
+  expect(fileSlug("在宅勤務と家族 (2026)")).toBe("在宅勤務と家族-2026");
+  expect(fileSlug("Étude à Montréal")).toBe("Étude-à-Montréal");
+  expect(fileSlug("a/b: c?")).toBe("a-b-c");
+  expect(fileSlug("???")).toBe("qually");
+  expect(new TextEncoder().encode(fileSlug("研".repeat(400))).length).toBeLessThan(200); // 255 bytes is the limit, less the date and ending
 });

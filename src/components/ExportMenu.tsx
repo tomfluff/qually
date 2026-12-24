@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isUntitled, useStore } from "../state/store";
 import { zipTextFiles } from "../zip";
-import { saveBlob } from "../download";
+import { fileSlug as slug, saveBlob } from "../download";
 import { Icon } from "./Icon";
 import { isRepair } from "../ai/flag";
 import { useDialogFocus } from "../useDialogFocus";
@@ -15,7 +15,6 @@ import { localDay } from "../format";
 // Re-import is safe — File.text() and the header trim both strip it.
 export const saveText = (text: string, name: string, type = "text/csv") =>
   saveBlob(new Blob([type === "text/csv" ? "\uFEFF" + text : text], { type }), name);
-const slug = (s: string) => (s.replace(/[^\w.-]+/g, "-").replace(/^-|-$/g, "") || "qually");
 // ZIP entry names keep the transcript name as-is (the ZIP declares UTF-8 names);
 // only characters illegal in filenames are replaced.
 const zipName = (s: string) =>
