@@ -80,3 +80,9 @@ test("words in Help don't run into the code or bold text beside them", () => {
 test("the Welcome import button keeps its icon and words on one line", () => {
   expect(src("./components/Welcome.tsx")).toMatch(/className="btn primary iconlabel welcome-import"/);
 });
+
+test("creating a code with no lines selected is an undo step of its own", () => {
+  // Ctrl+Z after it took back the coding made before it, and the code with it
+  expect(src("./components/CodeCombobox.tsx"))
+    .toMatch(/if \(en\.type === "create" && !onPick && !hasSel\) pushUndo\(\);[^\n]*\n\s*const code = en\.type === "create" \? ensureCode/);
+});
