@@ -21,10 +21,15 @@ export interface TermHit { what: string; value: string; term: string }
 export function termsInPlain(fields: TravelField[], terms: string[]): TermHit[] {
   const list = [...new Set(splitTerms(terms))];
   if (!list.length) return [];
-  const one = list.map((term) => ({ term, r: redactor([term]) }));
+  // building a matcher takes milliseconds, and the gate asks again on every tick:
+  // one for the whole list first, and one per term only where that finds something
+  const all = redactor(list);
+  let one: { term: string; r: ReturnType<typeof redactor> }[] | undefined;
   const hits: TermHit[] = [];
   for (const f of fields) {
     for (const value of new Set(f.values)) {
+      if (!all.count(value)) continue;
+      one ??= list.map((term) => ({ term, r: redactor([term]) }));
       for (const { term, r } of one) if (r.count(value) > 0) hits.push({ what: f.what, value, term });
     }
   }
