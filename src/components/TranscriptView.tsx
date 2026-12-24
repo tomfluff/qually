@@ -504,7 +504,10 @@ export function TranscriptView() {
     // initial placement (offset 0 is inside the top headroom), and not while we're
     // positioning — during a tab switch the browser clamp-scrolls the old offset
     // against the new content, which would overwrite the new tab's saved position.
-    if (positioned.has(active) && !positioning.current) {
+    // Nor while the top pad is still virtua's 40px estimate (or its previous size): the
+    // placement hasn't landed yet, and what it would record is the blank headroom —
+    // which the next placement then restores, losing the reading position.
+    if (positioned.has(active) && !positioning.current && Math.abs(v.getItemOffset(1) - (pad ?? 0)) < 2) {
       const index = v.findItemIndex(v.scrollOffset);
       rememberScroll(active, { index, delta: v.scrollOffset - v.getItemOffset(index) });
     }
