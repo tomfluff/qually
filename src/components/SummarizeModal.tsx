@@ -148,9 +148,11 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     refocusSoon(".sumText", ".sumFab");
   };
   const cost = runState.tally.costUsd;
+  // a paid draft that was not used is kept only here
+  const unsaved = [...drafts].some(([p, text]) => saves.get(p)?.text !== text);
 
   return (
-    <AiModal title={pid ? <>Summarize session “{pid}”</> : <>Summarize session</>} busy={busy} onClose={onClose}>
+    <AiModal title={pid ? <>Summarize session “{pid}”</> : <>Summarize session</>} busy={busy} unsaved={unsaved} onClose={onClose}>
       {runState.phase === "ended" && saved ? (
         <>
           <div className="ai-body nicescroll ai-receipt">

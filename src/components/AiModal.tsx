@@ -15,8 +15,11 @@ import { useStore } from "../state/store";
 import { useDialogFocus } from "../useDialogFocus";
 import { Icon } from "./Icon";
 
-export function AiModal({ title, busy, onClose, children }: {
+export function AiModal({ title, busy, unsaved, onClose, children }: {
   title: ReactNode; busy: boolean; onClose: () => void; children: ReactNode;
+  /** something here exists nowhere else yet: a stray click beside the dialog
+      must not lose it. X and Escape still close, as they do everywhere. */
+  unsaved?: boolean;
 }) {
   // Focus opens on the heading, not the close X (see useDialogFocus): the title
   // is what a magnifier needs in view, and Tab goes on into the gate from there.
@@ -43,7 +46,7 @@ export function AiModal({ title, busy, onClose, children }: {
     return () => document.removeEventListener("keydown", onEsc, true);
   }, [busy, onClose]);
   return (
-    <div className="about-backdrop" onMouseDown={() => !busy && onClose()}>
+    <div className="about-backdrop" onMouseDown={() => !busy && !unsaved && onClose()}>
       {/* ai-check: a fixed-head / scrolling-body / pinned-footer layout so the
           consent buttons stay reachable no matter how tall the payload preview and
           any lens/speaker lists get (without it the footer clipped below 84vh). */}
