@@ -462,6 +462,8 @@ function SaveWarning() {
   // new emergency, not the one that was already acknowledged
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => { if (!saveFailed) setDismissed(false); }, [saveFailed]);
+  // ...and so is another tab taking over: waving away the first says nothing about it
+  useEffect(() => { if (overtaken) setDismissed(false); }, [overtaken]);
   if (!saveFailed || dismissed) return null;
   const exportProject = () => {
     saveBlob(new Blob([useStore.getState().exportProject()], { type: "application/json" }),
