@@ -909,3 +909,18 @@ it("a project another tab made or renamed is listed by its own name", async () =
   data.set("qually-projects", { active: FIRST, meta: { [`${FIRST}:b`]: { name: "Study B, renamed", transcripts: 1, used: 9 } } });
   expect(await row()).toMatchObject({ name: "Study B, renamed", used: 9 });
 });
+
+// persist never finishes hydrating when this throws, and main.tsx waits for it:
+// a blank page on every launch, without even the crash screen's way out.
+it("a saved project that can't be brought up to date still finishes loading, as an error to show", async () => {
+  vi.useFakeTimers();
+  const bad = envelope("Study A", "Ann");
+  (bad.state as { segments: unknown }).segments = null;
+  const data = new Map<string, unknown>([[FIRST, bad]]);
+  const t = await Promise.race([boot(data), vi.advanceTimersByTimeAsync(5000).then(() => null)]);
+  expect(t).not.toBeNull();
+  expect((await import("./state/store")).bootError).toBeInstanceOf(Error);
+  t!.s().setProjectNotes("x");
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(data.get(FIRST)).toEqual(bad); // and nothing is written over it
+});

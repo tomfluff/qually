@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
-import { FIRST_KEY, activeKey, markHydrated, markLoaded, projectStorage, setOnOvertaken, setOnSaveResult, setWorkOf } from "./persistence";
+import { FIRST_KEY, activeKey, markHydrated, markLoaded, projectStorage, setOnOvertaken, setOnSaveResult, setWorkOf, stopSaving } from "./persistence";
 import { parseCSV, toCSV } from "../contract/csv";
 import { collapseRuns, formatSegRef, norm, type CodedLine } from "../contract/segments";
 import { excerptOf, RESEARCHER } from "../contract/excerpt";
@@ -1465,6 +1465,9 @@ function blankProject(s: State) {
     nextSid: 1, nextMid: 1,
   } satisfies Partial<State>;
 }
+
+/** why the saved project could not be opened at boot, if it could not */
+export let bootError: unknown = null;
 
 export const useStore = create<State>()(
   persist(
@@ -4157,7 +4160,11 @@ export const useStore = create<State>()(
         // hydration, or a fresh workspace would never save at all
         markHydrated();
         scrollFor(activeKey()); // the project that opened brings its own reading positions
-        if (s) { migrateState(s); markLoaded(s); }
+        // Thrown from here, it would leave the app waiting for a hydration that
+        // never finishes (main.tsx): a blank page on every launch, the work
+        // behind it. Kept for the crash screen, and nothing saves over it.
+        try { if (s) { migrateState(s); markLoaded(s); } }
+        catch (e) { bootError = e; stopSaving(); }
         // after create() returns: a synchronous storage hydrates inside it,
         // before useStore exists
         queueMicrotask(logInterrupted);

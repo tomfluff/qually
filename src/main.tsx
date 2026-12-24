@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { CrashScreen } from "./components/CrashScreen";
-import { useStore } from "./state/store";
+import { bootError, useStore } from "./state/store";
 import { installImeGuard } from "./ime";
 import "./index.css";
 
@@ -21,6 +21,7 @@ function Hydrated({ children }: { children: ReactNode }) {
     if (useStore.persist.hasHydrated()) setReady(true);
     return unsub;
   }, []);
+  if (ready && bootError) throw bootError; // CrashScreen has the way out
   return ready ? children : null;
 }
 
