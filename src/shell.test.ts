@@ -58,3 +58,13 @@ test("a file the browser can't play is named instead of leaving a dead player", 
   expect(v).toMatch(/<video[^>]*?[\s\S]{0,400}onError=\{onMediaError\}/);
   expect(v).toMatch(/This browser can't play/);
 });
+
+test("a definition half written is still there after switching tab or code", () => {
+  // it lived in the editor's own state, and both unmount the editor: the typed
+  // text was gone without a word
+  const s = src("./components/CodeDef.tsx");
+  expect(s).toMatch(/useState\(autoEdit \|\| drafts\.has\(code\)\)/);
+  expect(s).toMatch(/initial=\{drafts\.get\(code\) \?\? entry\.def\}/);
+  expect(s).toMatch(/onProjectSwap\(\(\) => drafts\.clear\(\)\)/); // names repeat across projects
+  expect(s).toMatch(/const stop = \(\) => \{ drafts\.delete\(code\);/); // saved or cancelled: gone
+});

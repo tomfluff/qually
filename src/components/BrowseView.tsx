@@ -500,7 +500,7 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
   }), [chosen, segIndex, showRejected, facets, excerptFacetValues, excerptFacetsOn]);
 
   // What must not unmount when scrolled out of view: a definition being written
-  // (its draft lives in DefLine, which drops it on unmount), the title a rename
+  // (its text survives, but the caret and the open editor don't), the title a rename
   // is about to focus, and whatever holds focus — a rename field or a ref you
   // tabbed to would otherwise take the caret to <body> with it. A rename field
   // tabbed away from still holds its typed name (CodeTitle's own state), so it

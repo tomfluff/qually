@@ -11,6 +11,13 @@ import { segExcerpt } from "../contract/excerpt";
 import { useDialogFocus } from "../useDialogFocus";
 import { Icon } from "./Icon";
 import { withSubs } from "../markup";
+import { onProjectSwap } from "../sessionReset";
+
+// Definitions being written, by code. The editor unmounts whenever its page does
+// (another tab, another code picked), and typed text must not go with it: the
+// line opens again with the draft in place. Save and Cancel end it.
+const drafts = new Map<string, string>();
+onProjectSwap(() => drafts.clear()); // the next project reuses code names
 
 // The right-click route needs a surface of its own — it fires from the code
 // sidebar and the lane, where there is no definition on screen to edit in place.
@@ -46,7 +53,7 @@ export function DefineHost() {
   }, []);
   useEffect(() => {
     if (code === null) return;
-    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    const onEsc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); drafts.delete(code); close(); } };
     document.addEventListener("keydown", onEsc, true);
     return () => document.removeEventListener("keydown", onEsc, true);
   }, [code, close]);
@@ -105,9 +112,9 @@ function codeExcerpts(code: string, max = 3): { text: string; ref: string; speak
 // "Edit, then accept" (the Definitions panel): one place where a definition is
 // typed, so both have the same keys, the same growing box and the same buttons.
 // onSave gets the trimmed text.
-export function DefEditor({ initial, label, onSave, onCancel, saveLabel = "Save", className = "" }: {
+export function DefEditor({ initial, label, onSave, onCancel, onDraft, autoFocus = true, saveLabel = "Save", className = "" }: {
   initial: string; label: string; onSave: (text: string) => void; onCancel: () => void;
-  saveLabel?: string; className?: string;
+  onDraft?: (text: string) => void; autoFocus?: boolean; saveLabel?: string; className?: string;
 }) {
   const [v, setV] = useState(initial);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -122,9 +129,9 @@ export function DefEditor({ initial, label, onSave, onCancel, saveLabel = "Save"
   const save = () => onSave(v.trim());
   return (
     <div className={`defLine editing ${className}`}>
-      <textarea ref={taRef} className="defEdit" rows={2} autoFocus value={v}
+      <textarea ref={taRef} className="defEdit" rows={2} autoFocus={autoFocus} value={v}
         aria-label={label} placeholder="Marks moments where…"
-        onChange={(e) => { setV(e.target.value); fit(e.target); }}
+        onChange={(e) => { setV(e.target.value); onDraft?.(e.target.value); fit(e.target); }}
         onKeyDown={(e) => {
           // Enter makes a new line here (definitions run to a paragraph), so
           // the commit key is Ctrl/Cmd+Enter — the buttons carry the rest
@@ -155,18 +162,20 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
 }) {
   const entry = useStore((s) => Object.hasOwn(s.codebook, code) ? s.codebook[code] : undefined);
   const setDef = useStore((s) => s.setDef);
-  const [editing, setEditing] = useState(autoEdit);
+  const [editing, setEditing] = useState(autoEdit || drafts.has(code));
+  // reopened with its draft, not asked for: the caret stays where it is
+  const [resumed, setResumed] = useState(editing && !autoEdit);
   const [open, setOpen] = useState(false);
-  const stop = () => { setEditing(false); onEditing?.(false); onDone?.(); };
+  const stop = () => { drafts.delete(code); setEditing(false); onEditing?.(false); onDone?.(); };
 
   // the row can still go away for reasons the list doesn't control (the code is
   // deleted or merged) — don't leave it pinned open forever
-  useEffect(() => () => onEditing?.(false), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (editing) onEditing?.(true); return () => onEditing?.(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // below every hook: an early return above one makes the hook order depend on
   // whether the code still exists
   if (!entry) return null;
 
-  const start = () => { setEditing(true); onEditing?.(true); };
+  const start = () => { setResumed(false); setEditing(true); onEditing?.(true); };
   const save = (t: string) => {
     // Saving the text UNCHANGED isn't authorship: it must not relabel an AI
     // definition as human-written, which would claim someone vouched for text
@@ -177,7 +186,8 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
 
   if (editing) {
     // keyed by code: the dialog route re-seeds when it opens on a different code
-    return <DefEditor key={code} initial={entry.def} label={`Definition for ${code}`}
+    return <DefEditor key={code} initial={drafts.get(code) ?? entry.def} label={`Definition for ${code}`}
+      autoFocus={!resumed} onDraft={(t) => { drafts.set(code, t); }}
       className={className} onSave={save} onCancel={stop} />;
   }
 
