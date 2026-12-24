@@ -89,3 +89,7 @@ test("an event added after a line with no timecode stays near that line", () => 
   expect(timeAfter(lines, 6)).toBe(85); // was 5: above line 1
   expect(anchorMarkers([{ mid: 1, t: timeAfter(lines, 6) } as Marker], lines, 0).tail).toHaveLength(1);
 });
+
+test("a line with no timecode draws no empty chip", () => {
+  expect(src("./styles/transcript.css")).toMatch(/\.lineRow \.ts:empty \{ visibility:hidden; \}/);
+});

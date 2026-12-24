@@ -57,6 +57,9 @@
   background:color-mix(in srgb, var(--spk-c, var(--muted)) 20%, var(--bg));
   border:1px solid color-mix(in srgb, var(--spk-c, var(--muted)) 45%, var(--bg));
   border-radius:999px; padding:0 9px; line-height:1.4; }
+/* a line imported without a timecode has nothing to play from: its empty chip drew
+   as a stray dash beside the speaker */
+.lineRow .ts:empty { visibility:hidden; }
 /* hover deepens the speaker's OWN tint rather than jumping to the accent — the chip
    shouldn't change identity just because the pointer is over it */
 .lineRow .ts:hover, .markerRow .ts:hover { background:color-mix(in srgb, var(--spk-c, var(--muted)) 42%, var(--bg));
