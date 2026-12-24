@@ -37,6 +37,25 @@ it.each(billed)("%s says so, and carries what it cost", async (_name, b, says) =
   expect(aiBusy()).toBe(false);
 });
 
+// A list that is missing is not a list that is empty: "Nothing found" was said of
+// an answer nobody could read, and a scan's lines were marked as scanned.
+const LIST = { type: "object", required: ["flags"], properties: { flags: { type: "array", items: {
+  type: "object", required: ["line_id", "quote"], properties: { line_id: { type: "integer" }, quote: { type: "string" } } } } } };
+it.each([
+  ["no list at all", { foo: 1 }], ["words where the list belongs", { flags: "none" }],
+  ["a null in the list", { flags: [null] }], ["a field of the wrong type", { flags: [{ line_id: 1, quote: 42 }] }],
+])("valid JSON of the wrong shape is a failed answer that carries its cost: %s", async (_name, answer) => {
+  vi.stubGlobal("fetch", vi.fn(body({ usage, output: message([{ type: "output_text", text: JSON.stringify(answer) }]) })));
+  const e = await callJson({ key: "k", model: "gpt-5.6-luna", system: "s", user: "u", schemaName: "n", schema: LIST })
+    .then(() => null, (x: unknown) => x as AiError);
+  expect(e?.message).toMatch(/not in the form asked for/);
+  expect(e?.usage).toMatchObject({ inTok: 1000, outTok: 100 });
+});
+it.each([[{ flags: [] }], [{ flags: [{ line_id: 1, quote: "x", extra: true }] }]])("an answer in the shape asked for is let through", async (answer) => {
+  vi.stubGlobal("fetch", vi.fn(body({ usage, output: message([{ type: "output_text", text: JSON.stringify(answer) }]) })));
+  expect((await callJson({ key: "k", model: "gpt-5.6-luna", system: "s", user: "u", schemaName: "n", schema: LIST })).data).toEqual(answer);
+});
+
 it("an answer that cannot be read is worded for the researcher, not as a parser error", async () => {
   expect(await call(body("<html>proxy</html>"))).toBeInstanceOf(AiError);
   const dropped = await call(() => Promise.resolve(new Response(new ReadableStream({ start: (c) => c.error(new TypeError("network error")) }))));

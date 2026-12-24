@@ -48,6 +48,7 @@ test("Consolidate counts what it could not use, and only of what was asked", asy
   answer(mixed);
   const all = await reconcileCodes({ ...base, codes });
   expect([all.plan.clusters.length, all.plan.actions.length, all.plan.unusable]).toEqual([1, 0, 3]);
+  answer({ ...mixed, reviewedFocus: [] });
   const focus = await reconcileFocus({ ...base, focus: codes.slice(0, 1), context: codes.slice(1) });
   expect([focus.plan.clusters.length, focus.plan.actions.length, focus.plan.unusable]).toEqual([1, 0, 3]);
 });

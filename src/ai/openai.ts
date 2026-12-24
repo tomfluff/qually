@@ -133,6 +133,26 @@ export async function callJson<T>(opts: Parameters<typeof request>[0]): Promise<
   try { return await request<T>(opts); } finally { inFlight--; }
 }
 
+/** Whether an answer has the shape its schema asked for: the lists and texts it
+    is made of are there, and everything in them is of its type. The API promises
+    this (strict), but an answer that breaks the promise must read as one we could
+    not use: a missing list otherwise passed for an empty one ("Nothing found",
+    its lines marked scanned), and a null inside a list threw past the usage and
+    was logged at $0. A field missing from one item, an enum and what the words
+    say are each feature's own sanitizer's to judge. */
+interface Shape { type?: string; properties?: Record<string, Shape>; required?: readonly string[]; items?: Shape }
+function fitsSchema(v: unknown, s: Shape, top = true): boolean {
+  switch (s.type) {
+    case "array": return Array.isArray(v) && v.every((x) => fitsSchema(x, s.items ?? {}, false));
+    case "object": return !!v && typeof v === "object" && !Array.isArray(v)
+      && (s.required ?? []).every((k) => Object.hasOwn(v, k)
+        ? fitsSchema((v as Record<string, unknown>)[k], s.properties?.[k] ?? {}, false) : !top);
+    case "integer": return typeof v === "number";
+    case "string": case "boolean": return typeof v === s.type;
+    default: return true;
+  }
+}
+
 async function request<T>(opts: {
   key: string;
   model: string;
@@ -253,5 +273,6 @@ async function request<T>(opts: {
   let data: T | null = null;
   try { data = JSON.parse(text) as T; } catch { /* below */ }
   if (!data || typeof data !== "object") throw unusable("The model returned malformed JSON.");
+  if (!fitsSchema(data, opts.schema as Shape)) throw unusable("The model's answer was not in the form asked for. Try again.");
   return { data, usage };
 }
