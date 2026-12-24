@@ -68,6 +68,11 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
   // merge folds that one in too (as accepting it on the map would), so the
   // button that does it says so rather than doing it out of view
   const third = newName ? Object.keys(codebook).find((k) => k !== a && k !== b && norm(k) === norm(newName)) : undefined;
+  // the definitions "keep both" writes over: said in view, before the press
+  const replaced = codes.filter((c) => {
+    const def = (codebook[c]?.def ?? "").trim();
+    return def && def !== written;
+  });
   const keepBoth = () => {
     // one act: the sentence is the line between them, and it only means
     // anything read from either side
@@ -151,11 +156,20 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
           <p className="about-lede">This merge was proposed under the name “{newName}”, which “{third}” already
             holds: merging folds both codes into “{third}”, with its {readOf(third).length} excerpt{readOf(third).length === 1 ? "" : "s"}.</p>
         )}
+        {!done && replaced.length > 0 && (
+          <div className="imp-warn" id="ta-replaces">
+            Keeping both replaces {replaced.length === 2
+              ? "the definitions both codes have now"
+              : <>the definition “{replaced[0]}” has now</>} with your sentence.
+            Ctrl+Z brings {replaced.length === 2 ? "them" : "it"} back.
+          </div>
+        )}
         {done ? (
           <div className="taActs"><button className="btn primary" onClick={onClose}>Close</button></div>
         ) : (
           <div className="taActs">
             <button className="btn primary" disabled={written.length < 8} onClick={keepBoth}
+              aria-describedby={replaced.length ? "ta-replaces" : undefined}
               title={written.length < 8
                 ? "Write the sentence first — it becomes both definitions"
                 : "Keep both codes, and save this as the definition of each"}>
