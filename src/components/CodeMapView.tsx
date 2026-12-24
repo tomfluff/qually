@@ -3435,7 +3435,7 @@ function MapInner() {
             aria-label="Where does this belong (AI)" aria-describedby="focus-confirm-text"
             style={{ left: confirmFocus.x, top: confirmFocus.y, fontSize: sidebarFontSize }}>
             <MapAiGate textId="focus-confirm-text" title="Where does this belong" busy={mapRun.busy}
-              sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts <b>plus your other {context.length} codes</b> as possible homes</>}
+              sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its definition" : "definitions"} and up to 8 excerpts{n === 1 ? "" : " each"}, <b>plus your other {context.length} codes</b> with definitions and up to 2 excerpts each</>}
               inTok={estimateFocusTokens(focus, context, red)} outTok={estimateTokens(" ".repeat(400))}
               redactions={countRed([...focus, ...context], red)}
               payload={() => renderFocusPayload(focus, context, red)}
@@ -3457,7 +3457,7 @@ function MapInner() {
             aria-label="Name this area (AI)" aria-describedby="area-confirm-text"
             style={{ left: confirmArea.x, top: confirmArea.y, fontSize: sidebarFontSize }}>
             <MapAiGate textId="area-confirm-text" title="Name this area" busy={mapRun.busy}
-              sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} excerpts</>}
+              sends={<>{n} code{n === 1 ? "" : "s"} with {n === 1 ? "its definition" : "definitions"} and up to 8 excerpts{n === 1 ? "" : " each"}</>}
               inTok={estimateNameAreaTokens(codes, red)} outTok={estimateTokens(" ".repeat(80))}
               redactions={countRed(codes, red)}
               payload={() => renderMergePayload(codes, red)}
@@ -3657,7 +3657,7 @@ function MapInner() {
             style={{ left: confirmAi.x, top: confirmAi.y, fontSize: sidebarFontSize }}>
             <MapAiGate textId="ai-confirm-text" title={against ? "Argue against this merge" : "Describe this group"}
               busy={mapRun.busy}
-              sends={<>{inputs.length} codes with their excerpts</>}
+              sends={<>{inputs.length} codes with definitions and up to 4 excerpts each</>}
               inTok={against ? estimateAgainstTokens(inputs, red) : estimateGlimpseTokens(inputs, red)}
               outTok={estimateTokens(" ".repeat(80))}
               redactions={countRed(inputs, red)}
