@@ -231,6 +231,7 @@
    codebook menu rows already use one. */
 .ai-body input:focus-visible,
 .ai-body textarea:focus-visible,
+.about-body textarea:focus-visible,
 .ai-body select:focus-visible { outline-offset:-2px; }
 
 /* the shared .segmented, with the gap under it this dialog's stacked sections
