@@ -436,7 +436,7 @@ function SelectionHud({ canEvict, onSelectionChanged }: { canEvict: boolean; onS
     // fresh state each pass: membership indices shift as capsules thin away
     for (const d of drops) useStore.getState().reconcileDrop(d.code, d.pos, null, false);
     earcon.evict();
-    announce(`Removed ${inMerge.length} code${inMerge.length === 1 ? "" : "s"} from their merge groups`);
+    announce(inMerge.length === 1 ? "Removed 1 code from its merge group" : `Removed ${inMerge.length} codes from their merge groups`);
   };
   return (
     // bottom-center, unconditionally: every corner is somebody's parking spot
