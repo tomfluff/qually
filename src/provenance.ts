@@ -259,15 +259,25 @@ export function methodsParagraph(
     // "working": the count excludes codes set aside, and with no park decision in
     // the ledger there is no "M set aside" clause below to explain the shortfall.
     : `The working codebook holds ${codes.length} code${codes.length === 1 ? "" : "s"}.`);
+  // codes still set aside, not times one was: a code put down, brought back
+  // and put down again is one code, and one brought back is none
+  const aside = new Set<string>();
+  for (const d of book) {
+    const [name, ...rest] = d.codes.map(norm);
+    if (d.kind === "park") aside.add(name);
+    else if (d.kind === "unpark" || d.kind === "delete") aside.delete(name);
+    else if (d.kind === "rename" && aside.delete(rest[0])) aside.add(name);
+    else if (d.kind === "merge") for (const c of rest) aside.delete(c);
+  }
   const acts: string[] = [];
   if (n("merge")) acts.push(`${n("merge")} merge${n("merge") === 1 ? "" : "s"}`);
   if (n("rename")) acts.push(`${n("rename")} rename${n("rename") === 1 ? "" : "s"}`);
   if (n("remove")) acts.push(`${n("remove")} code${n("remove") === 1 ? "" : "s"} withdrawn from the analysis`);
   if (n("delete")) acts.push(`${n("delete")} deletion${n("delete") === 1 ? "" : "s"}`);
-  if (n("park")) acts.push(`${n("park")} code${n("park") === 1 ? "" : "s"} set aside`);
+  if (aside.size) acts.push(`${aside.size} code${aside.size === 1 ? "" : "s"} set aside`);
   // "1 merge were applied" — the verb follows how many decisions there were,
   // not how many kinds of them
-  const applied = n("merge") + n("rename") + n("remove") + n("delete") + n("park");
+  const applied = n("merge") + n("rename") + n("remove") + n("delete") + aside.size;
   if (acts.length) bits.push(`${acts.join(", ")} ${applied === 1 ? "was" : "were"} applied.`);
   if (fromWording) {
     bits.push(`${fromWording} of these began as an offline wording match computed on the researcher's machine.`);

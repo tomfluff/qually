@@ -15,6 +15,22 @@ const paragraph = (ledger: Decision[], codes: string[], disposition: Disposition
   segments: [], stretches: [],
 }) => methodsParagraph(ledger, codes, disposition);
 
+describe("the methods paragraph counts the codes set aside", () => {
+  const said = (ledger: Decision[]) => paragraph(ledger, ["a"]).match(/(\d+) codes? set aside/)?.[1];
+
+  it("not the times one was set aside and brought back", () => {
+    expect(said([d("park", ["a"]), d("unpark", ["a"])])).toBe(undefined);
+    expect(said([d("park", ["a"]), d("unpark", ["a"]), d("park", ["a"])])).toBe("1");
+    expect(said([d("park", ["a"]), d("park", ["b"])])).toBe("2");
+  });
+
+  it("follows a rename, and drops one that was deleted or merged away", () => {
+    expect(said([d("park", ["a"]), d("rename", ["b", "a"]), d("unpark", ["b"])])).toBe(undefined);
+    expect(said([d("park", ["a"]), d("delete", ["a"])])).toBe(undefined);
+    expect(said([d("park", ["a"]), d("merge", ["b", "a"])])).toBe(undefined);
+  });
+});
+
 describe("code provenance", () => {
   it("leaves untouched codes untouched", () => {
     expect(codeOrigins([], ["a", "b"]).get("a")).toBe("untouched");
