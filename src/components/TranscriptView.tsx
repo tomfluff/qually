@@ -545,6 +545,22 @@ export function TranscriptView() {
     return null;
   };
   const [selOff, setSelOff] = useState<"up" | "down" | null>(null);
+  // "return" rests in the bottom left corner, but a full hotbar beside a wide
+  // sidebar reaches into it (and covers it): lifted over the hotbar while the
+  // two would touch, by the same --ret-b its CSS already honours.
+  const returnRef = useCallback((el: HTMLButtonElement | null) => {
+    const bar = document.querySelector<HTMLElement>(".hotbar"), box = el?.parentElement;
+    if (!el || !bar || !box) return;
+    const fit = () => {
+      el.style.removeProperty("--ret-b");
+      const r = el.getBoundingClientRect(), h = bar.getBoundingClientRect();
+      if (r.right + 6 > h.left && r.left < h.right && r.bottom > h.top)
+        el.style.setProperty("--ret-b", `${box.getBoundingClientRect().bottom - h.top + 8}px`);
+    };
+    const ro = new ResizeObserver(fit); // calls once at the start, too
+    for (const x of [el, bar, box]) ro.observe(x);
+    return () => ro.disconnect();
+  }, []);
   // line id -> its row's index in `items`. Read from handlers that run outside
   // render (scroll, keep-in-view), so it lives in a ref as well as a memo.
   const itemIdxRef = useRef<Map<number, number>>(new Map());
@@ -1295,7 +1311,7 @@ export function TranscriptView() {
         detail={minimapDetail} ui={uiSlim} vref={vref} onNav={stopAnims}
         stretches={stretchCtx?.list ?? []} stretchDimList={stretchCtx?.dims ?? []} />
         {selOff && (
-          <button className={`backtosel ${selOff}`} onClick={backToSelection}
+          <button ref={returnRef} className={`backtosel ${selOff}`} onClick={backToSelection}
             style={{ fontSize: sidebarFontSize }} aria-label="Scroll back to your selected line(s)">
             <Icon name={selOff === "up" ? "arrow-up" : "arrow-down"} size={sidebarFontSize + 2} /> <span className="retlbl">return</span>
           </button>

@@ -359,8 +359,8 @@
    selection scrolls out of view this offers one, and the arrow says which way it went.
    ONE fixed spot for both directions, deliberately. Bottom-centre collided with the
    hotbar (centred, and it WIDENS with every code you add); top-centre collides with the
-   search bar (right-anchored, up to 440px). Bottom-left is the only corner free in
-   every configuration — hotbar centre, video dock bottom-right, minimap right. A single
+   search bar (right-anchored, up to 440px). Bottom-left is the corner most often free
+   (TranscriptView lifts it over a hotbar wide enough to reach it) — hotbar centre, video dock bottom-right, minimap right. A single
    predictable place is also easier to find than one that moves with the direction. */
 /* --ret-b is the resting inset (zen.css moves it), and --float-b lifts the
    whole floating row clear of the hotbar on a narrow window (layout.css).
