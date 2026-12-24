@@ -238,8 +238,17 @@ export function methodsParagraph(
   // suggestion run from inflating the code-identity claims below.
   const book = live.filter((d) => CODEBOOK_DECISIONS.has(d.kind));
   const n = (k: Decision["kind"]) => book.filter((d) => d.kind === k).length;
-  const fromAi = book.filter((d) => d.source === "ai").length;
-  const fromWording = book.filter((d) => d.source === "wording").length;
+  // a proposal turned down changed nothing, so it is not one of the changes
+  // "applied" below: counted in with them, it read as if the model had started
+  // a change that was yours
+  const from = (source: Decision["source"]) => {
+    const rows = book.filter((d) => d.source === source);
+    const down = rows.filter((d) => d.kind === "dismiss").length;
+    const kept = rows.length - down;
+    return { any: rows.length > 0, kept: kept || "None",
+      down: down ? `, and ${down} ${kept ? "more " : ""}${down === 1 ? "was" : "were"} turned down` : "" };
+  };
+  const fromAi = from("ai"), fromWording = from("wording");
   const models = [...new Set(book.filter((d) => d.model).map((d) => d.model!))];
   const undone = ledger.filter((d) => d.undone).length;
   // Verdict rows are history and can contain several answers for one proposal.
@@ -283,17 +292,17 @@ export function methodsParagraph(
   // not how many kinds of them
   const applied = n("merge") + n("rename") + n("remove") + n("delete") + aside.size;
   if (acts.length) bits.push(`${acts.join(", ")} ${applied === 1 ? "was" : "were"} applied.`);
-  if (fromWording) {
-    bits.push(`${fromWording} of these began as an offline wording match computed on the researcher's machine.`);
+  if (fromWording.any) {
+    bits.push(`${fromWording.kept} of these began as an offline wording match computed on the researcher's machine${fromWording.down}.`);
   }
   // Runs applied as a whole (grounding, theme groups, map areas, a summary)
   // are neither codebook decisions nor verdicts on proposals: counted apart,
   // and their presence makes "the model applied nothing" untrue as a whole.
   const runs = live.filter((d) => d.source === "ai" && (d.kind === "ground" || d.kind === "group"
     || d.kind === "areas" || d.kind === "summary"));
-  if (fromAi) {
-    bits.push(`${fromAi} began as a proposal from a large language model${models.length ? ` (${models.join(", ")})` : ""}, `
-      + `run against the researcher's own key; the model applied ${runs.length ? "none of these" : "nothing"} `
+  if (fromAi.any) {
+    bits.push(`${fromAi.kept} began as a proposal from a large language model${models.length ? ` (${models.join(", ")})` : ""}, `
+      + `run against the researcher's own key${fromAi.down}; the model applied ${runs.length ? "none of these" : "nothing"} `
       + `and every proposal was accepted, edited or rejected by hand.`);
   } else if (book.length) {
     bits.push("No language model proposed any of them.");

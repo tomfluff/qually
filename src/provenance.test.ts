@@ -194,6 +194,15 @@ describe("methods paragraph", () => {
     expect(p).toContain("analysis as it stands, the first author has accepted 100 codings proposed by a language model");
   });
 
+  // "1 merge, 1 code set aside were applied. 2 began as a proposal" said the
+  // model had started the setting aside, which was the researcher's own
+  it("a proposal turned down is said to be, not counted among the changes applied", () => {
+    const rows = [d("park", ["c"]), d("merge", ["a", "b"], "ai", { model: "Terra" }), d("dismiss", ["a", "d"], "ai", { model: "Terra" })];
+    expect(paragraph(rows, ["a"])).toContain("1 began as a proposal from a large language model (Terra), "
+      + "run against the researcher's own key, and 1 more was turned down; the model applied nothing");
+    expect(paragraph([rows[0], rows[2]], ["a"])).toContain("None began as a proposal from a large language model");
+  });
+
   it("counts current AI codings and sections from their live disposition, not history rows", () => {
     const p = paragraph([
       d("accept-coding", ["a"], "ai", { moved: 3 }),
