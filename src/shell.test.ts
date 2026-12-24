@@ -36,3 +36,9 @@ test("menus opened at the pointer measure themselves to stay inside the window",
 test("the tab strip contains its icon-only labels, so the page never scrolls sideways", () => {
   expect(src("./styles/tabs.css")).toMatch(/#tabs \{[^}]*position:relative/);
 });
+
+test("Help names the Settings tab that holds code patterns", () => {
+  const tabs = /const TABS = \[([^\]]+)\]/.exec(src("./components/SettingsButton.tsx"))![1];
+  const named = /Settings → (\w+) → <i>Code patterns/.exec(src("./components/AboutButton.tsx"))![1];
+  expect(tabs).toContain(`"${named}"`);
+});

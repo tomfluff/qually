@@ -154,7 +154,7 @@ export function AboutButton() {
                     AI proposal awaiting your verdict is striped in the gutter. Code identity is the
                     exception: lane bars can carry a <b>pattern</b> as well as a hue (the sidebar swatch
                     shows the same one), but that is a setting and it is <b>off by default</b> — turn on
-                    Settings → Codes → <i>Code patterns</i> to make which-code-is-which independent of hue.</li>
+                    Settings → Coding → <i>Code patterns</i> to make which-code-is-which independent of hue.</li>
                   <li><b>Contrast:</b> text meets WCAG AA in both themes, and the app follows your system's
                     "increase contrast" and "reduce motion" settings.</li>
                   <li><b>Less to look at:</b> zen mode hides the toolbar, tabs and sidebar, leaving the transcript (and the video dock, if you loaded media); the eye button hides AI highlights;
