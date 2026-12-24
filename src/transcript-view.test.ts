@@ -46,3 +46,12 @@ test("saving an event whose time was not retyped leaves it on the same side of i
   expect(eventSec("  ", shown, 129.5)).toBeNull();
   expect(eventSec("abc", shown, 129.5)).toBeNull();
 });
+
+test("E and M reach the selected line from anywhere on the page, not only the list", () => {
+  const view = src("./components/TranscriptView.tsx");
+  const onList = view.slice(view.indexOf("const onListKeyDown"), view.indexOf("// Browse -> jump"));
+  expect(onList).not.toMatch(/openAddEvent\(|cycleMarkPopover\(/);
+  const onWindow = view.slice(view.indexOf("// PageUp/PageDown/Home/End scroll"), view.indexOf('window.addEventListener("keydown", onKey)'));
+  // after the guards that keep it out of fields and open dialogs
+  expect(onWindow).toMatch(/overlayOpen\(\)[\s\S]*selectionKey\.current\(e\)/);
+});

@@ -818,6 +818,37 @@ export function TranscriptView() {
     return true;
   };
 
+  // M and E act on the SELECTION, so they work from wherever the focus is, like
+  // the digit keys: on the list alone, they went dead after every click on a
+  // code in the sidebar or the hotbar. Held in a ref so the window listener
+  // below always runs the current render's.
+  const selectionKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  selectionKey.current = (e) => {
+    // Ctrl+E, Alt+E and the rest stay with the browser
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // M: the keyboard route to the AI-mark popover — the marks themselves are
+    // deliberately not tab stops (per-row stops were a wall). Opens the selected
+    // line's first mark; the POPOVER forwards further M presses back here to
+    // cycle (once it's open, focus sits inside it, so this handler can't hear M).
+    if (e.key === "m" || e.key === "M") {
+      if (cycleMarkPopover()) e.preventDefault();
+      return;
+    }
+    // E: add an event after the selection — the keyboard twin of the menu's row,
+    // so it targets the same line the menu names. NOT the head: that is the end
+    // you dragged TO, so selecting upwards put the event above the selection.
+    if (e.key === "e" || e.key === "E") {
+      const sel = useStore.getState().selection;
+      if (sel.pid !== active || !sel.lines.size) return;
+      // walked fresh: a one-shot keypress can afford the O(n) walk, and the
+      // selBounds ref is only guaranteed current between events, not within one
+      const { last } = boundsOf(sel.lines);
+      const g = groups.find((x) => last >= x.startId && last <= x.endId);
+      if (g) { e.preventDefault(); openAddEvent(g); }
+      return;
+    }
+  };
+
   // The ONLY way into a selection used to be onMouseDown on a row: arrow keys are
   // gated on a selection already existing, so a keyboard user could never make the
   // first one — and the digit hotkeys, the whole point of the app, stayed forever
@@ -838,27 +869,6 @@ export function TranscriptView() {
         const g = groups.find((x) => sel.head! >= x.startId && sel.head! <= x.endId);
         if (g) { e.preventDefault(); seekVideo(g.ts); }
       }
-      return;
-    }
-    // M: the keyboard route to the AI-mark popover — the marks themselves are
-    // deliberately not tab stops (per-row stops were a wall). Opens the selected
-    // line's first mark; the POPOVER forwards further M presses back here to
-    // cycle (once it's open, focus sits inside it, so this handler can't hear M).
-    if (e.key === "m" || e.key === "M") {
-      if (cycleMarkPopover()) e.preventDefault();
-      return;
-    }
-    // E: add an event after the selection — the keyboard twin of the menu's row,
-    // so it targets the same line the menu names. NOT the head: that is the end
-    // you dragged TO, so selecting upwards put the event above the selection.
-    if (e.key === "e" || e.key === "E") {
-      const sel = useStore.getState().selection;
-      if (sel.pid !== active || !sel.lines.size) return;
-      // walked fresh: a one-shot keypress can afford the O(n) walk, and the
-      // selBounds ref is only guaranteed current between events, not within one
-      const { last } = boundsOf(sel.lines);
-      const g = groups.find((x) => last >= x.startId && last <= x.endId);
-      if (g) { e.preventDefault(); openAddEvent(g); }
       return;
     }
     // Shift+F10 / the Menu key: the keyboard twin of right-clicking the
@@ -987,7 +997,7 @@ export function TranscriptView() {
   // sync the minimap viewport box on mount and whenever the list content changes
   useEffect(() => { const id = requestAnimationFrame(syncMinimap); return () => cancelAnimationFrame(id); });
 
-  // PageUp/PageDown/Home/End scroll the transcript list
+  // PageUp/PageDown/Home/End scroll the transcript list; M and E act on the selection
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -997,6 +1007,7 @@ export function TranscriptView() {
       // paging the list behind an open menu moved the page out from under it
       if (e.defaultPrevented || overlayOpen()
         || t.closest?.("[role=dialog], [role=menu], [role=listbox]")) return;
+      selectionKey.current(e);
       const v = vref.current;
       if (!v) return;
       if (e.key === "PageDown" || e.key === "PageUp") {
