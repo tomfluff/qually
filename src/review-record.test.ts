@@ -231,6 +231,24 @@ describe("final review fixes", () => {
     expect(useStore.getState().codeClusters.map((c) => c.rationale)).toEqual(["pending"]);
   });
 
+  it("a rename or rejection turned down on the plan is not proposed again, also after a save; another name is", () => {
+    const land = (actions: Parameters<ReturnType<typeof useStore.getState>["applyReconcilePlan"]>[1]) => {
+      const drop = useStore.getState().applyReconcilePlan([], actions, true, "ai", "m");
+      return [useStore.getState().codePlan.map((a) => a.newName ?? a.code), drop && drop.actions];
+    };
+    const rename = { code: "zooming", action: "rename" as const, newName: "magnifying", rationale: "clearer" };
+    const remove = { code: "tiny text", action: "remove" as const, rationale: "thin" };
+    // the rows the plan's Reject writes
+    useStore.getState().logDecision({ kind: "dismiss", codes: ["zooming"], source: "ai", why: "clearer", action: "rename", newName: "magnifying" });
+    useStore.getState().logDecision({ kind: "dismiss", codes: ["tiny text"], source: "ai", why: "thin", action: "remove" });
+    useStore.setState({ ledger: parseProject(useStore.getState().exportProject()).ledger });
+    expect(land([rename, remove])).toEqual([[], 2]);
+    expect(land([{ ...rename, newName: "enlarging" }, { ...remove, code: "small text" }])).toEqual([["enlarging", "small text"], 0]);
+    // taken back with Ctrl+Z: proposable again
+    useStore.setState({ codePlan: [], ledger: useStore.getState().ledger.map((d) => ({ ...d, undone: true })) });
+    expect(land([rename, remove])).toEqual([["magnifying", "tiny text"], 0]);
+  });
+
   it("a proposal from a run carries its date", () => {
     useStore.getState().applyReconcilePlan([{ survivor: "zooming", codes: ["zooming", "small text"], rationale: "" }], [], true, "ai", "m");
     expect(useStore.getState().codeClusters[0].at).toMatch(/^\d{4}-\d\d-\d\dT/);

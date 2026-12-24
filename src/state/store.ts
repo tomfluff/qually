@@ -13,7 +13,7 @@ import { AiError, DEFAULT_MODEL } from "../ai/openai";
 import { facing, hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
-import { pairKey, refusedPairs } from "../sweep";
+import { actionKey, pairKey, refusedPairs } from "../sweep";
 import { clearInflight, takeInflight } from "../ai/inflight";
 import { FORMAT, VERSION, SPAN_SLACK, STATUSES, cleanAiFlags, cleanAiLog, cleanHotbar, onePerPair, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
@@ -496,6 +496,10 @@ export interface Decision {
   /** an accept-definition whose text the researcher changed first. Absent on
       rows written before it existed; their `why` still says so in words. */
   edited?: boolean;
+  /** a dismissed rename or rejection of one code: which, and the name offered,
+      so a rerun does not propose the same again (refusedPairs) */
+  action?: "rename" | "remove";
+  newName?: string;
   // the SIZE of what happened, counted when it happened. A merge of two
   // one-excerpt codes and a merge that folds 30 excerpts into a code are the
   // same row without these, and they are not the same decision — this is also
@@ -3410,10 +3414,9 @@ export const useStore = create<State>()(
           if (kept.length < 2) droppedC++;
           return kept.length < c.codes.length ? { ...c, codes: c.codes.filter((m) => kept.includes(m)) } : c;
         });
-        const had = new Set(get().codePlan.map((a) => JSON.stringify([a.code, a.action, a.into ?? ""])));
+        const had = new Set(get().codePlan.map((a) => JSON.stringify([a.code, a.action, a.into ?? "", a.newName ?? ""])));
         const n0 = actions.length;
-        actions = actions.filter((a) => a.action !== "merge" || !a.into
-          || had.has(JSON.stringify([a.code, a.action, a.into])) || !refused.has(pairKey(a.code, a.into)));
+        actions = actions.filter((a) => had.has(JSON.stringify([a.code, a.action, a.into ?? "", a.newName ?? ""])) || !refused.has(actionKey(a)));
         const dropped: { clusters: number; actions: number; stale?: number; staleClusters?: number } =
           { clusters: droppedC, actions: n0 - actions.length };
         // a whole-codebook run replaces what is pending: but one whose every

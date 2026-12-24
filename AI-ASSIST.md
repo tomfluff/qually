@@ -241,6 +241,11 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
     row reversed, and stays where you are (Assist does not jump to the
     transcript). Contextualize counts refused ones as already decided on its
     receipt.
+  - **renames and rejections on the revision plan**: the `dismiss` row names the
+    `action` (and the `newName` offered), and `refusedPairs` carries both, so the
+    same rename or rejection of that code is dropped like a refused pair. Another
+    name for the code is another proposal. Rows written before 2026-12-25 have no
+    `action` and refuse nothing.
   - **merge pairs**: the `dismiss` row is the memory (`refusedPairs`, which the
     wording sweep already used). Find duplicates drops a refused pair (counted as
     already decided). Consolidate keeps no two refused codes in one of the

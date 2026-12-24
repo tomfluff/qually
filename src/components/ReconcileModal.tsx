@@ -174,7 +174,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
             where={<>waiting on the map{done ? <> ({done.clusters} merge group{done.clusters === 1 ? "" : "s"},{" "}
               {done.actions} rename{done.actions === 1 ? "" : "s"} or rejection{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
               changed yet. Accepting a rejection rejects that code's excerpts, which stay in the file</>}
-            decided="proposals naming a pair you had rejected, here or in Find duplicates (any such member was left out)"
+            decided="proposals you had rejected, or that put together a pair you had rejected here or in Find duplicates"
             unusableWhy="it named a code that is not in the codebook, or gave a code a name another one holds"
             onReview={onClose} undo="proposals" onClose={onClose}>
             {done?.replaced != null && done.replaced > 0 && (

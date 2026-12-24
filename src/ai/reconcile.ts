@@ -14,7 +14,7 @@ import { restore, type Redaction } from "./redact";
 import { renderMergePayload, type MergeCodeInput } from "./dedupe";
 import { norm } from "../contract/segments";
 import { styleSuffix } from "./style";
-import { pairKey } from "../sweep";
+import { actionKey, pairKey } from "../sweep";
 
 export interface CodeAction {
   code: string;
@@ -584,7 +584,7 @@ export function mergeFocusResults(
   };
   const freshMembers = new Set([
     ...fresh.clusters.flatMap(unrefused),
-    ...fresh.actions.filter((a) => a.action !== "merge" || !a.into || !refused.has(pairKey(a.code, a.into)))
+    ...fresh.actions.filter((a) => !refused.has(actionKey(a)))
       .map((a) => a.code),
   ]);
   // An answer that proposed something, none of which will land (every piece

@@ -435,7 +435,7 @@ const cleanAnswers = (v: unknown): Answer[] => rows(v)
   });
 const cleanDecision = (d: Decision): Decision => {
   const out = optText({ ...d, why: text(d.why),
-    source: str(d.source) ?? (typeof d.model === "string" ? "ai" : "you") }, ["pid", "model", "blind"]);
+    source: str(d.source) ?? (typeof d.model === "string" ? "ai" : "you") }, ["pid", "model", "blind", "action", "newName"]);
   for (const k of ["moved", "now"]) if (typeof out[k] !== "number") delete out[k];
   return out as unknown as Decision;
 };

@@ -2088,6 +2088,7 @@ function MapInner() {
       kind: "dismiss", codes: [a.code], source: a.source ?? "you",
       ...(a.model ? { model: a.model } : {}),
       why: a.rationale || `A proposed ${a.action}, rejected`,
+      ...(a.action !== "merge" ? { action: a.action, ...(a.newName ? { newName: a.newName } : {}) } : {}),
     });
     earcon.skip();
   };
@@ -2431,7 +2432,7 @@ function MapInner() {
         // map looking unchanged and unexplained
         const skipped = nC + nA + refusedN === 0 && !gone && !r.plan.unusable && !r.reviewed.length;
         const verdict = nC + nA === 0 && refusedN
-          ? "Nothing new: what the AI proposed named pairs you had rejected."
+          ? "Nothing new: you had already rejected what the AI proposed."
           : nC + nA === 0 && gone
           ? "Nothing landed: what the AI proposed was about codes renamed or deleted while it ran."
           : nC + nA === 0 && r.plan.unusable
@@ -2451,7 +2452,7 @@ function MapInner() {
         const haloIds = useStore.getState().codeClusters.filter((c) => !hadCids.has(c.cid)).map((c) => `halo:${c.cid}`);
         const show = haloIds.length ? haloIds : merged.fresh.actions.map((a) => a.code);
         patchJob({
-          done: verdict + cleared + (refusedN && nC + nA ? ` ${refusedN} left out: ${refusedN === 1 ? "a pair" : "pairs"} you had rejected.` : "") + missed, focus: codes,
+          done: verdict + cleared + (refusedN && nC + nA ? ` ${refusedN} left out: you had already rejected ${refusedN === 1 ? "it" : "them"}.` : "") + missed, focus: codes,
           ...(show.length ? {
             show,
             showLabel: haloIds.length
