@@ -156,7 +156,7 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   Find's candidates wait in the Suggest list and say "Find · model"; the Suggest
   choose list counts them apart ("5 waiting (2 from Find)").
 - **A reload mid-run** re-sends nothing. Each request is marked in localStorage
-  before it leaves (`ai/inflight.ts`) and cleared once its row is written; a mark
+  before it leaves (`ai/inflight.ts`) and cleared once its row is saved to disk; a mark
   left at the next boot becomes an AI log row with outcome `interrupted`, counted
   with the unfinished requests. Each mark carries its tab (an id in
   sessionStorage, which a reload keeps): a second tab opened on the same project

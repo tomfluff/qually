@@ -14,7 +14,7 @@ import { clearInflight, markInflight, type InflightCall } from "../ai/inflight";
 import { addTally, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
 import { earcon } from "../earcons";
 import { useStore } from "../state/store";
-import { activeKey } from "../state/persistence";
+import { activeKey, saveNow } from "../state/persistence";
 
 // The key the request now leaving was approved under. Set only while a
 // request's send() runs its synchronous start, where every gate reads it:
@@ -22,6 +22,10 @@ import { activeKey } from "../state/persistence";
 // in another tab between them cannot carry participant data elsewhere.
 let dispatching = "";
 export const runKey = () => dispatching;
+
+// A mark goes only once its row is on disk. A reload rejects the fetch while the
+// page is torn down, so the row below is written to a store nobody will save.
+const clearOnceSaved = (mark: string) => { saveNow().then(() => clearInflight(mark), () => { /* the next open logs it */ }); };
 
 export interface RunSpec {
   /** how many requests the approved plan sends */
@@ -115,7 +119,7 @@ export function useAiRun() {
           // stopped, so the run readout must not read it as finished
           ...(ctl.signal.aborted ? { outcome: "aborted" as const } : {}),
         });
-        clearInflight(mark); mark = "";
+        clearOnceSaved(mark); mark = "";
         if (ctl.signal.aborted) {
           // The answer came back as Stop was pressed. It is logged with what it
           // cost (above), and ignored: send() landed nothing. The request stays
@@ -141,7 +145,7 @@ export function useAiRun() {
       // the later ones never left. It was dispatched, so the data left
       // whether or not an answer came back (logAiIncomplete).
       if (i >= 0) useStore.getState().logAiIncomplete(e, { ...spec.call(i), runId: base.runId });
-      if (mark) clearInflight(mark);
+      if (mark) clearOnceSaved(mark);
       if (e instanceof AiError && e.usage) tally = addTally(tally, { costUsd: e.usage.costUsd });
       const stopped = (e as Error)?.name === "AbortError";
       if (!stopped) earcon.error();

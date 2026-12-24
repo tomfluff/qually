@@ -3,7 +3,7 @@
 // A request on the wire when the page went away is logged as interrupted when
 // its project is next opened — at boot or by a switch — once per log, and its
 // mark goes only once the project as opened already holds that row.
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 
 const mem = () => {
   const m = new Map<string, string>();
@@ -86,4 +86,30 @@ it("two requests of different runs in the same millisecond are two rows", () => 
   store.useStore.getState().loadProjectState({ aiLog: [{ ...call, runId: "run_1", at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" }] });
   expect(interrupted().map((r) => r.runId)).toEqual(["run_1", "run_2"]);
   expect(inflight.takeInflight(key).map((x) => x.id)).toEqual(["r2"]);
+});
+
+it("a request whose own row was saved is not logged again as interrupted", () => {
+  const key = persistence.activeKey();
+  localStorage.setItem("qually-ai-inflight", JSON.stringify({
+    d1: { project: key, at: "2026-12-18T03:00:00.000Z", call: { ...call, runId: "run_d" } } }));
+  store.useStore.getState().loadProjectState({ aiLog: [{ ...call, runId: "run_d", at: "2026-12-18T03:00:04.000Z", inTok: 1, outTok: 1, costUsd: 0 }] });
+  expect(interrupted()).toHaveLength(0);
+  expect(inflight.takeInflight(key)).toEqual([]);
+});
+
+it("a mark stays until its row is on disk: a reload fails the request while the page goes away", async () => {
+  const { useAiRun } = await import("./components/useAiRun");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  let land: () => void = () => {};
+  const save = vi.spyOn(persistence, "saveNow").mockImplementation(() => new Promise<void>((r) => { land = r; }));
+  let run: ReturnType<typeof useAiRun> | undefined;
+  renderToStaticMarkup(createElement(() => { run = useAiRun(); return null; }));
+  run!.start({ requests: 1, fingerprint: () => "", call: () => call, send: () => Promise.reject(new TypeError("Failed to fetch")) });
+  await tick();
+  expect(inflight.takeInflight(persistence.activeKey())).toHaveLength(1);
+  land();
+  await tick();
+  expect(inflight.takeInflight(persistence.activeKey())).toEqual([]);
+  save.mockRestore();
 });

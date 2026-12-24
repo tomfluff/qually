@@ -4168,8 +4168,12 @@ function logInterrupted() {
   if (!marks.length) return;
   const id = (r: { at: string; task: string; pid: string; model: string; runId?: string }) =>
     JSON.stringify([r.at, r.task, r.pid, r.model, r.runId]);
-  const saved = new Set(useStore.getState().aiLog.filter((r) => r.outcome === "interrupted").map(id));
-  const lost = marks.filter((x) => !saved.has(id({ ...x.call, at: x.at })));
+  const log = useStore.getState().aiLog;
+  const saved = new Set(log.filter((r) => r.outcome === "interrupted").map(id));
+  // or the row it was cleared for: saved, but the page went before the mark did.
+  // A run sends one request at a time, so its first row since is this one's
+  const lost = marks.filter((x) => !saved.has(id({ ...x.call, at: x.at })) && !(x.call.runId && log.some((r) =>
+    r.runId === x.call.runId && r.pid === x.call.pid && r.at > x.at)));
   for (const x of marks) if (!lost.includes(x)) clearInflight(x.id);
   if (lost.length) useStore.setState((st) => ({ aiLog: [...st.aiLog, ...lost.map((x) => ({
     ...x.call, at: x.at, inTok: 0, outTok: 0, costUsd: 0, outcome: "interrupted" as const,
