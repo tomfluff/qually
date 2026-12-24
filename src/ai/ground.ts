@@ -121,6 +121,8 @@ export function sanitizeGroundReply(
       if (quotes.length === 3) break;
     }
     if (r.quotes?.length && !quotes.length) continue;
+    // answered twice: an empty second answer does not wipe the quotes of the first
+    if (recs[it.sid]?.quotes.length && !quotes.length) continue;
     recs[it.sid] = { hash: groundHash(it.code, it.excerpt), quotes };
   }
   return recs;

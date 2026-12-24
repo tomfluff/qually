@@ -80,3 +80,9 @@ test("the hash binds code AND excerpt — either change invalidates", () => {
   expect(groundHash("zooming", "some excerpt")).not.toBe(h);
   expect(groundHash("magnification", "some excerpt edited")).not.toBe(h);
 });
+
+test("an item answered twice keeps its quotes when the other answer is empty", () => {
+  const some = { sid: 1, quotes: ["zoomed in"] }, none = { sid: 1, quotes: [] };
+  for (const reply of [[some, none], [none, some]])
+    expect(sanitizeGroundReply(items, reply, red)[1].quotes).toEqual(["zoomed in"]);
+});
