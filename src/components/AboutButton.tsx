@@ -179,7 +179,7 @@ export function AboutButton() {
                   <li><b>Minimap</b> (right edge): a zoomed-out map of the transcript — code density in the lanes, a faint view of the text lines, and amber ticks for near-balanced segments. Click or drag to navigate.</li>
                   <li><b>Video dock</b> (in the sidebar, under Events, until you undock it; it floats in zen mode and narrow windows): click a timecode chip to play from that moment; collapse for audio-only.</li>
                   <li><b>Settings:</b> zen mode, theme &amp; primary color, text sizes, line numbers, short/full speaker names, merge split lines, lane width, mixed-speaker badge size, what the hotbar shows, and where popup cards open.</li>
-                  <li>Drag the panel dividers to resize; drag lane bars past 5 and the text reflows.</li>
+                  <li>Drag the panel dividers to resize.</li>
                 </ul>
               </section>
 
