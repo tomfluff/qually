@@ -118,7 +118,7 @@ export function DecisionsSide() {
         </p>
       </div>
       {undone > 0 && (
-        <p className="dvNote">{undone} reversed — struck through below, still counted.</p>
+        <p className="dvNote">{undone} reversed — struck through below, left out of the counts.</p>
       )}
       {/* What the model proposed and what you did with it. The methods paragraph
           states these same numbers in prose, from the same function — this is
