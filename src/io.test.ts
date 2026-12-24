@@ -102,3 +102,10 @@ test("transcripts whose names differ only in case unzip to separate files", () =
   expect(names(["t/P01.csv", "t/p01.csv", "t/P01.csv", "t/P02.csv"]))
     .toEqual(["t/P01.csv", "t/p01 (2).csv", "t/P01 (3).csv", "t/P02.csv"]);
 });
+
+test("two project files picked together: the first is offered and the second is named as left out", async () => {
+  const named = (projectName: string) => JSON.stringify({ ...JSON.parse(S().exportProject()), projectName });
+  await expect(S().importFiles([csv("a.qually.json", named("A")), csv("b.qually.json", named("B"))]))
+    .rejects.toThrow(/b\.qually\.json .*one at a time/);
+  expect(S().pendingProject?.projectName).toBe("A");
+});

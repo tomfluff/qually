@@ -1519,7 +1519,7 @@ export const useStore = create<State>()(
         // undo stack like any other edit: one entry for the whole batch, pushed before
         // the first mutation. pushUndo also clears redoStack — a stale redo snapshot
         // would otherwise overwrite the import and silently delete the imported data.
-        let marked = false;
+        let marked = false, staged = false; // staged: this batch already offers a project file
         const mark = () => { if (!marked) { marked = true; get().pushUndo(); } };
         // Reading a file is async, and the Projects menu stays reachable meanwhile.
         // If another project was opened while one was read, stop: nothing below —
@@ -1537,7 +1537,10 @@ export const useStore = create<State>()(
             // a project file goes through the same one entry point; the modal confirms
             // before it replaces the workspace
             if (/\.json$/i.test(f.name)) {
-              set({ pendingProject: parseProject(text) });
+              const p = parseProject(text);
+              // one dialog, one file: a second one took the first's place unseen
+              if (staged) skipped.push(`${f.name} wasn't opened: project files open one at a time`);
+              else { staged = true; set({ pendingProject: p }); }
               continue;
             }
             const rows = parseCSV(text);
