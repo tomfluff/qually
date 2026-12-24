@@ -75,7 +75,7 @@ export async function findSimilarWithAi(opts: {
   key: string; model: string;
   focus: MergeCodeInput; book: { name: string; def: string }[];
   redaction: Redaction; signal?: AbortSignal;
-}): Promise<{ matches: SemanticMatch[]; usage: Usage }> {
+}): Promise<{ matches: SemanticMatch[]; unusable: number; usage: Usage }> {
   const { data, usage } = await callJson<{ matches: { code: string; band: string; why: string }[] }>({
     key: opts.key,
     model: opts.model,
@@ -85,10 +85,9 @@ export async function findSimilarWithAi(opts: {
     schema: SCHEMA,
     signal: opts.signal,
   });
-  return {
-    matches: sanitizeMatches(opts.focus.name, opts.book.map((c) => c.name), data.matches ?? [], opts.redaction),
-    usage,
-  };
+  const reply = data.matches ?? [];
+  const matches = sanitizeMatches(opts.focus.name, opts.book.map((c) => c.name), reply, opts.redaction);
+  return { matches, unusable: reply.length - matches.length, usage };
 }
 
 // The trust boundary: only codes we sent, never the focus code itself, one row

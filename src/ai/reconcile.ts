@@ -32,7 +32,9 @@ interface ClusterProposal {
   survivor: string; codes: string[]; newName?: string; rationale: string;
   source?: "you" | "wording" | "ai"; model?: string; // stamped on landing, as above
 }
-export interface ReconcilePlan { clusters: ClusterProposal[]; actions: CodeAction[] }
+export interface ReconcilePlan { clusters: ClusterProposal[]; actions: CodeAction[];
+  /** what was asked for and answered, but thrown away at the trust boundary */
+  unusable?: number }
 
 const SYSTEM = `You are helping a qualitative researcher consolidate a first-cycle inductive codebook so it is ready for reflexive thematic analysis. Each entry has a code name, an optional definition, and sample excerpts the researcher coded with it. Propose a revision plan in two parts:
 
@@ -133,8 +135,18 @@ export async function reconcileCodes(opts: {
   const actions = sanitizeActions(opts.codes, data.actions ?? [], opts.redaction, clusterNames)
     .filter((a) => !clustered.has(a.code)) // a clustered code gets no separate action
     .filter((a) => (a.action === "remove" ? asks.remove : asks.rename));
-  return { plan: { clusters, actions }, usage };
+  return { plan: { clusters, actions, unusable: unusableOf(data, asks, clusters, actions) }, usage };
 }
+
+// How much of what was asked for came back unusable. Not counted: an answer to
+// something you left unticked, a second word on a code a merge already took, a
+// "rename" that keeps the name.
+const unusableOf = (reply: Partial<ReconcilePlan>, asks: ReconcileAsks, clusters: ClusterProposal[], actions: CodeAction[]) => {
+  const clustered = new Set(clusters.flatMap((c) => c.codes));
+  const answered = (reply.actions ?? []).filter((a) => !clustered.has((a.code ?? "").trim())
+    && (a.action === "remove" ? asks.remove : asks.rename && a.newName?.trim() !== a.code?.trim()));
+  return (asks.merge ? (reply.clusters ?? []).length - clusters.length : 0) + answered.length - actions.length;
+};
 
 // The cluster trust boundary (doc invariants, testable without the network):
 // members must be real codes we sent; a code lands in at most one cluster
@@ -459,7 +471,7 @@ export async function reconcileFocus(opts: {
   }
   const reviewed = [...focusNames].filter((f) => echoCounts.get(f) === 1);
   const unreviewed = [...focusNames].filter((f) => echoCounts.get(f) !== 1);
-  return { plan: { clusters, actions }, reviewed, unreviewed, usage };
+  return { plan: { clusters, actions, unusable: unusableOf(data, asks, clusters, actions) }, reviewed, unreviewed, usage };
 }
 
 // Focus clusters, the stricter boundary (codex-reviewed rules): members must

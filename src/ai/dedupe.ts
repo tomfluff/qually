@@ -72,7 +72,7 @@ const SCHEMA = {
 
 export async function dedupeCodes(opts: {
   key: string; model: string; codes: MergeCodeInput[]; redaction: Redaction; signal?: AbortSignal;
-}): Promise<{ proposals: MergeProposal[]; usage: Usage }> {
+}): Promise<{ proposals: MergeProposal[]; unusable: number; usage: Usage }> {
   const { data, usage } = await callJson<{ proposals: MergeProposal[] }>({
     key: opts.key,
     model: opts.model,
@@ -82,7 +82,9 @@ export async function dedupeCodes(opts: {
     schema: SCHEMA,
     signal: opts.signal,
   });
-  return { proposals: sanitizeMergeReply(opts.codes, data.proposals ?? [], opts.redaction), usage };
+  const reply = data.proposals ?? [];
+  const proposals = sanitizeMergeReply(opts.codes, reply, opts.redaction);
+  return { proposals, unusable: reply.length - proposals.length, usage };
 }
 
 // The trust boundary, separated so it's testable without the network. A proposal

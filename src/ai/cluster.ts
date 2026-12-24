@@ -75,7 +75,7 @@ const SCHEMA = {
 export async function clusterCodes(opts: {
   key: string; model: string; codes: MergeCodeInput[]; redaction: Redaction;
   kind?: ClusterKind; signal?: AbortSignal;
-}): Promise<{ groups: ClusterGroup[]; usage: Usage }> {
+}): Promise<{ groups: ClusterGroup[]; unusable: number; usage: Usage }> {
   const { data, usage } = await callJson<{ groups: ClusterGroup[] }>({
     key: opts.key,
     model: opts.model,
@@ -86,7 +86,9 @@ export async function clusterCodes(opts: {
     schema: SCHEMA,
     signal: opts.signal,
   });
-  return { groups: sanitizeClusterReply(opts.codes, data.groups ?? [], opts.redaction), usage };
+  const reply = data.groups ?? [];
+  const groups = sanitizeClusterReply(opts.codes, reply, opts.redaction);
+  return { groups, unusable: reply.length - groups.length, usage };
 }
 
 // The trust boundary, testable without the network: only codes we actually sent

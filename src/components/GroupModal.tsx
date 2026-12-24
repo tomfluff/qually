@@ -77,7 +77,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     send: async (_i, { signal, runId }) => {
       const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
-      const { groups, usage } = await clusterCodes({
+      const { groups, unusable, usage } = await clusterCodes({
         key, model: model.id, codes, redaction: red,
         // the map's view wants a few broad shelves; theming wants usage groups
         kind: transient ? "areas" : "usage", signal,
@@ -96,7 +96,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
         logRunDecision(transient ? "areas" : "group",
           { codes: [...new Set(kept.flatMap((g) => g.codes))], moved: kept.length, model: model.id });
       }
-      return { got: { landed: kept.length }, usage };
+      return { got: { landed: kept.length, unusable }, usage };
     },
   };
   const undoRun = () => {
@@ -108,6 +108,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     <AiModal title={transient ? "Sort into areas" : "Group into themes"} busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name={name} noun={noun} {...runner.receipt(spec)} onClose={onClose}
+            unusableWhy="it held fewer than two codes that were sent"
             onReview={onClose} onUndo={canUndo ? undoRun : undefined}
             where={transient
               ? <>laid out on the map: shelves for finding codes worth regrouping. No code was renamed, merged or removed</>

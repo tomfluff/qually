@@ -55,7 +55,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
     send: async (_i, { signal, runId }) => {
       const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
-      const { proposals, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
+      const { proposals, unusable, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       // D3: a pair you rejected here or in Consolidate is not proposed again
       const refused = refusedPairs(useStore.getState().ledger);
@@ -63,7 +63,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
       if (fresh.length) {
         useStore.getState().setMergeProposals(fresh.map((x) => ({ ...x, model: model.id })), runId);
       }
-      return { got: { landed: fresh.length, skipped: proposals.length - fresh.length }, usage };
+      return { got: { landed: fresh.length, skipped: proposals.length - fresh.length, unusable }, usage };
     },
   };
   // the proposals are already in the list behind this dialog: Review is
@@ -79,6 +79,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
         {runState.phase === "ended" ? (
           <RunReceipt name="Find duplicates" noun={noun} {...runner.receipt(spec)}
             where={<>waiting in <b>Assist → Merge duplicates</b>. Nothing has changed yet: you merge or reject each one</>}
+            unusableWhy="it named a code that was not sent, or repeated a pair"
             decided="pairs you had rejected before, here or in Consolidate"
             reviewLabel="Review in Assist → Merge duplicates" onReview={review} undo="proposals" onClose={onClose} />
         ) : (

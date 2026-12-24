@@ -112,14 +112,14 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       let plan: ReconcilePlan; let usage: Usage;
       let fresh: { clusters: number; actions: number } | undefined;
-      let gone = 0;
+      let gone = 0, unusable = 0;
       let meta: { replaced: number; unreviewed: string[]; model?: string } | undefined;
       if (focusMode) {
         const r = await reconcileFocus({
           key, model: model.id, focus: codes, context: contextCodes, redaction: red, asks, signal,
         });
         if (signal.aborted) return { got: {}, usage: r.usage };
-        usage = r.usage;
+        usage = r.usage; unusable = r.plan.unusable ?? 0;
         const st = useStore.getState();
         // only the exactly-once-reviewed set may evict pending work — an
         // omitted code's pending proposal survives the model's oversight
@@ -134,7 +134,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       } else {
         const r = await reconcileCodes({ key, model: model.id, codes, redaction: red, asks, signal });
         if (signal.aborted) return { got: {}, usage: r.usage };
-        plan = r.plan; usage = r.usage;
+        plan = r.plan; usage = r.usage; unusable = r.plan.unusable ?? 0;
       }
       // report what THIS run produced; the merged plan (with pre-existing
       // pending work) still goes to the map via onPlan
@@ -154,7 +154,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
       const stale = (drop.stale ?? 0) + (drop.staleClusters ?? 0) + gone;
       const kC = Math.max(0, nC - drop.clusters - (drop.staleClusters ?? 0)), kA = Math.max(0, nA - drop.actions - (drop.stale ?? 0));
       setDone({ clusters: kC, actions: kA, ...(meta ? { replaced: meta.replaced, unreviewed: meta.unreviewed.length } : {}) });
-      return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions, unusable: stale }, usage };
+      return { got: { landed: kC + kA, skipped: drop.clusters + drop.actions, unusable: unusable + stale }, usage };
     },
   };
 
@@ -166,7 +166,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
               {done.actions} rename/reject{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
               changed yet, and “remove” only rejects a code's excerpts — the data stays in the file</>}
             decided="proposals naming a pair you had rejected, here or in Find duplicates (any such member was left out)"
-            unusableWhy="it named a code renamed or deleted while it ran, or renamed one onto a name another code holds"
+            unusableWhy="it named a code that is not in the codebook, or gave a code a name another one holds"
             onReview={onClose} undo="proposals" onClose={onClose}>
             {done?.replaced != null && done.replaced > 0 && (
               <div className="settings-note">Replaced {done.replaced} pending proposal{done.replaced === 1 ? "" : "s"} that touched the reviewed codes.</div>

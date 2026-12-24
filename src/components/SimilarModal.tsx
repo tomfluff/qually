@@ -43,10 +43,10 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
     send: async (_i, { signal }) => {
       const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
-      const { matches, usage } = await findSimilarWithAi({ key, model: model.id, focus, book, redaction: red, signal });
+      const { matches, unusable, usage } = await findSimilarWithAi({ key, model: model.id, focus, book, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       onMatches(matches, usage.costUsd);
-      return { got: { landed: matches.length }, usage };
+      return { got: { landed: matches.length, unusable }, usage };
     },
   };
 
@@ -55,8 +55,9 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
       {runState.phase === "ended" ? (
         <RunReceipt name="Find similar codes" noun={noun} {...runner.receipt(spec)}
           where={<>in the map panel beside “{focus.name}”, for you to review. Nothing was merged or regrouped</>}
+          unusableWhy="it named a code that was not sent, or repeated one"
           onReview={onClose} onClose={onClose}>
-          {runState.end?.kind === "done" && runState.tally.landed === 0 && (
+          {runState.end?.kind === "done" && runState.tally.landed + runState.tally.unusable === 0 && (
             <p className="about-lede">This code may be doing its own work.</p>
           )}
         </RunReceipt>

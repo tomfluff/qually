@@ -2387,6 +2387,8 @@ function MapInner() {
           ? "Nothing new: what the AI proposed named pairs you had rejected."
           : nC + nA === 0 && gone
           ? "Nothing landed: what the AI proposed was about codes renamed or deleted while it ran."
+          : nC + nA === 0 && r.plan.unusable
+          ? "Nothing landed: what the AI proposed did not match your codebook."
           : nC + nA === 0
           ? `No changes proposed: the AI reads ${focus.length === 1 ? "this code" : "these codes"} as already belonging where ${focus.length === 1 ? "it is" : "they are"}.`
           : `${nC} merge proposal${nC === 1 ? "" : "s"} and ${nA} rename or reject${nA === 1 ? "" : "s"}, on the map now. Each waits for you.`;
@@ -2409,7 +2411,7 @@ function MapInner() {
           } : {}),
         });
         if (nC) setViewOverride("reconcile");
-        return { got: { landed: nC + nA, unusable: r.unreviewed.length + gone
+        return { got: { landed: nC + nA, unusable: r.unreviewed.length + gone + (r.plan.unusable ?? 0)
           + ("stale" in drop ? drop.stale ?? 0 : 0) + ("staleClusters" in drop ? drop.staleClusters ?? 0 : 0) }, usage: r.usage };
       },
     };
