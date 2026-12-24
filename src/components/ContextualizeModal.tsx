@@ -103,6 +103,9 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
         key, model: model.id, lines, brief, redaction: red, context, sections, markers, offset, signal,
       });
       if (signal.aborted) return { got: {}, usage };
+      // an answer with nothing usable in it replaces nothing: what an earlier
+      // run left waiting stays, as the receipt says ("Nothing landed")
+      if (dropped && !Object.keys(flags).length) return { got: { unusable: dropped }, usage };
       // every sent, rewritable line is recorded as read at its current text,
       // so an earlier run's leftovers on those lines are replaced, not stacked
       // (a re-read on purpose: the brief may have changed since the last one)
