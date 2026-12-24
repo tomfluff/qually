@@ -252,3 +252,43 @@ test("folding a live code into one set aside brings that one back, so nothing is
   S().mergeCode("Alpha", "Beta");
   expect(S().codebook.Beta.parked).toBe(true);
 });
+
+// Each of these changes what an undo snapshot carries. Taking no step of their
+// own, they were swept away with the coding before them by one Ctrl+Z.
+test("a new code, a colour and a pin are undo steps of their own", () => {
+  S().ensureCode("Alpha");
+  S().selectLine(1); S().applyCode("Alpha");
+  const color = S().codebook.Alpha.color;
+
+  S().ensureCode("Beta");
+  S().undo();
+  expect(Object.keys(S().codebook)).toEqual(["Alpha"]);
+  expect(S().segments).toHaveLength(1);
+
+  // the picker's custom colour fires per movement: one step for the lot
+  S().setColor("Alpha", "#101010"); S().setColor("Alpha", "#202020");
+  S().undo();
+  expect(S().codebook.Alpha.color).toBe(color);
+  expect(S().segments).toHaveLength(1);
+
+  S().togglePin("Alpha");
+  S().undo();
+  expect(S().hotbar.pinned).toEqual([]);
+  expect(S().segments).toHaveLength(1);
+
+  S().addMarker("P01", { t: 1, code: "note", label: "" });
+  S().setMarkerColor("note", "#101010"); S().setMarkerColor("note", "#202020");
+  S().undo();
+  expect(S().ui.markerColors).toEqual({});
+  expect(S().markers).toHaveLength(1);
+});
+
+test("undo leaves the hotbar's mode as you set it", () => {
+  S().ensureCode("Alpha"); S().setHotbarMode("auto");
+  S().selectLine(1); S().applyCode("Alpha");
+  S().setHotbarMode("pinned");
+  S().undo();
+  expect(S().segments).toHaveLength(0);
+  expect(S().hotbar.mode).toBe("pinned");
+  S().setHotbarMode("auto");
+});

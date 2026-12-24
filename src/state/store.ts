@@ -1326,7 +1326,9 @@ function restore(get: () => State, set: (p: Partial<State>) => void, o: Snap) {
     const typedAfter = o.seq !== undefined && (typedAt.get(x.sid) ?? -1) >= o.seq;
     return live === undefined || live === x.notes || !typedAfter ? x : { ...x, notes: live };
   });
-  const next = { ...cur, segments, codebook: o.codebook, hotbar: o.hotbar };
+  // the pins are history; auto or pinned is a setting nothing undoable changes
+  const hotbar = { ...o.hotbar, mode: cur.hotbar.mode };
+  const next = { ...cur, segments, codebook: o.codebook, hotbar };
   let sel: Selection = o.sel
     ? { pid: o.sel.pid, anchor: o.sel.anchor, head: o.sel.head, lines: new Set<number>(o.sel.lines) }
     : cur.selection; // a snapshot from before selections were tracked
@@ -1346,7 +1348,7 @@ function restore(get: () => State, set: (p: Partial<State>) => void, o: Snap) {
   if (isTranscriptView(active)) saved[active] = sel;            // and what we restore, EMPTY OR NOT
 
   set({
-    segments, codebook: o.codebook, hotbar: o.hotbar,
+    segments, codebook: o.codebook, hotbar,
     // a snapshot from before events existed carries none — keep what's on screen
     // rather than wiping the transcript's markers on an old undo entry
     markers: o.markers ?? cur.markers,
@@ -1743,7 +1745,12 @@ export const useStore = create<State>()(
         set({ ...pruneGrounds(get()), hotbarCache: hotbarCodes(get()) });
       },
 
-      ensureCode: (code) => ensureCode(get, set, code),
+      // a new code is its own undo step: snapshots carry the codebook, so without
+      // one the next Ctrl+Z would take the code along with an older change
+      ensureCode: (code) => {
+        if (!Object.keys(get().codebook).some((c) => norm(c) === norm(code))) get().pushUndo();
+        return ensureCode(get, set, code);
+      },
       createDefined: (code, def) => {
         const name = ensureCode(get, set, code);
         const cur = get().codebook[name];
@@ -2669,11 +2676,11 @@ export const useStore = create<State>()(
         set({ ui: { ...get().ui, markerColors: colors } });
       },
 
-      // Recolour one event type. Like setColor for a code: no undo entry (it's a
-      // display choice, not coding), but redo must go — a stale redo snapshot
-      // would otherwise walk back over it.
-      setMarkerColor: (key, color) =>
-        set({ ui: { ...get().ui, markerColors: { ...get().ui.markerColors, [key]: color } }, redoStack: [] }),
+      // Recolour one event type: one undo step for the whole pick, like setColor.
+      setMarkerColor: (key, color) => {
+        get().pushUndo("marker-color:" + key);
+        set({ ui: { ...get().ui, markerColors: { ...get().ui.markerColors, [key]: color } } });
+      },
 
       deleteMarker: (mid) => {
         if (!get().markers.some((m) => m.mid === mid)) return;
@@ -2912,9 +2919,9 @@ export const useStore = create<State>()(
         return toCSV(rows, ["pid", "line_id", "timestamp", "speaker", "field", "original", "corrected"]);
       },
 
-      // These three mutate snapshotted state without an undo entry (notes are per-
-      // keystroke; colors/defs are minor), but they MUST invalidate redo: a stale
-      // redo snapshot would otherwise overwrite the edit and resurrect undone coding.
+      // These two mutate snapshotted state per drag-move, under the one undo entry
+      // the caller pushed, but they MUST invalidate redo: a stale redo snapshot
+      // would otherwise overwrite the edit and resurrect undone coding.
       setStretchRange: (i, start, end) =>
         set({ stretches: get().stretches.map((x, k) => k === i ? { ...x, start, end } : x), redoStack: [] }),
       setSegmentRange: (sid, start, end) =>
@@ -3672,7 +3679,12 @@ export const useStore = create<State>()(
       },
       // a colour chosen by hand is LOCKED: a later recolour pass can be asked to
       // keep these and colour the generated ones around them
-      setColor: (code, color) => set({ codebook: { ...get().codebook, [code]: { ...get().codebook[code], color, colorLock: true } }, redoStack: [] }),
+      // (one undo step per code however many colours the picker tried on the way:
+      // its custom field fires on every movement)
+      setColor: (code, color) => {
+        get().pushUndo("color:" + code);
+        set({ codebook: { ...get().codebook, [code]: { ...get().codebook[code], color, colorLock: true } } });
+      },
 
       // Recolour the whole codebook so that no two codes appearing on the same
       // line share a colour (codeColors.ts does the graph colouring). Undoable —
@@ -3961,12 +3973,14 @@ export const useStore = create<State>()(
       togglePin: (code) => {
         const p = get().hotbar.pinned;
         const pinned = p.includes(code) ? p.filter((c) => c !== code) : [...p, code];
-        // hotbar is snapshotted, so a stale redo would drop the pin again
-        set({ hotbar: { ...get().hotbar, pinned }, redoStack: [] });
+        get().pushUndo(); // the pins are snapshotted: see ensureCode
+        set({ hotbar: { ...get().hotbar, pinned } });
         if (get().hotbar.mode === "pinned") set({ hotbarCache: hotbarCodes(get()) });
       },
       refreshHotbar: () => set({ hotbarCache: hotbarCodes(get()) }),
 
+      // `sectionRun`: consecutive pushes with the same key are one step (a run's
+      // requests, one colour pick)
       pushUndo: (sectionRun) => {
         const s = get();
         const top = s.undoStack.at(-1);
