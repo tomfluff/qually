@@ -327,6 +327,16 @@ const LOOSE = "\u0000loose";
 // the box React Flow measures. Fitted evenly, the first capsule's verdict sat
 // under the bar.
 const FIT = { padding: { top: "100px", x: 0.15, bottom: 0.15 } } as const;
+// The revision plan stands on the canvas too, at whichever side it was dragged
+// to: a fit leaves that side to it, or the first group lands underneath.
+// Nothing when there is no plan, or it is folded into the room FIT keeps on top.
+const besidePlan = (canvas: HTMLElement | null) => {
+  const plan = canvas?.querySelector(".mapPlan")?.getBoundingClientRect(), c = canvas?.getBoundingClientRect();
+  if (!plan || !c || plan.bottom < c.top + 100) return {};
+  const px = (n: number) => `${Math.round(n) + 24}px` as const;
+  return { padding: { ...FIT.padding, ...(plan.left + plan.right < c.left + c.right
+    ? { left: px(plan.right - c.left) } : { right: px(c.right - plan.left) }) } };
+};
 
 // Four targets, not a cycle: the old button stepped to "the next corner", so
 // putting the minimap somewhere meant clicking until it landed there. Each
@@ -2491,7 +2501,7 @@ function MapInner() {
         if (tries++ < 12) settleFrame.current = requestAnimationFrame(tick);
         return;
       }
-      void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1 });
+      void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1, ...besidePlan(canvasRef.current) });
       // the chips inside also carry the selection, so the answer is legible
       // the moment the camera lands
       const pick = new Set(live.flatMap((n) =>
@@ -3228,7 +3238,8 @@ function MapInner() {
             onNodeDoubleClick={onNodeDoubleClick}
             onNodeContextMenu={onNodeContextMenu}
             onPaneContextMenu={onPaneContextMenu}>
-            <Controls showInteractive={false} fitViewOptions={FIT} />
+            <Controls showInteractive={false} fitViewOptions={FIT}
+              onFitView={() => { void fitView({ ...FIT, ...besidePlan(canvasRef.current) }); }} />
             {/* the MiniMap re-scans the store on every write; unmounting it for
                 the duration of a box-drag costs one render at gesture start/end
                 instead of aggregate scans per membership change (codex consult) */}
@@ -3653,7 +3664,7 @@ function MapInner() {
                 }
                 if (slot && useStore.getState().resetMapLayout(slot)) {
                   earcon.settle();
-                  requestAnimationFrame(() => fitView({ duration: 200, ...FIT }));
+                  requestAnimationFrame(() => fitView({ duration: 200, ...FIT, ...besidePlan(canvasRef.current) }));
                 }
               }}>Re-layout</button>
             <button className="btn" onClick={() => setConfirmRelayout(null)}>Cancel</button>
