@@ -1011,8 +1011,9 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
   // drafted against a definition you have since changed: still acceptable,
   // but it answers an older question, and that has to be visible in words
   const stale = current !== draft.prev;
-  // before the verdict, while this card is still in the document
-  const next = () => cardRef.current && refocusNeighbour(cardRef.current, ".defDraft", ".nActs button", ".bSideHead");
+  // before the verdict, while this card is still in the document; from the button
+  // pressed, so Reject moves on to the next Reject and never to an Accept
+  const next = (from: HTMLElement | null) => from && refocusNeighbour(from, ".defDraft", ".nActs button", ".bSideHead");
   const quit = () => {
     setEditing(false); onEditing(false);
     requestAnimationFrame(() => editRef.current?.focus());
@@ -1031,7 +1032,7 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
           saveLabel="Accept" onCancel={quit}
           onSave={(t) => {
             if (!t) { announce("Write a definition, or Cancel to keep the draft waiting."); return; }
-            next();
+            next(cardRef.current);
             setEditing(false); onEditing(false);
             useStore.getState().acceptDefDraft(code, t);
           }} />
@@ -1043,11 +1044,11 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
           <div className="nFoot">
             <span className="nActs">
               <button className="nBtn pri" aria-label={`Accept the draft for “${code}”`}
-                onClick={() => { next(); useStore.getState().acceptDefDraft(code); }}>Accept</button>
+                onClick={(e) => { next(e.currentTarget); useStore.getState().acceptDefDraft(code); }}>Accept</button>
               <button className="nBtn" ref={editRef} aria-label={`Edit, then accept the draft for “${code}”`}
                 onClick={() => { setEditing(true); onEditing(true); }}>Edit, then accept</button>
               <button className="nBtn" aria-label={`Reject the draft for “${code}”`}
-                onClick={() => { next(); useStore.getState().rejectDefDraft(code); }}>Reject</button>
+                onClick={(e) => { next(e.currentTarget); useStore.getState().rejectDefDraft(code); }}>Reject</button>
             </span>
           </div>
         </>
