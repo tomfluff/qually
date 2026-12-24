@@ -13,7 +13,7 @@ import { clampEventHeight, EVENT_H, useStore } from "../state/store";
 import { useMarkers } from "../useMarkers";
 import { fmtLike, markerColor, markerKey, type Marker } from "../markers";
 import { openColorPicker } from "../colorPicker";
-import { useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
+import { useClampToViewport, useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
 import { Icon } from "./Icon";
 
 // How much taller a sidebar panel may grow by taking from the code list: down
@@ -137,13 +137,16 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
   // renaming re-keys the group rows, so the opener can be gone on close
   useMenuFocus(ref, { home: ".eventList" });
   const arrows = useMenuArrows(ref);
+  // the events sit at the bottom of the sidebar, so this opens where there is
+  // least room below; the rename form is taller than the menu, hence `renaming`
+  useClampToViewport(ref, [x, y, renaming, fs]);
   const commit = () => {
     useStore.getState().renameMarkerType(evkey, name);
     onClose();
   };
   return (
     <div className="ctxmenu" ref={ref} role="menu" aria-label={`Event type ${evkey}`} onKeyDown={arrows}
-      style={{ left: Math.min(x, window.innerWidth - 240), top: y, fontSize: fs }}>
+      style={{ left: x, top: y, fontSize: fs }}>
       <div className="ctxhead">{evkey}</div>
       {!renaming ? (
         <button role="menuitem" onClick={() => setRenaming(true)}>

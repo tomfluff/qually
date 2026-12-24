@@ -29,3 +29,7 @@ test("Ctrl+C copies the selected lines in the language being read", () => {
   const onCopy = app.slice(app.indexOf("const onCopy"), app.indexOf('addEventListener("copy"'));
   expect(onCopy).toContain("linesOf(s.transcripts, s.ui.lang, s.active)");
 });
+
+test("the event type menu is kept on screen, and again when it grows into the rename form", () => {
+  expect(src("./components/EventList.tsx")).toMatch(/useClampToViewport\(ref, \[x, y, renaming, fs\]\)/);
+});
