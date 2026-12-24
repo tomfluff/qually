@@ -1286,6 +1286,16 @@ function foldTwins(segments: Segment[]): Segment[] {
   return [...out.values()];
 }
 
+// And for events, by the rule that refuses adding one twice; one a recorder
+// wrote more beside is not the same event.
+function foldMarkers(list: Marker[]): Marker[] {
+  const seen = new Set<string>();
+  return list.filter((m) => {
+    const k = JSON.stringify([markerIdent(m), m.detail]);
+    return !seen.has(k) && !!seen.add(k);
+  });
+}
+
 // The same for sections: an edit that leaves one on the lines and label of
 // another keeps one of them, and a settled one answers a proposal still waiting.
 // A rejection is memory, drawn nowhere, and never a duplicate.
@@ -2732,7 +2742,7 @@ export const useStore = create<State>()(
         const cur = get().markers.find((m) => m.mid === mid);
         if (!cur || cur.label === label) return; // no change, no undo entry
         get().pushUndo();
-        set({ markers: get().markers.map((m) => m.mid === mid ? { ...m, label } : m) });
+        set({ markers: foldMarkers(get().markers.map((m) => m.mid === mid ? { ...m, label } : m)) });
         earcon.mark();
       },
       // An event written IN the app (add-event modal), not from a file. event:"marker"
@@ -2759,7 +2769,7 @@ export const useStore = create<State>()(
         const next = { ...cur, t: m.t, code: m.code.trim(), label: m.label.trim() };
         if (next.t === cur.t && next.code === cur.code && next.label === cur.label) return; // no change, no undo entry
         get().pushUndo();
-        set({ markers: get().markers.map((x) => x.mid === mid ? next : x) });
+        set({ markers: foldMarkers(get().markers.map((x) => x.mid === mid ? next : x)) });
         earcon.mark();
         announce("Event updated");
       },
@@ -2773,7 +2783,7 @@ export const useStore = create<State>()(
         if (!name || name === from) return;
         get().pushUndo();
         const s = get();
-        set({ markers: s.markers.map((x) => markerKey(x) === from ? { ...x, code: name } : x) });
+        set({ markers: foldMarkers(s.markers.map((x) => markerKey(x) === from ? { ...x, code: name } : x)) });
         const colors = { ...get().ui.markerColors };
         if (from in colors && !(name in colors)) { colors[name] = colors[from]; }
         delete colors[from];

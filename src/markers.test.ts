@@ -279,3 +279,20 @@ test("event types get different colours, and recolouring one leaves the others",
   // more types than colours: every one still has a colour
   expect(Object.values(markerColorsOf(mk([...types, "a", "b"]), {})).every((c) => /^#/.test(c))).toBe(true);
 });
+
+test("an event edited or retyped into one already there becomes one event", () => {
+  const s = () => useStore.getState();
+  const m = { pid: "P1", event: "marker", detail: "", raw: {} };
+  const both = [{ ...m, mid: 1, code: "a", label: "x", t: 5 }, { ...m, mid: 2, code: "b", label: "x", t: 5 }];
+  useStore.setState({ markers: both });
+  s().renameMarkerType("b", "a");
+  expect(s().markers.map((x) => x.mid)).toEqual([1]);
+  s().undo();
+  expect(s().markers).toHaveLength(2);
+  s().updateMarker(2, { t: 5, code: "a", label: "x" });
+  expect(s().markers).toHaveLength(1);
+  // what a recorder wrote beside it is not thrown away
+  useStore.setState({ markers: [both[0], { ...both[1], detail: "screen 2" }] });
+  s().renameMarkerType("b", "a");
+  expect(s().markers).toHaveLength(2);
+});
