@@ -401,7 +401,7 @@ export function FindModal({ initialCodes = [], onClose }: {
   return (
     <AiModal title="Find passages" busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
-        <RunReceipt unusableWhy="it named a line or a code that was not sent" name="Find passages" noun={noun}
+        <RunReceipt unusableWhy="it named a line or a code that was not sent for coding, or repeated an answer" name="Find passages" noun={noun}
           where={<>waiting in <b>Assist → Suggest codes</b></>}
           {...runner.receipt(spec)} reviewLabel="Review in Assist → Suggest codes" onReview={review} undo="segments" onClose={onClose}>
           {/* naming before seeing evidence is the cost of this mode; undoing

@@ -138,7 +138,7 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   pairs, Consolidate (whole codebook) its pending plan and placements, Group and
   Sort into areas their layout. "Nothing landed" stays true.
 - **Unusable answers are explained per feature** (`unusableWhy` on the receipt):
-  Suggest and Find name a line or code not sent; Scan quotes words not in the
+  Suggest and Find name a line or code not sent for coding, or repeat an answer; Scan quotes words not in the
   line; Contextualize a quote not found once, or a term not in the brief; Ground
   codes quotes words not in the excerpt (the segment keeps the grounding it had,
   and stays eligible); Find duplicates, Find similar, Group, Sort into areas and
