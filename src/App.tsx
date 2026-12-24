@@ -3,7 +3,7 @@
 import { useEffect, useState, useLayoutEffect } from "react";
 import { installScrollSpeed } from "./scrollSpeed";
 import { setSounds, setVolume } from "./earcons";
-import { useStore, isTranscriptView } from "./state/store";
+import { linesOf, useStore, isTranscriptView } from "./state/store";
 import { Toolbar } from "./components/Toolbar";
 import { Tabs } from "./components/Tabs";
 import { CodeSidebar } from "./components/CodeSidebar";
@@ -369,9 +369,9 @@ export function App() {
       if (document.querySelector(".pop")) return; // an open segment popover copies itself
       const s = useStore.getState();
       if (!isTranscriptView(s.active) || s.selection.pid !== s.active || !s.selection.lines.size) return;
-      const tr = s.transcripts[s.active];
-      if (!tr) return;
-      const sel = tr.lines.filter((l) => s.selection.lines.has(l.id));
+      // the reading language, like the segment popover's copy: what is pasted
+      // has to be what was on screen
+      const sel = linesOf(s.transcripts, s.ui.lang, s.active).filter((l) => s.selection.lines.has(l.id));
       if (!sel.length) return;
       e.clipboardData?.setData("text/plain", speakerGroupedText(sel));
       e.preventDefault();
