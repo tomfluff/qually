@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MergeList } from "./components/AssistView";
 import { AskList } from "./components/AskPanel";
 import { modelName } from "./ai/openai";
 import { useStore, type Answer } from "./state/store";
@@ -109,4 +110,18 @@ test("the Assist menu counts what waits in Merge duplicates and Definitions", ()
   expect(tabs).toMatch(/out\.merge = `\$\{pairs\} to review`/);
   expect(tabs).toMatch(/out\.describe = drafts \? `\$\{drafts\} to review` : `\$\{undef\} without one`/);
   expect(tabs).toMatch(/x\.status === "candidate" && transcripts\[x\.pid\]/);
+});
+
+// Merging into a set-aside code takes live excerpts out of the working codebook
+// (the rename box warns about exactly this); the proposal did not say so
+test("a proposal that touches a set-aside code says so", () => {
+  const list = (parked: string) => renderToStaticMarkup(createElement(MergeList, {
+    proposals: [{ from: "tiny text", into: "small text", rationale: "", tier: "same" }] as never,
+    codebook: Object.fromEntries(["tiny text", "small text"].map((c) => [c, { color: "", def: "", status: "accepted", parked: c === parked }])),
+    onAccept: () => {}, onReject: () => {}, onFlip: () => {},
+  }));
+  expect(list("small text")).toContain("“small text” is set aside, so these excerpts leave the working codebook.");
+  expect(list("tiny text")).toContain("set aside");
+  expect(list("tiny text")).not.toContain("leave the working codebook");
+  expect(list("")).not.toContain("set aside");
 });

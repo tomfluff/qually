@@ -797,9 +797,9 @@ function focusPanel() {
 
 // The merge proposals, each a pair the AI thinks is one concept. Accept runs the
 // undoable mergeCode; the swap flips which code survives before you commit.
-function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
+export function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
   proposals: State["mergeProposals"];
-  codebook: Record<string, { color: string; def: string; status: string }>;
+  codebook: State["codebook"];
   onAccept: (p: State["mergeProposals"][number]) => void;
   onReject: (p: MergeProposal) => void;
   onFlip: (p: MergeProposal) => void;
@@ -815,6 +815,7 @@ function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
   const swatch = (code: string) => (
     <span className="mSw" style={{ background: codebook[code]?.color || "#999" }} />
   );
+  const aside = (code: string) => codebook[code]?.parked && <span className="mTier">set aside</span>;
   return (
     <div className="mList">
       {proposals.map((p) => {
@@ -822,15 +823,19 @@ function MergeList({ proposals, codebook, onAccept, onReject, onFlip }: {
         return (
           <div key={`${p.from}|${p.into}`} className="mProp">
             <div className="mPair">
-              <span className="mCode mDrop">{swatch(from)}{from}</span>
+              <span className="mCode mDrop">{swatch(from)}{from}</span>{aside(from)}
               <button className="mSwap" onClick={() => onFlip(p)} aria-label="Swap which code is kept"
                 title="Swap which code is kept"><Icon name="arrows-exchange" size={16} /></button>
-              <span className="mCode mKeep">{swatch(into)}{into}<span className="mKeepTag">kept</span></span>
+              <span className="mCode mKeep">{swatch(into)}{into}<span className="mKeepTag">kept</span></span>{aside(into)}
               {/* the confident tier is the unmarked default; only the softer one is labelled */}
               {p.tier === "overlap" && <span className="mTier">worth considering</span>}
             </div>
             <Provenance model={p.model} at={p.at} />
             {p.rationale && <div className="mWhy">{p.rationale}</div>}
+            {/* said, not blocked: Swap keeps the other one */}
+            {codebook[into]?.parked && !codebook[from]?.parked && (
+              <div className="mWhy"><span className="defStale">“{into}” is set aside, so these excerpts leave the working codebook.</span></div>
+            )}
             {/* refocus first: the verdict unmounts this card under the keyboard */}
             <div className="mActs">
               <button className="nBtn pri" aria-label={`Merge “${from}” into “${into}”`}
@@ -1132,7 +1137,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
   candidates: Segment[];
   groupBy: "transcript" | "code";
   transcripts: Record<string, { lines: { id: number; speaker: string; text: string }[] }>;
-  codebook: Record<string, { color: string; def: string; status: string }>;
+  codebook: State["codebook"];
   pidOrder: string[];
 }) {
   const setStatus = useStore((s) => s.setStatus);
@@ -1250,6 +1255,7 @@ function SuggestList({ candidates, groupBy, transcripts, codebook, pidOrder }: {
         {...holdFocus(key)}>
         <div className="mPair" style={{ marginBottom: 4 }}>
           <span className="mCode"><span className="mSw" style={{ background: codebook[s.code]?.color || "#999" }} />{s.code}</span>
+          {codebook[s.code]?.parked && <span className="mTier">set aside</span>}
           <span className="nRef">{s.runId && findRuns.has(s.runId) ? `Find · ${s.proposedBy}` : s.proposedBy}</span>
         </div>
         <div className="nLine">{ex?.excerpt || "(excerpt unavailable)"}</div>
