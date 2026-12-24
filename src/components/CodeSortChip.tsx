@@ -15,7 +15,7 @@ export function CodeSortChip({ value, onChange }: {
   return (
     <button className="sortchip"
       onClick={() => { onChange(next.id); announce(`Sorted by ${next.label}`); }}
-      title={`Sorted by ${current.label} — switch to ${next.label}`}
+      title={`Sort by: ${next.label}`}
       aria-label={`Sorted by ${current.label}. Switch to ${next.label}.`}>
       {current.label}
     </button>

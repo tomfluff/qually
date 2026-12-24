@@ -57,9 +57,8 @@ function CoderPrompt() {
           <button className="btn iconbtn" onClick={() => done(null)} title="Not now (Esc)"><Icon name="x" size={16} /></button>
         </div>
         <p className="about-lede">
-          Your name is written as <code>proposed_by</code> on every segment you code — it's how your
-          coding is told apart from a second coder's in the export. Set it now, or code as{" "}
-          <code>(default)</code> and decide later (the chip and export will remind you).
+          Your name is saved with every segment you code, so two coders can be told apart.
+          You can add or change it later.
         </p>
         <label className="signfield"><span>Your name</span>
           <input className="signinput" autoFocus value={name} placeholder="Your name"
@@ -68,7 +67,7 @@ function CoderPrompt() {
         </label>
         <div className="imp-actions">
           <button className="btn primary" disabled={!name.trim()} onClick={() => done(name)}>Save</button>
-          <button className="btn" onClick={() => done(null)}>Not now — code as (default)</button>
+          <button className="btn" onClick={() => done(null)}>Not now</button>
         </div>
       </div>
     </div>
@@ -88,7 +87,7 @@ function CoderChip() {
   if (editing) {
     return (
       <input className="coderchip-edit" autoFocus value={coderName} placeholder="Your name"
-        aria-label="Your name — stamped on every segment you code"
+        aria-label="Your name"
         onChange={(e) => setUi({ coderName: e.target.value })}
         onBlur={() => { setEditing(false); claimUnattributed(); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }} />
@@ -97,9 +96,9 @@ function CoderChip() {
   return (
     <button className={"btn iconlabel coderchip" + (name ? "" : " unset")} onClick={() => setEditing(true)}
       title={name
-        ? `Coding as "${name}" — the name written as proposed_by on every segment you code. Click to change.`
-        : "No name set — your segments are signed (default). Click to sign them as you."}>
-      <Icon name="pencil" size={14} /> <span className="blabel">{name || "(default)"}</span>
+        ? `Coding as ${name}. Click to change.`
+        : "Your coding is unsigned. Click to add your name."}>
+      <Icon name="pencil" size={14} /> <span className="blabel">{name || "Add your name"}</span>
     </button>
   );
 }
@@ -184,12 +183,12 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
 
   // files parked behind a confirmation modal (project open, coded re-import)
   const pendingCount = useStore(countPending);
-  // once every modal is resolved the "awaiting" status is stale either way
+  // once every modal is resolved the "need your decision" status is stale either way
   // (cancelled: nothing happened; confirmed: the workspace itself shows it)
   useEffect(() => {
-    if (!pendingCount) setStatus((cur) => (cur.endsWith("awaiting your decision") ? "" : cur));
+    if (!pendingCount) setStatus((cur) => (cur.endsWith("your decision") ? "" : cur));
   }, [pendingCount]);
-  // "imported 3 file(s)" is about the project it happened in; the toolbar
+  // "Imported 3 files" is about the project it happened in; the toolbar
   // outlives a project switch, so the line must not
   useEffect(() => onProjectSwap(() => setStatus("")), []);
 
@@ -202,11 +201,13 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
       // a project file or a coded re-import is only STAGED by importFiles — a modal
       // confirms (or cancels) it later, so don't claim those were imported
       const staged = countPending(useStore.getState()) - before;
+      const nFiles = (k: number) => `${k} file${k === 1 ? "" : "s"}`;
+      const need = staged === 1 ? "needs" : "need";
       const msg = staged
         ? n > staged
-          ? `imported ${n - staged} file(s); ${staged} awaiting your decision`
-          : `${staged} file(s) awaiting your decision`
-        : `imported ${n} file(s)`;
+          ? `Imported ${nFiles(n - staged)}. ${staged} ${need} your decision`
+          : `${nFiles(staged)} ${need} your decision`
+        : `Imported ${nFiles(n)}`;
       setStatus(msg); announce(msg);
     } catch (e) {
       // a bad/newer project file must say so, not fail silently — and an error is the
@@ -232,7 +233,7 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
       <span className="tbdiv" />
       <ProjectMenu />
       <button className="btn primary iconlabel" onClick={() => fileRef.current?.click()}
-        title="Import transcript/codebook/segment CSVs, or open a .qually.json project">
+        title="Import CSV files or a QuAlly project">
         <Icon name="upload" size={16} /> <span className="xlabel">Import</span>
       </button>
       <ExportMenu />
@@ -249,7 +250,7 @@ export function Toolbar({ lead }: { lead?: ReactNode }) {
       <CoderChip />
       {/* right-edge cluster, left→right: GitHub · File format · Help · (More) · Settings */}
       <a className="btn iconlabel ghlink" href={GITHUB} target="_blank"
-        rel="noreferrer" title="Code on GitHub" aria-label="View QuAlly on GitHub">
+        rel="noreferrer" title="QuAlly on GitHub" aria-label="View QuAlly on GitHub">
         <Icon name="github" size={16} /> <span className="blabel">GitHub</span>
       </a>
       <DataFormatButton />

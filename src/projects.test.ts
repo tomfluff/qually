@@ -333,7 +333,7 @@ it("an AI request still out holds the project where it is", async () => {
   vi.stubGlobal("fetch", () => new Promise(() => { /* never answers */ }));
   const { callJson } = await import("./ai/openai");
   void callJson({ key: "k", model: "m", system: "", user: "", schemaName: "s", schema: {} });
-  await expect(app.switchProject(`${FIRST}:x`)).rejects.toThrow(/AI request/);
+  await expect(app.switchProject(`${FIRST}:x`)).rejects.toThrow(/AI run is still going/);
   expect(app.activeKey()).toBe(FIRST);
 });
 
@@ -348,7 +348,7 @@ it("an AI request started while the project is being saved still holds it", asyn
   const { callJson } = await import("./ai/openai");
   void callJson({ key: "k", model: "m", system: "", user: "", schemaName: "s", schema: {} });
   await vi.advanceTimersByTimeAsync(200);
-  await expect(sw).rejects.toThrow(/AI request/);
+  await expect(sw).rejects.toThrow(/AI run is still going/);
   expect(app.activeKey()).toBe(FIRST);
 });
 
@@ -526,7 +526,7 @@ it("a record whose state isn't a project object is refused, and left as it was",
   const odd = { version: 0, state: [{ transcripts: {} }] };
   const data = new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")], [`${FIRST}:x`, odd]]);
   const app = await boot(data);
-  await expect(app.switchProject(`${FIRST}:x`)).rejects.toThrow(/shape/);
+  await expect(app.switchProject(`${FIRST}:x`)).rejects.toThrow(/version of QuAlly can.t read it/);
   await vi.advanceTimersByTimeAsync(1000);
   expect(data.get(`${FIRST}:x`)).toEqual(odd);
 });
@@ -536,7 +536,7 @@ it("a record that isn't a saved project is never loaded, so never written over",
   const odd = { transcripts: { P01: {} } }; // data, but not an envelope
   const data = new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")], [`${FIRST}:x`, odd]]);
   const app = await boot(data);
-  await expect(app.switchProject(`${FIRST}:x`)).rejects.toThrow(/shape/);
+  await expect(app.switchProject(`${FIRST}:x`)).rejects.toThrow(/version of QuAlly can.t read it/);
   await vi.advanceTimersByTimeAsync(1000);
   expect(data.get(`${FIRST}:x`)).toEqual(odd);
   expect(app.activeKey()).toBe(FIRST);
@@ -822,7 +822,7 @@ it("without IndexedDB there is one project, and moves are refused", async () => 
   vi.resetModules();
   const projects = await import("./state/projects");
   expect(projects.projectsAvailable()).toBe(false);
-  await expect(projects.createProject()).rejects.toThrow(/saving is off/);
+  await expect(projects.createProject()).rejects.toThrow(/isn.t saving projects/);
 });
 
 it("clearing the one project a session can keep waits for a running AI request", async () => {
@@ -831,7 +831,7 @@ it("clearing the one project a session can keep waits for a running AI request",
   const { holdAi } = await import("./ai/openai");
   const release = holdAi();
   // its answer, or its Decisions row, would land in the blank project
-  expect(() => app.clearProject()).toThrow(/AI request is still running/);
+  expect(() => app.clearProject()).toThrow(/AI run is still going/);
   expect(app.s().projectName).toBe("Study A");
   release();
   app.clearProject();
@@ -969,7 +969,7 @@ it.each([["segments", "the export throws"], ["codebook", "the export writes a fi
     const { files, after } = await crashSave({ ...e, state: { ...e.state, [field]: null } });
     expect(files.map((f) => f.name)).toEqual(["qually-raw-state.json"]);
     expect(await files[0].blob.text()).toContain("Study A talking"); // the work is out of the browser
-    expect(after).toContain("can&#x27;t open this file");
+    expect(after).toContain("can&#x27;t open this copy");
     expect(offersRemoval(after)).toBe(false);
   });
 

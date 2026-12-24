@@ -18,11 +18,11 @@ export function Welcome() {
       <div className="welcome-card">
         <span className="welcome-logo"><Logo size={72} /></span>
         <h1>Thematic analysis, made accessible.</h1>
-        <p>Code interview transcripts by hand — built so that low vision doesn't get in the way.
-          Text scales to 48px, and coding works entirely from the keyboard. Everything stays in your browser: no account, and nothing
-          is uploaded unless you add your own OpenAI key and approve a request.</p>
+        <p>Code interview transcripts in large text, with the mouse or just the keyboard. Your work
+          stays in this browser. Nothing is sent anywhere unless you add your own OpenAI key and
+          approve each request.</p>
         <button className="btn primary iconlabel welcome-import" onClick={() => fileRef.current?.click()}>
-          <Icon name="upload" size={17} /> Import file(s)…
+          <Icon name="upload" size={17} /> Import files…
         </button>
         <input ref={fileRef} type="file" multiple accept=".csv,.json" style={{ display: "none" }}
           onChange={(e) => {
@@ -35,8 +35,8 @@ export function Welcome() {
         {/* visual only — announced imperatively (assertive) in the catch above, so it
             isn't spoken twice by a role=alert live region */}
         {err && <div className="ai-warn">{err}</div>}
-        <p className="welcome-open">Already have a <code>.qually.json</code> project? Import it here to pick up where you left off.</p>
-        <button className="linklike" onClick={() => setFormatOpen(true)}>See the expected file format &amp; get a converter prompt</button>
+        <p className="welcome-open">Have a <code>.qually.json</code> project? Import it to carry on.</p>
+        <button className="linklike" onClick={() => setFormatOpen(true)}>What files work, and how to convert yours</button>
       </div>
     </div>
   );

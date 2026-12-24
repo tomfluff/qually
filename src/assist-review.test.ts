@@ -105,10 +105,10 @@ test("Decisions names a model the way every proposal does", () => {
 
 // The menu is how you see that something waits. Duplicates and definition
 // drafts waited without a word, and Suggest counted rows its list cannot show
-test("the Assist menu counts what waits in Merge duplicates and Definitions", () => {
+test("the Assist menu counts what waits in Duplicates and Definitions", () => {
   const tabs = code("./components/Tabs.tsx");
-  expect(tabs).toMatch(/out\.merge = `\$\{pairs\} to review`/);
-  expect(tabs).toMatch(/out\.describe = drafts \? `\$\{drafts\} to review` : `\$\{undef\} without one`/);
+  expect(tabs).toMatch(/out\.merge = `\$\{pairs\} waiting`/);
+  expect(tabs).toMatch(/out\.describe = drafts \? `\$\{drafts\} waiting` : `\$\{undef\} without one`/);
   expect(tabs).toMatch(/x\.status === "candidate" && transcripts\[x\.pid\]/);
 });
 

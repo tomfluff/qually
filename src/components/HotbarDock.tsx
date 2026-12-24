@@ -44,7 +44,7 @@ export function HotbarDock() {
     <div className={"hotbar" + (collapsed ? " collapsed" : "")}>
       {/* collapse arrow extrudes from the top edge, always visible */}
       <button className="hbhandle" onClick={() => setCollapsed((c) => !c)}
-        title={collapsed ? "show hotbar" : "hide hotbar"}>
+        title={collapsed ? "Show hotbar" : "Hide hotbar"}>
         <svg className="harrow" width="40" height="11" viewBox="0 0 46 12" aria-hidden>
           <polygon points={collapsed ? "8,9 38,9 23,3" : "8,3 38,3 23,9"} fill="currentColor" />
         </svg>
@@ -75,15 +75,15 @@ export function HotbarDock() {
         ))}
         <div className="hbslot">
           <button className="tile newcode" onClick={() => useStore.getState().setPalette(true)}
-            data-tip="new / find code… (fuzzy search)" aria-label="New or find a code (key 0)">
+            data-tip="Find or create a code (0)" aria-label="Find or create a code (key 0)">
             <Icon name="library-plus" size={20} />
           </button>
           <span className="tnum" aria-hidden="true">0</span>
         </div>
         {mode === "auto"
           ? (
-            <button className="tile refresh" onClick={refreshHotbar} data-tip="recompute by usage"
-              aria-label="Refresh hotbar (recompute by usage)">
+            <button className="tile refresh" onClick={refreshHotbar} data-tip="Update to your most-used codes"
+              aria-label="Update to your most-used codes">
               <Icon name="refresh" size={20} />
             </button>
           )

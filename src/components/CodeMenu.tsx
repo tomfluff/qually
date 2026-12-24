@@ -94,27 +94,27 @@ export function CodeMenu({ code, x, y, onClose }: {
           {/* the same editor the Codebook uses, in a thin dialog: a definition
               runs to a paragraph and a menu row can only show three lines of it */}
           <button onClick={() => { openDefine(code, opener.current); onClose(); }}><Icon name="text" size={15} />Edit definition</button>
-          <button onClick={pickColor}><Icon name="droplet" size={15} />Change color</button>
+          <button onClick={pickColor}><Icon name="droplet" size={15} />Recolour…</button>
           {/* the saturation question, asked from the code itself: where ELSE
               does this apply, across transcripts you have not looked at again */}
           <button onClick={() => { openFind([code]); onClose(); }}>
-            <Icon name="search" size={15} />Find more of this…
+            <Icon name="search" size={15} />Find passages…
           </button>
           {/* aria-disabled, not disabled: a disabled button is unfocusable, so the
               why-is-this-off hint was mouse-only. This stays in the arrow walk and
               announces as disabled; data-tip shows the hint on hover AND focus. */}
           <button aria-disabled={hotbarMode !== "pinned"}
             onClick={() => { if (hotbarMode !== "pinned") return; togglePin(code); onClose(); }}
-            data-tip={hotbarMode !== "pinned" ? "The hotbar is in auto (by usage) mode — switch it to pinned in Settings first" : undefined}>
+            data-tip={hotbarMode !== "pinned" ? "To pin codes, set the hotbar to Pinned in Settings → Coding" : undefined}>
             <Icon name="pin" size={15} />{isPinned ? "Unpin from hotbar" : "Pin to hotbar"}
           </button>
-          {others.length > 0 && <button onClick={() => setMode("merge")}><Icon name="merge" size={15} />Merge into</button>}
+          {others.length > 0 && <button onClick={() => setMode("merge")}><Icon name="merge" size={15} />Merge into…</button>}
           <div className="ctxdiv" />
           {/* between keeping and deleting: the code leaves the lists you code
               from, and every one of its excerpts stays exactly as it is */}
           <button onClick={() => { setParked(code, !isParked); onClose(); }}>
             <Icon name={isParked ? "undo" : "archive"} size={15} />
-            {isParked ? "Bring back into the codebook" : "Set aside"}
+            {isParked ? "Bring back" : "Set aside"}
           </button>
           <button className="danger" onClick={() => { deleteCode(code); earcon.reject(); onClose(); }}>
             <Icon name="trash" size={15} />Delete{segCount > 0 ? ` (and ${segCount} segment${segCount > 1 ? "s" : ""})` : ""}

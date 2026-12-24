@@ -39,7 +39,7 @@ export function ProjectModal() {
       // the same refusal every other project move makes (projects.ts notBusy):
       // an AI answer lands in whichever project is open when it arrives
       if (aiBusy()) {
-        const msg = "Couldn't open it: an AI request is still running — let it finish, or stop it, first.";
+        const msg = "An AI run is still going. Wait for it or stop it, then open the project.";
         setErr(msg);
         announce(msg, { assertive: true });
         return;
@@ -86,17 +86,17 @@ export function ProjectModal() {
             back once they press Open. */}
         {!!p.warnings?.length && (
           <div className="ai-warn" role="alert">
-            <b>Part of this file could not be read.</b> {p.warnings.join("; ")}. The counts
-            above are what will load. The file on disk is untouched until you save.
+            <b>Part of this file couldn't be read:</b> {p.warnings.join("; ")}. The numbers
+            above are what will open. Keep the original file.
           </div>
         )}
 
         {asNew ? (
-          <div className="imp-note">It opens as a new project. “{curName}” stays in this browser — switch back from the Projects menu.</div>
+          <div className="imp-note">Opens as a new project. “{curName}” stays in the Projects menu.</div>
         ) : hasWork && (
           <div className="ai-warn">
-            <b>This replaces everything currently open</b> — {cur.transcripts} transcript{cur.transcripts === 1 ? "" : "s"} and {cur.segments} segment{cur.segments === 1 ? "" : "s"}.
-            Export your current work first if you need it: undo can't reach across this.
+            <b>This replaces the open project:</b> {cur.transcripts} transcript{cur.transcripts === 1 ? "" : "s"} and {cur.segments} segment{cur.segments === 1 ? "" : "s"}.
+            You can't undo this, so export it first.
           </div>
         )}
 
@@ -108,7 +108,7 @@ export function ProjectModal() {
           </button>
           <button className="btn" onClick={close}>Cancel</button>
         </div>
-        <div className="imp-note">Media files aren't stored in a project — re-attach them in the video dock.</div>
+        <div className="imp-note">Projects don't include video or audio. Add the files again after opening.</div>
       </div>
     </div>
   );

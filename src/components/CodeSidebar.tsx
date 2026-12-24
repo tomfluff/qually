@@ -77,7 +77,7 @@ export function CodeSidebar({ drawerRef }: { drawerRef?: Ref<HTMLDivElement> }) 
         <CodeCombobox placeholder="+ New code" />
         <button className="btn aibtn aiMenuBtn" ref={aiBtnRef}
           aria-haspopup="menu" aria-expanded={aiMenu}
-          title="AI for this transcript (sends to OpenAI after you approve)" aria-label="AI for this transcript, sends to OpenAI after you approve"
+          title="AI for this transcript. Asks before sending." aria-label="AI for this transcript. Asks before sending."
           onClick={() => setAiMenu((v) => !v)}>
           <Icon name="sparkle" size={15} /> <Icon name={aiMenu ? "chevron-up" : "chevron-down"} size={12} />
         </button>
@@ -88,7 +88,7 @@ export function CodeSidebar({ drawerRef }: { drawerRef?: Ref<HTMLDivElement> }) 
               <Icon name="sparkle" size={sidebarFontSize} /> Scan for observations…
             </button>
             <button role="menuitem" disabled={!hasCodes}
-              title={hasCodes ? undefined : "Add a code first — suggestions apply your existing codes"}
+              title={hasCodes ? undefined : "Add a code first."}
               onClick={() => { if (hasCodes) { setSuggestOpen(true); setAiMenu(false); } }}>
               <Icon name="sparkle" size={sidebarFontSize} /> Suggest codes…
             </button>
@@ -147,12 +147,12 @@ export function CodeSidebar({ drawerRef }: { drawerRef?: Ref<HTMLDivElement> }) 
             </span>
             {/* right-click only: a left-click on the swatch is almost always a missed
                 click on the row (apply code) — let it fall through. Keyboard and
-                screen-reader users recolor via the ⋯ menu's "Change color". */}
+                screen-reader users recolour via the ⋯ menu's "Recolour…". */}
             {/* native title (owner's call — the custom bubble clipped here); the empty
                 data-tip stops the closest() walk so the row's code-name tip doesn't
                 show on top of it */}
             <span className={"codebar" + (lanePattern ? ` lp${patternOf(code)}` : "")}
-              style={{ background: codebook[code].color }} title="Right-click to recolor" data-tip=""
+              style={{ background: codebook[code].color }} title="Right-click to recolour" data-tip=""
               onContextMenu={(e) => {
                 e.preventDefault(); e.stopPropagation();
                 openColorPicker(codebook[code].color, (v) => setColor(code, v), e.currentTarget);

@@ -59,7 +59,7 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
     // reused name would open at the dead project's place
     const key = activeKey();
     dropScroll(key);
-    dropRawState(key).catch(() => { /* reload anyway, as "Just reload" would */ })
+    dropRawState(key).catch(() => { /* reload anyway, as "Reload" would */ })
       .then(() => location.reload());
   };
 
@@ -70,33 +70,33 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
     return (
       <div role="alert" style={{ maxWidth: "38rem", margin: "15vh auto", padding: "0 1.5rem",
         fontFamily: "system-ui, sans-serif", lineHeight: 1.5 }}>
-        <h1 style={{ fontSize: "1.3rem" }}>QuAlly hit an error it couldn't recover from</h1>
+        <h1 style={{ fontSize: "1.3rem" }}>Something went wrong</h1>
         {saved === "project" ? (
-          <p>Saved {FILES.project}. Check that the file is in your downloads, then remove this project and
-            import the file. Other projects in this browser stay untouched; if you have any, the reload opens
-            the one you used last.</p>
+          <p>Saved {FILES.project}. Check that it is in your downloads, then remove this project and
+            import the file. Your other projects are not affected.</p>
         ) : saved === "raw" ? (
-          <p>QuAlly couldn't build a project file, so it saved the stored data as {FILES.raw}. QuAlly can't open
-            this file. Keep it safe, and don't remove the project.</p>
+          <p>Saved {FILES.raw}, but QuAlly can't open this copy. Keep it safe, and don't remove the project.</p>
         ) : saved === "none" ? (
           <p>QuAlly couldn't save a copy of this project. Don't remove it.</p>
         ) : (
-          <p>Your work is still stored in this browser. Save a copy of this project first.</p>
+          <p>Your saved work is still in this browser. Try reloading first. If this screen comes back, save a
+            copy of the project.</p>
         )}
         <p style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
-          <button onClick={this.saveRaw}>Save a copy of my work</button>
+          {!saved && <button onClick={() => location.reload()}>Reload</button>}
+          <button onClick={this.saveRaw}>Save a copy</button>
           {saved === "project" && remove}
-          <button onClick={() => location.reload()}>Just reload</button>
+          {saved && <button onClick={() => location.reload()}>Reload</button>}
         </p>
         {saved !== "project" && (
           <details>
             <summary>Remove the project without a copy</summary>
-            <p>This deletes the project from this browser for good. Only do it if you have a project file of your
-              own to go back to. {remove}</p>
+            <p>This deletes the project from this browser for good. Only do it if you have your own project file
+              to go back to. {remove}</p>
           </details>
         )}
         <details>
-          <summary>What went wrong</summary>
+          <summary>Error details</summary>
           <pre style={{ whiteSpace: "pre-wrap" }}>{String(this.state.error?.stack ?? this.state.error)}</pre>
         </details>
       </div>

@@ -346,7 +346,7 @@ export function App() {
         if (t !== null) { e.preventDefault(); s.setEventAt(t); }
         // pre-roll (media loaded, playhead before the transcript): say why nothing
         // happened instead of silently eating the key
-        else if (hasVideo()) announce("The playhead is before the transcript starts — nothing to mark yet.");
+        else if (hasVideo()) announce("The video hasn't reached the transcript yet.");
         return;
       }
       const n = parseInt(e.key, 10);
@@ -475,12 +475,12 @@ function SaveWarning() {
       {overtaken
         ? <span><b>This project changed in another tab</b>, so this tab has stopped saving. Reload to get
           the latest. Export first if you changed something here that you want to keep.</span>
-        : <span><b>Autosave is failing</b> — the browser is refusing to store the project. Nothing
-          saves until it recovers. Export your project now, so this session's work is safe.</span>}
+        : <span><b>Your work isn't being saved.</b> This browser refused to store it. Export the project
+          now to keep it.</span>}
       {overtaken && <button className="btn primary" onClick={() => location.reload()}>Reload</button>}
       <button className="btn" onClick={exportProject}>Export project</button>
-      <button className="btn iconbtn" onClick={() => setDismissed(true)} title="Dismiss — saving is still broken"
-        aria-label="Dismiss warning"><Icon name="x" size={14} /></button>
+      <button className="btn iconbtn" onClick={() => setDismissed(true)} title="Hide this. Saving still isn't working."
+        aria-label="Hide this. Saving still isn't working."><Icon name="x" size={14} /></button>
     </div>
   );
 }

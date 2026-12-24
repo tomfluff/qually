@@ -247,17 +247,17 @@ export function Tabs() {
       )}
       <button className={"tab browsetab" + (active === "browse" ? " active" : "")}
         role="tab" aria-selected={active === "browse"} onClick={() => setActive("browse")}
-        title="Codebook: every code and its excerpts">
+        title="Every code and its excerpts">
         <Icon name="list" size={14} /> <span className="vlabel">Codebook</span>
       </button>
       <button className={"tab browsetab" + (active === "summary" ? " active" : "")}
         role="tab" aria-selected={active === "summary"} onClick={() => setActive("summary")}
-        title="Per-transcript session record and summary">
+        title="Each transcript's events, segments and summary">
         <Icon name="file-text" size={14} /> <span className="vlabel">Summary</span>
       </button>
       <button className={"tab browsetab" + (active === "notes" ? " active" : "")}
         role="tab" aria-selected={active === "notes"} onClick={() => setActive("notes")}
-        title="Project notes: analytic memos with context stamps (N)">
+        title="Notes for the whole project (N)">
         <Icon name="pencil" size={14} /> <span className="vlabel">Notes</span>
       </button>
       {/* Assist tab: click to open, the chevron opens a menu to pick which panel
@@ -267,11 +267,11 @@ export function Tabs() {
         onContextMenu={(e) => { e.preventDefault(); setAssistMenu({ x: e.clientX, y: e.clientY }); }}>
         <button className="assistname" role="tab" aria-selected={active === "assist"}
           onClick={() => setActive("assist")}
-          title="AI assistance: observations, merge duplicate codes, suggest codes">
+          title="AI help with coding, and your review queues">
           <Icon name="sparkle" size={14} /> <span className="vlabel">Assist</span>
         </button>
         <button className="assistcaret" aria-haspopup="menu" aria-expanded={!!assistMenu}
-          aria-label="Choose Assist panel" title="Choose panel"
+          aria-label="Choose an Assist panel" title="Choose an Assist panel"
           onClick={(e) => { e.stopPropagation(); openAssistMenu(e.currentTarget); }}>
           <Icon name={assistMenu ? "chevron-up" : "chevron-down"} size={12} />
         </button>
@@ -283,11 +283,11 @@ export function Tabs() {
         onContextMenu={(e) => { e.preventDefault(); setMapMenu({ x: e.clientX, y: e.clientY }); }}>
         <button className="assistname" role="tab" aria-selected={active === "map"}
           onClick={() => setActive("map")}
-          title="Code map: see the whole codebook spatially — select, inspect, merge">
+          title="See and arrange the whole codebook">
           <Icon name="layout-grid" size={14} /> <span className="vlabel">Map</span>
         </button>
         <button className="mapcaret" aria-haspopup="menu" aria-expanded={!!mapMenu}
-          aria-label="Choose map view" title="Choose view"
+          aria-label="Choose a map view" title="Choose a map view"
           onClick={(e) => { e.stopPropagation(); openMapMenu(e.currentTarget); }}>
           <Icon name={mapMenu ? "chevron-up" : "chevron-down"} size={12} />
         </button>
@@ -323,7 +323,7 @@ function CloseConfirm({ pid, x, y, onClose }: { pid: string; x: number; y: numbe
     <div className="ctxmenu" ref={ref} role="dialog" aria-label={`Close ${pid}?`}
       style={{ left: Math.min(x, window.innerWidth - 260), top: y, fontSize: fs }}>
       <div className="ctxhead">Close {pid}?</div>
-      <div className="ctxnote">Nothing is deleted — the coding stays, and the <b>+</b> on the tab bar reopens it.</div>
+      <div className="ctxnote">Nothing is deleted. Reopen it with <b>+</b> on the tab bar.</div>
       <div className="ctxform">
         <div className="ctxrow">
           <button className="btn" autoFocus onClick={confirm}
@@ -414,7 +414,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
       const rows = parseCSV(text);
       if (!rows.length) { setErr(`${f.name} has no rows.`); return; }
       if (!isMarkerRows(rows)) {
-        setErr("Not an events CSV — it needs an “event” column and a time (video_time_s, rec_offset_s, or video_time_hms).");
+        setErr("This isn't an events CSV. It needs an “event” column and a time column: video_time_s, rec_offset_s or video_time_hms.");
         return;
       }
       // An export written before the pid column existed cannot say which
@@ -425,12 +425,12 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
       const noPid = rows.length > 0 && !rows.some((r) => "pid" in r);
       const many = Object.keys(useStore.getState().transcripts).length > 1;
       const { added, skipped, foreign } = useStore.getState().importMarkers(pid, rows);
-      // each cause named separately: "already loaded, or no usable time" is a
+      // each cause named separately: "already here, or no readable time" is a
       // false explanation for a row that simply belongs to another transcript
-      const msg = `${added} event${added === 1 ? "" : "s"} loaded onto ${pid}`
-        + (skipped ? `; ${skipped} skipped (already loaded, or no usable time)` : "")
-        + (foreign ? `; ${foreign} belong to other transcripts` : "")
-        + (noPid && many ? `; this file names no transcript, so every row went to ${pid}` : "");
+      const msg = `Imported ${added} event${added === 1 ? "" : "s"} into ${pid}`
+        + (skipped ? `. ${skipped} skipped: already here, or no readable time` : "")
+        + (foreign ? `. ${foreign} belong${foreign === 1 ? "s" : ""} to other transcripts` : "")
+        + (noPid && many ? `. The file names no transcript, so everything went to ${pid}` : "");
       announce(msg);
       // rows left out, or placed by guess, are said on screen as well as aloud:
       // closing on them told only a screen reader
@@ -448,7 +448,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
         <Icon name="pin" size={fs + 2} /> {pinned ? "Unpin" : "Pin to front"}
       </button>
       <button role="menuitem" onClick={() => evRef.current?.click()}>
-        <Icon name="upload" size={fs + 2} /> Load events…
+        <Icon name="upload" size={fs + 2} /> Import events…
         {evCount > 0 && <span className="ctxcount">{evCount}</span>}
       </button>
       <input ref={evRef} type="file" accept=".csv,text/csv" hidden
@@ -460,7 +460,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
       {evCount > 0 && (
         <button role="menuitem"
           onClick={() => { useStore.getState().clearMarkers(pid); onClose(); }}>
-          <Icon name="trash" size={fs + 2} /> Remove all events ({evCount})
+          <Icon name="trash" size={fs + 2} /> Delete all events ({evCount})
         </button>
       )}
       {!renaming ? (
@@ -496,7 +496,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
               onClick={() => { useStore.getState().setUi({ lang: id }); onClose(); }}>
               <Icon name={lang === id ? "check" : "text"} size={fs + 2} /> {label}
               {id === "en" && noEnglish > 0 && (
-                <span className="ctxcount">{noEnglish} as spoken</span>
+                <span className="ctxcount">{noEnglish} not translated</span>
               )}
             </button>
           ))}
@@ -513,9 +513,9 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
               so the two have to be told apart before the irreversible one runs */}
           <div className="ctxnote">
             Delete <b>{pid}</b> and everything on it
-            {segCount > 0 && <> — {segCount} coding{segCount === 1 ? "" : "s"}</>}
-            {evCount > 0 && <>{segCount > 0 ? "," : " —"} {evCount} event{evCount === 1 ? "" : "s"}</>}
-            ? This can't be undone. To just clear it off the bar, close the tab instead.
+            {segCount > 0 && <>: {segCount} coded segment{segCount === 1 ? "" : "s"}</>}
+            {evCount > 0 && <>{segCount > 0 ? "," : ":"} {evCount} event{evCount === 1 ? "" : "s"}</>}
+            ? This can't be undone. To keep it, close the tab instead.
           </div>
           <div className="ctxrow">
             <button className="btn danger" autoFocus
@@ -537,26 +537,26 @@ const ASSIST_GROUPS = [
   {
     name: "While you code",
     items: [
-      { id: "observations", label: "Observations", hint: "AI observations to code, and transcription errors to fix" },
-      { id: "suggest", label: "Suggest codes", hint: "candidate codings from your codebook" },
-      { id: "sections", label: "Sections", hint: "which stretch of a session belongs to which part of the study" },
-      { id: "contextualize", label: "Contextualize", hint: "which condition “it” and “the first one” mean, written in [brackets]" },
-      { id: "summary", label: "Transcript summary", hint: "AI-drafted session summaries to edit and own" },
+      { id: "observations", label: "Observations", hint: "Moments worth coding, and transcription errors" },
+      { id: "suggest", label: "Suggest codes", hint: "Where your codes might apply" },
+      { id: "sections", label: "Sections", hint: "Which lines belong to which part of the study" },
+      { id: "contextualize", label: "Contextualize", hint: "What “it” and “the first one” refer to" },
+      { id: "summary", label: "Session summaries", hint: "A short draft for each session" },
     ],
   },
   {
     name: "On the codebook",
     items: [
-      { id: "tail", label: "Codes with few excerpts", hint: "codes resting on one excerpt or a few, read one at a time" },
-      { id: "merge", label: "Merge duplicates", hint: "near-duplicate codes to fold together" },
-      { id: "describe", label: "Definitions", hint: "AI-drafted code definitions from your excerpts" },
+      { id: "tail", label: "Codes with few excerpts", hint: "Check rarely used codes one by one" },
+      { id: "merge", label: "Duplicates", hint: "Codes that mean the same thing" },
+      { id: "describe", label: "Definitions", hint: "Drafted from your excerpts" },
     ],
   },
   {
     name: "Looking back",
     items: [
-      { id: "ask", label: "Ask", hint: "questions answered from your codes, excerpts and events" },
-      { id: "decisions", label: "Decisions", hint: "what you decided about the codebook and the model's proposals, and why" },
+      { id: "ask", label: "Ask", hint: "Questions about your coded data" },
+      { id: "decisions", label: "Decisions", hint: "What you decided, and why" },
     ],
   },
 ] as const;
@@ -593,24 +593,24 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
   }, [transcripts, aiFlags, lang]);
   return useMemo(() => {
     const out: Partial<Record<AssistPanelId, string>> = {};
-    if (notices) out.observations = `${notices} to review`;
+    if (notices) out.observations = `${notices} waiting`;
     const cand = segments.filter((x) => x.status === "candidate" && transcripts[x.pid]).length;
-    if (cand) out.suggest = `${cand} candidate${cand === 1 ? "" : "s"}`;
+    if (cand) out.suggest = `${cand} waiting`;
     const sect = stretches.filter((x) => x.status === "candidate").length;
-    if (sect) out.sections = `${sect} to review`;
-    if (subs) out.contextualize = `${subs} to write in`;
+    if (sect) out.sections = `${sect} waiting`;
+    if (subs) out.contextualize = `${subs} waiting`;
     const written = Object.keys(summaries).filter((p) => (summaries[p] ?? "").trim() && transcripts[p]).length;
     const pids = Object.keys(transcripts).length;
     if (pids) out.summary = `${written} of ${pids} written`;
     const undef = liveCodes(codebook).filter((c) => !(codebook[c]?.def ?? "").trim()).length;
     const drafts = liveCodes(codebook).filter((c) => draftWaiting(codebook[c])).length;
-    if (drafts || undef) out.describe = drafts ? `${drafts} to review` : `${undef} without one`;
+    if (drafts || undef) out.describe = drafts ? `${drafts} waiting` : `${undef} without one`;
     // as the panel lists them: a pair whose code is gone is not shown
     const pairs = mergeProposals.filter((p) => Object.hasOwn(codebook, p.from) && Object.hasOwn(codebook, p.into)).length;
-    if (pairs) out.merge = `${pairs} to review`;
+    if (pairs) out.merge = `${pairs} waiting`;
     const stats = codeStats(segments, transcripts);
     const left = tailQueue(codebook, stats, ledger, tailLimit).length;
-    if (left) out.tail = `${left} left to read`;
+    if (left) out.tail = `${left} to check`;
     if (answers.length) out.ask = `${answers.length} answered`;
     if (ledger.length) out.decisions = `${ledger.length} recorded`;
     return out;
@@ -635,7 +635,7 @@ function MapViewsMenu({ x, y, onClose }: { x: number; y: number; onClose: () => 
   useClampToViewport(ref, [fs]);
   useMenuFocus(ref);
   const counts: Partial<Record<MapView, string>> = {
-    reconcile: pending ? `${pending} pending` : "",
+    reconcile: pending ? `${pending} waiting` : "",
     themes: groups.length ? `${groups.length}` : "",
     areas: areas.length ? `${areas.length}` : "",
   };

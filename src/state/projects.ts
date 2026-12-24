@@ -19,7 +19,7 @@ let queue: Promise<unknown> = Promise.resolve();
 const serial = <T,>(fn: () => Promise<T> | T): Promise<T> => {
   const run = queue.then(() => {
     if (!projectsAvailable())
-      throw new Error("saving is off in this session, so projects can't be switched, created or deleted");
+      throw new Error("this browser isn't saving projects");
     return fn();
   });
   queue = run.catch(() => { /* the caller reports it; the next move still runs */ });
@@ -28,7 +28,7 @@ const serial = <T,>(fn: () => Promise<T> | T): Promise<T> => {
 
 // an AI answer lands in whichever project is open when it arrives
 const notBusy = () => {
-  if (aiBusy()) throw new Error("an AI request is still running — let it finish, or stop it, first");
+  if (aiBusy()) throw new Error("an AI run is still going. Wait for it or stop it first");
 };
 
 async function leave() {
@@ -74,7 +74,7 @@ async function open(key: string, discard = false, stillHome: () => void = () => 
   // first autosave would then write that blank over whatever it does hold
   const state = (saved as { state?: unknown } | undefined)?.state;
   if (saved !== undefined && (!state || typeof state !== "object" || Array.isArray(state)))
-    throw new Error("its saved data isn't in a shape this version of QuAlly can open");
+    throw new Error("this version of QuAlly can't read it");
   if (discard) notBusy(); else await leave();
   enter(key, () => useStore.getState().loadProjectState(state));
 }

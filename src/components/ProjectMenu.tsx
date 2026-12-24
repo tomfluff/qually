@@ -122,9 +122,9 @@ export function ProjectMenu() {
     // fresh", clearing the workspace in place.
     if (!available) {
       try { clearProject(); }
-      catch (e) { refused(`Couldn't clear ${nm}: ${messageOf(e)}.`); return; }
+      catch (e) { refused(`Couldn't delete ${nm}: ${messageOf(e)}.`); return; }
       setOpen(false);
-      announce(`Cleared ${nm}. A new, empty project takes its place.`);
+      announce(`Deleted ${nm}. An empty project is open.`);
       return;
     }
     setDeleting(true);
@@ -218,16 +218,16 @@ export function ProjectMenu() {
                   {confirmKey === p.key && (
                     <div className="ctxform">
                       <div className="ctxnote" id={noteId}>
-                        Delete <b>{nm}</b> from this browser — {count === null ? "all its transcripts" : `${count} transcript${count === 1 ? "" : "s"}`} and all {count === 1 ? "its" : "their"} coding? This can't be undone.
+                        Delete <b>{nm}</b> from this browser, with {count === null ? "all its transcripts" : `its ${count} transcript${count === 1 ? "" : "s"}`} and all {count === 1 ? "its" : "their"} coding? This can't be undone.
                         {/* without the list, which way it goes is unknown here —
                             deleteProject lists again and decides then */}
                         {isActive && <> {listError
-                          ? "You'll be moved to your most recently used other project, or a new, empty one if this is the last."
+                          ? "Your last-used project opens next, or an empty one."
                           : projects.length > 1
-                            ? "You'll be moved to your most recently used other project."
-                            : "A new, empty project takes its place."}</>}
+                            ? "Your last-used project opens next."
+                            : "A new, empty project opens next."}</>}
                       </div>
-                      {isActive && <button className="btn" onClick={saveFirst}>Save a project file first</button>}
+                      {isActive && <button className="btn" onClick={saveFirst}>Export project first</button>}
                       <div className="ctxrow">
                         {/* focus lands here, so it carries the warning above with it */}
                         <button className="btn danger" autoFocus aria-disabled={deleting} aria-describedby={noteId}
@@ -242,7 +242,7 @@ export function ProjectMenu() {
               );
             })}
           </ul>
-          {!available && <div className="ctxnote">This session can keep only one project — saving is off, or this browser has no IndexedDB.</div>}
+          {!available && <div className="ctxnote">This browser can't save projects, so you can only keep one open. Export it before you close the page.</div>}
           <div className="ctxdiv" />
           {renaming ? (
             <div className="ctxform">
@@ -263,7 +263,7 @@ export function ProjectMenu() {
               </button>}
               <button ref={available ? undefined : actionRef} disabled={deleting}
                 onClick={() => { setDraft(projectName); setRenaming(true); setConfirmKey(null); }}>
-                <Icon name="pencil" size={fs + 2} /> Rename this project…
+                <Icon name="pencil" size={fs + 2} /> Rename…
               </button>
               <button disabled={deleting} onClick={() => fileRef.current?.click()}>
                 <Icon name="upload" size={fs + 2} /> Open a project file…

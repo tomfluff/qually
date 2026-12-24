@@ -79,7 +79,7 @@ export function CommandPalette() {
         <div className="palette-head">
           {selCount > 0
             ? `Code ${selCount} selected line${selCount > 1 ? "s" : ""}`
-            : "No lines selected — this will just create the code"}
+            : "No lines selected. This only creates the code."}
         </div>
         <CodeCombobox autoFocus placeholder="Search or create a code…" onClose={close} />
       </div>
