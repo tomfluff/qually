@@ -215,7 +215,7 @@ most valuable thing anyone could do for this project:
 | AI: which noticing lens | lens hue | **underline style** (wavy / double / dashed / thick / boxed / over-and-under for a proposed substitution) |
 | Mark is an unjudged AI proposal | faded hue | **stripes** on its gutter band (its label pill is welded to that band), and on the minimap a **hairline border** around a ghost fill |
 
-**Caveat on code patterns.** These are a **setting, off by default** (Settings → Codes →
+**Caveat on code patterns.** These are a **setting, off by default** (Settings → Coding →
 *Code patterns*). Solid bars scan faster for a sighted coder, so the default favours them;
 turning patterns on is what makes code identity independent of hue. Strictly, that means
 QuAlly does not satisfy 1.4.1 for code identity *out of the box* — it satisfies it one

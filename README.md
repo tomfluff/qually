@@ -27,7 +27,7 @@ approve a request.
   a code, `0` for the searchable palette. Every control has a visible focus ring.
 - **Don't depend on colour.** A selected line gets a rail, not just a tint; AI observations differ
   by underline style; rejected segments are striped and outlined. And if similar code colours
-  are hard to tell apart, switch on **code patterns** (Settings → Codes) to give every code a
+  are hard to tell apart, switch on **code patterns** (Settings → Coding) to give every code a
   texture as well as a hue — the sidebar swatch shows the same one, so it stays learnable.
 - **Contrast meets WCAG AA** for text in both themes, on every primary colour, and the app
   honours your system's *increase contrast* and *reduce motion* settings.

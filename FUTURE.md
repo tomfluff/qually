@@ -60,7 +60,7 @@ Shipped items get moved to the "Done" list with the commit.
   Replaces the native transcript scrollbar; detailed + simplified modes.
 
 - **(2) Multi-coder foundation — SHIPPED 2026-07-15** (branch `feat/multi-coder`).
-  The coder name is a setting (Settings → Codes, `ui.coderName`, default `tom`)
+  The coder name is a setting (Settings → Coding, `ui.coderName`, default `tom`)
   instead of a hardcoded `proposedBy`; segment dedup is per coder, so importing a
   second coder's `coded-segments.csv` keeps their agreeing rows as agreement data;
   any unverdicted status (`candidate`/`proposed`) renders pencilled-in (dashed
