@@ -45,7 +45,9 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
       const { matches, unusable, usage } = await findSimilarWithAi({ key, model: model.id, focus, book, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
-      onMatches(matches, usage.costUsd);
+      // an answer with nothing usable in it is no finding: the map panel would say
+      // "No relatives found", and take away the button to ask again
+      if (matches.length || !unusable) onMatches(matches, usage.costUsd);
       return { got: { landed: matches.length, unusable }, usage };
     },
   };
