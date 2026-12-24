@@ -140,8 +140,10 @@
   /* it has to keep reading as something that hangs off the Assist tab. The
      base .ctxmenu cap is the whole viewport, which at a large text size turned
      this into a full-height panel — two thirds of the screen at most, and the
-     narrower columns above mean it rarely gets near that. */
-  max-height:min(68vh, 30em); }
+     narrower columns above mean it rarely gets near that. 36em holds the
+     two-column menu of a narrow window whole: at 30em its last row, Decisions,
+     sat below the edge. */
+  max-height:min(68vh, 36em); }
 .amGroup { display:flex; flex-direction:column; gap:1px; min-width:0; }
 .amGroupHead { font-size:.74em; letter-spacing:.09em; text-transform:uppercase;
   color:var(--muted); padding:8px 8px 3px; }
