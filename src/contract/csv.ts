@@ -57,7 +57,7 @@ export function parseCSV(text: string): Record<string, string>[] {
   // A header in one piece with these in it was split by something other than a
   // comma. Said before the row check below, which would blame a comma in the text.
   const other = head.length === 1 && (head[0].includes(";") ? "semicolons" : head[0].includes("\t") && "tabs");
-  if (other) throw new Error(`its columns are separated by ${other}, not commas — save it again as a comma-separated CSV`);
+  if (other) throw new Error(`its columns are separated by ${other}, not commas. Save it again as a comma-separated CSV`);
   // Text past the last column has nowhere to go: it is a comma in an unquoted
   // cell, and dropping it would cut a line of speech short without a word.
   const long = rows.findIndex((r) => r.slice(head.length).some((x) => x.trim()));

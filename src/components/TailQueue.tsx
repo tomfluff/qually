@@ -155,7 +155,7 @@ export function TailSide({ limit, setLimit }: { limit: TailLimit; setLimit: (n: 
         ))}
       </div>
       {scope !== "parked" && <>
-        <div className="aByLabel" id="tailLimitLabel">Show codes with at most</div>
+        <div className="aByLabel" id="tailLimitLabel">Up to this many excerpts</div>
         <div className="segmented" role="group" aria-labelledby="tailLimitLabel">
           {TAIL_LIMITS.map((t) => (
             <button key={t.id} className={"seg" + (limit === t.id ? " on" : "")}

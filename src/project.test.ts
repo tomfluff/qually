@@ -804,6 +804,6 @@ test("lines, events and sections a file loses on the way in are named before it 
     segments: [{ sid: 1, pid: "P02", start: 1, end: 1, code: "c", status: "accepted" }],
   }));
   expect(p.warnings).toHaveLength(4);
-  expect(p.warnings!.join("; ")).toMatch(/1 transcript line could.*1 session event could.*1 section could.*1 coded segment is on “P02”/);
+  expect(p.warnings!.join("; ")).toMatch(/1 transcript line could.*1 session event could.*1 section could.*1 coded segment belongs to “P02”, which is not in this file/);
   expect(p.segments).toHaveLength(1);
 });

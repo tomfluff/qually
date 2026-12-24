@@ -3162,7 +3162,7 @@ function MapInner() {
             title="Finds codes with similar names. Free, and nothing is sent.">
             {/* two sheets, not a magnifier: this is about finding the code you
                 wrote twice, and the search icon reads as "filter the map" */}
-            <Icon name="copy" size={16} /> <span className="blabel">Match similar names</span>
+            <Icon name="copy" size={16} /> <span className="blabel">Match names</span>
           </button>
         )}
         {view === "reconcile" && (

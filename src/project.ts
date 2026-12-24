@@ -661,8 +661,8 @@ export function parseProject(text: string): Project {
   }
   // kept, and saved again, but nothing in the app can show them
   const away = out.segments.filter((x) => !Object.hasOwn(transcripts, x.pid));
-  if (away.length) warnings.push(`${away.length} coded segment${away.length === 1 ? " is" : "s are"} on ${
-    [...new Set(away.map((x) => `“${x.pid}”`))].join(", ")}, which the file doesn't hold, so nothing shows ${
-    away.length === 1 ? "it" : "them"} until that transcript is imported`);
+  if (away.length) warnings.push(`${away.length} coded segment${away.length === 1 ? " belongs" : "s belong"} to ${
+    [...new Set(away.map((x) => `“${x.pid}”`))].join(", ")}, which is not in this file. Import that transcript to see ${
+    away.length === 1 ? "it" : "them"}`);
   return out;
 }
