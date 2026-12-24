@@ -276,7 +276,9 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
     if (what === "fold") {
       // (from, into): the THIN code is the one folded away, into the one that
       // already carries the evidence
-      st.mergeCode(code, into!, `Folded in after reading its ${segs.length || "one"} excerpt${segs.length === 1 ? "" : "s"}`, "you");
+      st.mergeCode(code, into!, segs.length
+        ? `Folded in after reading its ${segs.length} excerpt${segs.length === 1 ? "" : "s"}`
+        : "Folded in; it had no accepted excerpts", "you");
       // the entry mergeCode just pushed — the state as it was before the fold
       const stack = useStore.getState().undoStack;
       setLastFold({ code, into: into!, entry: stack[stack.length - 1] });
@@ -377,8 +379,7 @@ export function TailQueue({ limit }: { limit: TailLimit }) {
       <div className="tqCard">
         {foldBanner}
         <p className="empty" style={{ padding: 0 }}>
-          No code has this few excerpts. Raise the limit on the left, or
-          carry on coding.
+          {scope === "parked" ? "Nothing is set aside." : "No code has this few excerpts. Raise the limit on the left, or carry on coding."}
         </p>
       </div>
     );

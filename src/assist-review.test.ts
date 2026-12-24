@@ -33,3 +33,11 @@ test("the queue's keys belong to the card on arrival and after each verdict", ()
   // a held key is one verdict, not one per code it scrolls past
   expect(tail).toMatch(/if \(e\.repeat && !e\.key\.startsWith\("Arrow"\)\) return;/);
 });
+
+// The set-aside shelf has no size limit, and its empty screen said to raise it;
+// and a fold's reason goes into the decisions file as the researcher's own
+test("the queue says what is true of an empty shelf and of a code with nothing to read", () => {
+  const tail = code("./components/TailQueue.tsx");
+  expect(tail).toMatch(/\{scope === "parked" \? "Nothing is set aside\." : /);
+  expect(tail).not.toMatch(/segs\.length \|\| "one"/);
+});
