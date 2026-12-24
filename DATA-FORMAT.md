@@ -1,7 +1,7 @@
-# Coding App — Transcript format & import
+# QuAlly — Transcript format & import
 
-This mirrors the in-app **Transcript format & import** modal (the file-text button
-next to *Import files…*). Keep the two in sync — the prompt below is duplicated in
+This mirrors the in-app **Transcript format & import** modal (the *File format*
+button in the toolbar). Keep the two in sync — the prompt below is duplicated in
 `src/components/DataFormatButton.tsx`.
 
 ## The CSV format

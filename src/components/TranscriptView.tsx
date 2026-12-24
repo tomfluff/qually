@@ -1163,7 +1163,7 @@ export function TranscriptView() {
   };
 
   if (!transcript) {
-    return <div className="empty">Import transcript CSVs to begin (Import files).</div>;
+    return <div className="empty">Import transcript CSVs to begin (Import, in the toolbar).</div>;
   }
 
   const { shorts, spkWidth, lidWidth } = spkCols!; // guarded by the !transcript return above
