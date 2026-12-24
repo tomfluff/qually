@@ -15,7 +15,7 @@ import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
 import { pairKey, refusedPairs } from "../sweep";
 import { clearInflight, takeInflight } from "../ai/inflight";
-import { FORMAT, VERSION, SPAN_SLACK, cleanAiFlags, cleanAiLog, cleanHotbar, onePerPair, parseProject, type Project } from "../project";
+import { FORMAT, VERSION, SPAN_SLACK, STATUSES, cleanAiFlags, cleanAiLog, cleanHotbar, onePerPair, parseProject, type Project } from "../project";
 import type { Stretch, StretchStatus } from "../stretches";
 import type { SectionProposal } from "../sections";
 import { isMarkerRows, markerIdent, markerKey, markerRows, parseMarkers, type Marker } from "../markers";
@@ -4505,6 +4505,14 @@ function importCodebook(get: Get, set: Set_, rows: Record<string, string>[]) {
   });
 }
 
+/** A segments row's verdict. "Accepted", typed in a spreadsheet, drew as a
+    waiting code and counted nowhere; an unknown word is no verdict, so it waits
+    for one, as it does in a project file (cleanSegments). */
+const rowStatus = (r: Record<string, string>) => {
+  const v = (r.status || "").trim().toLowerCase();
+  return !v ? "accepted" : STATUSES.has(v) ? v : "candidate";
+};
+
 /** Returns the rows it could not place on a loaded transcript, so the caller
     can say so: a refused row is never just gone. */
 function importSegments(get: Get, set: Set_, rows: Record<string, string>[]): Record<string, string>[] {
@@ -4549,12 +4557,12 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]): Re
   const fileVerdicts = new Map<string, Set<string>>();
   for (const r of rows) {
     const k = [r.segment_ref || "", norm(r.code || ""), (r.proposed_by || "").trim()].join("\u0000");
-    (fileVerdicts.get(k) ?? fileVerdicts.set(k, new Set()).get(k)!).add(r.status || "accepted");
+    (fileVerdicts.get(k) ?? fileVerdicts.set(k, new Set()).get(k)!).add(rowStatus(r));
   }
   // parked passthrough rows dedup too, or re-importing the same file grows
   // them without bound and export re-emits the duplicates
   const extKey = (x: Record<string, string>) =>
-    [x.segment_ref, norm(x.code || ""), (x.proposed_by || "").trim(), x.status || "accepted"]
+    [x.segment_ref, norm(x.code || ""), (x.proposed_by || "").trim(), rowStatus(x)]
       .join("\u0000");
   const extSeen = new Set(extSegRows.map(extKey));
   const pendingSids = new Set(pendingSegUpdates.map((u) => u.sid));
@@ -4592,7 +4600,7 @@ function importSegments(get: Get, set: Set_, rows: Record<string, string>[]): Re
     const canon = ensure(code);
     // an imported row with no coder is NOT yours — mark it "(default)", never your name
     const coder = (r.proposed_by || "").trim() || "(default)";
-    const status = r.status || "accepted", notes = r.notes || "";
+    const status = rowStatus(r), notes = r.notes || "";
     const key = segKey(pid, start, end, canon, coder);
     const exact = [key, status].join("\u0000");
     const pairInFile = (fileVerdicts.get(

@@ -209,7 +209,7 @@ const text = (v: unknown, fallback = "") => str(v) ?? fallback;
 // finite whole number still goes.
 /** The non-transcript views `active` may name, beside a loaded transcript. */
 const VIEWS = new Set(["browse", "summary", "notes", "assist", "map"]);
-const STATUSES = new Set(["accepted", "rejected", "candidate"]);
+export const STATUSES = new Set(["accepted", "rejected", "candidate"]);
 /** The next id nothing else holds. `max + 1` is not enough on its own: one row
     carrying MAX_SAFE_INTEGER makes every later id unsafe, and then consecutive
     additions collide on the same one. */

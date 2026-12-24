@@ -62,3 +62,12 @@ test("a segments row that names no code is refused and said, never a nameless co
   await S().importFiles([csv("cb.csv", "code,short_def\n  z ,def\n ,nothing\n")]);
   expect(Object.keys(S().codebook)).toEqual(["x", "y", "z"]);
 });
+
+test("a segment's status is read whatever its case, and an unknown one waits for a verdict", async () => {
+  await coded();
+  await S().importFiles([csv("s.csv",
+    "segment_ref,code,proposed_by,status\nP01:1,y,Ann,Accepted\nP01:2,y,Ann, REJECTED \nP01:3,y,Ann,maybe\nP01:3,z,Ann,\n")]);
+  // "candidate" for the unreadable one, as opening a project file does
+  expect(S().segments.filter((x) => x.proposedBy === "Ann").map((x) => x.status))
+    .toEqual(["accepted", "rejected", "candidate", "accepted"]);
+});
