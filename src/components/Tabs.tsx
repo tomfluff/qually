@@ -7,7 +7,7 @@ import { SCROLL_BASE, wheelPixels } from "../scrollSpeed";
 import { useClampToViewport, useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
 import { MAP_VIEW_ITEMS, currentMapView, openMapView, type MapView } from "./CodeMapView";
 import { Icon } from "./Icon";
-import { spanLens, hashLine, SUBST_LENS } from "../ai/flag";
+import { spanLens, facing, hashLine, SUBST_LENS } from "../ai/flag";
 import { collectNotices } from "../notices";
 import { hasTranslation, untranslated } from "../lineText";
 import { codeStats } from "../codeStats";
@@ -580,7 +580,7 @@ function useAssistCounts(): Partial<Record<AssistPanelId, string>> {
     // since the run hides its proposals there, so it must not be counted here
     let subs = 0;
     for (const p of Object.keys(transcripts)) for (const l of linesOf(transcripts, lang, p)) {
-      const f = aiFlags[`${p}:${l.id}`];
+      const f = facing(aiFlags[`${p}:${l.id}`], l.text);
       if (f && f.hash === hashLine(l.text)) subs += f.spans.filter((x) => spanLens(x) === SUBST_LENS && x.fix).length;
     }
     return { notices: collectNotices(Object.keys(transcripts), transcripts, aiFlags, [], lang).length, subs };

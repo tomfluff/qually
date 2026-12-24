@@ -15,7 +15,7 @@ import { redactor } from "../ai/redact";
 import { eventRedactions } from "../ai/sections";
 import { contextualize, estimateContextTokens, renderContext, briefTerms, proseRedactions,
   CONTEXT_TOKEN_CAP, measureGap, SUBS_MAX, SUB_OUT_TOKENS } from "../ai/contextualize";
-import { SUBST_LENS, hashLine, spanLens } from "../ai/flag";
+import { SUBST_LENS, facing, hashLine, spanLens } from "../ai/flag";
 import { isEvidence } from "../stretches";
 import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
@@ -157,7 +157,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                     const runs = aiLog.filter((c) => c.task === "contextualize" && c.pid === p);
                     let pending = 0;
                     for (const l of linesOf(transcripts, lang, p)) {
-                      const f = aiFlags[`${p}:${l.id}`];
+                      const f = facing(aiFlags[`${p}:${l.id}`], l.text);
                       if (f?.hash === hashLine(l.text)) pending += f.spans.filter((sp) => spanLens(sp) === SUBST_LENS).length;
                     }
                     return <>{transcripts[p].lines.length} lines

@@ -6,7 +6,7 @@
 // straight onto Try again or Undo, which a stray Enter would then press.
 import { useEffect, useRef, type ReactNode } from "react";
 import { requestStory, spanWords, yieldOf } from "../ai/run";
-import { hashLine } from "../ai/flag";
+import { facing, hashLine } from "../ai/flag";
 import { draftWaiting, linesOf, useStore } from "../state/store";
 import type { RunState } from "./useAiRun";
 
@@ -46,7 +46,7 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
     switch (undo) {
       case "flags": return Object.keys(s.transcripts).some((pid) =>
         linesOf(s.transcripts, s.ui.lang, pid).some((line) => {
-          const r = s.aiFlags[`${pid}:${line.id}`];
+          const r = facing(s.aiFlags[`${pid}:${line.id}`], line.text);
           return r && (r.spans.some((sp) => sp.runId === runId)
             || (!tally.landed && Object.values(r.lensRun ?? {}).includes(runId))) && r.hash === hashLine(line.text);
         }));

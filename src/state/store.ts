@@ -10,7 +10,7 @@ import { mergeGroups, type Group } from "../merge";
 import { replaceAllIn, scopeFilter, type LineScope } from "../search";
 import { DIFFERENT, alignLines, previewImport, remapSegment, type ImportPreview } from "../align";
 import { AiError, DEFAULT_MODEL } from "../ai/openai";
-import { hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } from "../ai/flag";
+import { facing, hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
 import { pairKey, refusedPairs } from "../sweep";
@@ -410,8 +410,8 @@ export interface LineFlags { hash: string; lenses?: string[]; spans: Flag[];
   rejected?: { lens: string; quote: string; fix?: string }[];
   /** the other reading's record (source or translation), kept when this one
       replaced it: one record per line holds one reading, and scanning the
-      translation must not throw away the source's marks and rejections. A
-      scan of that reading, or undoing the run that replaced it, brings it back. */
+      translation must not throw away the source's marks and rejections.
+      Read and written through facing() (ai/flag.ts), which turns it round. */
   prevReading?: LineFlags }
 const withoutPrev = ({ prevReading: _drop, ...rec }: LineFlags): LineFlags => rec;
 const rejectedMark = (rejected: LineFlags["rejected"], sp: Flag) =>
@@ -999,7 +999,8 @@ interface LineSnap { kind: "line"; pid: string; id: number; line: Line; flags: L
   ledgerLen?: number; ledgerUndone?: boolean[];
   /** a Reject's entry: restoring it puts this one mark back (`back`) or
       rejects it again (the redo), leaving the rest of the record as it is now */
-  mark?: { span: Flag; rec: { lens: string; quote: string; fix?: string }; back: boolean } }
+  // `text`: the reading the verdict was given on
+  mark?: { span: Flag; rec: { lens: string; quote: string; fix?: string }; back: boolean; text: string } }
 // A gesture that rewrote SEVERAL lines at once (find-and-replace across a
 // transcript) is ONE thing the researcher did, so it is one thing to undo.
 // Same payload as a line entry, a list of them — the full snapshot cannot
@@ -1092,7 +1093,7 @@ function restoreLine(get: () => State, set: (p: Partial<State>) => void,
 function restoreMark(get: () => State, set: (p: Partial<State>) => void, pid: string, id: number,
   m: NonNullable<LineSnap["mark"]>, lo: Partial<LineSnap>) {
   const key = `${pid}:${id}`;
-  const cur = get().aiFlags[key];
+  const cur = facing(get().aiFlags[key], m.text);
   if (cur) {
     // a substitution's record carries its replacement: two rejected
     // replacements of one quote are two records, and only this one moves
@@ -2411,7 +2412,9 @@ export const useStore = create<State>()(
       rejectMark: (pid, id, lens, quote) => {
         const s = get();
         const key = `${pid}:${id}`;
-        const cur = s.aiFlags[key];
+        const line = s.transcripts[pid]?.lines.find((l) => l.id === id);
+        const text = line ? lineText(line, s.ui.lang) : "";
+        const cur = facing(s.aiFlags[key], text);
         const span = cur?.spans.find((x) => (x.lens ?? "transcription") === lens && x.quote === quote);
         const entry = lineEntry(s, pid, id);
         if (!cur || !span || !entry) return;
@@ -2419,7 +2422,7 @@ export const useStore = create<State>()(
         // the entry puts back this ONE mark, not the line's whole record: a scan
         // landing marks on the line after this must survive the Ctrl+Z
         const stack = [...s.undoStack, { ...entry, ledgerLen: s.ledger.length,
-          ledgerUndone: s.ledger.map((d) => !!d.undone), mark: { span, rec, back: true } }];
+          ledgerUndone: s.ledger.map((d) => !!d.undone), mark: { span, rec, back: true, text } }];
         if (stack.length > UNDO_CAP) stack.shift();
         // redoStack cleared too: redoing an older line edit would restore the flag
         // snapshot from before this rejection — the rejected mark would come back
@@ -2449,7 +2452,7 @@ export const useStore = create<State>()(
         const was = lineText(l, lang);
         if (!was.includes(quote)) return false;
         const key = `${pid}:${id}`;
-        const cur = get().aiFlags[key];
+        const cur = facing(get().aiFlags[key], was);
         const requested: Flag = { quote, fix, reason: "", lens: "transcription" };
         const { text, spans: kept } = applySpanFixes(was, [requested, ...(cur?.spans ?? [])], (sp) => sp === requested);
         get().editLine(pid, id, text, field);
@@ -2474,9 +2477,9 @@ export const useStore = create<State>()(
         const flags = { ...s.aiFlags };
         const lines = t.lines.map((l) => {
           const key = `${pid}:${l.id}`;
-          const cur = s.aiFlags[key];
           const field = lang === "en" && l.en?.trim() ? "en" : "text";
           const before = lineText(l, lang);
+          const cur = facing(s.aiFlags[key], before);
           if (!cur || cur.hash !== hashLine(before)) return l;
           const { text, spans } = applySpanFixes(before, cur.spans,
             (sp) => spanLens(sp) === lens && !!sp.fix && !skip?.(sp));
@@ -2756,7 +2759,7 @@ export const useStore = create<State>()(
             ...(hasTranslation(s.transcripts[pid].lines) ? [linesOf(s.transcripts, "en", pid)] : [])];
           const seen = new Set<string>();
           for (const l of readings.flat()) {
-            const f = s.aiFlags[`${pid}:${l.id}`];
+            const f = facing(s.aiFlags[`${pid}:${l.id}`], l.text);
             if (!f || f.hash !== hashLine(l.text)) continue;
             // a line whose two readings are identical (untranslated) appears in
             // both passes and would otherwise export its marks twice

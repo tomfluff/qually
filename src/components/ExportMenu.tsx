@@ -49,7 +49,7 @@ export function ExportMenu() {
   const answerCount = useStore((s) => s.answers.length);
   const sectionCount = useStore((s) => s.stretches.length);
   const noticeCount = useStore((s) => Object.values(s.aiFlags)
-    .reduce((n, f) => n + f.spans.filter((x) => !isRepair(x)).length, 0));
+    .reduce((n, f) => n + [...f.spans, ...f.prevReading?.spans ?? []].filter((x) => !isRepair(x)).length, 0));
   const eventCount = useStore((s) => s.markers.length);
 
   // A parked export (and a name typed for it) belongs to the project it was

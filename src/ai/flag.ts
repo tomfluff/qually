@@ -7,7 +7,7 @@
 // maps to an established first-cycle coding method (Saldaña), which is what makes a
 // pre-highlight pass defensible in a methods section. Transcription is the odd one
 // out: it flags recogniser errors, feeding the double-click line editor.
-import type { Line } from "../state/store";
+import type { Line, LineFlags } from "../state/store";
 import { callJson, estimateTokens, type Usage } from "./openai";
 import type { Redaction } from "./redact";
 import { packChunks, WINDOW_PACK, lineSize } from "./pack";
@@ -20,6 +20,16 @@ import { packChunks, WINDOW_PACK, lineSize } from "./pack";
 // Cheap content hash (FNV-1a). Spans are stored against the hash of the line they
 // were made on, so correcting a line silently invalidates them — no cache
 // bookkeeping, and the AI can never point at text that no longer exists.
+/** A line's record with the reading `text` belongs to in front. The record holds
+    one reading and keeps the other's behind it (prevReading); everything that
+    reads or writes marks asks through here, or the source's marks are gone from
+    the page and the export the moment the translation is scanned. */
+export function facing(f: LineFlags | undefined, text: string): LineFlags | undefined {
+  if (!f?.prevReading || f.prevReading.hash !== hashLine(text)) return f;
+  const { prevReading, ...behind } = f;
+  return { ...prevReading, prevReading: behind };
+}
+
 export function hashLine(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

@@ -14,7 +14,7 @@ import { viewTranscripts } from "../lineText";
 import { earcon } from "../earcons";
 import { Resizer } from "./Resizer";
 import { CodeCombobox } from "./CodeCombobox";
-import { LENSES, hashLine, spanLens, lensOf, SUBST_LENS, type Flag } from "../ai/flag";
+import { LENSES, facing, hashLine, spanLens, lensOf, SUBST_LENS, type Flag } from "../ai/flag";
 import { MergeModal } from "./MergeModal";
 import { DescribeModal } from "./DescribeModal";
 import { AskModal } from "./AskModal";
@@ -1711,7 +1711,7 @@ function pendingSubs(
   for (const pid of pids) {
     if (!transcripts[pid]) continue;
     for (const l of linesOf(transcripts, lang, pid)) {
-      const f = aiFlags[`${pid}:${l.id}`];
+      const f = facing(aiFlags[`${pid}:${l.id}`], l.text);
       if (!f || !f.spans.length || f.hash !== hashLine(l.text)) continue;
       for (const span of f.spans)
         if (spanLens(span) === SUBST_LENS && span.fix) out.push({ pid, id: l.id, speaker: l.speaker, text: l.text, span });

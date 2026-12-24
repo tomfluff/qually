@@ -139,7 +139,7 @@ export function statsOf(p: Project): ProjectStats {
     .reduce((n, t) => n + t.lines.reduce((m, l) =>
       m + (l.orig !== undefined ? 1 : 0) + (l.enOrig !== undefined ? 1 : 0), 0), 0);
   const notices = Object.values(p.aiFlags ?? {})
-    .reduce((n, f) => n + f.spans.filter((s) => !isRepair(s)).length, 0);
+    .reduce((n, f) => n + [...f.spans, ...f.prevReading?.spans ?? []].filter((s) => !isRepair(s)).length, 0);
   return {
     transcripts: Object.keys(p.transcripts).length,
     lines, segments: p.segments.length, codes: Object.keys(p.codebook).length,

@@ -17,7 +17,7 @@ import { seekVideo, loopLine, loopWindow, hasVideo, setPlaybackRate } from "../v
 import { useDismiss, useClampToViewport, useMenuArrows, useMenuFocus, useMenuToggleFocus, overlayOpen } from "../usePopover";
 import { CreatableCombobox } from "./CreatableCombobox";
 import { stretchColorOf, stretchDims, visible, evidence, pendingAt, type Stretch } from "../stretches";
-import { hashLine, lensOf, spanLens, isRepair, type Flag } from "../ai/flag";
+import { facing, hashLine, lensOf, spanLens, isRepair, type Flag } from "../ai/flag";
 import type { Line, SpeakerWeight } from "../state/store";
 import { scopeFilter } from "../search";
 import { withSubs, SubText, subSpans } from "../markup";
@@ -681,7 +681,7 @@ export function TranscriptView() {
     // paid for and invisible. Marks are therefore tied to the reading they were
     // made in, which is also what makes a span's quote match the words around it.
     for (const l of viewed) {
-      const f = aiFlags[`${active}:${l.id}`];
+      const f = facing(aiFlags[`${active}:${l.id}`], l.text);
       if (!f || !f.spans.length || f.hash !== hashLine(l.text)) continue;
       // noticings hide wholesale (the eye) or per lens (the eye's dropdown);
       // transcription errors have their own dropdown entry and IGNORE the eye —

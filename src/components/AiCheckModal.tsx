@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { linesOf, useStore, type Line } from "../state/store";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
-import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, hashLine, isRepair } from "../ai/flag";
+import { LENSES, chunksOf, renderChunk, estimateChunkTokens, scanChunk, facing, hashLine, isRepair } from "../ai/flag";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter } from "./AiModal";
 import { RequestPreview, TranscriptList, useSpeech, useTranscriptPick } from "./TranscriptList";
 import { RunReceipt } from "./RunReceipt";
@@ -53,7 +53,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       // asked in the reading language, like the transcript and the panel: a
       // count of 0 beside a transcript whose marks are on screen is a lie
       for (const l of linesOf(transcripts, lang, p)) {
-        const f = aiFlags[`${p}:${l.id}`];
+        const f = facing(aiFlags[`${p}:${l.id}`], l.text);
         if (!f || f.hash !== hashLine(l.text)) continue; // stale marks aren't shown, don't count them
         obs += f.spans.filter((sp) => !isRepair(sp)).length;
       }
@@ -75,7 +75,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   const liveJobs = useMemo(() => !lenses.length ? [] : windowJobs(sources.map(({ pid, lines }) => ({
     pid, lines: lines.filter((l) => {
       if (excluded.has(l.speaker.trim())) return false;
-      const f = aiFlags[`${pid}:${l.id}`];
+      const f = facing(aiFlags[`${pid}:${l.id}`], l.text);
       if (!f || f.hash !== hashLine(l.text)) return true;
       return !lenses.every((x) => (f.lenses ?? ["transcription"]).includes(x));
     }),

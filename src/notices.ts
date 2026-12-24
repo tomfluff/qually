@@ -4,7 +4,7 @@
 // list and for the Assist menu's count, so the badge can never promise a row the
 // panel does not show (it used to count marks a line edit had already retired).
 import { linesOf, type LineFlags, type Segment, type Line } from "./state/store";
-import { hashLine, spanLens, SUBST_LENS } from "./ai/flag";
+import { facing, hashLine, spanLens, SUBST_LENS } from "./ai/flag";
 import type { Lang } from "./lineText";
 import { byPid, firstCover } from "./segIndex";
 
@@ -43,7 +43,7 @@ export function collectNotices(
     // panel for marks that were on screen a tab away
     const lines = linesOf(transcripts, lang, pid);
     for (const l of lines) {
-      const f = aiFlags[`${pid}:${l.id}`];
+      const f = facing(aiFlags[`${pid}:${l.id}`], l.text);
       if (!f || !f.spans.length || f.hash !== hashLine(l.text)) continue;
       for (const sp of f.spans) {
         const lens = spanLens(sp);

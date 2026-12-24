@@ -61,7 +61,7 @@ function NoticeToggle() {
   const present = useMemo(() => {
     const p = new Set<string>();
     for (const [k, v] of Object.entries(aiFlags))
-      if (k.startsWith(`${active}:`)) for (const sp of v.spans) p.add(spanLens(sp));
+      if (k.startsWith(`${active}:`)) for (const sp of [...v.spans, ...v.prevReading?.spans ?? []]) p.add(spanLens(sp));
     return p;
   }, [aiFlags, active]);
   const repairs = [LENSES[0], SUBST]; // transcription, substitution

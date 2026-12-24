@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { RunReceipt } from "./components/RunReceipt";
 import { emptyTally } from "./ai/run";
 import { SUBST_LENS } from "./ai/flag";
+import { collectNotices } from "./notices";
 import { parseProject } from "./project";
 import { parseBrief, sanitizeSections } from "./sections";
 import { logRunDecision, useStore } from "./state/store";
@@ -376,4 +377,26 @@ test("re-reading an edited translation keeps the source's record, not the stale 
   get().editLine("P", 1, "edited (en)", "en");
   get().addFlags("P", {}, [{ ...both[0], text: "edited (en)" }], [mark.lens], { runId: "en2" });
   expect(get().aiFlags["P:1"].prevReading).toEqual(source);
+});
+
+// Scanning the translation used to hide the source's marks from the transcript,
+// Observations and observations.csv until the source was sent and paid for again
+test("both readings' marks are there to review, each under its own reading", () => {
+  const both = lines.map((l) => ({ ...l, en: `${l.text} (en)` }));
+  const seen = (lang: "source" | "en") => collectNotices(["P"], get().transcripts, get().aiFlags, [], lang).map((n) => n.quote);
+  useStore.setState({ transcripts: { P: { lines: both } }, undoStack: [], ledger: [] });
+  get().addFlags("P", { 1: [mark] }, [both[0]], [mark.lens], { runId: "src" });
+  get().addFlags("P", { 1: [{ ...mark, quote: "(en)" }] }, [{ ...both[0], text: both[0].en }], [mark.lens], { runId: "en" });
+  expect(seen("source")).toEqual([mark.quote]);
+  expect(seen("en")).toEqual(["(en)"]);
+  // a verdict lands on the reading it was given in, and Ctrl+Z finds it there
+  get().setUi({ lang: "en" }); get().rejectMark("P", 1, mark.lens, "(en)");
+  get().setUi({ lang: "source" }); get().rejectMark("P", 1, mark.lens, mark.quote);
+  expect([seen("source"), seen("en")]).toEqual([[], []]);
+  get().undo();
+  expect([seen("source"), seen("en")]).toEqual([[mark.quote], []]);
+  get().undo();
+  expect([seen("source"), seen("en")]).toEqual([[mark.quote], ["(en)"]]);
+  get().redo();
+  expect([seen("source"), seen("en")]).toEqual([[mark.quote], []]);
 });
