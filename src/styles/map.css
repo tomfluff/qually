@@ -223,6 +223,8 @@
 .mapCardNode::before { content:""; position:absolute; left:36px; top:-22px; width:2px; height:22px;
   background:var(--line); }
 .mapCardNode .mapCardRat { padding-top:8px; }
+/* on the card itself (not in a block below) it takes the card's own inset */
+.mapCardNode > .nProv { margin:0; padding:0 12px 6px; }
 /* the glimpse lives IN the card: an accent block under the reasoning */
 .mapCardGlimpse { margin:6px 10px 8px; padding:6px 9px; line-height:1.45;
   border-left:3px solid var(--accent); border-radius:0 7px 7px 0;
