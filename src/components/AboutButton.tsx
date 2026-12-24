@@ -71,7 +71,7 @@ export function AboutButton() {
             </div>
             <p className="about-lede">
               Code interview and session transcripts offline, built so that low vision doesn't get in
-              the way. Everything stays in your browser (autosaved locally); export a merged
+              the way. Everything stays in your browser (autosaved locally); export a merged{" "}
               <code>coded-segments.csv</code> when you're done. Nothing is uploaded unless you add your
               own OpenAI key and approve each request.
             </p>
@@ -81,7 +81,7 @@ export function AboutButton() {
                 <h3>Get started</h3>
                 <ol>
                   <li><b>Reading language:</b> a transcript whose CSV carried a <code>text_en</code> column can be read in either — from the ⚙ button at its bottom right, or by right-clicking its tab. It is not display-only: what you read is what a code quotes, what an export writes and what the AI is sent, so the evidence never disagrees with the page. Lines with no translation stay as they were spoken, and the switch counts them. In the Codebook, <b>Show the original</b> puts the source back under any excerpt. Double-clicking a line while reading English edits the <i>translation</i> — or writes one, where that line has none; the spoken text is editable while reading Source.</li>
-                  <li><b>Import</b> a transcript CSV — columns <code>line_id, timestamp, speaker, text</code>
+                  <li><b>Import</b> a transcript CSV — columns <code>line_id, timestamp, speaker, text</code>{" "}
                     (an optional <code>codes</code> column is loaded as segments). Optionally add a video/audio file to sync playback.</li>
                   <li><b>Select</b> lines and <b>apply codes</b> (below).</li>
                   <li><b>Export</b> the coded segments when done.</li>

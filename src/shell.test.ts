@@ -68,3 +68,11 @@ test("a definition half written is still there after switching tab or code", () 
   expect(s).toMatch(/onProjectSwap\(\(\) => drafts\.clear\(\)\)/); // names repeat across projects
   expect(s).toMatch(/const stop = \(\) => \{ drafts\.delete\(code\);/); // saved or cancelled: gone
 });
+
+test("words in Help don't run into the code or bold text beside them", () => {
+  // JSX drops a line break next to a tag: "a merged\n<code>coded-segments.csv" read
+  // "mergedcoded-segments.csv"
+  const s = src("./components/AboutButton.tsx");
+  expect(s).not.toMatch(/[\w,;:]\n\s*<(b|code|i|em|kbd)>(?!\s)/);
+  expect(s).not.toMatch(/<\/(b|code|i|em|kbd)>\n\s*[\w(]/);
+});
