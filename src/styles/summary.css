@@ -91,7 +91,9 @@
   font:inherit; line-height:1.4; padding:7px 10px; border:1px solid var(--line);
   border-radius:8px; background:var(--panel); color:var(--fg); }
 .sumCtx:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-.sumDraft { white-space:pre-wrap; font-family:var(--read-font); }
+/* two classes: `.ai-payload pre` (a data preview, unwrapped, small) outranked the
+   single one, and the draft you must read before using it was one cut-off line */
+.ai-payload .sumDraft { white-space:pre-wrap; font-family:var(--read-font); font-size:1em; max-height:none; }
 
 /* The Assist panel's per-transcript snippet — a glance, not the reading copy.
    The transcript's name is this card's TITLE, not an eyebrow over a group of
