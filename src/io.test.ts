@@ -222,3 +222,19 @@ test("updating a transcript folds two codings a removed line has made the same",
   expect(S().segments.map((x) => [x.start, x.end, x.notes])).toEqual([[1, 1, "both lines\nfirst line"]]);
   expect(S().stretches).toHaveLength(1);
 });
+
+test("importing a file that changes nothing leaves no undo step, and keeps redo", async () => {
+  await S().importFiles([csv("P01.csv", "line_id,speaker,text\n1,P,uno\n2,P,dos\n")]);
+  S().startSelection(1); S().applyCode(S().ensureCode("x"));
+  const files = [csv("coded-segments.csv", S().exportCSV()), csv("codebook.csv", S().exportCodebook()),
+    csv("other.csv", "segment_ref,code,proposed_by,status\nP09:1,x,Dana,accepted\n")]; // parked: outside undo
+  S().ensureCode("y"); S().undo();
+  const steps = S().undoStack.length;
+  await S().importFiles(files);
+  expect(S().undoStack).toHaveLength(steps);
+  expect(S().redoStack).toHaveLength(1);
+  await S().importFiles([csv("codebook.csv", "code,short_def\nx,now defined\n")]); // a change is one step
+  expect(S().undoStack).toHaveLength(steps + 1);
+  S().undo();
+  expect(S().codebook.x.def).toBe("");
+});

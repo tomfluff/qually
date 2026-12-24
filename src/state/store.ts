@@ -1573,7 +1573,15 @@ export const useStore = create<State>()(
         // the first mutation. pushUndo also clears redoStack — a stale redo snapshot
         // would otherwise overwrite the import and silently delete the imported data.
         let marked = false, staged = false; // staged: this batch already offers a project file
-        const mark = () => { if (!marked) { marked = true; get().pushUndo(); } };
+        let was: Pick<State, "segments" | "codebook" | "undoStack" | "redoStack" | "selRun"> | null = null;
+        let step: UndoEntry | undefined;
+        const mark = () => {
+          if (marked) return;
+          marked = true;
+          was = get();
+          get().pushUndo();
+          step = get().undoStack.at(-1);
+        };
         // Reading a file is async, and the Projects menu stays reachable meanwhile.
         // If another project was opened while one was read, stop: nothing below —
         // not even the batch's wrap-up, which signs and un-undoes by "what's new
@@ -1688,6 +1696,14 @@ export const useStore = create<State>()(
         // of a revert. The replace path already clears both stacks for the same
         // reason; say "not undoable" rather than half-undo it.
         if (Object.keys(get().transcripts).length > tBefore) set({ undoStack: [], redoStack: [] });
+        // Nothing in the files was new (an export brought back unchanged): the step
+        // taken for them would be a Ctrl+Z that does nothing, bought with the redo
+        const held = (x: Pick<State, "segments" | "codebook">) =>
+          JSON.stringify([x.segments, x.codebook], (_, v: unknown) => v || undefined); // an absent flag is a false one
+        if (was && get().undoStack.at(-1) === step && held(was) === held(get())) {
+          const { undoStack, redoStack, selRun } = was;
+          set({ undoStack, redoStack, selRun });
+        }
         // someone else's codes arrived unsigned? offer to attribute just those rows
         const fresh = get().segments.filter((s) => !before.has(s.sid) && s.proposedBy === "(default)").map((s) => s.sid);
         if (fresh.length) set({ pendingImportSign: { sids: fresh } });
