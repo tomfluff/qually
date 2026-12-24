@@ -587,3 +587,25 @@ test("a parked row keeps columns this workspace does not have", () => {
   expect(head).toContain("their_column");
   expect(csv).toContain("拡大します");
 });
+
+test("arrowing again after an undo is its own step, not the coding before it", () => {
+  const s = () => useStore.getState();
+  useStore.setState({ transcripts: { P01: { lines: [1, 2, 3].map((id) => ({ id, ts: "", speaker: "P", text: "x" })) } },
+    active: "P01", tabs: ["P01"], undoStack: [], redoStack: [], selRun: false });
+  s().startSelection(1); s().applyCode("arrow-undo");
+  s().moveSelection(1, false); s().undo();   // back to line 1
+  s().moveSelection(1, false); s().undo();   // and again
+  expect([...s().selection.lines]).toEqual([1]);
+  expect(s().segments.some((x) => x.code === "arrow-undo")).toBe(true);
+});
+
+test("a selection run does not outlive a cleared history", () => {
+  const s = () => useStore.getState();
+  useStore.setState({ transcripts: { P01: { lines: [1, 2, 3].map((id) => ({ id, ts: "", speaker: "P", text: "x" })) } },
+    active: "P01", tabs: ["P01"], undoStack: [], redoStack: [], selRun: false });
+  s().startSelection(1); s().moveSelection(1, false);
+  expect(s().renameTranscript("P01", "P01x")).toBeNull(); // clears both stacks
+  s().moveSelection(1, false);
+  expect(s().undoStack).toHaveLength(1);
+  s().renameTranscript("P01x", "P01");
+});

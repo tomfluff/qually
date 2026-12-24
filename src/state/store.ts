@@ -3991,7 +3991,8 @@ export const useStore = create<State>()(
       // A boolean cannot have that bug.)
       pushSelUndo: () => {
         const s = get();
-        if (s.selRun) {
+        // (a run whose entry is gone, the stacks cleared under it, is over)
+        if (s.selRun && s.undoStack.length) {
           // still inside the run: no new entry, but this IS a new action, so a stale redo
           // branch must not survive it (pushUndo would normally do this)
           if (s.redoStack.length) set({ redoStack: [] });
@@ -4011,7 +4012,9 @@ export const useStore = create<State>()(
         if (!s.undoStack.length) { earcon.nothing(); announce("Nothing left to undo"); return; }
         const o = s.undoStack[s.undoStack.length - 1];
         const back = inverse(s, o);
-        set({ redoStack: [...s.redoStack, back], undoStack: s.undoStack.slice(0, -1) });
+        // selRun too: the run's entry was just taken back, so the next arrow press
+        // needs its own, or the Ctrl+Z after it takes the coding before the run
+        set({ redoStack: [...s.redoStack, back], undoStack: s.undoStack.slice(0, -1), selRun: false });
         applyEntry(get, set, o);
         earcon.undo();
         announce("Undone");
@@ -4021,7 +4024,7 @@ export const useStore = create<State>()(
         if (!s.redoStack.length) { earcon.nothing(); announce("Nothing left to redo"); return; }
         const o = s.redoStack[s.redoStack.length - 1];
         const back = inverse(s, o);
-        set({ undoStack: [...s.undoStack, back], redoStack: s.redoStack.slice(0, -1) });
+        set({ undoStack: [...s.undoStack, back], redoStack: s.redoStack.slice(0, -1), selRun: false });
         applyEntry(get, set, o);
         earcon.redo();
         announce("Redone");
