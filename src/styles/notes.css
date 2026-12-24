@@ -7,6 +7,7 @@
 .notesBar { display:flex; align-items:center; gap:12px; flex-wrap:wrap;
   padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
 .notesBar .notesTitle { font-weight:600; }
+.notesBar .btn { font-size:inherit; } /* the panel text setting, not .btn's fixed 1rem */
 .notesBar .notesHint { flex:1 1 20ch; min-width:0; color:var(--muted); font-size:.9em; }
 /* The editor is a textarea stacked on a mirror div with IDENTICAL text metrics
    (same class carries font, size, line-height, padding, wrapping, and — via

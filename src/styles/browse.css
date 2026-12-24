@@ -244,6 +244,7 @@ mark.ground.gunder { text-decoration:underline; text-underline-offset:3px; text-
 .cbSide .codeHead .sortchip { flex:none; }
 .cbFilterRow { position:relative; display:flex; gap:6px; align-items:stretch; margin-bottom:10px; }
 .cbFilterRow input[type=search] { flex:1; min-width:0; margin-bottom:0; }
+.cbFilterRow .btn { font-size:inherit; } /* the panel text setting, not .btn's fixed 1rem */
 .cbMenuWrap { flex:none; display:flex; }
 .cbMenuBtn { display:inline-flex; align-items:center; gap:3px; padding:0 8px; position:relative; }
 .cbViewBtn { color:var(--muted); }
