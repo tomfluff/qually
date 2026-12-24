@@ -75,7 +75,8 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   // the heading takes focus, so it carries the outcome on its own: a screen
   // reader hears "Done: 4 candidate codings", not just "Done"
   const heading = end.kind !== "done" ? `${end.kind === "failed" ? "Failed" : "Stopped"}${landed ? `: ${n(tally.landed, noun)} kept` : ""}`
-      : landed ? `Done: ${n(tally.landed, noun)}` : y === "nothing-found" ? "Nothing found" : "Nothing usable";
+      : landed ? `Done: ${n(tally.landed, noun)}` : y === "nothing-found" ? "Nothing found"
+        : y === "all-decided" ? "Nothing new" : "Nothing usable";
   const answers = (k: number) => `${k} answer${k === 1 ? " was" : "s were"}`;
   // a reason worded for one answer ("it named…") agrees with the count
   const why = (k: number) => (unusableWhy ?? "not matched to what was sent").replace(/^it /, k === 1 ? "it " : "they ");

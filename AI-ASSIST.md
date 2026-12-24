@@ -121,8 +121,9 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
 - **Each request has a state**: never sent, in flight, done. The dialog shows one
   `role=status` line while the run is out ("Request 2 of 3 · 4 candidate codings so
   far") instead of announcing through the app-wide region.
-- **The gate never closes on its own.** Done, Nothing found, Nothing usable (all
-  answers unusable / all already decided / both, each said differently), Stopped
+- **The gate never closes on its own.** Done, Nothing found, Nothing new
+  (all already decided), Nothing usable (answers unusable, with or without some already
+  decided), Stopped
   and Failed are all receipts in the gate. Focus goes to the receipt's heading,
   which carries the count ("Done: 4 candidate codings"), never to a button. A
   failure is `role=alert`, in one place. Stopped and Failed say which requests
