@@ -180,8 +180,9 @@
    neither line. Baseline pins it to the first one. */
 /* the row's height is padding, not line-height: a 1.9 line-height made the hit
    target, and also put a 28px gap between the two lines of a wrapped label */
+/* 2px at the start: flush, the box's own edge was cut by the scrolling body */
 .ai-lens, .ai-spk { display:flex; align-items:baseline; gap:7px; cursor:pointer;
-  font-size:.92em; line-height:1.4; padding-block:.25em; }
+  font-size:.92em; line-height:1.4; padding-block:.25em; padding-inline-start:2px; }
 /* The box has to scale with its label: a native checkbox is ~13px forever, so at a
    raised setting the state indicator AND the hit target were the smallest things on
    the screen that decides what leaves the device.
@@ -189,10 +190,14 @@
    font-size — the UA pins it at 13.333px — so `width:1em` alone resolves against THAT
    and the box never grows, however large the label gets. Inherit first, then 1em
    measures the text around it. */
-.ai-lens input, .ai-spk input { margin:0; flex:none; font-size:inherit;
+/* centred on the label's FIRST line, as .mapSimRow does: a box has no text, so on
+   the baseline it stood on the line and rode above the words */
+.ai-lens input, .ai-spk input { flex:none; font-size:inherit; align-self:flex-start;
+  margin:calc((1.4em - 1em) / 2 + var(--ink-nudge)) 0 0;
   width:1em; height:1em; accent-color:var(--accent); }
 .ai-lens em, .ai-spk em { font-style:normal; color:var(--muted); font-size:.85em; }
-.ai-lens-dot { width:.56em; height:.56em; border-radius:.19em; flex:none; }
+.ai-lens-dot { width:.56em; height:.56em; border-radius:.19em; flex:none;
+  align-self:flex-start; margin-top:calc((1.4em - .56em) / 2); }
 .ai-spks { display:flex; flex-wrap:wrap; gap:2px 18px; }
 /* the transcript picker (Suggest, launched from Assist): one row per loaded
    transcript, its size and what a previous run left, so the pick is informed */
