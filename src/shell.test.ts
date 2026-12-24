@@ -96,3 +96,15 @@ test("Summary times and layout names are never cut off at large text", () => {
   expect(css).toMatch(/\.sumSegHead \{[^}]*flex-wrap:wrap/);
   expect(css).toMatch(/\.sumSideLayout \.seg \{[^}]*flex:1 1 auto/);
 });
+
+test("loading events keeps the menu open while there is something to read", () => {
+  // the counts of skipped rows and of rows for other transcripts were only announced
+  expect(src("./components/Tabs.tsx"))
+    .toContain("if (added && !skipped && !foreign && !(noPid && many)) onClose(); else setNote(msg);");
+});
+
+test("the return button measures the hotbar and lifts itself clear of it", () => {
+  const view = src("./components/TranscriptView.tsx");
+  expect(view).toContain("<button ref={returnRef} className={`backtosel");
+  expect(view).toContain('el.style.setProperty("--ret-b"');
+});
