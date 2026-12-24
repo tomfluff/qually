@@ -503,6 +503,9 @@ describe("focus reconcile boundaries", () => {
     const refused = mergeFocusResults([], pendingActions, { clusters: [{ survivor: "B", codes: ["A", "B"], rationale: "" }], actions: [] },
       new Set(["A"]), ["A", "B"], new Set([pairKey("A", "B")]));
     expect([refused.actions.map((a) => a.code), refused.replaced]).toEqual([["A"], 0]);
+    // every proposal thrown away at the boundary (invented codes)
+    const junk = mergeFocusResults([], pendingActions, { clusters: [], actions: [], unusable: 1 }, new Set(["A"]), ["A", "B"]);
+    expect([junk.actions.map((a) => a.code), junk.replaced]).toEqual([["A"], 0]);
   });
   it("landing: a fresh ACTION also evicts the pending work on its code", async () => {
     const { mergeFocusResults } = await import("./reconcile");

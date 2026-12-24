@@ -588,10 +588,10 @@ export function mergeFocusResults(
       .map((a) => a.code),
   ]);
   // An answer that proposed something, none of which will land (every piece
-  // stale or refused), has nothing to replace pending work with: it evicts
+  // stale, refused or unusable), has nothing to replace pending work with: it evicts
   // nothing, as the store will land nothing (an answer of "fine as they are"
   // still replaces, as it always did)
-  const proposed = answer.clusters.length + answer.actions.length > 0;
+  const proposed = answer.clusters.length + answer.actions.length + (answer.unusable ?? 0) > 0;
   const conflict = proposed && !freshMembers.size ? new Set<string>() : new Set([...reviewedFocus, ...freshMembers]);
   const keptClusters = pendingClusters.filter((c) => !c.codes.some((code) => conflict.has(code)));
   const keptActions = pendingActions.filter((a) => !conflict.has(a.code));
