@@ -58,6 +58,21 @@ describe("redaction", () => {
     expect(u.redact("Josée is someone else")).toBe("Josée is someone else"); // still whole-word
     expect(u.count("José and 田中")).toBe(2);
   });
+
+  // A word edge is where a reader sees one. Japanese writes a Latin name with no
+  // space after it, and a file name joins its parts with "_"
+  it("redacts a Latin name that touches Japanese, and one joined by an underscore", () => {
+    const u = redactor(["Ken", "Maya"]);
+    expect(u.redact("Kenさんが使った。次はKenの番")).toBe("[REDACTED_1]さんが使った。次は[REDACTED_1]の番");
+    expect(u.redact("昨日Kenーと言った")).toBe("昨日[REDACTED_1]ーと言った");
+    expect(u.redact("P01_Maya:12-14")).toBe("P01_[REDACTED_2]:12-14");
+    expect(u.count("Kenさん, Maya_interview")).toBe(2);
+    expect(u.redact("Kenya and Mayan")).toBe("Kenya and Mayan"); // still whole-word
+  });
+
+  it("redacts a Thai name inside running text, where words are not spaced", () => {
+    expect(redactor(["สมชาย"]).redact("คุณสมชายบอกว่า")).toBe("คุณ[REDACTED_1]บอกว่า");
+  });
 });
 
 describe("content hash", () => {

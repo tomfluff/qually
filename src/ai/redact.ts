@@ -49,8 +49,11 @@ export function redactor(terms: string[]): Redaction {
   // the API unredacted. Unicode lookarounds are the word boundary instead; terms
   // in scripts written without spaces (CJK) match bare — there is no boundary to
   // find, and over-redacting beats leaking.
-  const W = "[\\p{L}\\p{N}_]";
-  const NOSPACE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  // The same letters end a spaced-script name too: "Kenさん" is Ken, and so is
+  // the "_" of a file name ("P01_Maya"), so neither counts as part of a word.
+  const UNSPACED = "[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Hang}\\p{scx=Thai}\\p{scx=Laoo}\\p{scx=Khmr}\\p{scx=Mymr}]";
+  const NOSPACE = new RegExp(UNSPACED, "u");
+  const W = `(?!${UNSPACED})[\\p{L}\\p{N}]`;
   const pat = (t: string) => (NOSPACE.test(t) ? esc(t) : `(?<!${W})${esc(t)}(?!${W})`);
   const re = new RegExp(`(${byLength.map(pat).join("|")})`, "giu");
   const backRe = new RegExp(`\\[REDACTED_\\d+\\]`, "g");
