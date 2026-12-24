@@ -79,7 +79,7 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
     useStore.getState().defineBoth(a, b, written, source, model);
     earcon.accept();
     onDecided?.("kept");
-    setDone("Saved as the definition of both codes. The next pass — yours or a model's — now reasons from your sentence instead of guessing from the names.");
+    setDone("Saved as the definition of both codes.");
   };
   const merge = () => {
     const st = useStore.getState();
@@ -89,7 +89,7 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
     const [from, into] = survivor === a ? [b, a]
       : survivor === b ? [a, b]
       : left.length > right.length ? [b, a] : [a, b];
-    st.mergeCode(from, into, "Could not write a sentence that separates them", source ?? "you", model);
+    st.mergeCode(from, into, "Could not say how they differ", source ?? "you", model);
     // the capsule may have been renamed on the map, and the card above says
     // what the merged code will be called — so it is called that. A name
     // another code already holds folds the merged code into that one, exactly
@@ -105,7 +105,7 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
       : into;
     earcon.join();
     onDecided?.("merged");
-    setDone(`Merged into “${kept}”, with “could not write a sentence that separates them” as the reason.`);
+    setDone(`Merged into “${kept}”. The reason is in Decisions.`);
   };
 
   const column = (code: string, rows: { pid: string; excerpt: string; speaker: string }[]) => (
@@ -116,7 +116,7 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
         {(codebook[code]?.def ?? "").trim() ? " · has a definition" : " · no definition"}
       </p>
       <div className="taEx nicescroll">
-        {rows.length === 0 && <p className="dvNote">Nothing accepted under this code yet.</p>}
+        {rows.length === 0 && <p className="dvNote">No excerpts yet.</p>}
         {rows.map((r, i) => (
           <blockquote key={i}><span className="tqWho">{r.pid} · {r.speaker}</span>{withSubs(r.excerpt)}</blockquote>
         ))}
@@ -129,11 +129,11 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
       <div className="about imp taModal" role="dialog" aria-modal="true" aria-labelledby="ta-title"
         ref={dialogRef} style={{ fontSize }} onMouseDown={(e) => e.stopPropagation()}>
         <div className="about-head">
-          <h2 id="ta-title">What separates these two?</h2>
+          <h2 id="ta-title">Tell these two apart</h2>
           <button className="btn iconbtn" onClick={onClose} title="Close (Esc)"><Icon name="x" size={16} /></button>
         </div>
         <p className="about-lede">
-          Read both sides, then write the line between them. If you cannot, that is an answer too.
+          Read both, then say how they differ. If you can't, merge them.
         </p>
         {/* the reading and the writing scroll together; the verdict buttons
             stay put below, so a raised text size scrolls the excerpts rather
@@ -146,22 +146,21 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
             <p className="taDone">{done}</p>
           ) : (
             <label className="taField">
-              <span>In one sentence: when does an excerpt belong to “{a}” rather than “{b}”?</span>
+              <span>When does an excerpt belong to “{a}” and not “{b}”?</span>
               <textarea rows={3} value={sentence} onChange={(e) => setSentence(e.target.value)}
                 placeholder={`An excerpt belongs to “${a}” when…`} />
             </label>
           )}
         </div>
         {!done && third && (
-          <p className="about-lede">This merge was proposed under the name “{newName}”, which “{third}” already
-            holds: merging folds both codes into “{third}”, with its {readOf(third).length} excerpt{readOf(third).length === 1 ? "" : "s"}.</p>
+          <p className="about-lede">“{third}” already exists, so merging puts both codes into it ({readOf(third).length} excerpt{readOf(third).length === 1 ? "" : "s"} there now).</p>
         )}
         {!done && replaced.length > 0 && (
           <div className="imp-warn" id="ta-replaces">
             Keeping both replaces {replaced.length === 2
               ? "the definitions both codes have now"
               : <>the definition “{replaced[0]}” has now</>} with your sentence.
-            Ctrl+Z brings {replaced.length === 2 ? "them" : "it"} back.
+            Ctrl+Z undoes it.
           </div>
         )}
         {done ? (
@@ -171,15 +170,15 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
             <button className="btn primary" disabled={written.length < 8} onClick={keepBoth}
               aria-describedby={replaced.length ? "ta-replaces" : undefined}
               title={written.length < 8
-                ? "Write the sentence first — it becomes both definitions"
-                : "Keep both codes, and save this as the definition of each"}>
-              That is the difference — keep both
+                ? "Write the difference first. It becomes both definitions."
+                : "Keeps both codes. Your sentence becomes the definition of each."}>
+              Keep both
             </button>
             <button className="btn" onClick={merge}
               title={third
-                ? `Fold them together, and into “${third}”, which already holds the name this merge was proposed under`
-                : "Fold them together, recording that no sentence separated them"}>
-              {third ? <>I cannot separate them — merge both into “{third}”</> : "I cannot separate them — merge"}
+                ? `Merges both into “${third}”`
+                : "Merges them, and records that you could not say how they differ"}>
+              {third ? <>Merge both into “{third}”</> : "Merge them"}
             </button>
           </div>
         )}

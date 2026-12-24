@@ -70,12 +70,12 @@ test("a definition written by hand is not marked as the model's", () => {
 
 test("failing to separate them records that as the reason", () => {
   useStore.getState().mergeCode("hard to see", "difficult to see",
-    "Could not write a sentence that separates them", "you");
+    "Could not say how they differ", "you");
   const s = useStore.getState();
   expect(s.codebook["hard to see"]).toBeUndefined();
   expect(s.ledger[0].kind).toBe("merge");
   expect(s.ledger[0].source).toBe("you");
-  expect(s.ledger[0].why).toContain("Could not write a sentence");
+  expect(s.ledger[0].why).toContain("Could not say how they differ");
   expect(s.ledger[0].moved).toBe(1); // the excerpt that came across
 });
 

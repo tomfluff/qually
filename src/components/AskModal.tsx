@@ -70,7 +70,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
     call: () => ({ model: model.id, task: "ask", pid: "(corpus)", lines: items, redactions }),
     send: async (_i, { signal }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { reply, usage } = await askQuestion({ key, model: model.id, question, corpus, redaction: red, signal });
       // an answer written after Stop is one the researcher never agreed to keep
       if (signal.aborted) return { got: {}, usage };
@@ -93,33 +93,28 @@ export function AskModal({ question, scope, onAsked, onClose }: {
   };
 
   return (
-    <AiModal title="Ask your coded material" busy={busy} onClose={onClose}>
+    <AiModal title="Ask your coded data" busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
         <RunReceipt name="Ask" noun={noun} {...runner.receipt(spec)}
-          where={<>kept as a note in <b>Assist → Ask</b></>}
+          where={<>Saved in <b>Assist → Ask</b></>}
           reviewLabel="Read the answer" onReview={review} onClose={onClose}>
-          {runState.end?.kind === "done" && (
-            <p className="about-lede">{points
-              ? <>{points} point{points === 1 ? "" : "s"}, each with the refs it rests on.</>
-              : <>Nothing in the material in scope answers that, and the note says so.</>}</p>
+          {runState.end?.kind === "done" && !points && (
+            <p className="about-lede">Nothing in the chosen data answers that.</p>
           )}
         </RunReceipt>
       ) : (<>
       <AiBody busy={busy}>
         <p className="about-lede">
-          Answers from your codes, coded excerpts and events, not from the full transcripts.
-          Every point carries the refs it rests on.
+          Answers from your coded excerpts and events, not the full transcripts. Each point links to its excerpts.
         </p>
         <p className="ai-sends">
-          <b>This sends your question, {corpus.excerpts.length} coded
-          excerpt{corpus.excerpts.length === 1 ? "" : "s"}, {corpus.events.length} event{corpus.events.length === 1 ? "" : "s"},{" "}
+          <b>Sends your question, {corpus.excerpts.length} excerpt{corpus.excerpts.length === 1 ? "" : "s"}, {corpus.events.length} event{corpus.events.length === 1 ? "" : "s"},{" "}
           {corpus.sections.length > 0 && <>{corpus.sections.length} marked section{corpus.sections.length === 1 ? "" : "s"}, </>}
-          and {corpus.codes.length} code{corpus.codes.length === 1 ? "" : "s"} with definitions.</b>
+          and {corpus.codes.length} code{corpus.codes.length === 1 ? " with its definition" : "s with their definitions"}.</b>
         </p>
         {tooBig && (
           <p className="ai-err" style={{ marginTop: 8 }}>
-            That's {inTok.toLocaleString()} tokens — more than one question can be answered
-            well from. Cancel, then narrow the scope on the left (fewer transcripts, or fewer codes) and ask again.
+            Too much to send at once ({inTok.toLocaleString()} tokens). Cancel, then pick fewer transcripts or codes on the left.
           </p>
         )}
         <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
@@ -127,7 +122,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
         <div className="askQuoted">{question}</div>
         <div className="ai-payload">
           <div className="ai-payload-head">
-            <span className="eyebrow">Exactly what leaves your device</span>
+            <span className="eyebrow">Exactly what will be sent</span>
             <span className="ai-model">{model.id}</span>
           </div>
           <pre className="nicescroll">{preview}</pre>
@@ -141,9 +136,9 @@ export function AskModal({ question, scope, onAsked, onClose }: {
               leaves has to count them — a gate that lists everything BUT one
               kind of material is describing a different request */}
           {corpus.sections.length > 0 && <span>sections <b>{corpus.sections.length}</b></span>}
-          <span>redacted <b>{redactions}</b></span>
-          <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-          <span>≈ <b>${estCost.toFixed(4)}</b></span>
+          <span>names replaced <b>{redactions}</b></span>
+          <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+          <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
           <LangFact />
         </div>
         <TravelsAsWritten fields={[
@@ -156,7 +151,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
 
       <SendFooter busy={busy} requests={1} doing="Asking" onSend={() => runner.start(spec)}
         run={runState} noun={noun}
-        disabled={!items || tooBig} title={items ? undefined : "Nothing in scope to answer from"}
+        disabled={!items || tooBig} title={items ? undefined : "Nothing coded to answer from"}
         onStop={busy ? runner.stop : onClose} />
       </>)}
     </AiModal>

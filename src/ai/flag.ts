@@ -109,7 +109,7 @@ export interface Lens {
 
 export const LENSES: Lens[] = [
   {
-    id: "transcription", label: "Transcription errors", method: "feeds the line editor", color: "#e0a020",
+    id: "transcription", label: "Transcription errors", method: "suggests a fix", color: "#e0a020",
     instruction: `Mark ONLY spans the speech recogniser probably got wrong: non-words and word salad ("two dance" for "too dense"); homophone confusions ("ticket marks" for "tick marks", "guest" for "guessed"); words implausible in context, especially domain terms; garbled proper nouns. Do NOT mark informal speech, filler, false starts, or grammatical errors — real speech is messy, and that is data. note = what's wrong, briefly. fix = the exact corrected text that should replace the quote (same casing and punctuation style as the surrounding line); leave fix empty if you cannot state the correction with confidence.`,
   },
   {
@@ -121,7 +121,7 @@ export const LENSES: Lens[] = [
     instruction: `Mark evaluative judgments about the thing being studied — likes, dislikes, praise, complaints ("the legend was useless"). note = what is judged and the valence.`,
   },
   {
-    id: "desire", label: "Desires & needs", method: "dramaturgical coding", color: "#8e6bc9",
+    id: "desire", label: "Desires & needs", method: "what they want", color: "#8e6bc9",
     instruction: `Mark wishes, wants, needs, and imagined improvements concerning the thing being studied ("I wish it would just tell me"). note = what is wanted.`,
   },
   {

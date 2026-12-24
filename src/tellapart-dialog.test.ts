@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-// Once "I cannot separate them" has merged the pair, the dialog must not go on
+// Once "Merge them" has merged the pair, the dialog must not go on
 // showing the folded names with "0 excerpts": it reads as lost work.
 import { expect, it, vi } from "vitest";
 import { createElement } from "react";
@@ -20,7 +20,7 @@ const showDefs = (defs: Record<string, string>) => {
 };
 
 it("shows the two sides only while there are two codes", () => {
-  expect(show("a", "b")).toContain("Nothing accepted under this code yet");
+  expect(show("a", "b")).toContain("No excerpts yet");
   expect(show("b")).not.toContain("0 excerpts");
   expect(show("merged")).not.toContain("0 excerpts");
 });

@@ -76,9 +76,9 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
   return (
     <>
       <div className="askBox">
-        <label className="askLabel" htmlFor="askq">Ask your coded material</label>
+        <label className="askLabel" htmlFor="askq">Ask your coded data</label>
         <textarea id="askq" className="askInput" rows={2} value={question}
-          placeholder="What did people say about losing the axis labels?"
+          placeholder="What did people say about tables?"
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {
             // Enter makes a new line (a question runs to a sentence or two), so
@@ -91,15 +91,14 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
             <Icon name="sparkle" size={14} /> Ask
           </button>
           <span className="askHint">
-            {canAsk ? <><kbd>Ctrl</kbd>+<kbd>Enter</kbd> · you approve the payload before it sends</> : why}
+            {canAsk ? <><kbd>Ctrl</kbd>+<kbd>Enter</kbd>. You approve it before it is sent.</> : why}
           </span>
         </div>
       </div>
 
       {answers.length === 0 ? (
         <div className="empty">
-          No questions yet. Answers come from your coded excerpts and events, not the full
-          transcripts, and every point carries the refs it rests on.
+          No questions yet. Answers come only from your coded excerpts and events, and link back to them.
         </div>
       ) : (
         <div className="mList">
@@ -133,13 +132,13 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
                 </div>
               ))}
               {!a.points.length && !a.unsupported.length && (
-                <div className="askPoint"><div className="askPointText">Nothing in the material in scope answers this.</div></div>
+                <div className="askPoint"><div className="askPointText">Nothing in the chosen data answers this.</div></div>
               )}
               {a.unsupported.length > 0 && (
                 <div className="askUnsup">
                   {/* named, not hidden: a claim the material could not carry is
                       the most important thing on the card */}
-                  <div className="askUnsupHead">Not supported by the material in scope</div>
+                  <div className="askUnsupHead">Your data doesn't show</div>
                   {a.unsupported.map((u, i) => <div key={i} className="askUnsupLine">{u}</div>)}
                 </div>
               )}

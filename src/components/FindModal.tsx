@@ -318,7 +318,7 @@ export function FindModal({ initialCodes = [], onClose }: {
   const fingerprint = () => JSON.stringify([mode, model.id,
     jobs.map((j) => [j.pid, j.chunk.map((l) => [l.id, l.speaker, l.text, l.coded ?? null]), [...j.omitted]]),
     mode === "codes" ? codes : question, [...context].sort(), ai.redactTerms]);
-  const noun: [string, string] = ["candidate coding", "candidate codings"];
+  const noun: [string, string] = ["suggestion", "suggestions"];
   // whether this attempt has pushed its undo step; reset on Send and Try again
   const pushed = useRef(false);
   const parkedAtSend = useRef(new Set<string>());
@@ -354,7 +354,7 @@ export function FindModal({ initialCodes = [], onClose }: {
     }),
     send: async (i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { pid, chunk, omitted } = jobs[i];
       // opaque, and the run's own: see SuggestModal — never researcher data
       const cacheKey = jobs.length > 1 ? runId : undefined;
@@ -401,14 +401,14 @@ export function FindModal({ initialCodes = [], onClose }: {
   return (
     <AiModal title="Find passages" busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
-        <RunReceipt unusableWhy="it named a line or a code that was not sent for coding, or repeated an answer" name="Find passages" noun={noun}
-          where={<>waiting in <b>Assist → Suggest codes</b></>}
+        <RunReceipt unusableWhy="the line or code wasn't in what you sent, or was repeated" name="Find passages" noun={noun}
+          where={<>In <b>Assist → Suggest codes</b></>}
           {...runner.receipt(spec)} reviewLabel="Review in Assist → Suggest codes" onReview={review} undo="segments" onClose={onClose}>
           {/* naming before seeing evidence is the cost of this mode; undoing
               that has to be one gesture from here, not a hunt in the codebook */}
           {made && runState.tally.landed === 0 && Object.hasOwn(useStore.getState().codebook, made) && (
             <p className="about-lede">
-              <b>{made}</b> is in your codebook, with no codings.{" "}
+              <b>{made}</b> is now in your codebook, with no excerpts.{" "}
               <button className="btn" onClick={() => { useStore.getState().deleteCode(made); onClose(); }}>
                 Delete “{made}”
               </button>
@@ -420,11 +420,10 @@ export function FindModal({ initialCodes = [], onClose }: {
           <AiBody busy={busy}>
             {sentLines > 0 && (
               <p className="ai-sends">
-                <b>This sends {sentLines.toLocaleString()} lines from {sentCount} transcript
-                {sentCount === 1 ? "" : "s"}, and with every request{" "}
-                {mode === "question" ? "the name and description you write below."
+                <b>Sends {sentLines.toLocaleString()} lines from {sentCount} transcript{sentCount === 1 ? "" : "s"}, and{" "}
+                {mode === "question" ? "your name and description."
                   : codes.length === 1 ? `1 code with its definition and up to ${SUGGEST_EXEMPLARS} example excerpts.`
-                    : `${codes.length} codes with definitions and up to ${SUGGEST_EXEMPLARS} example excerpts each.`}</b>
+                    : `${codes.length} codes with their definitions and up to ${SUGGEST_EXEMPLARS} example excerpts each.`}</b>
               </p>
             )}
 
@@ -450,13 +449,12 @@ export function FindModal({ initialCodes = [], onClose }: {
                 {stale.length > 0 && (
                   <div className="settings-note" role="alert">
                     {stale.length === 1
-                      ? <><b>{stale[0]}</b> was renamed or removed — not in this run.</>
-                      : <>Renamed or removed, not in this run: {stale.join(", ")}.</>}
+                      ? <><b>{stale[0]}</b> was renamed or removed, so it is not in this run.</>
+                      : <>Renamed or removed, so not in this run: {stale.join(", ")}.</>}
                   </div>
                 )}
                 {Object.keys(codebook).length === 0 ? (
-                  <p className="about-lede">Your codebook is empty — switch to <b>Something new</b> to
-                    describe what you are looking for.</p>
+                  <p className="about-lede">No codes yet. Use <b>Something new</b> instead.</p>
                 ) : (
                   <>
                     {/* A real codebook runs to a hundred-odd codes, and a bare
@@ -487,8 +485,8 @@ export function FindModal({ initialCodes = [], onClose }: {
                       <label className="ai-spk" style={{ margin: "4px 0 6px" }}>
                         <input type="checkbox" checked={withParked} disabled={busy}
                           onChange={() => setWithParked((v) => !v)} />
-                        <span>Show the {parked.length === 1 ? "1 set-aside code" : `${parked.length} set-aside codes`} in this list{" "}
-                          <em>tick {parked.length === 1 ? "it" : "one"} to look for it; hits land as candidates, still set aside</em></span>
+                        <span>Show {parked.length === 1 ? "1 set-aside code" : `${parked.length} set-aside codes`}{" "}
+                          <em>{parked.length === 1 ? "it stays" : "they stay"} set aside</em></span>
                       </label>
                     )}
                   <div className="ai-cbox" role="group" aria-label="Codes to look for">
@@ -517,12 +515,11 @@ export function FindModal({ initialCodes = [], onClose }: {
                   aria-label="Name for what you are looking for" onChange={(e) => setName(e.target.value)} />
                 <textarea className="sumCtx" value={about} disabled={busy} rows={3}
                   aria-label="Describe what you are looking for"
-                  placeholder="Describe it — where a participant stops trying, abandons a task, or says it is not worth it."
+                  placeholder="Describe it, e.g. stops trying, or says it isn't worth it."
                   onChange={(e) => setAbout(e.target.value)} />
                 {clash && (
                   <div className="settings-note" role="alert">
-                    <b>{name.trim()}</b> is already in your codebook — switch to{" "}
-                    <b>Codes I already have</b> and tick it, or give this one another name.
+                    <b>{name.trim()}</b> is already a code. Pick it under <b>Codes I already have</b>, or use another name.
                   </div>
                 )}
                 {/* The app has a second free-text box — Assist → Ask — with a
@@ -530,8 +527,7 @@ export function FindModal({ initialCodes = [], onClose }: {
                     reads the raw transcript. Two question boxes that behave
                     differently is a trap, so each says which it is. */}
                 <p className="settings-note">
-                  Send adds it to your codebook as a code, even if nothing is found; hits land under it as candidates.
-                  <em> Ask answers from work you have already coded — this reads the transcripts.</em>
+                  Send adds this to your codebook as a new code, even if nothing is found.
                 </p>
               </>
             )}
@@ -543,23 +539,20 @@ export function FindModal({ initialCodes = [], onClose }: {
                 Whole transcripts
               </button>
               <button className={"seg" + (scope === "coded" ? " on" : "")}
-                aria-pressed={scope === "coded"} disabled={busy} onClick={() => setScope("coded")}
-                title="Only the lines already inside an accepted excerpt, each sent once with the codes it carries">
+                aria-pressed={scope === "coded"} disabled={busy} onClick={() => setScope("coded")}>
                 Coded excerpts only
               </button>
             </div>
             {scope === "coded" && (
               <p className="settings-note">
-                Only lines inside an accepted excerpt are sent, each once, with the codes it already
-                carries named — for “what else applies to what I have coded?”. Uncoded lines never
-                leave the device, and a hit cannot span one.
+                Sends only lines you have coded, with the names of their codes. Uncoded lines are not sent.
               </p>
             )}
             <TranscriptList rows={all.map((pid) => ({ pid }))} picked={pids} setPicked={setPids} label="Transcripts to search" meta={({ pid: p }) => {
               const row = perPid.find((x) => x.pid === p);
               return row?.chunks.length
                 ? <>{row.chunks.length} request{row.chunks.length === 1 ? "" : "s"} · {row.tok.toLocaleString()} tokens</>
-                : <em>{scope === "coded" && !row?.lines.length ? "no coded excerpts" : "nothing to search"}</em>;
+                : <em>{scope === "coded" && !row?.lines.length ? "nothing coded" : "nothing to search"}</em>;
             }} />
 
             {voices.length > 0 && (
@@ -579,8 +572,8 @@ export function FindModal({ initialCodes = [], onClose }: {
                       <select value={voice[s] ?? "code"} disabled={busy}
                         aria-label={`What to do with ${s}'s speech`}
                         onChange={(e) => setVoice((v) => ({ ...v, [s]: e.target.value as Voice }))}>
-                        <option value="code">searched</option>
-                        <option value="context">context only</option>
+                        <option value="code">search</option>
+                        <option value="context">sent, not searched</option>
                         <option value="exclude">not sent</option>
                       </select>
                     </label>
@@ -594,15 +587,14 @@ export function FindModal({ initialCodes = [], onClose }: {
             {requests > 0 && (
               <>
                 <RequestPreview jobs={jobs} model={model.id}
-                  singleNote={<p className="ai-payload-more">First of <b>{requests}</b> request{requests === 1 ? "" : "s"} across <b>{sentCount}</b> transcript.</p>}
                   render={({ chunk }) => mode === "codes" ? renderSuggestChunk(chunk, codes, red, context)
                     : renderFindChunk(chunk, question, red, context)} />
                 <div className="ai-facts">
                   <span>lines <b>{sentLines.toLocaleString()}</b></span>
                   <span>requests <b>{requests}</b></span>
-                  <span>redacted <b>{redactions}</b></span>
-                  <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                  <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                  <span>names replaced <b>{redactions}</b></span>
+                  <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                  <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 {/* codes mode sends the codebook (names plain, see renderCodebook;
@@ -618,11 +610,9 @@ export function FindModal({ initialCodes = [], onClose }: {
 
           {oversize.length > 0 && (
             <div className="ai-warn" role="alert">
-              <b>{oversize.length === 1 ? "One line is" : `${oversize.length} lines are`} too long to fit
-              a request</b> ({oversize.slice(0, 3).join(", ")}{oversize.length > 3 ? "…" : ""}).
-              {oversize.length === 1 ? " It goes" : " Each goes"} in a request of its own and may be
-              refused by the model. Splitting {oversize.length === 1 ? "it" : "them"} in the transcript
-              is the fix.
+              <b>{oversize.length === 1 ? "One line is" : `${oversize.length} lines are`} very
+              long</b> ({oversize.slice(0, 3).join(", ")}{oversize.length > 3 ? "…" : ""}) and OpenAI may refuse{" "}
+              {oversize.length === 1 ? "it. Split it" : "them. Split them"} in the transcript first.
             </div>
           )}
 
@@ -630,13 +620,13 @@ export function FindModal({ initialCodes = [], onClose }: {
             run={runState} noun={noun} label={runner.label}
             onSend={() => runner.start(spec)} disabled={!ready}
             blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
-              : mode === "question" && !named ? "Name it and describe it"
-              : clash ? "Give it another name"
+              : mode === "question" && !named ? "Add a name and description"
+              : clash ? "Use another name"
                 : !chosen.length ? "Pick at least one transcript"
-                  : scope === "coded" && !sentLines ? "No coded excerpts in these transcripts"
+                  : scope === "coded" && !sentLines ? "Nothing coded in these transcripts"
                     /* transcripts ARE picked; every speaker in them is
                        context-only, so nothing in them can be a hit */
-                    : "Set at least one speaker to searched"}
+                    : "Set a speaker to “search”"}
             onStop={busy ? runner.stop : onClose} />
         </>
       )}

@@ -128,7 +128,7 @@ export function DescribeModal({ initial, onClose }: {
     call: () => ({ model: model.id, task: "describe", pid: "(codebook)", lines: sent.length, redactions }),
     send: async (_i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { drafts, unusable, usage } = await describeCodes({ key, model: model.id, codes: sent, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       // Proposed, not written: each draft waits on its code in the Definitions
@@ -155,55 +155,50 @@ export function DescribeModal({ initial, onClose }: {
     <AiModal title="Draft definitions" busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
         <RunReceipt name="Draft definitions" noun={noun} {...runner.receipt(spec)}
-          where={<>waiting in <b>Assist → Definitions</b>. Nothing in your codebook changed yet: each one waits
-            for you to accept, edit or reject it</>}
-          decided="matching your current definition, or one you had already rejected"
+          where={<>In <b>Assist → Definitions</b>. Accept, edit or reject each one</>}
+          decided="same as your definition, or rejected before"
           reviewLabel="Review in Assist → Definitions"
           onReview={review} undo="proposals" onClose={onClose}>
           {replaced > 0 && (
-            <p className="about-lede">{replaced} draft{replaced === 1 ? " that was" : "s that were"} waiting {replaced === 1 ? "was" : "were"} replaced.
-              Undo this run brings {replaced === 1 ? "it" : "them"} back.</p>
+            <p className="about-lede">{replaced} earlier draft{replaced === 1 ? " was" : "s were"} replaced.
+              Undo this run restores {replaced === 1 ? "it" : "them"}.</p>
           )}
         </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
             <p className="about-lede">
-              Drafts each definition from the excerpts you coded with it. Each draft waits in
-              Assist → Definitions for you to accept, edit or reject; nothing in your codebook
-              changes until you do.
+              Drafts definitions from your coded excerpts. Your codebook changes only when you accept one.
             </p>
             {codes.length === 0 ? (
               <p className="about-lede" style={{ marginTop: 10 }}>
-                Definitions are drafted from coded excerpts, and no code has an accepted
-                segment yet. Code a bit first, then come back.
+                No coded excerpts yet. Code some first.
               </p>
             ) : (
               <>
                 {/* what leaves, stated before the controls that change it. The consent
                     sentence itself is in the pinned footer (SendFooter). */}
                 <p className="ai-sends">
-                  <b>This sends {sent.length} code{sent.length === 1 ? "" : "s"} — names, current definitions,
-                  and up to {DESC_EXEMPLARS} excerpts each, from any transcript and speaker.</b> A definition you already wrote is
-                  replaced only if you accept its draft.
+                  <b>Sends {sent.length} code{sent.length === 1 ? " with its definition" : "s with their definitions"} and up to{" "}
+                  {DESC_EXEMPLARS} excerpts{sent.length === 1 ? "" : " each"}, from any transcript and speaker.</b>
                 </p>
-                <p className="ai-readout">Draft definitions: {runReadout(describeLog, localDay)}
-                  {" "}· {defined} of {liveCount} code{liveCount === 1 ? "" : "s"} defined
+                <p className="ai-readout">{runReadout(describeLog, localDay)}
+                  {" "}· {defined} of {liveCount} code{liveCount === 1 ? " has a definition" : "s have a definition"}
                   {waitingN > 0 && <> · {waitingN} draft{waitingN === 1 ? "" : "s"} waiting</>}</p>
                 {dropped.length > 0 && (
                   <p className="descDropped">
                     {dropped.length === (initial?.length ?? 0)
-                      ? <>{dropped.join(", ")} {dropped.length === 1 ? "has" : "have"} no coded excerpts yet — tick others below.</>
+                      ? <>{dropped.join(", ")} {dropped.length === 1 ? "has" : "have"} no excerpts yet. Tick others below.</>
                       : <>{dropped.length} code{dropped.length === 1 ? " has" : "s have"} no
-                        coded excerpts yet and {dropped.length === 1 ? "is" : "are"} not listed: {dropped.join(", ")}.</>}
+                        excerpts, so {dropped.length === 1 ? "it" : "they"} can't be drafted: {dropped.join(", ")}.</>}
                   </p>
                 )}
                 <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
-                <div className="ai-sec">Codes <span className="ai-sec-hint">tick the ones to draft a definition for</span></div>
+                <div className="ai-sec">Codes to define</div>
                 <CodePickBar sortBy={sortBy} onSort={setSortBy} disabled={busy} onPick={[
                   { label: "All", run: () => pick("all") },
-                  { label: "Undefined", run: () => pick("undefined") },
-                  { label: "Defined", run: () => pick("defined") },
+                  { label: "No definition", run: () => pick("undefined") },
+                  { label: "Has definition", run: () => pick("defined") },
                   { label: "None", run: () => pick("none") },
                 ]} />
                 <div className="cpickList" role="group" aria-label="Codes to draft definitions for">
@@ -214,7 +209,7 @@ export function DescribeModal({ initial, onClose }: {
                 </div>
                 <div className="ai-payload">
                   <div className="ai-payload-head">
-                    <span className="eyebrow">Exactly what leaves your device</span>
+                    <span className="eyebrow">Exactly what will be sent</span>
                     <span className="ai-model">{model.id}</span>
                   </div>
                   <pre className="nicescroll">{preview}</pre>
@@ -225,9 +220,9 @@ export function DescribeModal({ initial, onClose }: {
                       the whole eligible set and contradicted the warning above */}
                   <span>codes <b>{sent.length}</b></span>
                   <span>excerpts <b>{exCount}</b></span>
-                  <span>redacted <b>{redactions}</b></span>
-                  <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                  <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                  <span>names replaced <b>{redactions}</b></span>
+                  <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                  <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: sent.map((c) => c.name) }]} />

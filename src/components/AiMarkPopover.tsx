@@ -48,18 +48,18 @@ export function AiMarkPopover({ pid, line, span, x, y, onClose, onCycle }: {
       // focus lives in here while open, so the transcript's own M handler can't
       // hear the key — forward it to keep the open→cycle→cycle rhythm working
       onKeyDown={(e) => { if (e.key === "m" || e.key === "M") { e.preventDefault(); onCycle?.(); } }}
-      aria-label={`${lens?.label ?? "AI observation"} on line ${line}`}
+      aria-label={`${lens?.label ?? "Observation"}, line ${line}`}
       style={{ left: Math.min(x, window.innerWidth - 300), top: Math.min(y, window.innerHeight - 200), fontSize: sidebarFontSize }}>
       <div className="row aipop-head">
         <span className="swatch" style={{ background: lens?.color ?? "#999" }} aria-hidden="true" />
         <strong>{lens?.label ?? spanLens(span)}</strong>
         <button className="btn iconclose" onClick={() => {
           rejectMark(pid, line, spanLens(span), span.quote);
-          announce("Mark rejected. Ctrl+Z takes it back.");
+          announce("Rejected. Ctrl+Z undoes it.");
           onClose();
-        }} data-tip="Reject this mark (it won't return on a re-scan; Ctrl+Z takes it back)"
+        }} data-tip="Reject. It won't be suggested again. Ctrl+Z undoes it."
           aria-label={`Reject: “${span.quote}” on line ${line}`}><Icon name="trash" size={16} /></button>
-        <button className="btn iconclose" onClick={onClose} data-tip="close" aria-label="Close"><Icon name="x" size={16} /></button>
+        <button className="btn iconclose" onClick={onClose} data-tip="Close" aria-label="Close"><Icon name="x" size={16} /></button>
       </div>
       <div className="aipop-quote">“{span.quote}”</div>
       <div className="aipop-reason">{span.reason}</div>
@@ -75,7 +75,7 @@ export function AiMarkPopover({ pid, line, span, x, y, onClose, onCycle }: {
               // the verb the button said: a substitution is written in, not fixed
               announce(done
                 ? `${spanLens(span) === "transcription" ? "Fixed" : "Written in"}: “${span.quote}” is now “${span.fix}”`
-                : `Could not apply: “${span.quote}” is no longer in this line`);
+                : `Not applied: this line no longer says “${span.quote}”`);
               onClose();
             }}>{spanLens(span) === "transcription" ? "Apply fix" : "Write in"}: “{span.fix}”</button>
         </div>

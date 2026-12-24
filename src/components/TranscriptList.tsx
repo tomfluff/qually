@@ -57,33 +57,30 @@ export function TranscriptList<T extends { pid: string }>({ rows, picked, setPic
 }
 
 export const tokenLimit = (limit: number) => ({ inTok }: { inTok: number }) =>
-  inTok > limit ? `over the ${limit.toLocaleString()} token limit` : undefined;
+  inTok > limit ? `too long (limit ${limit.toLocaleString()} tokens)` : undefined;
 
 // Every request is shown whole, one at a time: under "Exactly what leaves
 // your device", a sample of a single request's lines was a claim it did not keep.
-export function RequestPreview<T extends { pid: string }>({ jobs, model, render, singleNote }: {
-  jobs: T[]; model: string; render: (job: T) => string; singleNote?: ReactNode;
+export function RequestPreview<T extends { pid: string }>({ jobs, model, render }: {
+  jobs: T[]; model: string; render: (job: T) => string;
 }) {
   const [index, setIndex] = useState(0);
-  const count = new Set(jobs.map((j) => j.pid)).size;
   const multi = jobs.length > 1;
   const i = multi && jobs[index] ? index : 0;
   return (
     <div className="ai-payload">
       <div className="ai-payload-head">
-        <span className="eyebrow">Exactly what leaves your device</span>
+        <span className="eyebrow">Exactly what will be sent</span>
         <span className="ai-model">{model}</span>
       </div>
       {multi && <p className="ai-payload-more">
-        {i ? `Request ${i + 1} of ${jobs.length}` : `First of ${jobs.length} requests`}
-        {count > 1 && ` across ${count} transcripts`}.{" "}
+        Request {i + 1} of {jobs.length}{" "}
         <select aria-label="Transcript and request to preview" value={i} onChange={(e) => setIndex(+e.target.value)}>
           {jobs.map((j, k) => <option key={k} value={k}>{j.pid} · request {k + 1}</option>)}
         </select>
       </p>}
       <pre className="nicescroll">{render(jobs[i])}</pre>
       <AlsoSent />
-      {!multi && singleNote}
     </div>
   );
 }
@@ -128,6 +125,5 @@ export function useRunBrief(pid: string, saved: Record<string, string>) {
 }
 
 export function BriefNote() {
-  return <p className="settings-note">This brief applies to transcripts without their own brief.
-    Those marked “own brief” use their saved version. Tick one alone to edit it.</p>;
+  return <p className="settings-note">Transcripts marked “own notes” use their own. Tick one alone to edit it.</p>;
 }

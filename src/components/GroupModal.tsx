@@ -77,7 +77,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     call: () => ({ model: model.id, task, pid: "(codebook)", lines: codes.length, redactions }),
     send: async (_i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { groups, unusable, usage } = await clusterCodes({
         key, model: model.id, codes, redaction: red,
         // the map's view wants a few broad shelves; theming wants usage groups
@@ -109,33 +109,26 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
     <AiModal title={transient ? "Sort into areas" : "Group into themes"} busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name={name} noun={noun} {...runner.receipt(spec)} onClose={onClose}
-            unusableWhy="it held fewer than two codes that were sent"
+            unusableWhy="fewer than two of your codes in it"
             onReview={onClose} onUndo={canUndo ? undoRun : undefined}
             where={transient
-              ? <>laid out on the map: shelves for finding codes worth regrouping. No code was renamed, merged or removed</>
-              : <>laid out as islands on the map, for you to reshape. The codes themselves are untouched</>}>
+              ? <>On the map. Your codes are unchanged</>
+              : <>On the map. Drag codes to adjust them. Your codes are unchanged</>}>
             {runState.end?.kind === "done" && runState.tally.landed === 0 && replacing && (
-              <p className="about-lede">Your {transient ? "areas" : "groups"} and layout are as they were.</p>
+              <p className="about-lede">Nothing changed.</p>
             )}
           </RunReceipt>
         ) : (
           <>
             <AiBody busy={busy}>
               <p className="about-lede">
-                Adds to the map at once, from your codebook, {transient
-                  ? <>a handful of broad areas: shelves for finding your way around a long
-                    codebook. A way of looking — saved with the project as the map's areas, but no
-                    code is renamed, merged, or removed.</>
-                  : <>groups of codes you use alike — near-synonyms, splinters, codes that mark the
-                    same kind of moment. They land on the map as theme islands for you to reshape;
-                    no code is renamed, merged, or removed.</>}
-
+                {transient ? "Sorts your codes into a few broad areas on the map." : "Groups related codes into themes on the map."}{" "}
+                Applied at once; you can undo it. Your codes don't change.
               </p>
               {pending > 0 && !transient && (
                 <div className="ai-warn">
-                  <b>{pending} consolidation proposal{pending === 1 ? " is" : "s are"} still pending.</b>{" "}
-                  Theming an uncleaned codebook bakes redundancy into the themes — consider finishing
-                  the merges first.{" "}
+                  <b>{pending} Consolidate suggestion{pending === 1 ? " is" : "s are"} still waiting.</b>{" "}
+                  Decide {pending === 1 ? "it" : "them"} first for cleaner themes.{" "}
                   <button className="btn" onClick={onReconcileInstead}>Go to Consolidate</button>
                 </div>
               )}
@@ -146,27 +139,26 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                     ? (replaces.sets === 1 ? "area" : "areas") : (replaces.sets === 1 ? "group" : "groups")}</>}
                     {replaces.sets > 0 && replaces.placed > 0 && " and "}
                     {replaces.placed > 0 && <>{replaces.placed} position{replaces.placed === 1 ? "" : "s"} you placed by hand</>}</b>
-                    {" "}<em>an empty answer keeps them; Undo this run, on the receipt, brings them back</em></span>
+                    {" "}<em>you can undo this</em></span>
                 </label>
               )}
               {enough && (
                 <p className="ai-sends">
-                  <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
-                  and up to {MERGE_EXEMPLARS} excerpts each, from any transcript and speaker.</b>
+                  <b>Sends {codes.length} codes with their definitions and up to {MERGE_EXEMPLARS} excerpts
+                  each, from any transcript and speaker.</b>
                 </p>
               )}
-              <RunReadoutLine name={name} task={task} />
+              <RunReadoutLine task={task} />
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
-                  Grouping needs at least four codes that have coded segments. Code a bit
-                  more, then come back.
+                  Needs at least four codes with excerpts.
                 </p>
               ) : (
                 <>
                   <div className="ai-payload">
                     <div className="ai-payload-head">
-                      <span className="eyebrow">Exactly what leaves your device</span>
+                      <span className="eyebrow">Exactly what will be sent</span>
                       <span className="ai-model">{model.id}</span>
                     </div>
                     <pre className="nicescroll">{preview}</pre>
@@ -175,9 +167,9 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                   <div className="ai-facts">
                     <span>codes <b>{codes.length}</b></span>
                     <span>excerpts <b>{exCount}</b></span>
-                    <span>redacted <b>{redactions}</b></span>
-                    <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                    <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                    <span>names replaced <b>{redactions}</b></span>
+                    <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                    <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
                   <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: codes.map((c) => c.name) }]} />
@@ -187,7 +179,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <SendFooter busy={busy} requests={1} doing="Grouping"
+              <SendFooter busy={busy} requests={1} doing="Sorting codes"
                 run={runState} noun={noun}
                 disabled={replacing && !replaceOk}
                 blockedLabel={`Tick “Replace…” to send`}

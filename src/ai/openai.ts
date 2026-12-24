@@ -20,9 +20,9 @@ export interface Model {
 // Tiers, cheapest first — a transcript is long and most tasks here are shallow,
 // so Luna is the sane default and Sol is for when it's actually hard.
 export const MODELS: Model[] = [
-  { id: "gpt-5.6-luna",  name: "Luna",  blurb: "fast & cheap — fine for spotting typos", in: 1,    out: 6 },
-  { id: "gpt-5.6-terra", name: "Terra", blurb: "balanced — the everyday choice",         in: 2.5,  out: 15 },
-  { id: "gpt-5.6-sol",   name: "Sol",   blurb: "frontier — for interpretive work",       in: 5,    out: 30 },
+  { id: "gpt-5.6-luna",  name: "Luna",  blurb: "Fastest and cheapest", in: 1,    out: 6 },
+  { id: "gpt-5.6-terra", name: "Terra", blurb: "Better judgment, mid price",         in: 2.5,  out: 15 },
+  { id: "gpt-5.6-sol",   name: "Sol",   blurb: "Best at interpretation, highest price",       in: 5,    out: 30 },
 ];
 export const DEFAULT_MODEL = "gpt-5.6-luna";
 export const modelOf = (id: string) => MODELS.find((m) => m.id === id) ?? MODELS[0];
@@ -220,15 +220,15 @@ async function request<T>(opts: {
     // a request)" instead. Let it through untouched.
     if ((e as Error).name === "AbortError") throw e;
     // a browser CORS/offline failure lands here with a useless "Failed to fetch"
-    throw new AiError(`Couldn't reach the OpenAI API (${(e as Error).message}). Check your connection.`);
+    throw new AiError(`Couldn't reach OpenAI. Check your connection and try again. (${(e as Error).message})`);
   }
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     let msg = `OpenAI returned an error (${[res.status, res.statusText].filter(Boolean).join(" ")}).`;
     try { msg = JSON.parse(body)?.error?.message || msg; } catch { /* keep the status line */ }
-    if (res.status === 401) msg = "That API key was rejected. Check it in Settings → AI.";
-    if (res.status === 429) msg = "OpenAI rate-limited the request (or you're out of credit). Try again shortly.";
+    if (res.status === 401) msg = "OpenAI rejected your key. Check it in Settings → AI.";
+    if (res.status === 429) msg = "OpenAI refused the request: too many at once, or no credit left. Wait a minute, or check your OpenAI balance.";
     throw new AiError(msg);
   }
 
@@ -268,11 +268,11 @@ async function request<T>(opts: {
   const refusal = msg?.content?.find((c) => c.type === "refusal")?.refusal;
   if (refusal) throw unusable(`The model declined to answer: ${refusal}`);
   const text = msg?.content?.find((c) => c.type === "output_text")?.text;
-  if (!text) throw unusable("The model returned no content.");
+  if (!text) throw unusable("OpenAI sent back an empty answer. Try again.");
 
   let data: T | null = null;
   try { data = JSON.parse(text) as T; } catch { /* below */ }
-  if (!data || typeof data !== "object") throw unusable("The model returned malformed JSON.");
+  if (!data || typeof data !== "object") throw unusable("OpenAI's answer couldn't be read. Try again, or pick another model.");
   if (!fitsSchema(data, opts.schema as Shape)) throw unusable("The model's answer was not in the form asked for. Try again.");
   return { data, usage };
 }

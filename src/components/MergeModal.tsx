@@ -47,14 +47,14 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
   const preview = renderMergePayload(codes, red);
   const enough = codes.length >= 2;
 
-  const noun: [string, string] = ["proposed merge", "proposed merges"];
+  const noun: [string, string] = ["possible duplicate", "possible duplicates"];
   const spec: RunSpec = {
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms]),
     call: () => ({ model: model.id, task: "merge", pid: "(codebook)", lines: codes.length, redactions }),
     send: async (_i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { proposals, unusable, usage } = await dedupeCodes({ key, model: model.id, codes, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       // D3: a pair you rejected here or in Consolidate is not proposed again
@@ -78,39 +78,37 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
 
         {runState.phase === "ended" ? (
           <RunReceipt name="Find duplicates" noun={noun} {...runner.receipt(spec)}
-            where={<>waiting in <b>Assist → Merge duplicates</b>. Nothing has changed yet: you merge or reject each one</>}
-            unusableWhy="it named a code that was not sent, or repeated a pair"
-            decided="pairs you had rejected before, here or in Consolidate"
-            reviewLabel="Review in Assist → Merge duplicates" onReview={review} undo="proposals" onClose={onClose} />
+            where={<>In <b>Assist → Duplicates</b>. Merge or reject each one</>}
+            unusableWhy="the code wasn't in what you sent, or the pair was repeated"
+            decided="you had rejected them"
+            reviewLabel="Review in Assist → Duplicates" onReview={review} undo="proposals" onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>
               <p className="about-lede">
-                Proposes pairs that look like one concept under two labels. You accept
-                each merge yourself.
+                Finds pairs of codes that mean the same thing. You decide each merge.
               </p>
               {/* what leaves, stated before the controls that change it. The consent
                   sentence itself is in the pinned footer (SendFooter): up here it
                   scrolled out of view while Send stayed visible and enabled. */}
               {enough && (
                 <p className="ai-sends">
-                  <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
-                  and up to {MERGE_EXEMPLARS} excerpts each, from any transcript and speaker.</b>
+                  <b>Sends {codes.length} codes with their definitions and up to {MERGE_EXEMPLARS} excerpts
+                  each, from any transcript and speaker.</b>
                 </p>
               )}
-              <RunReadoutLine name="Find duplicates" task="merge">
-                {waitingN > 0 && <> · {waitingN} proposed merge{waitingN === 1 ? "" : "s"} waiting</>}</RunReadoutLine>
+              <RunReadoutLine task="merge">
+                {waitingN > 0 && <> · {waitingN} waiting</>}</RunReadoutLine>
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
-                  Merge needs at least two codes that have coded segments. Code a bit
-                  more, then come back.
+                  Needs at least two codes with excerpts.
                 </p>
               ) : (
                 <>
                   <div className="ai-payload">
                     <div className="ai-payload-head">
-                      <span className="eyebrow">Exactly what leaves your device</span>
+                      <span className="eyebrow">Exactly what will be sent</span>
                       <span className="ai-model">{model.id}</span>
                     </div>
                     <pre className="nicescroll">{preview}</pre>
@@ -119,15 +117,15 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
                   <div className="ai-facts">
                     <span>codes <b>{codes.length}</b></span>
                     <span>excerpts <b>{exCount}</b></span>
-                    <span>redacted <b>{redactions}</b></span>
-                    <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                    <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                    <span>names replaced <b>{redactions}</b></span>
+                    <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                    <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
                   <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: codes.map((c) => c.name) }]} />
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
-                      <b>Terra</b> usually judges code overlap better than Luna. Pick it above.
+                      <b>Terra</b> usually judges overlap better than Luna.
                     </div>
                   )}
                 </>

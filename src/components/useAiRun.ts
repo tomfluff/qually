@@ -106,7 +106,7 @@ export function useAiRun() {
         if (ctl.signal.aborted) throw Object.assign(new Error("stopped"), { name: "AbortError" });
         i = k;
         if (bound.current && getKey() !== bound.current) throw Object.assign(new AiError(
-          "The OpenAI key changed during this run, so nothing more was sent. Send it again to approve it under the new key."), { notSent: true });
+          "Your OpenAI key changed, so the run stopped. Send again to use the new key."), { notSent: true });
         statuses[k] = "inflight";
         put({ statuses: [...statuses], sentAt: new Date().toISOString() });
         const call = { ...spec.call(k), runId: base.runId };
@@ -159,7 +159,7 @@ export function useAiRun() {
         end: stopped ? { kind: "stopped", billed } : {
           kind: "failed", at, billed,
           // an AiError is already worded for the researcher; anything else is not
-          error: e instanceof AiError ? e.message : `Unexpected error: ${e instanceof Error ? e.message : String(e)}`,
+          error: e instanceof AiError ? e.message : `Something went wrong: ${e instanceof Error ? e.message : String(e)}. Try again.`,
         },
       });
     } finally {

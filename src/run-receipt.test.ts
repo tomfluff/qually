@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
-// The receipt's reason for an unusable answer is worded for one answer
-// ("it named…"); it has to agree with the count it follows.
+// The receipt says how many answers were dropped and why, in agreement with
+// the count, and what the cost leaves out.
 import { expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,16 +11,16 @@ import type { RunState } from "./components/useAiRun";
 
 const receipt = (landed: number, unusable: number) => renderToStaticMarkup(createElement(RunReceipt, {
   name: "Suggest codes", noun: ["candidate coding", "candidate codings"], where: "waiting", onClose: () => {},
-  unusableWhy: "it named a line or a code that was not sent",
+  unusableWhy: "the line or code wasn't in what you sent",
   state: { phase: "ended", runId: "r", statuses: ["done"], tally: { ...emptyTally(), landed, unusable },
     end: { kind: "done" }, fingerprint: "", at: "" } as RunState,
 }));
 
-it("says 'they named' after several unusable answers, and 'it named' after one", () => {
-  expect(receipt(2, 3)).toContain("3 answers were discarded as unusable (they named a line or a code that was not sent)");
-  expect(receipt(2, 1)).toContain("1 answer was discarded as unusable (it named a line or a code that was not sent)");
-  expect(receipt(0, 3)).toContain("all 3 answers were unusable (they named");
-  expect(receipt(0, 1)).toContain("its one answer was unusable (it named");
+it("says how many answers were dropped, and why", () => {
+  expect(receipt(2, 3)).toContain("3 dropped: the line or code wasn&#x27;t in what you sent.");
+  expect(receipt(2, 1)).toContain("1 dropped: the line or code wasn&#x27;t in what you sent.");
+  expect(receipt(0, 3)).toContain("All 3 answers were dropped: the line");
+  expect(receipt(0, 1)).toContain("The answer was dropped: the line");
 });
 
 it("says the cost leaves out a request whose cost never came back, and only then", () => {
@@ -33,8 +33,8 @@ it("says the cost leaves out a request whose cost never came back, and only then
   expect(ended(["inflight"], { kind: "stopped" })).toContain("not counting the request that was stopped");
   // the answer could not be used, but OpenAI said what it cost
   const known = ended(["done", "inflight"], { kind: "failed", at: 1, error: "x", billed: true });
-  expect(known).toContain("it was billed");
-  expect(known).toContain("Cost: $0.0100 ");
+  expect(known).toContain("OpenAI billed it");
+  expect(known).toContain("Cost: $0.0100.");
   // stopped between requests: nothing was on the way
-  expect(ended(["done", "never"], { kind: "stopped" })).toContain("Cost: $0.0100 ");
+  expect(ended(["done", "never"], { kind: "stopped" })).toContain("Cost: $0.0100.");
 });

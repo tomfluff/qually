@@ -16,7 +16,7 @@ it("counts the context codes among the codes sent", () => {
   try {
     const html = renderToStaticMarkup(createElement(ReconcileModal,
       { groups: [], initialScope: { focus: ["a"] }, selected: ["a"], onPlan: () => {}, onClose: () => {} }));
-    expect(html).toContain("1 focus code");
+    expect(html).toContain("Sends your whole codebook");
     expect(html).toContain("<span>codes <b>3</b></span>");
   } finally { Object.assign(state, previous); vi.unstubAllGlobals(); }
 });

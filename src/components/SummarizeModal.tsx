@@ -95,7 +95,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     send: async (i, { signal }) => {
       const { pid, evSel, exSel, sections } = jobs[i];
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { summary, usage } = await summarize({
         key, model: model.id, events: evSel, excerpts: exSel, context, redaction: red, sections, signal,
       });
@@ -124,7 +124,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     if (!saved) return;
     useStore.getState().setSummary(p, saved.prev ?? "");
     for (const row of saved.rows) useStore.getState().markDecisionUndone(row);
-    announce(`Your previous summary for ${p} is back.`);
+    announce(`Your old summary for ${p} is back.`);
     // from this transcript's Saved screen, done; otherwise stay: another
     // save's way back, or a draft not yet used, is still on screen
     if (jobs.length === 1 && p === pid && saved.text === draft && ![...saves.keys()].some((k) => k !== p)) onClose();
@@ -134,12 +134,12 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   // way back stays on every screen of a later single-transcript attempt — on
   // its receipt for this transcript too, where no draft offers it
   const backs = (own: boolean) => jobs.length === 1 && [...saves].filter(([p, x]) => (own || p !== pid) && x.prev != null).map(([p]) => (
-    <button key={p} className="btn" onClick={() => restore(p)}>Restore my previous summary for {p}</button>));
+    <button key={p} className="btn" onClick={() => restore(p)}>Restore my old summary for {p}</button>));
   const otherBacks = backs(false);
   // the request screen after Change the request…: every way back, any number
   // of transcripts, or closing from here would lose the replaced summary
   const requestBacks = [...saves].filter(([, x]) => x.prev != null).map(([p]) => (
-    <button key={p} className="btn" onClick={() => restore(p)}>Restore my previous summary for {p}</button>));
+    <button key={p} className="btn" onClick={() => restore(p)}>Restore my old summary for {p}</button>));
   const open = (pid: string) => {
     onClose();
     openSummary(pid); // land where the text now lives, editable
@@ -156,28 +156,28 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
           <div className="ai-body nicescroll ai-receipt">
             <h3 ref={savedHead} tabIndex={-1} className="ai-receipt-head">Saved</h3>
             <p className="about-lede">
-              The summary for {pid} is saved in the Summary tab, where you can edit every word.
-              {saved.prev != null && <> It replaced the one you had; that one can come back until you close this.</>}
+              {pid} is saved in the Summary tab.
+              {saved.prev != null && <> Your old summary can be restored until you close this.</>}
             </p>
           </div>
           <div className="imp-actions">
-            <button className="btn primary" onClick={() => open(pid)}>Open in the Summary tab</button>
-            {saved.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my previous summary</button>}
+            <button className="btn primary" onClick={() => open(pid)}>Open summary</button>
+            {saved.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my old summary</button>}
             {otherBacks}
             <button className="btn" onClick={onClose}>Close</button>
           </div>
         </>
       ) : runState.phase === "ended" && !(runState.end?.kind === "done" && draft) ? (
         <RunReceipt name="Summarize session" noun={noun} {...runner.receipt(spec)}
-          where={<>ready</>} onClose={onClose}>
+          where={<>{jobs.length > 1 ? "Not saved until you use them" : "Not saved until you use it"}</>} onClose={onClose}>
           {backs(true)}
           {/* this attempt's drafts, and any summary an earlier attempt saved
               over yours: its way back stays until you close this */}
           {jobs.length > 1 && [...new Map([...[...saves].map(([p, x]) => [p, x.text] as const), ...drafts])].map(([p, text]) => {
             const back = saves.get(p)?.prev != null && (
-              <button className="btn" aria-label={`Restore my previous summary for ${p}`}
+              <button className="btn" aria-label={`Restore my old summary for ${p}`}
                 onClick={(e) => { e.currentTarget.closest("section")?.querySelector("h4")?.focus(); restore(p); }}>
-                Restore my previous summary
+                Restore my old summary
               </button>);
             return (
               <section key={p} aria-label={`Summary for ${p}`}>
@@ -202,10 +202,10 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
           <div className="ai-body nicescroll ai-receipt">
             <h3 ref={draftHead} tabIndex={-1} className="ai-receipt-head">Draft ready</h3>
             <p className="about-lede">
-              The draft below is not saved yet.{" "}
+              Not saved yet.{" "}
               {overwriting
-                ? <b>Using it replaces the summary you already wrote for {pid}.</b>
-                : <>Use it and it lands in the Summary tab, where you can edit every word.</>}
+                ? <b>Using it replaces the summary you wrote.</b>
+                : <>Use it, then edit it in the Summary tab.</>}
             </p>
             <div className="ai-payload">
               <div className="ai-payload-head">
@@ -214,14 +214,14 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               </div>
               <pre className="nicescroll sumDraft">{draft}</pre>
             </div>
-            <div className="imp-stats"><div>Cost: <b>${cost.toFixed(4)}</b> · every request is in Export → AI log (.csv)</div></div>
+            <div className="imp-stats"><div>Cost: <b>${cost.toFixed(4)}</b>. Details are in Export → AI log.</div></div>
           </div>
           <div className="imp-actions">
             <button className="btn primary" onClick={() => saveDraft(pid)}>
               {overwriting ? "Replace my summary" : "Use this summary"}
             </button>
             {/* an earlier attempt in this dialog saved over your summary */}
-            {kept?.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my previous summary</button>}
+            {kept?.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my old summary</button>}
             {otherBacks}
             <button className="btn" onClick={onClose}>Discard</button>
           </div>
@@ -232,9 +232,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             <p className="about-lede">
               {/* the shortest of the five ledes on purpose: this modal's warning is the
                   one that has to share a 700px window with a six-line intro */}
-              The AI drafts a prose summary of {pid ? <b>{pid}</b> : "each selected session"} — what
-              happened, what was expressed, what was observed, and highlights — from the
-              event log and the excerpts you coded. You review it before it is saved.
+              Drafts a session summary from the events and the excerpts you coded. You review it before it is saved.
             </p>
             {requestBacks.length > 0 && (
               <div className="imp-actions">{requestBacks}</div>
@@ -244,11 +242,11 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                 scrolled out of view while Send stayed visible and enabled. */}
             {ready && (
               <p className="ai-sends">
-                <b>This sends from {pid ? `“${pid}”` : `${jobs.length} transcripts`}: {[
-                  evSel.length && `${evSel.length} session event${evSel.length === 1 ? "" : "s"}`,
+                <b>Sends, from {pid || `${jobs.length} transcripts`}: {[
+                  evSel.length && `${evSel.length} event${evSel.length === 1 ? "" : "s"}`,
                   exSel.length && `${exSel.length} coded excerpt${exSel.length === 1 ? "" : "s"} with ${exSel.length === 1 ? "its code name" : "their code names"}`,
                   sections.length && `${sections.length} marked section${sections.length === 1 ? "" : "s"}`,
-                  context.trim() && "and the context you add below"].filter(Boolean).join(", ")}.</b>
+                  context.trim() && "and the background you add below"].filter(Boolean).join(", ")}.</b>
               </p>
             )}
             {choose && (
@@ -258,7 +256,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                   blocked={tokenLimit(MAX_TOK)} meta={(j) => {
                     const p = j.pid;
                     const runs = aiLog.filter((c) => c.task === "summary" && c.pid === p);
-                    return <>{j.events.length} event{j.events.length === 1 ? "" : "s"} · {j.excerpts.length} coding{j.excerpts.length === 1 ? "" : "s"}
+                    return <>{j.events.length} event{j.events.length === 1 ? "" : "s"} · {j.excerpts.length} excerpt{j.excerpts.length === 1 ? "" : "s"}
                       {" · "}{runReadout(runs, localDay)}{summaries[p]?.trim() ? " · has a summary" : ""}
                       {" · "}{j.inTok.toLocaleString()} tokens
                       {!j.evSel.length && !j.exSel.length && " · nothing to summarize"}</>;
@@ -268,28 +266,28 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             <ModelPicker modelId={modelId} onPick={setModelId} />
             {(jobs.length > 0 || rows.some((j) => j.inTok > MAX_TOK)) && (
               <>
-                <div className="ai-sec">Material <span className="ai-sec-hint">what the draft is grounded in; either alone works</span></div>
+                <div className="ai-sec">Based on</div>
                 <div className="ai-spks">
                   <label className="ai-spk">
                     <input type="checkbox" checked={incEvents} onChange={() => setIncEvents((v) => !v)} disabled={busy} />
-                    <span>session events <em>{jobs.reduce((n, j) => n + j.events.length, 0)}</em></span>
+                    <span>events <em>{jobs.reduce((n, j) => n + j.events.length, 0)}</em></span>
                   </label>
                   <label className="ai-spk">
                     <input type="checkbox" checked={incCodes} onChange={() => setIncCodes((v) => !v)} disabled={busy} />
                     <span>coded excerpts <em>{jobs.reduce((n, j) => n + j.excerpts.length, 0)}</em></span>
                   </label>
                 </div>
-                <div className="ai-sec">Additional context <span className="ai-sec-hint">optional study background; it is sent {jobs.length > 1 ? "with every request" : "too"}</span></div>
+                <div className="ai-sec">Background <span className="ai-sec-hint">optional, also sent{jobs.length > 1 && " with every request"}</span></div>
                 <textarea className="sumCtx" value={context} disabled={busy}
-                  placeholder="e.g. Third session with this participant; the task was chart reading with a screen reader."
+                  placeholder="e.g. Third session. The task was reading charts with a screen reader."
                   onChange={(e) => setContext(e.target.value)} />
               </>
             )}
             {!ready ? (
               <p className="about-lede" style={{ marginTop: 10 }}>
-                {jobs.length > 1 ? "Each ticked session needs events or accepted codings. Check the material above." : !pid
-                  ? "Pick a transcript above and the payload, the token count and the price appear here."
-                  : "Nothing to summarize — this session has no events or accepted codings ticked. Load an events CSV, accept some codings, or tick a source above."}
+                {jobs.length > 1 ? "Every ticked session needs events or coded excerpts." : !pid
+                  ? "Pick a transcript to see what will be sent and the cost."
+                  : "Nothing to summarize yet. Code some excerpts, import events, or tick a source above."}
               </p>
             ) : (
               <>
@@ -302,9 +300,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                       same reason everything else on this row is */}
                   {sections.length > 0 && <span>sections <b>{sections.length}</b></span>}
                   <span>requests <b>{jobs.length}</b></span>
-                  <span>redacted <b>{redactions}</b></span>
-                  <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                  <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                  <span>names replaced <b>{redactions}</b></span>
+                  <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                  <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 <TravelsAsWritten fields={[
@@ -313,7 +311,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                 ]} />
                 {overwriting && (
                   <div className="settings-note" style={{ marginTop: 6 }}>
-                    <b>{pid}</b> already has a summary. Nothing is replaced until you use the draft.
+                    <b>{pid}</b> already has a summary. It stays until you use the draft.
                   </div>
                 )}
               </>
@@ -330,9 +328,8 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             <>
             {tooBig && (
               <div className="ai-warn" role="alert">
-                <b>This is too much to summarize in one request</b> (about {Math.round(inTok / 1000)}k
-                tokens; the limit is {Math.round(MAX_TOK / 1000)}k). A summary reads everything at
-                once, so there is no window to fall back to — untick events or excerpts above.
+                <b>Too much for one request</b> (about {Math.round(inTok / 1000)}k tokens,
+                limit {Math.round(MAX_TOK / 1000)}k). Untick events or excerpts above.
               </div>
             )}
             <SendFooter busy={busy} requests={jobs.length} doing="Drafting" onSend={() => runner.start(spec)} disabled={tooBig}

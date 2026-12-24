@@ -323,6 +323,7 @@
 }
 .ai-elapsed { color:var(--muted); font-variant-numeric:tabular-nums; flex:none; }
 .ai-readout { margin:-4px 0 12px; color:var(--muted); font-size:.92em; }
+.ai-readout::first-letter { text-transform:uppercase; }
 /* the receipt: how a run ended, in the gate it ran from */
 /* room above the heading for its focus ring, which the scrolling body clips */
 .ai-receipt { padding-top:6px; }

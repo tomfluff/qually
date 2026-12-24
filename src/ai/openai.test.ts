@@ -27,7 +27,7 @@ const billed: [string, unknown, RegExp][] = [
     output: message([{ type: "output_text", text: '{"flags":[{"line' }]) }, /cut off/],
   ["an answer stopped by the content filter", { usage, status: "incomplete", incomplete_details: { reason: "content_filter" }, output: [] }, /content filter/],
   ["a 200 that failed", { usage, status: "failed", error: { code: "server_error", message: "The model overloaded." }, output: [] }, /The model overloaded/],
-  ["JSON that is not an object", { usage, output: message([{ type: "output_text", text: "null" }]) }, /malformed/],
+  ["JSON that is not an object", { usage, output: message([{ type: "output_text", text: "null" }]) }, /answer couldn't be read/],
 ];
 it.each(billed)("%s says so, and carries what it cost", async (_name, b, says) => {
   const e = await call(body(b));
@@ -68,8 +68,8 @@ it("an answer that cannot be read is worded for the researcher, not as a parser 
 it("names a server error even when the reply says nothing (HTTP/2 has no status text)", async () => {
   expect((await call(body("<html></html>", 503))).message).toMatch(/OpenAI.*503/);
   expect((await call(body({ error: { message: "Too many tokens" } }, 400))).message).toBe("Too many tokens");
-  expect((await call(body("", 401))).message).toMatch(/key was rejected/);
-  expect((await call(body("", 429))).message).toMatch(/rate-limited/);
+  expect((await call(body("", 401))).message).toMatch(/rejected your key/);
+  expect((await call(body("", 429))).message).toMatch(/too many at once/);
 });
 
 it("a refused answer is logged as failed with the cost the API reported, and the receipt counts it", async () => {

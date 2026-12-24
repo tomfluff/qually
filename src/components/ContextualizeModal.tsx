@@ -88,7 +88,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
   const sections = jobs.flatMap((j) => j.sections);
   const estCost = costOf(model, inTok, jobs.reduce((n, j) => n + j.most * SUB_OUT_TOKENS, 0));
 
-  const noun: [string, string] = ["substitution", "substitutions"];
+  const noun: [string, string] = ["suggestion", "suggestions"];
   const spec: RunSpec = {
     onAttempt: (kind) => { if (kind === "start") setReplaced(0); },
     requests: jobs.length, label: (i) => jobs[i].pid,
@@ -98,7 +98,7 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
     send: async (i, { signal, runId }) => {
       const { pid, lines, brief, markers, offset, sections } = jobs[i];
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { flags, dropped, usage } = await contextualize({
         key, model: model.id, lines, brief, redaction: red, context, sections, markers, offset, signal,
       });
@@ -135,38 +135,30 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
   return (
     <AiModal title={pid ? <>Contextualize “{pid}”</> : <>Contextualize</>} busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
-        <RunReceipt decided="substitutions you had rejected on these lines" unusableWhy="a quote not found once in its line, or a term not in your brief" name="Contextualize" noun={noun} {...runner.receipt(spec)}
-          where={<>marked in {runner.where}, and listed in <b>Assist → Contextualize</b>. Nothing changes a line until
-            you write it in</>}
+        <RunReceipt decided="you had rejected them" unusableWhy="the words weren't found, or the name isn't one of yours" name="Contextualize" noun={noun} {...runner.receipt(spec)}
+          where={<>In <b>Assist → Contextualize</b>, and marked in {runner.where}. No line changes until you write one in</>}
           reviewLabel="Review in Assist → Contextualize" onReview={review} undo="flags" onClose={onClose}>
           {replaced > 0 && (
-            <p className="about-lede">{replaced} earlier substitution{replaced === 1 ? " that was" : "s that were"} waiting {replaced === 1 ? "was" : "were"} cleared.
-              Undo this run brings {replaced === 1 ? "it" : "them"} back.</p>
-          )}
-          {runState.tally.landed > 0 && (
-            <p className="about-lede">In the transcript, select a marked line and press <kbd>M</kbd> (or click the mark) to
-              read the evidence and write it in.</p>
+            <p className="about-lede">{replaced} earlier suggestion{replaced === 1 ? " was" : "s were"} cleared.
+              Undo this run restores {replaced === 1 ? "it" : "them"}.</p>
           )}
           {runState.end?.kind === "done" && runState.tally.landed === 0 && !runState.tally.unusable && (
-            <p className="about-lede">Either every reference was already clear, or the model could not tell which
-              condition was meant.</p>
+            <p className="about-lede">Every reference was clear, or it couldn't tell which condition was meant.</p>
           )}
         </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
             <p className="about-lede">
-              The AI reads {pid ? <b>{pid}</b> : "each selected transcript"} whole and proposes where “the first
-              one”, “the second system” or a bare “it” should read as a condition's name — written{" "}
-              <b>[in brackets]</b>, the convention for words the researcher put in. It may use only
-              the terms you write below, and every proposal waits for you to write it in.
+              Finds where “it” or “the first one” means one of your conditions, and suggests its name in{" "}
+              <b>[brackets]</b>. No line changes until you write one in.
             </p>
             {ready && (
               <p className="ai-sends">
-                <b>This sends {lines.length} line{lines.length === 1 ? "" : "s"} {pid ? `of “${pid}”` : `from ${jobs.length} transcripts`}
-                {markers.length > 0 && <>, {pid && "its "}{markers.length} session event{markers.length === 1 ? "" : "s"}</>}
+                <b>Sends {lines.length} line{lines.length === 1 ? "" : "s"} {pid ? `of ${pid}` : `from ${jobs.length} transcripts`}
+                {markers.length > 0 && <>, {pid && "its "}{markers.length} event{markers.length === 1 ? "" : "s"}</>}
                 {sections.length > 0 && <>, {pid && "its "}{sections.length} marked section{sections.length === 1 ? "" : "s"}</>}
-                {" "}and your notes on the conditions{" "}{pid ? "in one request." : "in one request per transcript."}</b>
+                {" "}and your notes below{pid ? "." : ", one request each."}</b>
               </p>
             )}
 
@@ -179,20 +171,20 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                     const runs = aiLog.filter((c) => c.task === "contextualize" && c.pid === p);
                     const pending = subsWaiting(p, linesOf(transcripts, lang, p), aiFlags);
                     return <>{transcripts[p].lines.length} lines
-                      {pending > 0 && <> · {pending} awaiting review</>}
+                      {pending > 0 && <> · {pending} waiting, replaced by this run</>}
                       {" · "}{runReadout(runs, localDay)} · {j.inTok.toLocaleString()} tokens
-                      {Object.hasOwn(substBrief, p) && " · own brief"}
-                      {picked.has(p) && !j.terms.length && " · no terms declared"}
-                      {picked.has(p) && !j.rewritable && " · no lines to rewrite"}
+                      {Object.hasOwn(substBrief, p) && " · own notes"}
+                      {picked.has(p) && !j.terms.length && " · no [condition] named"}
+                      {picked.has(p) && !j.rewritable && " · no speaker to change"}
                     </>;
                   }} />
               </>
             )}
 
             <div className="ai-sec">
-              The conditions{" "}
+              Your conditions{" "}
               <span className="ai-sec-hint">
-                {hasOwn ? `an override for ${pid}` : "the study default"} — edits below apply to this run only
+                {hasOwn && `${pid}'s own; `}changes apply to this run unless you save them
               </span>
             </div>
             {jobs.length > 1 && <BriefNote />}
@@ -202,19 +194,17 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
               onChange={(e) => setBrief(e.target.value)} />
             {jobs.length > 1 && !usesDefault ? null : terms.length > 0 ? (
               <div className="ai-vocab" role="status">
-                <b>These terms, and no others:</b> {terms.join(", ")}
+                <b>Names it can use:</b> {terms.join(", ")}
               </div>
             ) : (
               <div className="ai-warn" role="alert">
-                <b>No term to write in.</b> Name each condition in square brackets —{" "}
-                <code>[Beacon]</code> — and the run may write those and nothing else. Everything
-                else you write is context.
+                Put each condition's name in square brackets, like <code>[Beacon]</code>.
               </div>
             )}
             <div className="ai-briefsave">
               <button className="btn" disabled={busy || brief === (substBrief[""] ?? "")}
-                onClick={() => { useStore.getState().setSubstBrief("", brief); if (!hasOwn) resetDraft(); announce("Saved as the study default"); }}>
-                Save as the study default
+                onClick={() => { useStore.getState().setSubstBrief("", brief); if (!hasOwn) resetDraft(); announce("Saved as the shared notes"); }}>
+                Save as shared notes
               </button>
               <button className="btn" disabled={busy || !dirty || !pid}
                 onClick={() => { useStore.getState().setSubstBrief(pid, brief); resetDraft(); announce(`Saved for ${pid}`); }}>
@@ -225,16 +215,16 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                   onClick={() => {
                     useStore.getState().clearSubstBrief(pid);
                     resetDraft();
-                    announce("Using the study default again");
+                    announce("Using the shared notes again");
                   }}>
-                  Use the study default again
+                  Use the shared notes again
                 </button>
               )}
             </div>
 
             {speakers.length > 0 && (
               <>
-                <div className="ai-sec">Whose speech <span className="ai-sec-hint">only “rewrite” lines get proposals; “context only” is read, never changed</span></div>
+                <div className="ai-sec">Whose speech to change</div>
                 <div className="ai-voices">
                   {speakers.map(([s, n]) => (
                     <label key={s} className={"voice " + (excluded.has(s) ? "exclude" : context.has(s) ? "context" : "code")}>
@@ -243,8 +233,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                       <select value={excluded.has(s) ? "exclude" : context.has(s) ? "context" : "rewrite"} disabled={busy}
                         aria-label={`What to do with ${s}'s speech`}
                         onChange={(e) => setRole(s, e.target.value as Voice)}>
-                        <option value="rewrite">rewrite</option>
-                        <option value="context">context only</option>
+                        <option value="rewrite">suggest changes</option>
+                        <option value="context">sent, not changed</option>
                         <option value="exclude">not sent</option>
                       </select>
                     </label>
@@ -255,10 +245,8 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
 
             {tooBig && (
               <div className="ai-warn" role="alert">
-                <b>This transcript is too long to read in one request</b> (about {Math.round(inTok / 1000)}k
-                tokens; the limit is {Math.round(CONTEXT_TOKEN_CAP / 1000)}k). A reference is resolved from
-                the whole session, so there is no window to fall back to. Set a speaker to “not sent”,
-                or split the transcript.
+                <b>Too long to send in one request</b> (about {Math.round(inTok / 1000)}k tokens,
+                limit {Math.round(CONTEXT_TOKEN_CAP / 1000)}k). Set a speaker to “not sent”, or split the transcript.
               </div>
             )}
 
@@ -274,9 +262,9 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
                   {markers.length > 0 && <span>events <b>{markers.length}</b></span>}
                   <span>terms <b>{jobs.reduce((n, j) => n + j.terms.length, 0)}</b></span>
                   <span>requests <b>{jobs.length}</b></span>
-                  <span>redacted <b>{redactions}</b></span>
-                  <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                  <span>up to ≈ <b>${estCost.toFixed(4)}</b></span>
+                  <span>names replaced <b>{redactions}</b></span>
+                  <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                  <span title="An estimate. The receipt shows the final cost.">up to <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 <TravelsAsWritten fields={[
@@ -286,20 +274,20 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
               </>
             ) : (
               <p className="about-lede" style={{ marginTop: 10 }}>
-                {jobs.length > 1 ? "Check each ticked transcript above. Each needs a condition in [brackets] and a speaker set to “rewrite”."
-                  : !pid ? "Pick a transcript above and the payload, the token count and the price appear here."
-                  : !lines.length ? "This transcript has no lines to read."
-                    : !jobs[0]?.rewritable ? "Set at least one speaker to “rewrite”."
-                      : tooBig ? "Too long for one request — see above."
-                        : "Name at least one condition in [brackets] above, and the payload, the token count and the price appear here."}
+                {jobs.length > 1 ? "Every ticked transcript needs a [condition] and a speaker to change."
+                  : !pid ? "Pick a transcript to see what will be sent and the cost."
+                  : !lines.length ? "This transcript is empty."
+                    : !jobs[0]?.rewritable ? "Pick a speaker to change."
+                      : tooBig ? "Too long to send."
+                        : "Add a [condition] to see what will be sent and the cost."}
               </p>
             )}
 
           </AiBody>
 
-          <SendFooter busy={busy} requests={jobs.length} doing="Reading the whole transcript" hideSend={!ready}
+          <SendFooter busy={busy} requests={jobs.length} doing="Reading for references" hideSend={!ready}
             run={runState} noun={noun} label={runner.label}
-            replaces={waiting > 0 && <>Replaces <b>{waiting} waiting substitution{waiting === 1 ? "" : "s"}</b>, even if it finds none.</>}
+            replaces={waiting > 0 && <>Replaces the <b>{waiting} suggestion{waiting === 1 ? "" : "s"} still waiting</b>, even if it finds none.</>}
             onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>
       )}

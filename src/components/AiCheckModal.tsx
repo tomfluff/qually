@@ -94,7 +94,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   const task = `scan:${[...lenses].sort().join("+")}`;
   const sentPids = [...new Set(jobs.map((j) => j.pid))];
   const selectedOnly = scoped && sentPids.length === 1 && sentPids[0] === selection.pid;
-  const noun: [string, string] = ["mark", "marks"];
+  const noun: [string, string] = ["observation", "observations"];
   const lineRed = (c: Line[]) => c.reduce((n, l) => n + red.count(l.text) + red.count(l.speaker), 0);
   const spec: RunSpec = {
     requests: jobs.length,
@@ -108,7 +108,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
       lines: plan.current[i].lines.length, redactions: lineRed(plan.current[i].lines) }),
     send: async (i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { pid, lines: c } = plan.current[i];
       const { flags, dropped, droppedIds, usage } = await scanChunk({ key, model: model.id, lines: c, lenses, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
@@ -141,20 +141,16 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
   return (
     <AiModal title={pid ? <>Scan for observations in “{pid}”</> : <>Scan for observations</>} busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
-          <RunReceipt decided="marks you had rejected on these lines, or under a lens they were already read for" unusableWhy="it quoted words that are not in the line, or a line that was not sent" name="Scan for observations" noun={noun} {...runner.receipt(spec)}
-            where={<>in {runner.where}, and in <b>Assist → Observations</b></>}
+          <RunReceipt decided="rejected or scanned" unusableWhy="the quoted words weren't in the line" name="Scan for observations" noun={noun} {...runner.receipt(spec)}
+            where={<>In {runner.where} and in <b>Assist → Observations</b></>}
             reviewLabel="Review in Assist → Observations" onReview={review} undo="flags" onClose={onClose}>
             {counts.errors > 0 && (
               <p className="about-lede"><b>{counts.errors} possible transcription error{counts.errors === 1 ? "" : "s"}</b> (amber,
                 dotted): select the line and press <kbd>M</kbd> to read the fix, or double-click it to correct it against the audio.</p>
             )}
             {counts.notices > 0 && (
-              <p className="about-lede"><b>{counts.notices} observation{counts.notices === 1 ? "" : "s"}</b> for your review:
-                select a marked line and press <kbd>M</kbd> to read or reject it (or hover it, and Alt-click to
-                reject), or hide them all with the eye button to read blind.</p>
-            )}
-            {runState.end?.kind === "done" && runState.tally.landed === 0 && runState.tally.unusable === 0 && (
-              <p className="about-lede">That's a fine result: the scans only mark what's clearly there.</p>
+              <p className="about-lede"><b>{counts.notices} observation{counts.notices === 1 ? "" : "s"}.</b> Select a marked line and
+                press <kbd>M</kbd> to read or reject it. The eye button hides them all.</p>
             )}
           </RunReceipt>
         ) : (
@@ -165,8 +161,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                   scrolled out of view while Send stayed visible and enabled. */}
               {todo.length > 0 && (
                 <p className="ai-sends">
-                  <b>This sends {todo.length} {selectedOnly ? "selected " : ""}line{todo.length === 1 ? "" : "s"}{" "}
-                  {sentPids.length === 1 ? `of “${sentPids[0]}”` : `from ${sentPids.length} transcripts`}.</b>
+                  <b>Sends {todo.length} {selectedOnly ? "selected " : ""}line{todo.length === 1 ? "" : "s"}{" "}
+                  {sentPids.length === 1 ? `of ${sentPids[0]}` : `from ${sentPids.length} transcripts`}.</b>
                 </p>
               )}
 
@@ -184,10 +180,10 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                 <label className="ai-spk" style={{ margin: "8px 0" }}>
                   <input type="checkbox" checked={onlySel} onChange={() => setOnlySel((v) => !v)} />
                   <span>Only the {selIds.size} line{selIds.size === 1 ? "" : "s"} you selected{pids.length > 1 && ` in ${selection.pid} (other transcripts are unaffected)`}{" "}
-                  <em>the rest of {selection.pid} is not sent, and is not scanned</em></span>
+                  <em>the rest of {selection.pid} is not sent</em></span>
                 </label>
               )}
-              <div className="ai-sec">Look for <span className="ai-sec-hint">marks instances only; coding stays yours</span></div>
+              <div className="ai-sec">Look for</div>
               <div className="ai-lenses">
                 {LENSES.map((l) => (
                   <label key={l.id} className="ai-lens">
@@ -217,10 +213,10 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
               {todo.length === 0 ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
                   {lenses.length === 0
-                    ? "Tick at least one scan."
+                    ? "Tick something to look for."
                     : !pids.length
-                      ? "Pick a transcript above and the payload, the token count and the price appear here."
-                      : "Every included line has already been scanned with these lenses at its current text. Edit a line, add a lens, or include another speaker to scan more."}
+                      ? "Pick a transcript to see what will be sent and the cost."
+                      : "These lines are already scanned. To scan more, tick another item under “Look for”, or another speaker."}
                 </p>
               ) : (
                 <>
@@ -228,9 +224,9 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                   <div className="ai-facts">
                     <span>lines <b>{todo.length}</b></span>
                     <span>requests <b>{jobs.length}</b></span>
-                    <span>redacted <b>{redactions}</b></span>
-                    <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                    <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                    <span>names replaced <b>{redactions}</b></span>
+                    <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                    <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
                 </>

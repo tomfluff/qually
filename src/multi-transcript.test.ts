@@ -92,15 +92,14 @@ it("names transcripts in progress and grouped unsent requests", () => {
 it("offers every request for a single transcript split into windows", () => {
   const preview = (...ids: string[]) => renderToStaticMarkup(createElement(RequestPreview, {
     jobs: ids.map((pid) => ({ pid })), model: "M", render: (job) => job.pid,
-    singleNote: "Single note",
   }));
   const windows = preview("P01", "P01");
   expect(windows).toContain("P01 · request 2");
-  expect(windows).not.toContain("across");
-  expect(preview(...pids)).toContain("across 2 transcripts");
+  expect(windows).toContain("Request 1 of 2");
+  expect(preview(...pids)).toContain(`${pids[1]} · request 2`);
   // one request is shown whole, under the same heading as several
-  expect(preview("P01")).toContain("Exactly what leaves your device");
-  expect(preview("P01")).toContain("Single note");
+  expect(preview("P01")).toContain("Exactly what will be sent");
+  expect(preview("P01")).not.toContain("Request 1 of");
 });
 
 it("offers checkboxes only in choose mode and ticks only the caller's pid", () => {

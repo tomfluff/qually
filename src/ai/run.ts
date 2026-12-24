@@ -72,17 +72,17 @@ export function requestStory(statuses: ReqStatus[], end: RunEnd, landed: number,
   const never = indicesWhere(statuses, "never");
   const out: string[] = [];
   if (done.length) {
-    out.push(`${reqs(done, total, label)} finished: ${landed === 0 ? `no ${noun[1]} landed.`
-      : `${landed} ${landed === 1 ? noun[0] : noun[1]} landed and ${landed === 1 ? "is" : "are"} kept.`}`);
+    out.push(`${reqs(done, total, label)} finished: ${landed === 0 ? `no ${noun[1]}.`
+      : `${landed} ${landed === 1 ? noun[0] : noun[1]}, kept.`}`);
   }
   if (inflight.length) {
     const billed = end.kind !== "done" && end.billed;
     out.push(end.kind === "stopped"
-      ? `${reqs(inflight, total, label)} had left your device when you stopped; it ${billed ? "was" : "may be"} billed, and its answer was ignored.`
-      : `${reqs(inflight, total, label)} failed after it left your device; it ${billed ? "was" : "may be"} billed.`);
+      ? `${reqs(inflight, total, label)} was already sent when you stopped. OpenAI ${billed ? "billed it" : "may bill it"}. Its answer was ignored.`
+      : `${reqs(inflight, total, label)} was sent before it failed. OpenAI ${billed ? "billed it" : "may bill it"}.`);
   }
   if (never.length) {
-    out.push(`${reqs(never, total, label)} ${never.length === 1 ? "was" : "were"} never sent.`);
+    out.push(`${reqs(never, total, label)} ${never.length === 1 ? "was" : "were"} not sent.`);
   }
   return out;
 }
@@ -98,12 +98,12 @@ export function progressLine(statuses: ReqStatus[], landed: number, noun: [strin
   const n = statuses.length;
   const k = statuses.indexOf("inflight");
   const at = sentAt && k >= 0 ? ` at ${clock(sentAt)}` : "";
-  const head = doing ? `${doing} · ` : "";
+  const head = doing ? `${doing}. ` : "";
   // nothing lands before a single request's answer, so there is no tally to give
-  if (n === 1) return `${head}${k >= 0 ? `Sent to OpenAI${at} · waiting for the answer` : "Sending to OpenAI"}`;
+  if (n === 1) return `${head}${k >= 0 ? `Sent${at}, waiting for OpenAI.` : "Sending to OpenAI."}`;
   const i = k < 0 ? Math.max(0, indicesWhere(statuses, "done").length - 1) : k;
   const where = `Request ${i + 1} of ${n}${label && i >= 0 ? ` (${label(i)})` : ""}${k >= 0 ? ` sent${at}` : ""}`;
-  return `${head}${where} · ${landed} ${landed === 1 ? noun[0] : noun[1]} so far`;
+  return `${head}${where}. ${landed} ${landed === 1 ? noun[0] : noun[1]} so far.`;
 }
 /** "14:02", in the reader's own clock */
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -152,7 +152,7 @@ export function runReadout(rows: readonly { at: string; outcome?: string; runId?
   const last = all.at(-1)!;
   if (last.ended === "done") return `last run ${day(last.at)}`;
   const done = all.filter((r) => r.ended === "done").at(-1);
-  return `last run ${day(last.at)}, ${last.ended}` + (done ? ` · last finished ${day(done.at)}` : " · never finished");
+  return `last run ${day(last.at)} (${last.ended})` + (done ? `, last finished ${day(done.at)}` : "");
 }
 
 /** The log rows of one of the two whole-codebook grouping runs. Both logged as

@@ -162,7 +162,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
     (j) => [lineInputs(j), [...(j.omitted ?? [])]]);
   const sentPids = [...new Set(jobs.map((j) => j.pid))];
   const selectedOnly = scoped && sentPids.length === 1 && sentPids[0] === selection.pid;
-  const noun: [string, string] = ["candidate coding", "candidate codings"];
+  const noun: [string, string] = ["suggestion", "suggestions"];
   const spec: RunSpec = {
     requests: jobs.length, fingerprint, label: (i) => jobs[i].pid,
     onAttempt: () => { undoFor.current = ""; },
@@ -176,7 +176,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
     }),
     send: async (i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { pid, omitted } = jobs[i];
       const { proposals, rejected, usage } = await suggestChunk({
         key, model: model.id, lines: jobs[i].lines, codes: chosen, redaction: red, context, omitted,
@@ -225,25 +225,23 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
     <AiModal title={pid ? <>Suggest codes for “{pid}”</> : <>Suggest codes</>} busy={busy} onClose={onClose}>
 
         {runState.phase === "ended" ? (
-          <RunReceipt unusableWhy="it named a line or a code that was not sent for coding, or repeated an answer" name="Suggest codes" noun={noun}
-            where={<>waiting in <b>Assist → Suggest codes</b>, and striped in {runner.where}</>}
+          <RunReceipt unusableWhy="the line or code wasn't in what you sent, or was repeated" name="Suggest codes" noun={noun}
+            where={<>In <b>Assist → Suggest codes</b>, and striped in {runner.where}</>}
             {...runner.receipt(spec)} reviewLabel="Review in Assist → Suggest codes" onReview={review} undo="segments" onClose={onClose} />
         ) : (
           <>
             <AiBody busy={busy}>
               <p className="about-lede">
-                The AI reads {pid ? <b>{pid}</b> : "each selected transcript"} against your codebook and
-                proposes where each existing code might apply. They arrive as <b>candidate
-                codings</b> for you to accept or reject — it never invents a code.
+                Suggests where your codes apply. It uses only codes you already have. You accept or reject each one.
               </p>
               {/* what leaves, stated before the controls that change it. The consent
                   sentence itself is in the pinned footer (SendFooter): up here it
                   scrolled out of view while Send stayed visible and enabled. */}
               {ready && (
                 <p className="ai-sends">
-                  <b>This sends {lines.length} {selectedOnly ? "selected " : ""}line{lines.length === 1 ? "" : "s"}{" "}
-                  {sentPids.length === 1 ? `of “${sentPids[0]}”` : `from ${sentPids.length} transcripts`} plus your{" "}
-                  {chosen.length}-code codebook (with every request).</b>
+                  <b>Sends {lines.length} {selectedOnly ? "selected " : ""}line{lines.length === 1 ? "" : "s"}{" "}
+                  {sentPids.length === 1 ? `of ${sentPids[0]}` : `from ${sentPids.length} transcripts`}, and {chosen.length === 1 ? "1 code with its definition"
+                    : `${chosen.length} codes with their definitions`} and up to {SUGGEST_EXEMPLARS} example excerpts{chosen.length > 1 && " each"}.</b>
                 </p>
               )}
               {choose && (
@@ -252,10 +250,10 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   <TranscriptList rows={choices} picked={picked} setPicked={setPicked} label="Transcripts to suggest codes for" meta={(c) => (
                     <>{c.n} lines
                       {picked.has(c.pid) && !sentPids.includes(c.pid) && (
-                        c.n && context.size ? " · nothing to code: every speaker is context only" : " · nothing to code"
+                        c.n && context.size ? " · nothing to code: no speaker ticked" : " · nothing to code"
                       )}
                       {` · ${c.readout}`}
-                      {c.cands > 0 ? ` · ${c.cands} waiting${c.fromFind ? ` (${c.fromFind} from Find)` : ""}` : ""}</>
+                      {c.cands > 0 ? ` · ${c.cands} waiting${c.fromFind ? ` (${c.fromFind} from Find passages)` : ""}` : ""}</>
                   )} />
                 </>
               )}
@@ -264,7 +262,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   <input type="checkbox" checked={onlySel} disabled={busy}
                       onChange={() => setOnlySel((v) => !v)} />
                   <span>Only the {selIds.size} line{selIds.size === 1 ? "" : "s"} you selected{pids.length > 1 && ` in ${selection.pid} (other transcripts are unaffected)`}{" "}
-                  <em>suggestions land only there, and the rest of {selection.pid} is not sent, apart from any codebook examples taken from it</em></span>
+                  <em>the rest of {selection.pid} is not sent, except as code examples</em></span>
                 </label>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
@@ -272,16 +270,14 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
               {stale.length > 0 && (
                 <div className="settings-note" role="alert">
                   {stale.length === 1
-                    ? <>You picked <b>{stale[0]}</b>, and it has since been renamed or removed —
-                      it is not in this run.</>
-                    : <>{stale.length} codes you picked have since been renamed or removed and are
-                      not in this run: {stale.join(", ")}.</>}
+                    ? <><b>{stale[0]}</b> was renamed or removed, so it is not in this run.</>
+                    : <>Renamed or removed, so not in this run: {stale.join(", ")}.</>}
                 </div>
               )}
               {book.length > 0 && (
                 <>
                   {/* the bar's "60 of 60" already says the default is all */}
-                  <div className="ai-sec" id="suggestCodesLabel">Codes the AI may propose</div>
+                  <div className="ai-sec" id="suggestCodesLabel">Codes to look for</div>
                   <input className="findName" value={codeQuery} disabled={busy}
                     placeholder="Filter codes…" aria-label="Filter the code list by name"
                     onChange={(e) => setCodeQuery(e.target.value)} />
@@ -311,8 +307,8 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                   only stops a speaker's lines from CARRYING a code */}
               {(speakers.length > 1 || context.size > 0) && pids.length > 0 && (
                 <>
-                  <div className="ai-sec">Whose speech gets coded{" "}
-                    <span className="ai-sec-hint">unticked speakers are sent as context, never coded</span></div>
+                  <div className="ai-sec">Whose speech to code{" "}
+                    <span className="ai-sec-hint">unticked speakers are still sent, as context</span></div>
                   <div className="ai-spks">
                     {speakers.map(([sp, n]) => (
                       <label key={sp} className="ai-spk">
@@ -326,16 +322,16 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
               {!ready ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
                   {book.length === 0
-                    ? "Your codebook is empty — add some codes first, and the AI can suggest where they apply."
+                    ? "Add some codes first."
                     : !pids.length
-                      ? "Pick a transcript above and the payload, the token count and the price appear here."
+                      ? "Pick a transcript to see what will be sent and the cost."
                       // the codes are all unticked: a run with nothing to propose
                       // FROM is not a transcript with nothing in it, and saying
                       // the latter sends you looking in the wrong place
                       : chosen.length === 0
-                        ? "No codes ticked — tick at least one above."
-                        : context.size ? "Nothing to code. Tick a speaker to code their lines."
-                          : "This transcript has no lines to read."}
+                        ? "Tick at least one code."
+                        : context.size ? "Tick a speaker to code."
+                          : "This transcript is empty."}
                 </p>
               ) : (
                 <>
@@ -345,19 +341,19 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
                     <span>lines <b>{lines.length}</b></span>
                     <span>codes <b>{chosen.length}</b></span>
                     <span>requests <b>{jobs.length}</b></span>
-                    <span>redacted <b>{redactions}</b></span>
-                    <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                    <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                    <span>names replaced <b>{redactions}</b></span>
+                    <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                    <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
                   <TravelsAsWritten
                     fields={[{ what: "code name", plural: "code names", values: chosen.map((c) => c.name) }]}
-                    sources={exampleFrom.length > 0 && <>The codebook's example excerpts come from{" "}
+                    sources={exampleFrom.length > 0 && <>Code examples come from{" "}
                       {exampleFrom.map((p, i) => <span key={p}>{i > 0 && (i === exampleFrom.length - 1 ? " and " : ", ")}<b>{p}</b></span>)},
-                      {" "}with every speaker included; the speaker and line choices here don't apply to them.</>} />
+                      {" "}from any speaker. Your choices above don't limit them.</>} />
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
-                      The cheapest run. <b>Terra</b> usually codes better than Luna. Pick it above.
+                      <b>Terra</b> usually codes better than Luna.
                     </div>
                   )}
                 </>

@@ -32,7 +32,7 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
 
   const runner = useAiRun();
   const { state: runState, busy } = runner;
-  const noun: [string, string] = ["semantic match", "semantic matches"];
+  const noun: [string, string] = ["similar code", "similar codes"];
   const spec: RunSpec = {
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, focus, book, ai.redactTerms]),
@@ -42,7 +42,7 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
     }),
     send: async (_i, { signal }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { matches, unusable, usage } = await findSimilarWithAi({ key, model: model.id, focus, book, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       // an answer with nothing usable in it is no finding: the map panel would say
@@ -56,36 +56,31 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
     <AiModal title={<>Find similar codes to “{focus.name}”</>} busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
         <RunReceipt name="Find similar codes" noun={noun} {...runner.receipt(spec)}
-          where={<>in the map panel beside “{focus.name}”, for you to review. Nothing was merged or regrouped</>}
-          unusableWhy="it named a code that was not sent, or repeated one"
-          onReview={onClose} onClose={onClose}>
-          {runState.end?.kind === "done" && runState.tally.landed + runState.tally.unusable === 0 && (
-            <p className="about-lede">This code may be doing its own work.</p>
-          )}
-        </RunReceipt>
+          where={<>In the panel beside “{focus.name}” on the map</>}
+          unusableWhy="the code wasn't in what you sent, or was repeated"
+          onReview={onClose} onClose={onClose} />
       ) : (
         <>
           <AiBody busy={busy}>
             <p className="about-lede">
-              The offline pass already caught overlapping names. This one looks for the same
-              idea under different words. Nothing is merged, renamed or regrouped.
+              Looks for codes that share an idea but not the same words. It changes nothing.
             </p>
             {ready && (
               <p className="ai-sends">
-                <b>This sends {book.length + 1} code name{book.length === 0 ? "" : "s"}, {definitions} definition{definitions === 1 ? "" : "s"},
-                and {focus.excerpts.length} focus-code excerpt{focus.excerpts.length === 1 ? "" : "s"} in one request.</b>
+                <b>Sends {book.length + 1} code name{book.length === 0 ? "" : "s"}, {definitions} definition{definitions === 1 ? "" : "s"},
+                and {focus.excerpts.length} excerpt{focus.excerpts.length === 1 ? "" : "s"} of “{focus.name}”.</b>
               </p>
             )}
             <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
             {!ready ? (
               <p className="about-lede" style={{ marginTop: 10 }}>
-                There are no other working codes to compare with this one.
+                There are no other codes to compare with.
               </p>
             ) : (
               <>
                 <div className="ai-payload">
                   <div className="ai-payload-head">
-                    <span className="eyebrow">Exactly what leaves your device</span>
+                    <span className="eyebrow">Exactly what will be sent</span>
                     <span className="ai-model">{model.id}</span>
                   </div>
                   <pre className="nicescroll">{payload.text}</pre>
@@ -95,9 +90,9 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
                   <span>codes <b>{book.length + 1}</b></span>
                   <span>definitions <b>{definitions}</b></span>
                   <span>excerpts <b>{focus.excerpts.length}</b></span>
-                  <span>redacted <b>{payload.redactions}</b></span>
-                  <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                  <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                  <span>names replaced <b>{payload.redactions}</b></span>
+                  <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                  <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 <TravelsAsWritten fields={[{ what: "code name", plural: "code names",

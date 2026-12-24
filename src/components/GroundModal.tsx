@@ -125,7 +125,7 @@ export function GroundModal({ initial, onClose }: {
   // a grounding cleared (an earlier highlight replaced with none) is a change
   // as much as one written: both count, so a run that only cleared does not
   // read "Nothing found" over evidence it overwrote
-  const noun: [string, string] = ["grounding updated", "groundings updated"];
+  const noun: [string, string] = ["quote updated", "quotes updated"];
   const redOf = (c: GroundItem[]) => c.reduce((n, it) => n + red.count(it.excerpt) + red.count(it.def), 0);
   const spec: RunSpec = {
     requests: chunks.length,
@@ -144,7 +144,7 @@ export function GroundModal({ initial, onClose }: {
     call: (i) => ({ model: model.id, task: "ground", pid: pids.join("+"), lines: plan.current[i].length, redactions: redOf(plan.current[i]) }),
     send: async (i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { recs, unusable, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       const st = useStore.getState();
@@ -184,7 +184,7 @@ export function GroundModal({ initial, onClose }: {
   const undoRun = () => {
     useStore.getState().restoreGrounds(before.current, runState.runId);
     if (logged.current >= 0) useStore.getState().markDecisionUndone(logged.current);
-    announce("This run's grounding is undone; each segment has its earlier grounding back");
+    announce("Undone. Earlier quotes are back.");
     onClose();
   };
 
@@ -192,45 +192,41 @@ export function GroundModal({ initial, onClose }: {
     <AiModal title="Ground codes" busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name="Ground codes" noun={noun} {...runner.receipt(spec)}
-            where={<>shown in the Codebook's excerpts and in each segment's popover</>}
-            unusableWhy="it quoted words that are not in the excerpt"
+            where={<>Highlighted in the Codebook and in your transcripts</>}
+            unusableWhy="the quoted words weren't in the excerpt"
             onUndo={Object.values(aiGrounds).some((r) => r.hash && r.runId === runState.runId) ? undoRun : undefined} onClose={onClose}>
             {counts.emptied > 0 && (
-              <p className="about-lede">{counts.emptied} earlier grounding{counts.emptied === 1 ? " was" : "s were"} replaced
-                with none: the model found no span standing out this time. Undo this run brings {counts.emptied === 1 ? "it" : "them"} back.</p>
+              <p className="about-lede">{counts.emptied} earlier quote{counts.emptied === 1 ? " was" : "s were"} removed,
+                because the AI found no clear one this time. Undo this run restores {counts.emptied === 1 ? "it" : "them"}.</p>
             )}
             {counts.empty > 0 && (
-              <p className="about-lede">{counts.empty} segment{counts.empty === 1 ? " had" : "s had"} no single span standing out.</p>
-            )}
-            {runState.tally.landed === 0 && runState.end?.kind === "done" && (
-              <p className="about-lede">The model only marks what clearly carries a code.</p>
+              <p className="about-lede">{counts.empty} excerpt{counts.empty === 1 ? "" : "s"} had no clear quote.</p>
             )}
           </RunReceipt>
         ) : (
           <>
             <AiBody busy={busy}>
               <p className="about-lede">
-                Quotes the passage that earned each code — the evidence for <b>your</b>{" "}
-                coding. The quotes are added at once; it suggests no codes.
+                Highlights the words in each excerpt that support its code. Added at once; you can undo it.
               </p>
               {/* what leaves, stated before the controls that change it. The consent
                   sentence itself is in the pinned footer (SendFooter): up here it
                   scrolled out of view while Send stayed visible and enabled. */}
               {todo.length > 0 && (
                 <p className="ai-sends">
-                  <b>This sends {todo.length} coded excerpt{todo.length === 1 ? "" : "s"} from{" "}
+                  <b>Sends {todo.length} coded excerpt{todo.length === 1 ? "" : "s"} from{" "}
                   {pids.join(", ")}, with {todo.length === 1 ? "its code name and definition" : "their code names and definitions"}.</b>
                 </p>
               )}
               {/* the shared readout: last attempt and how it ended, then coverage */}
               {eligible.length > 0 && (
-                <p className="ai-readout">Ground codes: {runReadout(groundLog, localDay)} · {alreadyGrounded} of{" "}
-                  {eligible.length} coded excerpt{eligible.length === 1 ? "" : "s"} grounded</p>
+                <p className="ai-readout">{runReadout(groundLog, localDay)} · {alreadyGrounded} of{" "}
+                  {eligible.length} excerpt{eligible.length === 1 ? " has a quote" : "s have a quote"}</p>
               )}
               <ModelPicker modelId={modelId} onPick={setModelId} />
               {rows.length > 0 && (
                 <>
-                  <div className="eyebrow">Which codes</div>
+                  <div className="eyebrow">Codes</div>
                   <input className="findName" value={codeQuery} disabled={busy}
                     placeholder="Filter codes…" aria-label="Filter the code list by name"
                     onChange={(e) => setCodeQuery(e.target.value)} />
@@ -256,28 +252,22 @@ export function GroundModal({ initial, onClose }: {
               {alreadyGrounded > 0 && (
                 <label className="ai-spk" style={{ marginBottom: 8 }}>
                   <input type="checkbox" checked={reground} onChange={() => setReground((v) => !v)} />
-                  <span>Re-ground the {alreadyGrounded} segment{alreadyGrounded === 1 ? "" : "s"} that
-                  already {alreadyGrounded === 1 ? "has" : "have"} a grounding{" "}
-                  <em>replaces the current quotes</em></span>
+                  <span>Redo the {alreadyGrounded} that already {alreadyGrounded === 1 ? "has" : "have"} a quote{" "}
+                  <em>replaces the current {alreadyGrounded === 1 ? "one" : "ones"}</em></span>
                 </label>
               )}
               {staleGrounded > 0 && (
                 <div className="settings-note" style={{ marginBottom: 8 }}>
-                  {staleGrounded === 1 ? "1 segment already holds" : `${staleGrounded} segments already hold`} a
-                  grounding made in the other reading, or before the excerpt last changed.
-                  Grounding is held per segment rather than per reading, so running
-                  now pays for {staleGrounded === 1 ? "it" : "them"} again and replaces
-                  what {staleGrounded === 1 ? "is" : "are"} there.
+                  {staleGrounded === 1 ? "1 quote is" : `${staleGrounded} quotes are`} out of date (the excerpt or reading
+                  language changed). This run replaces {staleGrounded === 1 ? "it" : "them"}.
                 </div>
               )}
               {todo.length === 0 ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
-                  {!rows.length ? "There are no accepted excerpts to ground yet."
-                    : !on.size ? "Pick at least one code."
-                    : !eligible.length ? "The picked codes have no accepted excerpts to ground."
-                      : <>Every accepted segment of the picked codes already has a current
-                        grounding. Tick re-ground above to run them again anyway — or recode,
-                        resize, or edit a segment to make it eligible.</>}
+                  {!rows.length ? "No coded excerpts yet."
+                    : !on.size ? "Tick a code."
+                    : !eligible.length ? "These codes have no excerpts yet."
+                      : "Every excerpt already has a quote. Tick “Redo” above to replace them."}
                 </p>
               ) : (
                 <>
@@ -285,15 +275,15 @@ export function GroundModal({ initial, onClose }: {
                   <div className="ai-facts">
                     <span>excerpts <b>{todo.length}</b></span>
                     <span>requests <b>{chunks.length}</b></span>
-                    <span>redacted <b>{redactions}</b></span>
-                    <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                    <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                    <span>names replaced <b>{redactions}</b></span>
+                    <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                    <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
                   <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: todo.map((t) => t.code) }]} />
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
-                      <b>Terra</b> usually reads coded excerpts better than Luna. Pick it above.
+                      <b>Terra</b> usually picks better quotes than Luna.
                     </div>
                   )}
                 </>
@@ -304,7 +294,7 @@ export function GroundModal({ initial, onClose }: {
             {todo.length === 0 ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
-              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} doing="Grounding"
+              <SendFooter busy={busy} requests={busy ? runState.statuses.length : chunks.length} doing="Finding quotes"
                 run={runState} noun={noun}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
             )}

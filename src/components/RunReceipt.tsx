@@ -26,8 +26,7 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   onBack?: (e: { currentTarget: HTMLElement }) => void;
   /** what "already decided" means for this feature */
   decided?: string;
-  /** why this feature throws an answer away, in brackets after "unusable";
-      a reason that starts "it …" becomes "they …" for more than one */
+  /** why this feature throws an answer away, after "N dropped:" */
   unusableWhy?: string;
   undo?: "flags" | "segments" | "sections" | "proposals";
   /** Map gates review in place. Other gates name the panel they open. */
@@ -74,41 +73,36 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
   const landed = tally.landed > 0;
   // the heading takes focus, so it carries the outcome on its own: a screen
   // reader hears "Done: 4 candidate codings", not just "Done"
-  const heading = end.kind !== "done" ? `${end.kind === "failed" ? "Failed" : "Stopped"}${landed ? `: ${n(tally.landed, noun)} kept` : ""}`
+  const heading = end.kind !== "done" ? `${end.kind === "failed" ? "Failed" : "Stopped"}${landed ? `. ${n(tally.landed, noun)} kept` : ""}`
       : landed ? `Done: ${n(tally.landed, noun)}` : y === "nothing-found" ? "Nothing found"
-        : y === "all-decided" ? "Nothing new" : "Nothing usable";
-  const answers = (k: number) => `${k} answer${k === 1 ? " was" : "s were"}`;
-  // a reason worded for one answer ("it named…") agrees with the count
-  const why = (k: number) => (unusableWhy ?? "not matched to what was sent").replace(/^it /, k === 1 ? "it " : "they ");
+        : y === "all-decided" ? "Nothing new" : "No usable answer";
+    const why = unusableWhy ?? "not matched to what was sent";
   return (
     <>
       <div className="ai-body nicescroll ai-receipt">
         <h3 ref={head} tabIndex={-1} className="ai-receipt-head">{heading}</h3>
         {end.kind === "failed" && (
           <p role="alert" className="ai-err">
-            {name} failed{statuses.length > 1 && end.at >= 0
-              ? ` on request ${end.at + 1}${label ? ` (${label(end.at)})` : ""}` : ""}: {end.error}
+            {statuses.length > 1 && end.at >= 0
+              ? `Request ${end.at + 1}${label ? ` (${label(end.at)})` : ""}` : name} failed: {end.error}
           </p>
         )}
         {end.kind === "done" ? (
           <p className="about-lede">
-            {y === "landed" && <><b>{n(tally.landed, noun)}</b> {where}.</>}
-            {y === "nothing-found" && <>The model found nothing to propose. Nothing landed.</>}
-            {y === "all-unusable" && <>The model answered, but {tally.unusable === 1 ? "its one answer was"
-              : `all ${tally.unusable} answers were`} unusable ({why(tally.unusable)}). Nothing landed.</>}
-            {y === "all-decided" && <>Everything the model proposed was already decided — {decided ?? "coded already, or rejected there before"}. Nothing new landed.</>}
-            {y === "mixed-nothing" && <>Nothing usable: {answers(tally.unusable)} unusable, and the rest were
-              already decided. Nothing landed.</>}
-            {landed && tally.unusable > 0 && <> {answers(tally.unusable)} discarded as unusable ({why(tally.unusable)}).</>}
-            {landed && tally.skipped > 0 && <> {tally.skipped} skipped as already decided ({decided ?? "coded already, or rejected there before"}).</>}
+            {y === "landed" && <>{where}.</>}
+            {y === "all-unusable" && <>{tally.unusable === 1 ? "The answer was" : `All ${tally.unusable} answers were`} dropped: {why}.</>}
+            {y === "all-decided" && <>Everything it suggested was already decided: {decided ?? "coded or rejected"}.</>}
+            {y === "mixed-nothing" && <>{tally.unusable} dropped: {why}. You had already decided the rest.</>}
+            {landed && tally.unusable > 0 && <> {tally.unusable} dropped: {why}.</>}
+            {landed && tally.skipped > 0 && <> {tally.skipped} skipped: {decided ?? "coded or rejected"} already.</>}
           </p>
         ) : (
           <>
             {requestStory(statuses, end, tally.landed, noun, label).map((s) => <p key={s} className="about-lede">{s}</p>)}
-            {landed && <p className="about-lede">{tally.landed === 1 ? "It is" : "They are"} {where}.</p>}
+            {landed && <p className="about-lede">{where}.</p>}
             {(tally.unusable > 0 || tally.skipped > 0) && (
               <p className="about-lede">
-                {tally.unusable > 0 && <>{answers(tally.unusable)} discarded as unusable. </>}
+                {tally.unusable > 0 && <>{tally.unusable} dropped: {why}. </>}
                 {tally.skipped > 0 && <>{tally.skipped} skipped as already decided.</>}
               </p>
             )}
@@ -119,15 +113,15 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
         <div className="imp-stats"><div>
           {end.kind !== "done" && !end.billed && statuses.includes("inflight")
             ? <>Cost so far: <b>${tally.costUsd.toFixed(4)}</b>, not counting the request that {end.kind === "failed" ? "failed" : "was stopped"}</>
-            : <>Cost: <b>${tally.costUsd.toFixed(4)}</b></>} · every request is in Export → AI log (.csv)
+            : <>Cost: <b>${tally.costUsd.toFixed(4)}</b></>}. Details are in Export → AI log.
         </div></div>
       </div>
       <div className="imp-actions">
-        {landed && onReview && <button className="btn primary" onClick={onReview}>{reviewLabel ?? "Review on the map"}</button>}
+        {landed && onReview && <button className="btn primary" onClick={onReview}>{reviewLabel ?? "Show on map"}</button>}
         {retry && (
           <button className={"btn" + (landed && onReview ? "" : " primary")} onClick={retry.onRetry}>
             {statuses.length === 1 ? "Try again"
-              : `Try again: send ${retry.which.length === 1 ? "request" : "requests"} ${spanWords(retry.which)}`}
+              : `Resend ${retry.which.length === 1 ? "request" : "requests"} ${spanWords(retry.which)}`}
           </button>
         )}
         {/* always beside Try again: the receipt hides the gate, so a run that

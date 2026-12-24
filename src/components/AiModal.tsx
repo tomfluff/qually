@@ -38,7 +38,7 @@ export function AiModal({ title, busy, unsaved, onClose, children }: {
   // in flight — a stray Esc must not dismiss something being paid for.
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
-      // Settings opened from this gate ("Add your OpenAI key to send") sits on
+      // Settings opened from this gate ("Add your OpenAI key") sits on
       // top of it: its Escape closes Settings, not the gate underneath as well.
       if (e.key !== "Escape" || busy || document.querySelector(".set-modal")) return;
       e.stopPropagation(); onClose();
@@ -95,7 +95,7 @@ export function ModelPicker({ modelId, onPick, disabled }: {
 }) {
   return (
     <>
-      <div className="ai-sec">Model <span className="ai-sec-hint">this run only; the default is in Settings → AI</span></div>
+      <div className="ai-sec">Model for this run</div>
       <div className="ai-models">
         {MODELS.map((m) => (
           // aria-pressed, not the class alone: which model is selected was
@@ -106,7 +106,7 @@ export function ModelPicker({ modelId, onPick, disabled }: {
           // while the request goes on being answered by the other one.
           <button key={m.id} className={modelId === m.id ? "on" : ""}
             aria-pressed={modelId === m.id} disabled={disabled}
-            title={`${m.blurb} — $${m.in}/$${m.out} per 1M tokens in/out`}
+            title={`${m.blurb}. $${m.in} per million tokens sent, $${m.out} per million received.`}
             onClick={() => onPick(m.id)}>{m.name}</button>
         ))}
       </div>
@@ -145,7 +145,7 @@ export function AiBody({ busy, children }: { busy: boolean; children: ReactNode 
 }
 
 /** The one consent sentence, the same in every gate. */
-export const CONSENT = "This goes to OpenAI. Transcripts are participant data: send them only if your consent form and ethics approval allow it.";
+export const CONSENT = "This goes to OpenAI. Check that your consent form and ethics approval allow sending participant data.";
 
 /** The consent sentence, and with it the one thing a gate's "redacted 0" cannot
     say: with an empty list no name was looked for. */
@@ -154,7 +154,7 @@ function Consent({ className = "" }: { className?: string }) {
   return (
     <p className={"ai-consent" + className}>
       {CONSENT}
-      {!listed && <> <b>No names are hidden:</b> your redaction list in Settings → AI is empty.</>}
+      {!listed && <> <b>No names will be hidden:</b> your redaction list is empty. Add names in Settings → AI.</>}
     </p>
   );
 }
@@ -162,27 +162,27 @@ function Consent({ className = "" }: { className?: string }) {
 /** Under every "Exactly what leaves your device": the preview shows the
     material, and the request also carries the task's instructions. */
 export const AlsoSent = () => (
-  <p className="ai-payload-more">The app's instructions to the AI are sent too. They hold no transcript text.</p>
+  <p className="ai-payload-more">The app's instructions to the AI are sent too. They contain no transcript text.</p>
 );
 
 /** What this run sends without redaction, and where else its material comes
     from. Warns, without blocking, when a redaction term hides in those fields. */
 export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; sources?: ReactNode }) {
   const terms = useStore((s) => s.ai.redactTerms);
-  const summary = travelSummary(fields);
+  // with an empty list the consent line already says nothing is hidden
+  const summary = splitTerms(terms).length ? travelSummary(fields) : "";
   if (!summary && !sources) return null;
   const hits = termsInPlain(fields, terms);
   return (
     <div className="ai-travels">
-      {summary && <p><b>Travels as written:</b> {summary}, so the AI can name them back exactly.</p>}
+      {summary && <p><b>Not redacted:</b> {summary}. The AI needs the exact wording.</p>}
       {sources && <p>{sources}</p>}
       {hits.length > 0 && (
         <p className="ai-travels-warn">
-          <b>{hits.length === 1 ? "One of your redaction terms appears" : `${hits.length} of your redaction terms appear`}
-          {" "}where redaction does not reach:</b>{" "}
+          <b>{hits.length === 1 ? "This name will be sent, not hidden:" : `These ${hits.length} names will be sent, not hidden:`}</b>{" "}
           {hits.map((h, i) => (
             <span key={`${h.what}|${h.value}|${h.term}`}>{i > 0 && "; "}“{h.term}” in the {h.what} “{h.value}”</span>
-          ))}. Rename {hits.length === 1 ? "it" : "them"}, or send {hits.length === 1 ? "it" : "them"} as written.
+          ))}. Rename {hits.length === 1 ? "it" : "them"} first if that matters.
         </p>
       )}
     </div>
@@ -199,7 +199,7 @@ function Elapsed({ since }: { since: string }) {
   }, []);
   const s = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
   return (
-    <span className="ai-elapsed" title="Time since you sent it">
+    <span className="ai-elapsed" title="Time since sending">
       <span className="sr-only">Elapsed </span>{Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
     </span>
   );
@@ -224,7 +224,7 @@ export function RunBar({ run, name }: { run: RunState; name: string }) {
 }
 
 /** The pinned footer every gate shares: the consent sentence, then Send and
-    Cancel / Stop. With no key set, Send reads "Add your OpenAI key to send" and
+    Cancel / Stop. With no key set, Send reads "Add your OpenAI key" and
     opens Settings → AI — the missing key used to surface only after Send. The
     same button element in both states, so closing Settings hands focus back to
     it and it is Send by then. */
@@ -257,7 +257,7 @@ export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, bl
   // what happened instead. Here, not on unmount — a gate that closes itself
   // on success (Ask) is not stopped.
   const stopNow = () => {
-    if (busy && run === undefined) { cancelAnnouncements(); announce("Stopped. Nothing more will be sent."); }
+    if (busy && run === undefined) { cancelAnnouncements(); announce("Stopped. Nothing more is sent."); }
     onStop();
   };
   const status = run && progressLine(run.statuses, run.tally.landed, noun ?? ["result", "results"],
@@ -277,11 +277,11 @@ export function SendFooter({ busy, requests, doing, onSend, onStop, disabled, bl
           <button className="btn primary" disabled={busy || (hasKey && disabled)}
             title={hasKey ? title : "Settings → AI"}
             onClick={hasKey ? onSend : openAiSettings}>
-            {busy ? "Running…" : !hasKey ? "Add your OpenAI key to send" : disabled && blockedLabel ? blockedLabel : send}
+            {busy ? "Running…" : !hasKey ? "Add your OpenAI key" : disabled && blockedLabel ? blockedLabel : send}
           </button>
         )}
         <button ref={stop} className="btn" onClick={stopNow}>
-          {busy ? "Stop" : "Cancel — send nothing"}
+          {busy ? "Stop" : "Cancel"}
         </button>
       </div>
     </>
@@ -318,12 +318,12 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
       <div className="mapAiConfirmText">
         <b className="mapAiTitle" ref={titleRef} tabIndex={-1}>{title} (AI)</b>
         <p id={textId}>
-          Sends {sends} to <b>OpenAI</b> · redacted <b>{redactions}</b> ·
-          <b> ≈{inTok.toLocaleString()} tokens · ≈${cost.toFixed(4)}</b>
+          Sends {sends} to <b>OpenAI</b>. <b>{redactions}</b> name{redactions === 1 ? "" : "s"} replaced.
+          About <b title="How OpenAI measures text for billing">{inTok.toLocaleString()} tokens</b>, about <b>${cost.toFixed(4)}</b>.
         </p>
         <ModelPicker modelId={model} onPick={setModel} disabled={busy} />
         <details className="mapAiPayload" onToggle={(e) => setShown(e.currentTarget.open)}>
-          <summary>Exactly what leaves your device</summary>
+          <summary>Exactly what will be sent</summary>
           {shown && <><pre className="nicescroll">{payload()}</pre><AlsoSent /></>}
         </details>
         <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: names }]} />
@@ -335,9 +335,9 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
             focus back to it and it is Send by then */}
         <button className="btn primary" disabled={busy}
           onClick={hasKey ? () => onSend(model) : openAiSettings}>
-          {busy ? "Another AI request is running" : hasKey ? "Send to OpenAI" : "Add your OpenAI key to send"}
+          {busy ? "Wait: another request is running" : hasKey ? "Send to OpenAI" : "Add your OpenAI key"}
         </button>
-        <button className="btn" onClick={onCancel}>Cancel — send nothing</button>
+        <button className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </>
   );

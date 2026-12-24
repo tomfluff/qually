@@ -108,14 +108,14 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
 
   const logPid = focusMode ? `(focus: ${codes.length} codes)`
     : scope === "all" ? "(codebook)" : `(island: ${groups[scope as number]?.name})`;
-  const noun: [string, string] = ["proposal", "proposals"];
+  const noun: [string, string] = ["suggestion", "suggestions"];
   const spec: RunSpec = {
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, codes, contextCodes, asks, scope, ai.redactTerms]),
     call: () => ({ model: model.id, task: "reconcile", pid: logPid, lines: codes.length + contextCodes.length, redactions }),
     send: async (_i, { signal, runId }) => {
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       let plan: ReconcilePlan; let usage: Usage;
       let fresh: { clusters: number; actions: number } | undefined;
       let gone = 0;
@@ -171,42 +171,38 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
     <AiModal title="Consolidate" busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name="Consolidate" noun={noun} {...runner.receipt(spec)}
-            where={<>waiting on the map{done ? <> ({done.clusters} merge group{done.clusters === 1 ? "" : "s"},{" "}
-              {done.actions} rename{done.actions === 1 ? "" : "s"} or rejection{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
-              changed yet. Accepting a rejection rejects that code's excerpts, which stay in the file</>}
-            decided="proposals you had rejected, or that put together a pair you had rejected here or in Find duplicates"
-            unusableWhy="it named a code that is not in the codebook, or gave a code a name another one holds"
+            where={<>On the map{done ? <>: {done.clusters} merge{done.clusters === 1 ? "" : "s"},{" "}
+              {done.actions} rename{done.actions === 1 ? "" : "s"} or removal{done.actions === 1 ? "" : "s"}</> : null}. Nothing changes until you accept one</>}
+            decided="you had rejected them"
+            unusableWhy="the code had changed, or the new name is taken"
             onReview={onClose} undo="proposals" onClose={onClose}>
             {done?.replaced != null && done.replaced > 0 && (
-              <p className="about-lede">{done.replaced} proposal{done.replaced === 1 ? "" : "s"} that {done.replaced === 1 ? "was" : "were"} waiting
-                on the map {done.replaced === 1 ? "was" : "were"} replaced. {runState.tally.landed ? "Undo this run" : "Ctrl+Z on the map"} brings {done.replaced === 1 ? "it" : "them"} back.</p>
+              <p className="about-lede">{done.replaced} earlier suggestion{done.replaced === 1 ? " was" : "s were"} replaced.{" "}
+                {runState.tally.landed ? "Undo this run" : "Ctrl+Z on the map"} restores {done.replaced === 1 ? "it" : "them"}.</p>
             )}
             {done?.unreviewed != null && done.unreviewed > 0 && (
-              <div className="settings-note"><b>{done.unreviewed}</b> focus code{done.unreviewed === 1 ? "" : "s"} came back unreviewed — treat their absence as oversight, not a keep.</div>
+              <div className="settings-note">The AI skipped <b>{done.unreviewed}</b> code{done.unreviewed === 1 ? "" : "s"}. That doesn't mean {done.unreviewed === 1 ? "it is" : "they are"} fine.</div>
             )}
           </RunReceipt>
         ) : (
           <>
             <AiBody busy={busy}>
               <p className="about-lede">
-                Second-cycle consolidation: the AI reads each code's definition and excerpts and
-                proposes only what you tick below. On a well-coded book most codes come back
-                untouched; every proposal waits on the map for your verdict.
+                Suggests merges, renames and removals to tidy your codebook. Each one waits on the map for you.
               </p>
               {enough && (
                 <p className="ai-sends">
                   {focusMode ? (
-                    <b>This sends the WHOLE codebook — {codes.length} focus code{codes.length === 1 ? "" : "s"} with
-                    up to {exN} excerpts each, plus {contextCodes.length} context codes with definitions and up to 2 excerpts
-                    each, from any transcript and speaker.</b>
+                    <b>Sends your whole codebook: definitions, plus up to {exN} excerpts for {codes.length === 1 ? "the code" : `each of the ${codes.length} codes`} you
+                    picked and up to 2 for each other code, from any transcript and speaker.</b>
                   ) : (
-                    <b>This sends {codes.length} code{codes.length === 1 ? "" : "s"} — names, definitions,
-                    and up to {exN} excerpts each, from any transcript and speaker.</b>
+                    <b>Sends {codes.length} codes with their definitions and up to {exN} excerpts each,
+                    from any transcript and speaker.</b>
                   )}
                 </p>
               )}
-              <RunReadoutLine name="Consolidate" task="reconcile">
-                {pendingN > 0 && <> · {pendingN} proposal{pendingN === 1 ? "" : "s"} pending on the map</>}</RunReadoutLine>
+              <RunReadoutLine task="reconcile">
+                {pendingN > 0 && <> · {pendingN} waiting on the map</>}</RunReadoutLine>
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               <div className="recDials">
                 {/* What this run may propose. Three permissions, ticked like
@@ -214,15 +210,15 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                     replace ("Consolidate" / "Full revision") named difficulty
                     settings and said nothing about the one thing that
                     mattered: whether a model may suggest throwing work away. */}
-                <div className="ai-sec">May propose <span className="ai-sec-hint">every proposal still waits for your verdict</span></div>
+                <div className="ai-sec">Suggest</div>
                 <div className="ai-lenses recAsks">
                   {/* the titles carry it; the long explanations moved to the
                       tooltip, where they are there for the one reading that
                       needs them and out of the way of the nine that do not */}
                   {([
-                    ["merge", "Code merges", "Sets of codes that are one concept, with a survivor"],
-                    ["rename", "Code renaming", "A name that misdescribes what its excerpts show"],
-                    ["remove", "Code rejections (rejects all of a code's excerpts)", "Codes it judges to carry nothing of their own. The rejected excerpts stay in the file"],
+                    ["merge", "Merges", "Codes that mean the same thing"],
+                    ["rename", "Renames", "Names that don't match their excerpts"],
+                    ["remove", "Removals (rejects the code's excerpts; you can undo it)", "Codes that add nothing of their own. Rejected excerpts stay in the file."],
                   ] as const).map(([id, label, hint]) => (
                     <label key={id} className="ai-lens" title={hint}>
                       <input type="checkbox" checked={asks[id]}
@@ -232,19 +228,19 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                   ))}
                 </div>
                 {picked.length > 0 && (
-                  <div className="srow" role="radiogroup" aria-label="Scope">
-                    <span>Scope</span>
+                  <div className="srow" role="radiogroup" aria-label="Codes to review">
+                    <span>Codes to review</span>
                     <div className="segmented">
                       <button className={"seg" + (focusMode ? " on" : "")}
                         role="radio" aria-checked={focusMode}
                         onClick={() => setScope({ focus: picked })}
-                        title="Ask where the selected codes belong — reviewed against the whole codebook">
+                        title="Compare the selected codes with the whole codebook">
                         {picked.length === 1 ? "The selected code" : `The ${picked.length} selected`}
                       </button>
                       <button className={"seg" + (focusMode ? "" : " on")}
                         role="radio" aria-checked={!focusMode}
                         onClick={() => setScope("all")}
-                        title="Review every code against every other">
+                        title="Compare every code with every other">
                         Whole codebook
                       </button>
                     </div>
@@ -254,14 +250,14 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
                   {focusMode
-                    ? "None of the selected codes are still in the codebook (or there are no other codes to review them against). Close this and select codes on the map."
-                    : "Consolidate needs at least four codes with coded segments in scope. Code a bit more (or widen the scope), then come back."}
+                    ? "The selected codes are gone, or there is nothing to compare them with. Select others on the map."
+                    : "Needs at least four codes with excerpts."}
                 </p>
               ) : (
                 <>
                   <div className="ai-payload">
                     <div className="ai-payload-head">
-                      <span className="eyebrow">Exactly what leaves your device</span>
+                      <span className="eyebrow">Exactly what will be sent</span>
                       <span className="ai-model">{model.id}</span>
                     </div>
                     <pre className="nicescroll">{preview}</pre>
@@ -270,9 +266,9 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                   <div className="ai-facts">
                     <span>codes <b>{codes.length + contextCodes.length}</b></span>
                     <span>excerpts <b>{exCount}</b></span>
-                    <span>redacted <b>{redactions}</b></span>
-                    <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                    <span>≈ <b>${estCost.toFixed(4)}</b></span>
+                    <span>names replaced <b>{redactions}</b></span>
+                    <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                    <span title="An estimate. The receipt shows the final cost.">about <b>${estCost.toFixed(4)}</b></span>
                     <LangFact />
                   </div>
                   <TravelsAsWritten fields={[{ what: "code name", plural: "code names",
@@ -286,9 +282,9 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
               <SendFooter busy={busy} requests={1} doing="Consolidating" onSend={() => { setDone(null); runner.start(spec); }}
                 run={runState} noun={noun}
                 replaces={touched > 0 && (scope === "all"
-                  ? <>Replaces <b>{touched} waiting proposal{touched === 1 ? "" : "s"}</b>, unless it finds none.</>
-                  : <>Replaces <b>{touched} waiting proposal{touched === 1 ? "" : "s"}</b> for these codes, and any other it overlaps.</>)}
-                disabled={!askable} blockedLabel="Nothing to ask for" title={askable ? undefined : "Tick at least one thing the AI may propose"}
+                  ? <>Replaces the <b>{touched} suggestion{touched === 1 ? "" : "s"} still waiting</b>, unless it finds none.</>
+                  : <>Replaces the <b>{touched} suggestion{touched === 1 ? "" : "s"} still waiting</b> for these codes, and any other it overlaps.</>)}
+                disabled={!askable} blockedLabel="Tick something to suggest"
                 onStop={busy ? runner.stop : onClose} />
             )}
           </>

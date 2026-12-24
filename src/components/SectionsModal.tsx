@@ -74,7 +74,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
   const usesDefault = jobs.some((j) => !Object.hasOwn(studyBrief, j.pid));
   const estCost = costOf(model, inTok, jobs.length * SECTIONS_MAX * SECTION_OUT_TOKENS);
 
-  const noun: [string, string] = ["proposed section", "proposed sections"];
+  const noun: [string, string] = ["suggested section", "suggested sections"];
   const spec: RunSpec = {
     requests: jobs.length, label: (i) => jobs[i].pid,
     fingerprint: () => jobFingerprint(jobs, [model.id, ai.redactTerms],
@@ -86,7 +86,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     send: async (i, { signal, runId }) => {
       const { pid, lines, brief, markers, offset, vocab } = jobs[i];
       const key = runKey();
-      if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
+      if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
       const { sections, usage, unusable, decided } = await proposeSections({
         key, model: model.id, lines, vocab, brief, redaction: red, markers, offset,
         existing: stretches, pid, signal,
@@ -109,35 +109,27 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
     <AiModal title={pid ? <>Find sections in “{pid}”</> : <>Find sections</>} busy={busy} onClose={onClose}>
       {runState.phase === "ended" ? (
         <RunReceipt name="Find sections" noun={noun} {...runner.receipt(spec)}
-          where={<>striped in the gutter of {runner.where}, and listed in <b>Assist → Sections</b>. Nothing counts
-            towards your analysis until you accept it</>}
-          decided="sections already here: marked, waiting for review, or rejected before"
-          unusableWhy="a label not in your brief, lines outside this transcript, a repeat, or past the limit per run"
+          where={<>In <b>Assist → Sections</b>, and beside the lines in {runner.where}. Accept the ones you want</>}
+          decided="marked, waiting or rejected"
+          unusableWhy="not one of your labels, or not a usable line range"
           reviewLabel="Review in Assist → Sections" onReview={review} undo="sections" onClose={onClose}>
-          {runState.tally.landed > 0 && (
-            <p className="about-lede">In the transcript, select a line inside one and press <kbd>Shift</kbd>+<kbd>F10</kbd> (or
-              right-click it) to read why it was proposed and accept or reject it.</p>
-          )}
           {runState.end?.kind === "done" && runState.tally.landed === 0 && !runState.tally.unusable && (
-            <p className="about-lede">The transcript may not have the shape the brief describes, or every section it
-              found is already marked.</p>
+            <p className="about-lede">Check that your notes describe this session.</p>
           )}
         </RunReceipt>
       ) : (
         <>
           <AiBody busy={busy}>
             <p className="about-lede">
-              The AI reads {pid ? <b>{pid}</b> : "each selected transcript"} whole and proposes which stretch of
-              it belongs to which part of your study. It may use <b>only the labels you declare
-              below</b> — it never invents one — and every proposal arrives as a <b>candidate
-              section</b> for you to accept or reject.
+              Suggests which lines belong to which part of your study. It uses <b>only the labels you list
+              below</b>. You accept or reject each one.
             </p>
             {ready && (
               <p className="ai-sends">
-                <b>This sends all {lines.length} lines {pid ? `of “${pid}”` : `from ${jobs.length} transcripts`}
-                {markers.length > 0 && <>, {pid && "its "}{markers.length} session event{markers.length === 1 ? "" : "s"}</>}
+                <b>Sends all {lines.length} lines {pid ? `of ${pid}` : `from ${jobs.length} transcripts`}
+                {markers.length > 0 && <>, {pid && "its "}{markers.length} event{markers.length === 1 ? "" : "s"}</>}
                 {settled > 0 && <>, {pid && "its "}{settled} section{settled === 1 ? "" : "s"} already marked or rejected</>}
-                {" "}and your study brief{" "}{pid ? "in one request." : "in one request per transcript."}</b>
+                {" "}and your study notes{pid ? "." : ", one request each."}</b>
               </p>
             )}
 
@@ -152,25 +144,25 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                     const pending = stretches.filter((s) => s.pid === p && s.status === "candidate").length;
                     return <>{j.lines.length} lines
                       {marked > 0 && <> · {marked} section{marked === 1 ? "" : "s"} marked</>}
-                      {pending > 0 && <> · {pending} awaiting review</>}
+                      {pending > 0 && <> · {pending} waiting</>}
                       {" · "}{runReadout(runs, localDay)} · {j.inTok.toLocaleString()} tokens
-                      {Object.hasOwn(studyBrief, p) && " · own brief"}
+                      {Object.hasOwn(studyBrief, p) && " · own notes"}
                       {!j.lines.length && " · no lines"}
-                      {picked.has(p) && !j.declared && " · no labels declared"}
+                      {picked.has(p) && !j.declared && " · no labels"}
                     </>;
                   }} />
               </>
             )}
 
             <div className="ai-sec">
-              Your study brief{" "}
+              Study notes{" "}
               <span className="ai-sec-hint">
-                {hasOwn ? `an override for ${pid}` : "the study default"} — edits below apply to this run only
+                {hasOwn && `${pid}'s own; `}changes apply to this run unless you save them
               </span>
             </div>
             {jobs.length > 1 && <BriefNote />}
             <textarea className="ai-brief" value={brief} rows={7} disabled={busy}
-              aria-label="Study brief: prose about the study, and bulleted lines declaring the section labels"
+              aria-label="Study notes, with your section labels as a list"
               placeholder={"A within-subject study, two systems, counterbalanced.\nIgnore the moderator's setup chatter at the start.\n\n- phase: warm-up, task 1, task 2, debrief\n- condition: baseline, beacon"}
               onChange={(e) => setBrief(e.target.value)} />
 
@@ -182,22 +174,20 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
               <div className="ai-vocab" role="status">
                 <Icon name="check" size={14} />
                 <div>
-                  <b>These labels, and no others:</b> {vocabSays(vocab)}
+                  <b>Labels it can use:</b> {vocabSays(vocab)}
                   {respelled.length > 0 && (
                     // said, not hidden: silently restyling what the researcher
                     // just typed is the kind of helpfulness that reads as a bug
                     <div className="ai-respell">
-                      Written to match the spelling your project already uses: {respelled.join(", ")}.
-                      To keep a new label distinct, give it a name that differs by more than case.
+                      Matched to labels you already have: {respelled.join(", ")}.
                     </div>
                   )}
                 </div>
               </div>
             ) : (
               <div className="ai-warn" role="alert">
-                <b>No labels declared, so there is nothing to look for.</b> Add a bulleted line for
-                each axis — <code>- phase: warm-up, task 1, debrief</code> — and the run will accept
-                those labels and nothing else. Everything else you write is context.
+                <b>Add your labels as a list,</b> one line per kind. Example:{" "}
+                <code>- phase: warm-up, task 1, debrief</code>
               </div>
             )}
 
@@ -209,8 +199,8 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                   not from `saved` — otherwise an untouched per-transcript
                   override could never be promoted to the study default. */}
               <button className="btn" disabled={busy || brief === (studyBrief[""] ?? "")}
-                onClick={() => { useStore.getState().setStudyBrief("", brief); if (!hasOwn) resetDraft(); announce("Saved as the study default"); }}>
-                Save as the study default
+                onClick={() => { useStore.getState().setStudyBrief("", brief); if (!hasOwn) resetDraft(); announce("Saved as the shared notes"); }}>
+                Save as shared notes
               </button>
               <button className="btn" disabled={busy || !dirty || !pid}
                 onClick={() => { useStore.getState().setStudyBrief(pid, brief); resetDraft(); announce(`Saved for ${pid}`); }}>
@@ -221,19 +211,17 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                   onClick={() => {
                     useStore.getState().clearStudyBrief(pid);
                     resetDraft();
-                    announce("Using the study default again");
+                    announce("Using the shared notes again");
                   }}>
-                  Use the study default again
+                  Use the shared notes again
                 </button>
               )}
             </div>
 
             {tooBig && (
               <div className="ai-warn" role="alert">
-                <b>This transcript is too long to read in one request</b> (about {Math.round(inTok / 1000)}k
-                tokens; the limit is {Math.round(SECTIONS_TOKEN_CAP / 1000)}k). Sections are found by
-                reading the whole session at once, so there is no window to fall back to. Split the
-                transcript, or mark this one's sections by hand.
+                <b>Too long to send in one request</b> (about {Math.round(inTok / 1000)}k tokens,
+                limit {Math.round(SECTIONS_TOKEN_CAP / 1000)}k). Split the transcript, or mark its sections by hand.
               </div>
             )}
 
@@ -248,9 +236,9 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
                   {markers.length > 0 && <span>events <b>{markers.length}</b></span>}
                   <span>labels <b>{jobs.reduce((n, j) => n + j.declared, 0)}</b></span>
                   <span>requests <b>{jobs.length}</b></span>
-                  <span>redacted <b>{redactions}</b></span>
-                  <span>≈ <b>{inTok.toLocaleString()}</b> tokens</span>
-                  <span>up to ≈ <b>${estCost.toFixed(4)}</b></span>
+                  <span>names replaced <b>{redactions}</b></span>
+                  <span title="How OpenAI measures text for billing">about <b>{inTok.toLocaleString()}</b> tokens</span>
+                  <span title="An estimate. The receipt shows the final cost.">up to <b>${estCost.toFixed(4)}</b></span>
                   <LangFact />
                 </div>
                 {/* the declared labels, and the settled sections listed under
@@ -262,17 +250,17 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
               </>
             ) : (
               <p className="about-lede" style={{ marginTop: 10 }}>
-                {jobs.length > 1 ? "Check each ticked transcript above. Each needs lines and at least one declared label."
-                  : !pid ? "Pick a transcript above and the payload, the token count and the price appear here."
-                  : !lines.length ? "This transcript has no lines to read."
-                    : tooBig ? "Too long for one request — see above."
-                      : "Declare at least one label above, and the payload, the token count and the price appear here."}
+                {jobs.length > 1 ? "Every ticked transcript needs lines and at least one label."
+                  : !pid ? "Pick a transcript to see what will be sent and the cost."
+                  : !lines.length ? "This transcript is empty."
+                    : tooBig ? "Too long to send."
+                      : "Add a label to see what will be sent and the cost."}
               </p>
             )}
 
           </AiBody>
 
-          <SendFooter busy={busy} requests={jobs.length} doing="Reading the whole transcript" hideSend={!ready}
+          <SendFooter busy={busy} requests={jobs.length} doing="Finding sections" hideSend={!ready}
             run={runState} noun={noun} label={runner.label}
             onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
         </>

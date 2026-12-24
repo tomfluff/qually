@@ -53,10 +53,10 @@ const answer = (extra: Partial<Answer>): Answer => ({ aid: 1, at: "", question: 
 const askList = (a: Answer) => renderToStaticMarkup(createElement(AskList,
   { answers: [a], question: "", setQuestion: () => {}, onAsk: () => {}, canAsk: false, why: "" }));
 
-// Ask's receipt promises "the note says so"; the note was a bare question
+// The saved answer must say it too, not only Ask's receipt: it was a bare question
 test("an answer that found nothing says so", () => {
-  expect(askList(answer({}))).toContain("Nothing in the material in scope answers this.");
-  expect(askList(answer({ unsupported: ["a claim"] }))).not.toContain("Nothing in the material");
+  expect(askList(answer({}))).toContain("Nothing in the chosen data answers this.");
+  expect(askList(answer({ unsupported: ["a claim"] }))).not.toContain("Nothing in the chosen data");
 });
 
 // Clicking one did nothing at all, on a chip that still looked like a link

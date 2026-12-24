@@ -26,7 +26,7 @@ const gate = (initial?: string[], status = "accepted") => {
 
 it("leaves a set-aside code out unless you ticked it in the Codebook", () => {
   const all = gate();
-  expect(all).toContain("This sends 1 coded excerpt from");
+  expect(all).toContain("Sends 1 coded excerpt from");
   expect(all).toContain("kept words");
   expect(all).not.toContain("shelved");
   const asked = gate(["shelved"]);
@@ -37,7 +37,7 @@ it("leaves a set-aside code out unless you ticked it in the Codebook", () => {
 
 it("with nothing accepted yet, does not ask you to pick from a list that is not there", () => {
   const none = gate(undefined, "candidate");
-  expect(none).not.toContain("Which codes");
-  expect(none).not.toContain("Pick at least one code");
-  expect(none).toContain("no accepted excerpts to ground");
+  expect(none).not.toContain("Codes to ground");
+  expect(none).not.toContain("Tick a code");
+  expect(none).toContain("No coded excerpts yet");
 });

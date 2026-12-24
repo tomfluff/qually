@@ -18,22 +18,22 @@ describe("run receipts", () => {
 
   it("tells a stop with a request in flight truthfully", () => {
     expect(requestStory(["done", "inflight", "never"], { kind: "stopped" }, 2, N)).toEqual([
-      "Request 1 finished: 2 candidate codings landed and are kept.",
-      "Request 2 had left your device when you stopped; it may be billed, and its answer was ignored.",
-      "Request 3 was never sent.",
+      "Request 1 finished: 2 candidate codings, kept.",
+      "Request 2 was already sent when you stopped. OpenAI may bill it. Its answer was ignored.",
+      "Request 3 was not sent.",
     ]);
   });
 
   it("a stop before anything was sent says only that", () => {
-    expect(requestStory(["never", "never"], { kind: "stopped" }, 0, N)).toEqual(["Requests 1 and 2 were never sent."]);
-    expect(requestStory(["never"], { kind: "stopped" }, 0, N)).toEqual(["The request was never sent."]);
+    expect(requestStory(["never", "never"], { kind: "stopped" }, 0, N)).toEqual(["Requests 1 and 2 were not sent."]);
+    expect(requestStory(["never"], { kind: "stopped" }, 0, N)).toEqual(["The request was not sent."]);
   });
 
   it("a failure names what it landed earlier", () => {
     expect(requestStory(["done", "inflight", "never"], { kind: "failed", at: 1, error: "x" }, 1, N)).toEqual([
-      "Request 1 finished: 1 candidate coding landed and is kept.",
-      "Request 2 failed after it left your device; it may be billed.",
-      "Request 3 was never sent.",
+      "Request 1 finished: 1 candidate coding, kept.",
+      "Request 2 was sent before it failed. OpenAI may bill it.",
+      "Request 3 was not sent.",
     ]);
   });
 
@@ -67,28 +67,28 @@ describe("run receipts", () => {
   });
   it("says where a run is, by request, and what it has landed", () => {
     const noun: [string, string] = ["candidate coding", "candidate codings"];
-    expect(progressLine(["done", "inflight", "never"], 1, noun)).toBe("Request 2 of 3 sent · 1 candidate coding so far");
+    expect(progressLine(["done", "inflight", "never"], 1, noun)).toBe("Request 2 of 3 sent. 1 candidate coding so far.");
     // a Try again resends 3 after 1 and 2 are done: it is still request 3
-    expect(progressLine(["done", "done", "inflight"], 4, noun)).toBe("Request 3 of 3 sent · 4 candidate codings so far");
+    expect(progressLine(["done", "done", "inflight"], 4, noun)).toBe("Request 3 of 3 sent. 4 candidate codings so far.");
     // N2: the line says the request has LEFT, when, and what the run is doing;
     // the transcript a request covers is named, not just its number
     const at = "2026-12-20T14:02:00";
     const t = clock(at);
     expect(progressLine(["inflight"], 0, noun, { doing: "Scanning", sentAt: at }))
-      .toBe(`Scanning · Sent to OpenAI at ${t} · waiting for the answer`);
+      .toBe(`Scanning. Sent at ${t}, waiting for OpenAI.`);
     expect(progressLine(["done", "inflight", "never", "never", "never"], 3, noun,
       { doing: "Searching", sentAt: at, label: (i) => `P0${i + 1}` }))
-      .toBe(`Searching · Request 2 of 5 (P02) sent at ${t} · 3 candidate codings so far`);
+      .toBe(`Searching. Request 2 of 5 (P02) sent at ${t}. 3 candidate codings so far.`);
   });
   it("never reads a stopped run as run, and says when one last finished", () => {
     const day = (iso: string) => iso.slice(0, 10);
     expect(runReadout([], day)).toBe("not run yet");
     expect(runReadout([{ at: "2026-12-10" }], day)).toBe("last run 2026-12-10");
     expect(runReadout([{ at: "2026-12-10" }, { at: "2026-12-18", outcome: "aborted", runId: "r2" }], day))
-      .toBe("last run 2026-12-18, stopped · last finished 2026-12-10");
+      .toBe("last run 2026-12-18 (stopped), last finished 2026-12-10");
     // request 1 done, request 2 failed: the run did not finish
     expect(runReadout([{ at: "2026-12-18T01", runId: "r" }, { at: "2026-12-18T02", outcome: "failed", runId: "r" }], day))
-      .toBe("last run 2026-12-18, failed · never finished");
+      .toBe("last run 2026-12-18 (failed)");
     // ...and its Try again completed it
     expect(runReadout([{ at: "2026-12-18T01", runId: "r" }, { at: "2026-12-18T02", outcome: "failed", runId: "r" },
       { at: "2026-12-18T03", runId: "r" }], day)).toBe("last run 2026-12-18");

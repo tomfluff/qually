@@ -37,14 +37,14 @@ export function BulkConfirm({ verb, where, total, flags, lede, onAll, onExcept, 
         aria-labelledby="bulk-title" aria-describedby="bulk-lede" onMouseDown={(e) => e.stopPropagation()}>
         <div className="about-head">
           <h2 id="bulk-title" tabIndex={-1}>{verb} all {total} in {where}?</h2>
-          <button className="btn iconbtn" onClick={onCancel} title="Close: nothing is applied (Esc)" aria-label="Close">
+          <button className="btn iconbtn" onClick={onCancel} title="Close without applying (Esc)" aria-label="Close">
             <Icon name="x" size={16} />
           </button>
         </div>
         <p className="about-lede" id="bulk-lede">{lede}</p>
         <ul className="writeinList">
           {flags.map((f) => (
-            <li key={f.key}><span className="nRef">{f.where}:</span> {f.change}. <i>Flagged: {f.why}</i></li>
+            <li key={f.key}><span className="nRef">{f.where}:</span> {f.change}. <i>Check: {f.why}</i></li>
           ))}
         </ul>
         <div className="imp-actions">
@@ -57,8 +57,7 @@ export function BulkConfirm({ verb, where, total, flags, lede, onAll, onExcept, 
           <button className="btn" onClick={onCancel}>Cancel</button>
         </div>
         <div className="imp-note">
-          {rest > 0 && <>“{verb} the other {rest}” leaves {k === 1 ? "the flagged one" : `the ${k} flagged`} in
-            the list to decide one by one. </>}One Ctrl+Z takes back whatever is applied.
+          {rest > 0 && <>The {k === 1 ? "one" : k} listed here {k === 1 ? "stays" : "stay"} waiting if you choose “{verb} the other {rest}”. </>}Ctrl+Z undoes it.
         </div>
       </div>
     </div>
