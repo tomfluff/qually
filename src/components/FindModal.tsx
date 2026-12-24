@@ -305,8 +305,8 @@ export function FindModal({ initialCodes = [], onClose }: {
   // norm() is the store's collision rule (trim, collapse spaces, lowercase), so
   // a raw lookup let "Giving Up" through beside an existing "giving up" and
   // ensureCode then had to reconcile two names for one code.
-  const clash = mode === "question"
-    && Object.keys(codebook).some((c) => norm(c) === norm(name));
+  const [made, setMade] = useState<string | null>(null); // the code this run made
+  const clash = mode === "question" && nameTaken(codebook, name, made);
   const ready = chosen.length > 0 && requests > 0
     && (mode === "codes" ? picked.length > 0 : named && !clash);
 
@@ -389,7 +389,6 @@ export function FindModal({ initialCodes = [], onClose }: {
       return { got: { landed, skipped, unusable: rejected }, usage };
     },
   };
-  const [made, setMade] = useState<string | null>(null);
 
   const review = () => {
     reviewRun({ panel: "suggest", runId: runState.runId, at: runState.at });
@@ -629,6 +628,7 @@ export function FindModal({ initialCodes = [], onClose }: {
             onSend={() => runner.start(spec)} disabled={!ready}
             blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
               : mode === "question" && !named ? "Name it and describe it"
+              : clash ? "Give it another name"
                 : !chosen.length ? "Pick at least one transcript"
                   : scope === "coded" && !sentLines ? "No coded excerpts in these transcripts"
                     /* transcripts ARE picked; every speaker in them is
@@ -650,3 +650,8 @@ export function codesInList(codebook: Record<string, { parked?: boolean }>, focu
   return new Set(Object.keys(codebook).filter((c) => !codebook[c]?.parked || showParked || focus.has(c)));
 }
 
+
+/** Whether another code already holds this name. The code this same Find made
+    at Send is not another: after a failure you can send again under it. */
+export const nameTaken = (codebook: object, name: string, made: string | null) =>
+  Object.keys(codebook).some((c) => c !== made && norm(c) === norm(name));

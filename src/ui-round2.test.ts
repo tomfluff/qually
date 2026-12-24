@@ -4,7 +4,7 @@
 // reads them: the behaviour is a string or a rule, so the test is too.
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { codesInList } from "./components/FindModal";
+import { codesInList, nameTaken } from "./components/FindModal";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 // comments may keep the old name for history; what is SHOWN or SPOKEN may not
@@ -62,4 +62,13 @@ test("an Assist rail row is one line, and its AI button is sized from the text",
   const assist = src("./components/AssistView.tsx");
   expect(assist).not.toContain('className="nWhen"');
   expect(assist).toMatch(/aria-label=\{`Contextualize \$\{p\}, with OpenAI · \$\{last\(p\) \? `last read/);
+});
+
+// Find makes the code at Send, so after a failure "Change the request…" met its
+// own code and refused to send again under the name you had typed
+test("the name of a Find is not taken by the code that same Find made", () => {
+  const book = { "giving up": {}, other: {} };
+  expect(nameTaken(book, "Giving  up", null)).toBe(true);
+  expect(nameTaken(book, "Giving  up", "giving up")).toBe(false);
+  expect(nameTaken(book, "Other", "giving up")).toBe(true);
 });
