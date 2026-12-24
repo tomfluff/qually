@@ -112,6 +112,9 @@ type MapJob = {
   // the nodes the answer is about, for the keyboard once it lands
   focus?: string[];
   show?: string[]; showLabel?: string;
+  /** the merge capsule whose card holds the answer: another view needs a way
+      there, and once the capsule is settled the note has nothing to point at */
+  card?: number;
 };
 type ChipData = { code: string; color: string; segs: number; pids: number; act?: CodeAction;
   /** compare view: the code's evidence split, appended to the tooltip */
@@ -2133,10 +2136,10 @@ function MapInner() {
         if ("against" in r) {
           s2.setClusterNote(cid, { against: r.against, againstWeak: r.weak, againstCodes: sent, againstModel: model, againstAt: at });
           patchJob({ done: r.weak ? "No real case against this merge: the card says so." : "The case against this merge is on the card.",
-            focus: haloIdOf(cid) });
+            focus: haloIdOf(cid), card: cid });
         } else {
           s2.setClusterNote(cid, { desc: r.glimpse, descCodes: sent, descModel: model, descAt: at });
-          patchJob({ done: "The group's description is on its card.", focus: haloIdOf(cid) });
+          patchJob({ done: "The group's description is on its card.", focus: haloIdOf(cid), card: cid });
         }
         return { got: { landed: 1 }, usage: r.usage };
       },
@@ -2447,6 +2450,8 @@ function MapInner() {
   // How a shortcut ended: said once, and the keyboard put somewhere real. The
   // strip keeps saying it on screen until dismissed.
   const mapEnd = mapRun.state.phase === "ended" ? mapRun.state.end : null;
+  const cardGone = mapEnd?.kind === "done" && mapJob?.card !== undefined && !clusters.some((c) => c.cid === mapJob.card);
+  const jobShown = !!mapJob && mapRun.state.phase !== "idle" && !cardGone;
   useEffect(() => {
     const job = jobRef.current;
     if (!mapEnd || !job) return;
@@ -3240,9 +3245,9 @@ function MapInner() {
             {/* one stack under the bar: the run strip, and the note a skipped
                 rename leaves — never two panels competing for the same spot
                 (the selection toolbar owns the bottom) */}
-            {((mapJob && mapRun.state.phase !== "idle") || skipNote) && (
+            {(jobShown || skipNote) && (
               <Panel position="top-center" className="mapNotes">
-            {mapJob && mapRun.state.phase !== "idle" && (
+            {mapJob && jobShown && (
               <div className="mapFocusNote" role="group" aria-label="AI request on the map">
                 {mapRun.busy
                   ? <>
@@ -3263,6 +3268,9 @@ function MapInner() {
                         <button className="btn primary" onClick={() => showNodes(mapJob.show!)}>
                           {mapJob.showLabel}
                         </button>
+                      )}
+                      {mapEnd?.kind === "done" && mapJob.card !== undefined && view !== "reconcile" && (
+                        <button className="btn primary" onClick={() => showNodes(haloIdOf(mapJob.card!), "reconcile")}>Show the card</button>
                       )}
                       {/* Try again only while the inputs are the ones approved */}
                       {mapEnd?.kind !== "done" && canRetry && (
