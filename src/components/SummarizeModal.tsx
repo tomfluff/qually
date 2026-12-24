@@ -244,9 +244,11 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
                 scrolled out of view while Send stayed visible and enabled. */}
             {ready && (
               <p className="ai-sends">
-                <b>This sends {evSel.length ? `${evSel.length} session event${evSel.length === 1 ? "" : "s"}` : ""}
-                {evSel.length && exSel.length ? " and " : ""}
-                {exSel.length ? `${exSel.length} coded excerpt${exSel.length === 1 ? "" : "s"}` : ""} {pid ? `of “${pid}”` : `from ${jobs.length} transcripts`}.</b>
+                <b>This sends from {pid ? `“${pid}”` : `${jobs.length} transcripts`}: {[
+                  evSel.length && `${evSel.length} session event${evSel.length === 1 ? "" : "s"}`,
+                  exSel.length && `${exSel.length} coded excerpt${exSel.length === 1 ? "" : "s"} with ${exSel.length === 1 ? "its code name" : "their code names"}`,
+                  sections.length && `${sections.length} marked section${sections.length === 1 ? "" : "s"}`,
+                  context.trim() && "and the context you add below"].filter(Boolean).join(", ")}.</b>
               </p>
             )}
             {choose && (
