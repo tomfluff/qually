@@ -13,7 +13,7 @@ Transcripts import as CSV, one row per line. A header row is required.
 | `line_id` | Whole numbers, unique within the file. **Required** (import needs `line_id` + `text`). Gaps are fine and rows may arrive in any order — they are sorted by this. Sequential from 1 is simply the tidiest case. |
 | `timestamp` | Line start time, `H:MM:SS` or `MM:SS` (milliseconds after a `.` are ignored). Powers the play-from-here chip. Optional. |
 | `end_timestamp` | Line end time, same shape. Makes the merge-by-pause gap exact — without it, where a line ends is estimated from its text length at a typical speaking pace. Optional. |
-| `speaker` | Any consistent label, reused per speaker — a full name is fine, it needn't be short. Optional (defaults to `P`). The interviewer is auto-dimmed (and prefixed `[R:]` in excerpts) when the label is exactly `R`, `I`, `Interviewer`, `Moderator`, `Facilitator` (or `R1`, `R2`…) — a first guess, editable per speaker in Settings → Speakers. A participant named "Rachel" stays a participant. |
+| `speaker` | Any consistent label, reused per speaker — a full name is fine, it needn't be short. Optional (defaults to `P`). The interviewer is auto-dimmed (and prefixed `[R:]` in excerpts) when the label is exactly `R`, `I`, `Int`, `Interviewer`, `Researcher`, `Moderator`, `Facilitator` (or `R1`, `R2`…) — a first guess, editable per speaker in Settings → Speakers. A participant named "Rachel" stays a participant. |
 | `text` | The spoken text for that line. **Required.** |
 | `text_en` | An English translation of that line. A transcript carrying one can be read in either language — from the ⚙ button at its bottom right, or by right-clicking its tab — and the choice is not display-only: what you read is also what a code quotes, what an export writes, and what the AI is sent. Per line — an empty cell leaves that line as it was spoken, and the switch counts how many. In the Codebook, **Show the original** puts the source back under any excerpt. Reading in English, double-clicking a line edits the TRANSLATION (and writes one where the line has none); the spoken text is only editable while reading Source. Optional. |
 | `text_en_original` | Written by QuAlly, not by you: the translation as it was imported, present only where you have since corrected it in the app — `text_en` then carries the corrected text. Mirrors what `original` does for `text`. Optional. |
@@ -142,7 +142,7 @@ through the project file, where they ride with everything else.
   tab, a carriage return or `'` gets a leading `'`, so a spreadsheet shows it as
   text instead of running it (plain numbers like `-3.5` are left alone). Import
   removes that one `'` again; the project file is never altered.
-- **Multiple transcripts:** import several CSVs — each becomes a tab; the Browse
+- **Multiple transcripts:** import several CSVs — each becomes a tab; the Codebook
   tab reads codes across all of them.
 - **Session events:** ride in the project file, and export as `events.csv`
   (alone or in the CSV bundle) with your edits applied. Re-importing that export
@@ -183,7 +183,7 @@ Requirements:
     Hard-cut at ~600 characters if no sentence end appears. Never split mid-segment
     and never invent a timestamp — every row's timestamp must come from a real
     boundary in the source.
-- line_id: sequential integers starting at 1.
+- line_id: whole numbers, unique within the file (gaps are fine; rows are sorted by it).
 - timestamp: that row's start time as H:MM:SS, or MM:SS under an hour. Drop milliseconds.
   Empty if the row has no time.
 - end_timestamp: when the row's speech ENDS, same shape, only if the source carries end

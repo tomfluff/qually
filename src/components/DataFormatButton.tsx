@@ -50,7 +50,7 @@ Requirements:
 - Print the row count and the first 5 output rows for a sanity check.
 - Leave the chunk-size thresholds as named constants at the top so I can tune them.
 
-Adapt the parsing to my transcript format: 
+Adapt the parsing to my transcript format:
 <<paste or attach a sample>>`;
 
 const EXAMPLE_CSV = `line_id,timestamp,end_timestamp,speaker,text,text_en,codes
@@ -115,7 +115,7 @@ export function DataFormatButton() {
                   </tbody>
                 </table>
                 <p className="fmt-note">Real CSV: any <code>text</code> with a comma, quote or newline must be double-quoted. Let the prompt below write it.</p>
-                <p className="fmt-note">Rows labelled exactly <code>R</code>, <code>I</code>, <code>Interviewer</code>, <code>Moderator</code>, <code>Facilitator</code> (or <code>R1</code>, <code>R2</code>…) are dimmed as the interviewer's. A guess; change it per speaker in <b>Settings → Speakers</b>.</p>
+                <p className="fmt-note">Rows labelled exactly <code>R</code>, <code>I</code>, <code>Int</code>, <code>Interviewer</code>, <code>Researcher</code>, <code>Moderator</code>, <code>Facilitator</code> (or <code>R1</code>, <code>R2</code>…) are dimmed as the interviewer's. A guess; change it per speaker in <b>Settings → Speakers</b>.</p>
                 <button className="btn" onClick={downloadExample}>Download example-transcript.csv</button>
               </section>
 
