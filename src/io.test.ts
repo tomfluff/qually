@@ -267,3 +267,8 @@ test("a file separated by semicolons or tabs is refused for that, not for a comm
   await expect(S().importFiles([csv("P01.csv", lines("\t"))])).rejects.toThrow(/separated by tabs/);
   expect(S().transcripts).toEqual({});
 });
+
+test("a project file whose name ends in .csv is offered as the project it is", async () => {
+  await S().importFiles([csv("backup.csv", JSON.stringify({ ...JSON.parse(S().exportProject()), projectName: "Mine" }))]);
+  expect(S().pendingProject?.projectName).toBe("Mine");
+});

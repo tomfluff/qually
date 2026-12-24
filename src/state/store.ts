@@ -1624,7 +1624,8 @@ export const useStore = create<State>()(
           try {
             // a project file goes through the same one entry point; the modal confirms
             // before it replaces the workspace
-            if (/\.json$/i.test(f.name)) {
+            // (by what is in it too: one renamed .csv was read as a broken transcript)
+            if (/\.json$/i.test(f.name) || /^\s*\{/.test(text)) {
               const p = parseProject(text);
               // one dialog, one file: a second one took the first's place unseen
               if (staged) skipped.push(`${f.name} wasn't opened: project files open one at a time`);
