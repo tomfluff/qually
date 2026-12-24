@@ -159,6 +159,12 @@ function Consent({ className = "" }: { className?: string }) {
   );
 }
 
+/** Under every "Exactly what leaves your device": the preview shows the
+    material, and the request also carries the task's instructions. */
+export const AlsoSent = () => (
+  <p className="ai-payload-more">The app's instructions to the AI are sent too. They hold no transcript text.</p>
+);
+
 /** What this run sends without redaction, and where else its material comes
     from. Warns, without blocking, when a redaction term hides in those fields. */
 export function TravelsAsWritten({ fields, sources }: { fields: TravelField[]; sources?: ReactNode }) {
@@ -318,7 +324,7 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
         <ModelPicker modelId={model} onPick={setModel} disabled={busy} />
         <details className="mapAiPayload" onToggle={(e) => setShown(e.currentTarget.open)}>
           <summary>Exactly what leaves your device</summary>
-          {shown && <pre className="nicescroll">{payload()}</pre>}
+          {shown && <><pre className="nicescroll">{payload()}</pre><AlsoSent /></>}
         </details>
         <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: names }]} />
         <p className="mapAiOutcome">{outcome}</p>

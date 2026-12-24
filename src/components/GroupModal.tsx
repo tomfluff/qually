@@ -12,7 +12,7 @@ import { MERGE_EXEMPLARS, renderMergePayload, type MergeCodeInput } from "../ai/
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { clusterCodes, estimateClusterTokens } from "../ai/cluster";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
@@ -169,6 +169,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                       <span className="ai-model">{model.id}</span>
                     </div>
                     <pre className="nicescroll">{preview}</pre>
+                    <AlsoSent />
                   </div>
                   <div className="ai-facts">
                     <span>codes <b>{codes.length}</b></span>

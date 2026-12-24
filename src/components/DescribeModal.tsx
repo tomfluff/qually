@@ -18,7 +18,7 @@ import { describeCodes, renderDescribePayload, estimateDescribeTokens, DESC_EXEM
 import { refocusSoon } from "../useDialogFocus";
 import { sortCodes, type SortBy } from "../codeStats";
 import { CodePickBar, CodePickRow } from "./CodePicker";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { runReadout } from "../ai/run";
@@ -218,6 +218,7 @@ export function DescribeModal({ initial, onClose }: {
                     <span className="ai-model">{model.id}</span>
                   </div>
                   <pre className="nicescroll">{preview}</pre>
+                  <AlsoSent />
                 </div>
                 <div className="ai-facts">
                   {/* the ticked codes, like every other number here — this read

@@ -70,6 +70,10 @@ what it promises is said once:
   controls; the consent itself can no longer scroll out of view while Send stays
   visible (`SendFooter`). While no redaction terms are listed, it adds that no names are
   hidden, in every gate and the map's confirms.
+- **The preview is the material, and says so.** "Exactly what leaves your device" shows
+  the redacted material; a line under it says the app's instructions go too (counted in
+  the tokens). They hold no transcript text; Consolidate, Where does this belong and
+  Name this area add a few of your code names to them as examples of your naming style.
 - **Travels as written** (`TravelsAsWritten`, `ai/travels.ts`): code names, section
   labels and a contextualize brief's [terms] go out unredacted on purpose, so the
   model can name them back. The gate now says which of them this run sends, says

@@ -10,7 +10,7 @@ import { AiError, costOf, estimateTokens, modelOf } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { estimateSimilarTokens, findSimilarWithAi, similarPayload, type SemanticMatch } from "../ai/similar";
 import type { MergeCodeInput } from "../ai/dedupe";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
@@ -87,6 +87,7 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
                     <span className="ai-model">{model.id}</span>
                   </div>
                   <pre className="nicescroll">{payload.text}</pre>
+                  <AlsoSent />
                 </div>
                 <div className="ai-facts">
                   <span>codes <b>{book.length + 1}</b></span>

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { guessQuiet, linesOf, useStore } from "../state/store";
+import { AlsoSent } from "./AiModal";
 import { speakerCounts, transcriptJobs } from "../ai/run";
 
 // Only a caller naming a transcript can preselect one.
@@ -81,6 +82,7 @@ export function RequestPreview<T extends { pid: string }>({ jobs, model, render,
         </select>
       </p>}
       <pre className="nicescroll">{render(jobs[i])}</pre>
+      <AlsoSent />
       {!multi && singleNote}
     </div>
   );

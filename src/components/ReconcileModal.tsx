@@ -15,7 +15,7 @@ import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { reconcileCodes, reconcileFocus, estimateReconcileTokens, estimateFocusTokens, renderFocusPayload, mergeFocusResults, DEFAULT_ASKS, type ReconcilePlan, type ReconcileAsks } from "../ai/reconcile";
 import { refusedPairs } from "../sweep";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
@@ -265,6 +265,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                       <span className="ai-model">{model.id}</span>
                     </div>
                     <pre className="nicescroll">{preview}</pre>
+                    <AlsoSent />
                   </div>
                   <div className="ai-facts">
                     <span>codes <b>{codes.length + contextCodes.length}</b></span>

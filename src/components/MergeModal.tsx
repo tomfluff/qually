@@ -13,7 +13,7 @@ import { dedupeCodes, renderMergePayload, estimateMergeTokens, MERGE_EXEMPLARS,
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { pairKey, refusedPairs } from "../sweep";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
@@ -114,6 +114,7 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
                       <span className="ai-model">{model.id}</span>
                     </div>
                     <pre className="nicescroll">{preview}</pre>
+                    <AlsoSent />
                   </div>
                   <div className="ai-facts">
                     <span>codes <b>{codes.length}</b></span>

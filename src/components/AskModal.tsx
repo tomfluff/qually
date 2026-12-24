@@ -11,7 +11,7 @@ import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { askQuestion, renderAskPayload, estimateAskTokens } from "../ai/ask";
 import { buildCorpus, type AskScope } from "../askCorpus";
-import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
@@ -131,6 +131,7 @@ export function AskModal({ question, scope, onAsked, onClose }: {
             <span className="ai-model">{model.id}</span>
           </div>
           <pre className="nicescroll">{preview}</pre>
+          <AlsoSent />
         </div>
         <div className="ai-facts">
           <span>excerpts <b>{corpus.excerpts.length}</b></span>
