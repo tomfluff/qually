@@ -61,3 +61,14 @@ test("a dropdown keeps its own keys: choosing a speaker by typing must not code 
   expect(src("./App.tsx")).toMatch(typing);
   expect(src("./components/TranscriptView.tsx")).toMatch(typing);
 });
+
+test("an open search moves the page only for a query, a step or a replace", () => {
+  const bar = src("./components/SearchBar.tsx");
+  // one way to scroll, and the effect that runs on every re-derived hit list
+  // (an edited line, another tab, a remount) stops short of it
+  expect(bar.match(/scrollToLine\(/g)).toHaveLength(1);
+  const derived = bar.slice(bar.indexOf("setSearch({ current: cur ?? null });"), bar.indexOf("[tabMatches, at, setSearch]"));
+  expect(derived).toMatch(/if \(!go\.current\) return;[\s\S]*goTo\(cur\)/);
+  // and a hit left off screen by that is shown before it is rewritten
+  expect(bar).toContain("if (unseen()) { goTo(cur); return; }");
+});

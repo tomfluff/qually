@@ -103,11 +103,29 @@ export function SearchBar() {
   useEffect(() => { setIdx(0); }, [query, scope, active, speaker, range]);
   // the list shrinks under the cursor as occurrences are replaced away
   const at = tabMatches.length ? Math.min(idx, tabMatches.length - 1) : 0;
+  // The page moves only when YOU move the search: a new query or filter, a step,
+  // a replace. The list also re-derives when a line is edited, when the tab
+  // changes and when the bar mounts again behind a "jump to line 40" from the
+  // Codebook; scrolling on those threw the reader off the line they were on.
+  // `go` is set by the acts that move, `seen` is the hit last scrolled to.
+  const go = useRef(false);
+  const seen = useRef("");
+  const hitKey = (m: { line: number; occ: number }) => `${active}:${m.line}:${m.occ}`;
+  const goTo = (m: { line: number; occ: number }) => { seen.current = hitKey(m); scrollToLine(m.line); };
+  const narrow = (patch: Partial<typeof search>) => {
+    if (Object.entries(patch).every(([k, v]) => search[k as keyof typeof search] === v)) return;
+    go.current = true;
+    setIdx(0);
+    setSearch({ ...patch, current: null });
+  };
   useEffect(() => {
     const cur = tabMatches[at];
     setSearch({ current: cur ?? null });
-    if (cur) scrollToLine(cur.line);
-  }, [tabMatches, at, setSearch, scrollToLine]);
+    if (!go.current) return;
+    go.current = false;
+    if (cur) goTo(cur);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goTo is this render's
+  }, [tabMatches, at, setSearch]);
 
   // "All": every loaded transcript, grouped by participant. On the DEFERRED
   // query: the pass over every line of every transcript is tens of ms on a big
@@ -178,7 +196,14 @@ export function SearchBar() {
     return () => { ro.disconnect(); root.removeAttribute("data-search-tall"); root.removeAttribute("data-search-over-hotbar"); };
   }, []);
   if (!open) return null;
-  const step = (d: number) => { if (tabMatches.length) setIdx((at + d + tabMatches.length) % tabMatches.length); };
+  // forward to a hit the page has not shown yet is that hit itself, not the one after
+  const unseen = () => hitKey(tabMatches[at]) !== seen.current;
+  const step = (d: number) => {
+    if (!tabMatches.length) return;
+    const to = d > 0 && unseen() ? at : (at + d + tabMatches.length) % tabMatches.length;
+    setIdx(to);
+    goTo(tabMatches[to]);
+  };
   // Replace the occurrence you are looking at, then stand on the next one.
   // The cursor does NOT move when the list re-counts: the replaced occurrence
   // leaves the list, so the same index is already the next match — except when
@@ -192,6 +217,8 @@ export function SearchBar() {
     // Enter in the field reaches here directly — without the same guard it
     // would replace the occurrence with nothing, i.e. silently DELETE it
     if (!line || !query || !repl.trim()) return;
+    // never rewrite a hit that has not been on screen: show it, replace on the next press
+    if (unseen()) { goTo(cur); return; }
     const next = replaceOccurrence(line.text, query, cur.occ, replText);
     if (next === line.text) { // it already reads that way — say so, don't claim an edit
       announce("Already written that way — moved on");
@@ -200,6 +227,7 @@ export function SearchBar() {
     }
     // the same per-line rule the sweep uses: an untranslated line is showing
     // its spoken words, and replacing there must not invent a translation
+    go.current = true; // on to the next one
     editLine(active, line.id, next, lang === "en" && line.en?.trim() ? "en" : "text");
     // the replacement can CONTAIN the query ("system" → "[system A]"): those
     // new occurrences take the replaced one's place in the list, so step past
@@ -256,7 +284,7 @@ export function SearchBar() {
         <div className="searchmain">
           <input ref={inputRef} className="searchinput" value={query} placeholder="Find in transcript…"
             aria-label="Find in transcript"
-            onChange={(e) => setSearch({ query: e.target.value })}
+            onChange={(e) => narrow({ query: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === "Enter") { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
             }} />
@@ -293,9 +321,9 @@ export function SearchBar() {
           </button>
           <div className="segmented searchscope">
             <button className={"seg" + (scope === "tab" ? " on" : "")} aria-pressed={scope === "tab"}
-              onClick={() => setSearch({ scope: "tab", current: null })}>This tab</button>
+              onClick={() => narrow({ scope: "tab" })}>This tab</button>
             <button className={"seg" + (scope === "all" ? " on" : "")} aria-pressed={scope === "all"}
-              onClick={() => setSearch({ scope: "all", current: null })}>All</button>
+              onClick={() => narrow({ scope: "all" })}>All</button>
           </div>
         </div>
         <button className="searchclose" onClick={close} title="Close (Esc)"><Icon name="x" size={16} /></button>
@@ -310,7 +338,7 @@ export function SearchBar() {
           <div className="searchmain">
             <label className="searchfiltlab" htmlFor="searchSpeaker">Speaker</label>
             <select id="searchSpeaker" ref={spkRef} className="searchsel" value={speaker}
-              onChange={(e) => setSearch({ speaker: e.target.value, current: null })}>
+              onChange={(e) => narrow({ speaker: e.target.value })}>
               <option value="">Anyone</option>
               {speakers.map((n) => <option key={n} value={n}>{n}</option>)}
               {/* a name kept from another transcript: shown, not silently
@@ -324,7 +352,7 @@ export function SearchBar() {
               placeholder="12-40 or 3:00-12:30" aria-label="Line or time range"
               aria-invalid={badRange || undefined}
               aria-describedby={badRange ? "searchRangeErr" : undefined}
-              onChange={(e) => setSearch({ range: e.target.value, current: null })}
+              onChange={(e) => narrow({ range: e.target.value })}
               onKeyDown={(e) => {
                 if (e.key === "Enter") { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
               }} />
@@ -332,7 +360,7 @@ export function SearchBar() {
                 a disabled button onto <body> — park it on the range field, the
                 same rescue Replace performs when the list empties */}
             <button className="btn" disabled={!speaker && !range.trim()}
-              onClick={() => { setSearch({ speaker: "", range: "", current: null }); rangeRef.current?.focus(); }}
+              onClick={() => { narrow({ speaker: "", range: "" }); rangeRef.current?.focus(); }}
               title="Search the whole transcript again">Clear</button>
             {/* role=alert, not status: the span mounts already holding its text,
                 and screen readers only announce a live region INSERTED with
