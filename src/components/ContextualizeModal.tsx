@@ -161,8 +161,9 @@ export function ContextualizeModal({ pid: initial, choose, onClose }: {
             {ready && (
               <p className="ai-sends">
                 <b>This sends {lines.length} line{lines.length === 1 ? "" : "s"} {pid ? `of “${pid}”` : `from ${jobs.length} transcripts`}
-                {markers.length > 0 && <> and {pid && "its "}{markers.length} session event{markers.length === 1 ? "" : "s"}</>}
-                {" "}{pid ? "in one request." : "in one request per transcript."}</b>
+                {markers.length > 0 && <>, {pid && "its "}{markers.length} session event{markers.length === 1 ? "" : "s"}</>}
+                {sections.length > 0 && <>, {pid && "its "}{sections.length} marked section{sections.length === 1 ? "" : "s"}</>}
+                {" "}and your notes on the conditions{" "}{pid ? "in one request." : "in one request per transcript."}</b>
               </p>
             )}
 
