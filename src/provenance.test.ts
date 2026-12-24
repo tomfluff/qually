@@ -29,6 +29,11 @@ describe("the methods paragraph counts the codes set aside", () => {
     expect(said([d("park", ["a"]), d("delete", ["a"])])).toBe(undefined);
     expect(said([d("park", ["a"]), d("merge", ["b", "a"])])).toBe(undefined);
   });
+
+  it("drops one a working code was folded into, which brings it back", () => {
+    expect(said([d("park", ["a"]), d("merge", ["a", "b"])])).toBe(undefined);
+    expect(said([d("park", ["a"]), d("park", ["b"]), d("merge", ["a", "b"])])).toBe("1"); // both set aside: it stays
+  });
 });
 
 describe("code provenance", () => {

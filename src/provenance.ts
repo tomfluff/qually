@@ -267,7 +267,11 @@ export function methodsParagraph(
     if (d.kind === "park") aside.add(name);
     else if (d.kind === "unpark" || d.kind === "delete") aside.delete(name);
     else if (d.kind === "rename" && aside.delete(rest[0])) aside.add(name);
-    else if (d.kind === "merge") for (const c of rest) aside.delete(c);
+    else if (d.kind === "merge") {
+      // a working code folded into one set aside brings that one back (mergeInto)
+      if (rest.some((c) => !aside.has(c))) aside.delete(name);
+      for (const c of rest) aside.delete(c);
+    }
   }
   const acts: string[] = [];
   if (n("merge")) acts.push(`${n("merge")} merge${n("merge") === 1 ? "" : "s"}`);
