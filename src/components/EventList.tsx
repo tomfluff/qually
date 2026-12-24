@@ -135,7 +135,7 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose);
   // renaming re-keys the group rows, so the opener can be gone on close
-  useMenuFocus(ref, { home: ".eventList" });
+  const opener = useMenuFocus(ref, { home: ".eventList" });
   const arrows = useMenuArrows(ref);
   // the events sit at the bottom of the sidebar, so this opens where there is
   // least room below; the rename form is taller than the menu, hence `renaming`
@@ -169,7 +169,7 @@ function TypeMenu({ evkey, x, y, colors, onClose }: {
       <button role="menuitem" onClick={(e) => {
         onClose();
         openColorPicker(markerColor(evkey, colors),
-          (v) => useStore.getState().setMarkerColor(evkey, v), { x: e.clientX, y: e.clientY });
+          (v) => useStore.getState().setMarkerColor(evkey, v), { x: e.clientX, y: e.clientY }, opener.current);
       }}>
         <span className="evdot" style={{ background: markerColor(evkey, colors) }} /> Change color…
       </button>

@@ -75,7 +75,7 @@ export function CodeMenu({ code, x, y, onClose }: {
   // anchor at the menu's own position (the code row), not the menu item — the
   // menu is gone by the time the popover shows
   const pickColor = () => {
-    openColorPicker(codebook[code]?.color || "#888888", (v) => setColor(code, v), { x, y });
+    openColorPicker(codebook[code]?.color || "#888888", (v) => setColor(code, v), { x, y }, opener.current);
     onClose();
   };
 

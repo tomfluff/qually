@@ -11,17 +11,23 @@ import { useDismiss, useClampToViewport } from "./usePopover";
 // and drops the popup at the viewport's top-left corner. So: our own popover for
 // the anchoring and the presets, with a real, visible native input inside it for
 // custom colors — a genuine user click on a rendered input, which Chrome anchors.
-type Req = { value: string; onPick: (c: string) => void; x: number; y: number };
+type Req = { value: string; onPick: (c: string) => void; x: number; y: number; back: HTMLElement | null };
 let openFn: ((r: Req) => void) | null = null;
 
 // anchor: the element to open under, or explicit coords (CodeMenu passes its own
 // anchor point so the popover lands where the menu was — by the code row — rather
 // than under a menu item that no longer exists once the menu closes)
-export function openColorPicker(value: string, onPick: (color: string) => void, anchor?: HTMLElement | { x: number; y: number }) {
+// back: where focus goes on close when it was a menu that asked — its item dies
+// with it, so the menu passes its own opener. None (a right-click): the list or
+// canvas behind it.
+export function openColorPicker(value: string, onPick: (color: string) => void,
+  anchor?: HTMLElement | { x: number; y: number }, back?: HTMLElement | null) {
   const p = anchor instanceof HTMLElement
     ? { x: anchor.getBoundingClientRect().left, y: anchor.getBoundingClientRect().bottom + 4 }
     : anchor ?? { x: 40, y: 40 };
-  openFn?.({ value, onPick, ...p });
+  const inMenu = document.activeElement?.closest(".ctxmenu");
+  openFn?.({ value, onPick, ...p, back: !inMenu ? null
+    : back?.isConnected ? back : document.querySelector<HTMLElement>(".tviewlist, .cbList, .mapCanvas") });
 }
 
 export function ColorPickerHost() {
@@ -31,7 +37,9 @@ export function ColorPickerHost() {
   // focus in on open (first swatch), Tab cycles inside, focus RESTORED to the
   // opener on close — without the restore, closing the picker dropped keyboard
   // focus on <body>
-  const dialogRef = useDialogFocus();
+  const back = useRef<HTMLElement | null>(null);
+  back.current = req?.back ?? null;
+  const dialogRef = useDialogFocus({ returnFocus: back });
   const setRef = useCallback((el: HTMLDivElement | null) => { ref.current = el; return dialogRef(el); }, [dialogRef]);
   useEffect(() => { openFn = setReq; return () => { openFn = null; }; }, []);
 
