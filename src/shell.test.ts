@@ -32,3 +32,7 @@ test("menus opened at the pointer measure themselves to stay inside the window",
     expect(s.match(/useClampToViewport\(ref, \[x, y, fs/g)).toHaveLength(guessed);
   }
 });
+
+test("the tab strip contains its icon-only labels, so the page never scrolls sideways", () => {
+  expect(src("./styles/tabs.css")).toMatch(/#tabs \{[^}]*position:relative/);
+});

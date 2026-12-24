@@ -27,7 +27,10 @@
    The wheel handler in Tabs.tsx and focus-driven scrollIntoView both still work;
    only the dragging surface is gone. */
 #tabsWrap { position:relative; }
-#tabs { scrollbar-width:none; }
+/* positioned: icon-only labels are position:absolute (below), and with no
+   positioned box here they escaped the strip's clipping and made the whole PAGE
+   scroll sideways once the strip overflowed */
+#tabs { scrollbar-width:none; position:relative; }
 #tabs::-webkit-scrollbar { display:none; }
 /* Overlaid on the strip's end rather than given a gutter of its own: the bar is
    the app's most crowded row, and a permanently reserved 2.6em each side costs
