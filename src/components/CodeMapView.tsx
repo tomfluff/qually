@@ -973,19 +973,26 @@ function SelectionRingScale() {
 }
 
 // Popups are placed at the pointer, which near an edge puts half of them
-// off-screen. Measure once after they render and nudge them back in — cheaper
-// and more honest than guessing each panel's size in advance.
+// off-screen. Measure after they render, and again when they grow (an opened
+// preview pushed Send off the window), and nudge them back in — cheaper and
+// more honest than guessing each panel's size in advance.
 function useKeepOnScreen<T extends HTMLElement>(deps: unknown[]) {
   const ref = useRef<T>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.transform = ""; // measure where CSS actually put it
-    const r = el.getBoundingClientRect();
-    const pad = 8;
-    const dx = Math.min(0, window.innerWidth - pad - r.right) - Math.min(0, r.left - pad);
-    const dy = Math.min(0, window.innerHeight - pad - r.bottom) - Math.min(0, r.top - pad);
-    if (dx || dy) el.style.transform = `translate(${dx}px, ${dy}px)`;
+    const place = () => {
+      el.style.transform = ""; // measure where CSS actually put it
+      const r = el.getBoundingClientRect();
+      const pad = 8;
+      const dx = Math.min(0, window.innerWidth - pad - r.right) - Math.min(0, r.left - pad);
+      const dy = Math.min(0, window.innerHeight - pad - r.bottom) - Math.min(0, r.top - pad);
+      if (dx || dy) el.style.transform = `translate(${dx}px, ${dy}px)`;
+    };
+    place();
+    const grown = new ResizeObserver(place);
+    grown.observe(el);
+    return () => grown.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return ref;
