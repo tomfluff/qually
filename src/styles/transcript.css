@@ -279,7 +279,9 @@
 .ccbadge.cc-md { width:18px; height:18px; font-size:12px; line-height:18px; }
 .ccbadge.cc-lg { width:22px; height:22px; font-size:14px; line-height:22px; }
 .laneBar .grip { position:absolute; left:-3px; right:-3px; height:8px; cursor:ns-resize; }
-.laneBar .gripTop { top:-3px; } .laneBar .gripBot { bottom:-3px; }
+/* the bottom one inside the bar: the next row paints over whatever hangs below,
+   which left 3 of its 8px to grab */
+.laneBar .gripTop { top:-3px; } .laneBar .gripBot { bottom:2px; }
 .laneEmpty { width:var(--lane-w, 18px); flex-shrink:0; }
 
 .empty { padding:16px; color:var(--muted); }
