@@ -73,6 +73,20 @@ describe("redaction", () => {
   it("redacts a Thai name inside running text, where words are not spaced", () => {
     expect(redactor(["สมชาย"]).redact("คุณสมชายบอกว่า")).toBe("คุณ[REDACTED_1]บอกว่า");
   });
+
+  // the same name in another encoding looks identical, so nobody would think to
+  // list it twice: macOS file names decompose accents, Word curls apostrophes,
+  // Japanese puts a full-width space between family and given name
+  it("redacts a listed name however its accents, apostrophe or space were typed", () => {
+    const u = redactor(["José", "O'Brien", "田中 太郎", "がく"]);
+    expect(u.redact("José".normalize("NFD") + " said")).toBe("[REDACTED_1] said");
+    expect(redactor(["José".normalize("NFD")]).redact("JOSÉ said")).toBe("[REDACTED_1] said");
+    expect(u.redact("then O\u2019Brien left")).toBe("then [REDACTED_2] left");
+    expect(u.redact("田中\u3000太郎さん")).toBe("[REDACTED_3]さん");
+    expect(u.redact("がく".normalize("NFD"))).toBe("[REDACTED_4]");
+    expect(redactor(["Weiss"]).redact("Herr Weiſs")).not.toContain("Wei");
+    expect(u.count("José".normalize("NFD") + " and O\u2019Brien")).toBe(2);
+  });
 });
 
 describe("content hash", () => {

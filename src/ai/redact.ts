@@ -8,7 +8,7 @@
 // their sites, and their employers, so they type them in once and we substitute
 // exactly. Boring, auditable, and it can't silently under-redact.
 //
-// ponytail: whole-word, case-insensitive, longest-first. Add fuzzy matching only
+// ponytail: whole-word, case- and encoding-insensitive, longest-first. Add fuzzy matching only
 // if real transcripts show spelling variants that slip through.
 
 export interface Redaction {
@@ -27,6 +27,12 @@ const PLACEHOLDER_RE = /\[REDACTED_\d+\]/;
 export const restore = (r: Redaction | undefined, text: string) => (r ? r.restore(text) : text);
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// One name, however it was typed: accents composed or not (macOS file names
+// are not), a straight or curled apostrophe, any run of spaces (Japanese uses
+// a full-width one). They look the same on screen, so a miss would be silent.
+const canon = (s: string) => s.normalize("NFC").toLowerCase().replace(/[’ʼ]/g, "'").replace(/\s+/g, " ");
+const spellings = (t: string) => `(?:${[...new Set([t.normalize("NFC"), t.normalize("NFD")])]
+  .map((f) => esc(f).replace(/['’ʼ]/g, "['’ʼ]").replace(/\s+/g, "\\s+")).join("|")})`;
 
 export function redactor(terms: string[]): Redaction {
   const hasPlaceholder = (t: string) => PLACEHOLDER_RE.test(t);
@@ -36,11 +42,11 @@ export function redactor(terms: string[]): Redaction {
   }
   // Number by the order they were typed (so a placeholder means the same thing
   // tomorrow), but MATCH longest-first so "Ann Lee" wins over "Ann".
-  const placeholder = new Map<string, string>(); // lowercased term -> [REDACTED_n]
+  const placeholder = new Map<string, string>(); // canon(term) -> [REDACTED_n]
   const back = new Map<string, string>();
   list.forEach((t, i) => {
     const p = `[REDACTED_${i + 1}]`;
-    placeholder.set(t.toLowerCase(), p);
+    placeholder.set(canon(t), p);
     back.set(p, t);
   });
   const byLength = [...list].sort((a, b) => b.length - a.length);
@@ -54,11 +60,12 @@ export function redactor(terms: string[]): Redaction {
   const UNSPACED = "[\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Hang}\\p{scx=Thai}\\p{scx=Laoo}\\p{scx=Khmr}\\p{scx=Mymr}]";
   const NOSPACE = new RegExp(UNSPACED, "u");
   const W = `(?!${UNSPACED})[\\p{L}\\p{N}]`;
-  const pat = (t: string) => (NOSPACE.test(t) ? esc(t) : `(?<!${W})${esc(t)}(?!${W})`);
+  const pat = (t: string) => (NOSPACE.test(t) ? spellings(t) : `(?<!${W})${spellings(t)}(?!${W})`);
   const re = new RegExp(`(${byLength.map(pat).join("|")})`, "giu");
   const backRe = new RegExp(`\\[REDACTED_\\d+\\]`, "g");
   return {
-    redact: (text) => text.replace(re, (m) => placeholder.get(m.toLowerCase()) ?? m),
+    // a match whose lowercase is not the term's (the long s of "Weiſs") still goes
+    redact: (text) => text.replace(re, (m) => placeholder.get(canon(m)) ?? "[REDACTED_0]"),
     restore: (text) => text.replace(backRe, (m) => back.get(m) ?? m),
     count: (text) => (text.match(re) ?? []).length,
     hasPlaceholder,
