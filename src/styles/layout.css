@@ -98,6 +98,9 @@
   color:var(--fg); box-shadow:0 6px 24px rgba(0,0,0,.25); }
 .savewarn > svg { flex-shrink:0; color:#b07800; }
 .savewarn .btn { flex-shrink:0; white-space:nowrap; }
+/* what an import refused: under the toolbar, whose buttons are how you try again */
+.importwarn { top:54px; z-index:60; }
+.importwarn > span { max-height:40vh; overflow-y:auto; overflow-wrap:anywhere; }
 
 /* An expanded search bar (Replace, the filters) reaching down into the row of
    floating controls — 640x400, 568x320. There is no room between bar and
