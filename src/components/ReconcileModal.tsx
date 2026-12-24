@@ -171,9 +171,9 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
     <AiModal title="Consolidate" busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name="Consolidate" noun={noun} {...runner.receipt(spec)}
-            where={<>waiting on the map{done ? <> ({done.clusters} merge cluster{done.clusters === 1 ? "" : "s"},{" "}
-              {done.actions} rename/reject{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
-              changed yet, and “remove” only rejects a code's excerpts — the data stays in the file</>}
+            where={<>waiting on the map{done ? <> ({done.clusters} merge group{done.clusters === 1 ? "" : "s"},{" "}
+              {done.actions} rename{done.actions === 1 ? "" : "s"} or rejection{done.actions === 1 ? "" : "s"})</> : null} for your verdict. Nothing has
+              changed yet. Accepting a rejection rejects that code's excerpts, which stay in the file</>}
             decided="proposals naming a pair you had rejected, here or in Find duplicates (any such member was left out)"
             unusableWhy="it named a code that is not in the codebook, or gave a code a name another one holds"
             onReview={onClose} undo="proposals" onClose={onClose}>
@@ -222,7 +222,7 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
                   {([
                     ["merge", "Code merges", "Sets of codes that are one concept, with a survivor"],
                     ["rename", "Code renaming", "A name that misdescribes what its excerpts show"],
-                    ["remove", "Code omissions (soft)", "Codes it judges to carry nothing of their own. Accepting one rejects that code's excerpts — the data stays in the file"],
+                    ["remove", "Code rejections (rejects all of a code's excerpts)", "Codes it judges to carry nothing of their own. The rejected excerpts stay in the file"],
                   ] as const).map(([id, label, hint]) => (
                     <label key={id} className="ai-lens" title={hint}>
                       <input type="checkbox" checked={asks[id]}
