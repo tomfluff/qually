@@ -133,3 +133,16 @@ test("a Scan's Review shows the marks that run landed", () => {
 test("a focus answer that changes nothing is no undo step", () => {
   expect(code("./components/ReconcileModal.tsx")).toMatch(/meta \? nC \+ nA > 0 \|\| meta\.replaced > 0/);
 });
+
+test("merging a selection on the map is one undo step, whatever its size", () => {
+  expect(code("./components/CodeMapView.tsx"))
+    .toMatch(/st\.pushUndo\(\);\s*menuSel\.filter\(\(c\) => c !== into\)\.forEach\(\(c\) => st\.mergeCode\(c, into, "Merged by hand on the map", "you", undefined, false\)\)/);
+  // what that call does
+  useStore.setState({ undoStack: [], redoStack: [] });
+  get().pushUndo();
+  for (const c of ["A", "B"]) get().mergeCode(c, "X", "", "you", undefined, false);
+  expect(Object.keys(get().codebook)).toEqual(["X"]);
+  get().undo();
+  expect(Object.keys(get().codebook).sort()).toEqual(["A", "B", "X"]);
+  expect(get().ledger.every((d) => d.undone)).toBe(true);
+});

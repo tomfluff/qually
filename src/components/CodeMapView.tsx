@@ -2993,8 +2993,11 @@ function MapInner() {
   const nodeColor = useCallback((n: Node) => n.type === "chip" ? (n as ChipNodeT).data.color : "transparent", []);
 
   const mergeSel = (menuSel: string[], into: string) => {
-    const mergeCode = useStore.getState().mergeCode;
-    menuSel.filter((c) => c !== into).forEach((c) => mergeCode(c, into, "Merged by hand on the map", "you"));
+    // one click, one undo step: a Ctrl+Z that brought back only the last of
+    // five merged codes read as an undo that had failed
+    const st = useStore.getState();
+    st.pushUndo();
+    menuSel.filter((c) => c !== into).forEach((c) => st.mergeCode(c, into, "Merged by hand on the map", "you", undefined, false));
     setMenu(null);
   };
 
