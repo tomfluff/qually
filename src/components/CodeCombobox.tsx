@@ -38,7 +38,6 @@ export function CodeCombobox({ autoFocus, placeholder = "+ new code", onClose, o
   const segments = useStore((s) => s.segments);
   const hasSel = useStore((s) => s.selection.lines.size > 0);
   const ensureCode = useStore((s) => s.ensureCode);
-  const pushUndo = useStore((s) => s.pushUndo);
   const applyCode = useStore((s) => s.applyCode);
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(!!autoFocus);
@@ -82,7 +81,6 @@ export function CodeCombobox({ autoFocus, placeholder = "+ new code", onClose, o
   const showList = open && entries.length > 0;
 
   const choose = (en: { type: "code" | "create"; name: string }) => {
-    if (en.type === "create" && !onPick && !hasSel) pushUndo(); // else Ctrl+Z takes the act before it too
     const code = en.type === "create" ? ensureCode(en.name) : en.name;
     if (onPick) onPick(code);
     else if (hasSel) applyCode(code); // applyCode sounds its own mark
