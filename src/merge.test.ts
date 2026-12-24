@@ -185,3 +185,12 @@ describe("laneAssign over merged rows", () => {
     expect(laneAssign([seg(1, 1, 1), seg(2, 2, 2)], rows).map((s) => s.lane)).toEqual([0, 0]);
   });
 });
+
+it("estimates how long Japanese takes to say, which has no spaces to count", () => {
+  const l = (id: number, ts: string, text: string) => ({ id, ts, speaker: "J01", text });
+  // about 50 characters, some 8 seconds of speech: the next line follows on
+  const long = "会社でシステムの保守をしていて、妻と小学二年の娘と三歳の息子の四人で郊外のマンションに暮らしています。";
+  expect(mergeGroups([l(1, "0:00", long), l(2, "0:09", "週に三日は在宅です。")], false, 3)).toHaveLength(1);
+  // a short answer followed by a real pause still stands alone
+  expect(mergeGroups([l(1, "0:00", "はい。"), l(2, "0:09", "週に三日は在宅です。")], false, 3)).toHaveLength(2);
+});

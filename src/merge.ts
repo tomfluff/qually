@@ -60,7 +60,15 @@ const isPartial = (text: string) => !TERMINATED.test(text.replace(BIDI, "").trim
 // (~150 wpm). A word count beats characters: "mm" and "encyclopedia" are one
 // beat each.
 const WPS = 2.5;
-const speechSec = (text: string) => (text.trim().match(/\S+/g)?.length ?? 0) / WPS;
+// Japanese and Chinese put no spaces between words, so a whole line counted as
+// one: those are read by the character, at a conversational six a second.
+const CPS = 6;
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu;
+const speechSec = (text: string) => {
+  const chars = text.match(CJK)?.length ?? 0;
+  const words = (chars ? text.replace(CJK, " ").match(/[\p{L}\p{N}]+/gu) : text.match(/\S+/g))?.length ?? 0;
+  return chars / CPS + words / WPS;
+};
 const endSec = (l: Line): number | null => {
   if (l.end?.trim()) {
     const e = tsToSec(l.end);
