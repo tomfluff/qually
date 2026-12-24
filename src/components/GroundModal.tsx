@@ -272,7 +272,8 @@ export function GroundModal({ initial, onClose }: {
               )}
               {todo.length === 0 ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>
-                  {!on.size ? "Pick at least one code."
+                  {!rows.length ? "There are no accepted excerpts to ground yet."
+                    : !on.size ? "Pick at least one code."
                     : !eligible.length ? "The picked codes have no accepted excerpts to ground."
                       : <>Every accepted segment of the picked codes already has a current
                         grounding. Tick re-ground above to run them again anyway — or recode,
