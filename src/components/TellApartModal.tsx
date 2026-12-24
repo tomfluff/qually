@@ -134,7 +134,9 @@ export function TellApartModal({ codes, survivor, newName, source, model, onClos
             stay put below, so a raised text size scrolls the excerpts rather
             than clipping the answer (the modal itself is capped at 84vh) */}
         <div className="about-body taBody">
-          <div className="taCols">{column(a, left)}{column(b, right)}</div>
+          {/* gone once they are merged: the old names would each read "0 excerpts" */}
+          {Object.hasOwn(codebook, a) && Object.hasOwn(codebook, b)
+            && <div className="taCols">{column(a, left)}{column(b, right)}</div>}
           {done ? (
             <p className="taDone">{done}</p>
           ) : (
