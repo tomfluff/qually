@@ -29,8 +29,8 @@
   align-items:center; justify-content:center; }
 .tile .tinit { letter-spacing:.5px; font-size:15px; font-weight:800; }
 .tile:hover { filter:brightness(1.08); }
-.tile.refresh { background:#fff; color:#333;
-  border-color:rgba(0,0,0,.32); }
+.tile.refresh { background:var(--bg); color:var(--fg);
+  border-color:var(--muted); }
 .tile.newcode { background:var(--panel); color:var(--accent);
   border:1px dashed var(--muted); }
 /* extruding tab on the top-center edge of the dock (always visible) */
