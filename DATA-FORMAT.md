@@ -129,12 +129,14 @@ through the project file, where they ride with everything else.
 
 - **Autosave:** transcripts, codes, and segments are stored in the browser
   automatically — no accounts, no server, fully offline.
-- **Back up / hand off:** *Export coded-segments.csv* writes your coding
-  (`segment_ref, pid, excerpt, code, proposed_by, status, notes`) — with the
+- **Back up / hand off:** *Export → Project (.qually.json)* writes the whole
+  project, except the video or audio. Do it regularly — clearing the browser's
+  site data wipes the local copy.
+- **Coded segments:** `coded-segments.csv` is not a backup: it holds only the
+  coding (`segment_ref, pid, excerpt, code, proposed_by, status, notes`). With the
   reading language set to English on a translated study, an `excerpt_source`
   column joins it carrying what was actually said, so the file is never only a
-  translation. Do it
-  regularly — clearing the browser's site data wipes the local copy.
+  translation.
 - **Round-trip:** re-importing an exported `coded-segments.csv` (with the same
   transcripts loaded) restores the segments; rows for transcripts you haven't
   loaded pass through untouched on the next export.

@@ -71,8 +71,8 @@ export function AboutButton() {
             </div>
             <p className="about-lede">
               Code interview and session transcripts offline, built so that low vision doesn't get in
-              the way. Everything stays in your browser (autosaved locally); export a merged{" "}
-              <code>coded-segments.csv</code> when you're done. Nothing is uploaded unless you add your
+              the way. Everything stays in your browser (autosaved locally); <b>Export → Project</b> saves
+              a backup file. Nothing is uploaded unless you add your
               own OpenAI key and approve each request.
             </p>
 
@@ -84,7 +84,7 @@ export function AboutButton() {
                   <li><b>Import</b> a transcript CSV — columns <code>line_id, timestamp, speaker, text</code>{" "}
                     (an optional <code>codes</code> column is loaded as segments). Optionally add a video/audio file to sync playback.</li>
                   <li><b>Select</b> lines and <b>apply codes</b> (below).</li>
-                  <li><b>Export</b> the coded segments when done.</li>
+                  <li><b>Export → Project</b> to back up your work, and do it regularly: clearing this browser's site data deletes the copy kept here. The CSVs are for sharing.</li>
                 </ol>
               </section>
 
