@@ -488,3 +488,11 @@ describe("decisions made through the Code map's proposals", () => {
     expect(useStore.getState().codebook["tiny text"]).toBeUndefined();
   });
 });
+
+it("rejecting a code folds a coding into the rejection already on that span", () => {
+  const seg = { pid: "P01", start: 1, end: 1, code: "small text", proposedBy: "me" };
+  useStore.setState({ segments: [{ ...seg, sid: 1, status: "rejected", notes: "no" }, { ...seg, sid: 2, status: "accepted", notes: "then yes" }] });
+  useStore.getState().rejectCode("small text");
+  // two identical rows would count, and export, one span twice
+  expect(useStore.getState().segments).toEqual([{ ...seg, sid: 1, status: "rejected", notes: "no\nthen yes" }]);
+});

@@ -3041,8 +3041,9 @@ export const useStore = create<State>()(
       rejectCode: (code, why, source, model, undoable = true) => {
         if (undoable) get().pushUndo();
         let n = 0;
-        set({ segments: get().segments.map((x) =>
-          norm(x.code) === norm(code) && x.status === "accepted" ? (n++, { ...x, status: "rejected" }) : x) });
+        // the twin rule setStatus follows: a span already rejected by hand stays one row
+        set({ segments: foldTwins(get().segments.map((x) =>
+          norm(x.code) === norm(code) && x.status === "accepted" ? (n++, { ...x, status: "rejected" }) : x)) });
         set({ ...pruneGrounds(get()), hotbarCache: hotbarCodes(get()) });
         get().logDecision({ kind: "remove", codes: [code], source: source ?? "you",
           why: why || `Rejected all ${n} excerpt${n === 1 ? "" : "s"} of this code`, ...(model ? { model } : {}),
