@@ -1070,9 +1070,11 @@ function MapInner() {
   // the modal, optionally pre-scoped to one island (island context menu)
   const [aiOpen, setAiOpen] = useState<
     false | { scope: number | "all" | { focus: string[] }; selected?: string[] }>(false);
-  // the capsules its run landed, so "Review on the map" can take you to them:
-  // a fresh proposal can land anywhere, often outside the visible area
-  const landedHalos = useRef<string[]>([]);
+  // what its run landed, so "Review on the map" can take you there: a fresh
+  // capsule can land anywhere, often outside the visible area. With no capsule,
+  // the codes the plan's rows are about — the plan shows only in Consolidate,
+  // and opened from a theme the map stayed on Themes with nothing to review
+  const landed = useRef<string[]>([]);
   const [themeAiOpen, setThemeAiOpen] = useState(false);
   const [confirmRelayout, setConfirmRelayout] = useState<{ left: number; y: number } | null>(null);
   const [layoutMenu, setLayoutMenu] = useState<{ left: number; y: number } | null>(null);
@@ -3367,8 +3369,11 @@ function MapInner() {
         <ReconcileModal groups={codeGroups} initialScope={aiOpen.scope} selected={aiOpen.selected}
           onClose={() => {
             setAiOpen(false);
-            const ids = landedHalos.current;
-            landedHalos.current = [];
+            // less what "Undo this run" on the receipt took back
+            const st = useStore.getState();
+            const ids = landed.current.filter((id) => st.codeClusters.some((c) => `halo:${c.cid}` === id)
+              || st.codePlan.some((a) => a.code === id));
+            landed.current = [];
             if (ids.length) showNodes(ids, "reconcile");
           }}
           onPlan={(p: ReconcilePlan, scope, meta) => {
@@ -3376,6 +3381,7 @@ function MapInner() {
             const model = meta?.model;
             // new by id: a scoped run carries surviving pending capsules through
             const had = new Set(st.codeClusters.map((c) => c.cid));
+            const pending = new Set<CodeAction>(st.codePlan);
             let dropped;
             if (scope === "all") {
               dropped = st.applyReconcilePlan(p.clusters, p.actions, true, "ai", model, meta?.runId);
@@ -3392,8 +3398,10 @@ function MapInner() {
                 [...st.codePlan.filter((a) => !subset.has(a.code)), ...p.actions],
                 false, "ai", model, meta?.runId);
             }
-            landedHalos.current = useStore.getState().codeClusters
-              .filter((c) => !had.has(c.cid)).map((c) => `halo:${c.cid}`);
+            const now = useStore.getState();
+            const halos = now.codeClusters.filter((c) => !had.has(c.cid)).map((c) => `halo:${c.cid}`);
+            landed.current = halos.length ? halos
+              : now.codePlan.filter((a) => !pending.has(a)).map((a) => a.code);
             return dropped;
           }} />
       )}

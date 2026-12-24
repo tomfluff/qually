@@ -153,3 +153,10 @@ test("merging a selection on the map is one undo step, whatever its size", () =>
 test("a map view picked from the menu stays picked, even when it was already showing", () => {
   expect(code("./components/CodeMapView.tsx")).toMatch(/setViewOverride\(next\);\s*if \(next === view\) return;/);
 });
+
+// a run opened from a theme that proposed only renames landed them in the plan,
+// which Themes does not show: "Review on the map" led to an unchanged map
+test("Review on the map goes to the plan when a run landed renames and no capsule", () => {
+  const map = code("./components/CodeMapView.tsx");
+  expect(map).toMatch(/landed\.current = halos\.length \? halos\s*: now\.codePlan\.filter\(\(a\) => !pending\.has\(a\)\)\.map\(\(a\) => a\.code\)/);
+});
