@@ -70,7 +70,10 @@ export interface Usage {
   inTok: number; outTok: number; cachedTok: number; writeTok: number; costUsd: number;
 }
 
-export class AiError extends Error {}
+export class AiError extends Error {
+  /** What the API reported for an answer that could not be used: it was billed. */
+  usage?: Usage;
+}
 
 /** A block of text that is IDENTICAL across the requests of one run — a
     codebook, a definition list — which the API can bill at the cache rate
@@ -199,25 +202,21 @@ async function request<T>(opts: {
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    let msg = `${res.status} ${res.statusText}`;
+    let msg = `OpenAI returned an error (${[res.status, res.statusText].filter(Boolean).join(" ")}).`;
     try { msg = JSON.parse(body)?.error?.message || msg; } catch { /* keep the status line */ }
     if (res.status === 401) msg = "That API key was rejected. Check it in Settings → AI.";
     if (res.status === 429) msg = "OpenAI rate-limited the request (or you're out of credit). Try again shortly.";
     throw new AiError(msg);
   }
 
-  const json = await res.json();
-  // find the message item by TYPE — a reasoning item precedes it
-  const msg = (json.output as { type: string; content?: { type: string; text?: string }[] }[] | undefined)
-    ?.find((o) => o.type === "message");
-  const text = msg?.content?.find((c) => c.type === "output_text")?.text;
-  if (!text) throw new AiError("The model returned no content.");
+  let json;
+  try { json = await res.json(); }
+  catch (e) {
+    if ((e as Error).name === "AbortError") throw e; // Stop, as the answer was arriving
+    throw new AiError("The answer from OpenAI was cut off or unreadable. Check your connection and try again.");
+  }
 
-  let data: T;
-  try { data = JSON.parse(text) as T; }
-  catch { throw new AiError("The model returned malformed JSON."); }
-
-  const u = json.usage ?? {};
+  const u = json?.usage ?? {};
   const inTok = u.input_tokens ?? 0, outTok = u.output_tokens ?? 0;
   // How much of the input the API served from its prompt cache. Reported as a
   // subset of input_tokens; absent on older responses and on any model that
@@ -227,11 +226,29 @@ async function request<T>(opts: {
   // model does not cache or the field is not reported, which reads as none —
   // the same discipline as cachedTok above.
   const writeTok = u.input_tokens_details?.cache_write_tokens ?? 0;
-  return {
-    data,
-    usage: {
-      inTok, outTok, cachedTok, writeTok,
-      costUsd: costOf(modelOf(opts.model), inTok, outTok, cachedTok, writeTok),
-    },
+  const usage: Usage = {
+    inTok, outTok, cachedTok, writeTok,
+    costUsd: costOf(modelOf(opts.model), inTok, outTok, cachedTok, writeTok),
   };
+  const unusable = (why: string) => Object.assign(new AiError(why), { usage });
+
+  if (json?.error || json?.status === "failed")
+    throw unusable(json.error?.message || "OpenAI could not complete the request. Try again shortly.");
+  if (json?.status === "incomplete")
+    throw unusable(json.incomplete_details?.reason === "content_filter"
+      ? "OpenAI's content filter stopped the answer."
+      : "The answer was cut off before it finished.");
+
+  // find the message item by TYPE — a reasoning item precedes it
+  const msg = (json?.output as { type: string; content?: { type: string; text?: string; refusal?: string }[] }[] | undefined)
+    ?.find((o) => o.type === "message");
+  const refusal = msg?.content?.find((c) => c.type === "refusal")?.refusal;
+  if (refusal) throw unusable(`The model declined to answer: ${refusal}`);
+  const text = msg?.content?.find((c) => c.type === "output_text")?.text;
+  if (!text) throw unusable("The model returned no content.");
+
+  let data: T | null = null;
+  try { data = JSON.parse(text) as T; } catch { /* below */ }
+  if (!data || typeof data !== "object") throw unusable("The model returned malformed JSON.");
+  return { data, usage };
 }

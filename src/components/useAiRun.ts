@@ -142,6 +142,7 @@ export function useAiRun() {
       // whether or not an answer came back (logAiIncomplete).
       if (i >= 0) useStore.getState().logAiIncomplete(e, { ...spec.call(i), runId: base.runId });
       if (mark) clearInflight(mark);
+      if (e instanceof AiError && e.usage) tally = addTally(tally, { costUsd: e.usage.costUsd });
       const stopped = (e as Error)?.name === "AbortError";
       if (!stopped) earcon.error();
       put({

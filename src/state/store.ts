@@ -9,7 +9,7 @@ import { excerptOf, RESEARCHER } from "../contract/excerpt";
 import { mergeGroups, type Group } from "../merge";
 import { replaceAllIn, scopeFilter, type LineScope } from "../search";
 import { previewImport, remapSegment, type ImportPreview } from "../align";
-import { DEFAULT_MODEL } from "../ai/openai";
+import { AiError, DEFAULT_MODEL } from "../ai/openai";
 import { hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
@@ -2495,6 +2495,8 @@ export const useStore = create<State>()(
       // and the two are worth telling apart in an appendix.
       logAiIncomplete: (e, c) => get().logAiCall({
         at: new Date().toISOString(), ...c, inTok: 0, outTok: 0, costUsd: 0,
+        // a refused or cut-off answer was still billed
+        ...(e instanceof AiError && e.usage && { ...e.usage, costUsd: +e.usage.costUsd.toFixed(5) }),
         outcome: (e as Error)?.name === "AbortError" ? "aborted" : "failed",
       }),
 
