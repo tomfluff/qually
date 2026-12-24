@@ -105,14 +105,22 @@ describe("decision ledger", () => {
     expect(useStore.getState().codebook).toHaveProperty("tiny text");
   });
 
+  // one run read "Luna" on its coding verdicts and "gpt-5.6-luna" on its merges
+  it("the CSV spells a model one way, whichever row it is on", () => {
+    useStore.setState({ ledger: ["Luna", "gpt-5.6-luna", "gpt-4-retired"].map((model) =>
+      ({ at: "2026-01-01T00:00:00Z", kind: "dismiss" as const, codes: ["a"], why: "", source: "ai" as const, model })) });
+    const rows = useStore.getState().exportLedger().trim().split(/\r?\n/).slice(1).map((r) => r.split(",")[5]);
+    expect(rows).toEqual(["gpt-5.6-luna", "gpt-5.6-luna", "gpt-4-retired"]);
+  });
+
   it("exports one row per decision, undone ones marked", () => {
-    useStore.getState().mergeCode("tiny text", "small text", "one idea", "ai", "Terra");
+    useStore.getState().mergeCode("tiny text", "small text", "one idea", "ai", "gpt-5.6-terra");
     useStore.getState().undo();
     const csv = useStore.getState().exportLedger();
     const [head, row] = csv.trim().split(/\r?\n/);
     expect(head).toBe("at,kind,codes,why,source,model,count,excerpts_after,blind,undone,transcript");
     expect(row).toContain("small text | tiny text");
-    expect(row).toContain("Terra");
+    expect(row).toContain("gpt-5.6-terra");
     expect(row.endsWith("yes,")).toBe(true);
   });
 

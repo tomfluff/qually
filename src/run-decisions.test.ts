@@ -81,10 +81,10 @@ describe("applied-run decisions", () => {
   });
 
   it("exports the transcript as the last ledger column", () => {
-    logRunDecision("summary", { codes: [], model: "Terra", pid: "P01" });
+    logRunDecision("summary", { codes: [], model: "gpt-5.6-terra", pid: "P01" });
     const [head, line] = useStore.getState().exportLedger().trim().split(/\r?\n/);
     expect(head).toBe("at,kind,codes,why,source,model,count,excerpts_after,blind,undone,transcript");
-    expect(line.endsWith(",summary,,Used the drafted session summary,ai,Terra,,,,,P01")).toBe(true);
+    expect(line.endsWith(",summary,,Used the drafted session summary,ai,gpt-5.6-terra,,,,,P01")).toBe(true);
   });
 
   it("opens a file whose run row carries a pid that is not text by dropping the pid", () => {

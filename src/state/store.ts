@@ -9,7 +9,7 @@ import { excerptOf, RESEARCHER } from "../contract/excerpt";
 import { mergeGroups, type Group } from "../merge";
 import { replaceAllIn, scopeFilter, type LineScope } from "../search";
 import { DIFFERENT, alignLines, previewImport, remapSegment, type ImportPreview } from "../align";
-import { AiError, DEFAULT_MODEL } from "../ai/openai";
+import { AiError, DEFAULT_MODEL, MODELS } from "../ai/openai";
 import { facing, hashLine, spanLens, isRepair, applySpanFixes, SUBST_LENS, type Flag } from "../ai/flag";
 import type { GroundRec } from "../ai/ground";
 import type { MergeProposal } from "../ai/dedupe";
@@ -2622,7 +2622,10 @@ export const useStore = create<State>()(
       exportLedger: () => toCSV(
         get().ledger.map((d) => ({
           at: d.at, kind: d.kind, codes: d.codes.join(" | "), why: d.why,
-          source: d.source, model: d.model ?? "",
+          // a verdict on a coding or section stores the model's name (it is read
+          // off proposed_by), every other row its id: one spelling per model here,
+          // the id the AI log uses, or a count by model splits in two
+          source: d.source, model: MODELS.find((m) => m.name === d.model)?.id ?? d.model ?? "",
           count: d.moved ?? "", excerpts_after: d.now ?? "",
           blind: d.blind ?? "", undone: d.undone ? "yes" : "",
           // last, so a script that reads the older columns by position still works
