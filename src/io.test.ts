@@ -71,3 +71,18 @@ test("a segment's status is read whatever its case, and an unknown one waits for
   expect(S().segments.filter((x) => x.proposedBy === "Ann").map((x) => x.status))
     .toEqual(["accepted", "rejected", "candidate", "accepted"]);
 });
+
+test("neighbouring lines are one coding when line ids have gaps, imported or coded by hand", async () => {
+  await S().importFiles([csv("G.csv", "line_id,speaker,text,codes\n10,P,a,x\n20,P,b,x\n30,P,c,\n40,P,d,x\n")]);
+  const spans = (code: string) => S().segments.filter((x) => x.code === code).map((x) => [x.start, x.end]);
+  expect(spans("x")).toEqual([[10, 20], [40, 40]]);
+  S().setActive("G"); S().ensureCode("y");
+  S().selectLine(10); S().selectLine(30, { extend: true });
+  S().applyCode("y");
+  expect(spans("y")).toEqual([[10, 30]]);
+  // lines really apart stay apart
+  S().ensureCode("z"); S().clearSelection();
+  S().selectLine(10); S().selectLine(30, { toggle: true });
+  S().applyCode("z");
+  expect(spans("z")).toEqual([[10, 10], [30, 30]]);
+});

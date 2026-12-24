@@ -1795,9 +1795,12 @@ export const useStore = create<State>()(
         const before = { segments: s.segments, undoStack: s.undoStack, redoStack: s.redoStack, selRun: s.selRun };
         s.pushUndo();
         const ids = [...s.selection.lines].sort((a, b) => a - b);
+        // neighbours in the TRANSCRIPT, not in number: line ids may have gaps
+        // (DATA-FORMAT.md), and `prev + 1` cut one coding into one per line
+        const at = new Map(s.transcripts[s.selection.pid]?.lines.map((l, i) => [l.id, i]));
         let start = ids[0], prev = ids[0], wrote = 0;
         for (let i = 1; i <= ids.length; i++) {
-          if (i === ids.length || ids[i] !== prev + 1) {
+          if (i === ids.length || at.get(ids[i]) !== at.get(prev)! + 1) {
             if (get().addSegment(s.selection.pid, start, prev, code)) wrote++;
             start = ids[i];
           }

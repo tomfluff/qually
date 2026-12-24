@@ -13,7 +13,9 @@ export interface CodedLine {
 }
 
 // Per-code independent contiguous runs; overlaps are legal.
-// INPUT MUST BE SORTED by n ascending.
+// INPUT MUST BE SORTED by n ascending and hold EVERY line, coded or not: a run
+// ends at a line without the code, never at a gap in the numbers, which line ids
+// may have.
 export function collapseRuns(lines: CodedLine[]): Map<string, [number, number][]> {
   const runs = new Map<string, [number, number][]>();
   const allCodes = new Set<string>();
@@ -25,7 +27,6 @@ export function collapseRuns(lines: CodedLine[]): Map<string, [number, number][]
     for (const l of lines) {
       if (l.codes.has(code)) {
         if (start === null) start = l.n;
-        else if (prev !== null && l.n !== prev + 1) { spans.push([start, prev]); start = l.n; }
         prev = l.n;
       } else if (start !== null) { spans.push([start, prev!]); start = null; }
     }
