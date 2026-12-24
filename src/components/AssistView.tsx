@@ -1796,7 +1796,7 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
       <div className="empty">
         No substitutions waiting. Run <b>Contextualize</b> on a transcript — the button on
         the left, or the sparkle on any transcript row — and its proposals show up here, and
-        marked in the transcript, to write in or dismiss. It may only write terms you named
+        marked in the transcript, to write in or reject. It may only write terms you named
         yourself, in [brackets].
       </div>
     );

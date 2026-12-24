@@ -150,8 +150,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
             )}
             {counts.notices > 0 && (
               <p className="about-lede"><b>{counts.notices} observation{counts.notices === 1 ? "" : "s"}</b> for your review:
-                select a marked line and press <kbd>M</kbd> to read and dismiss it (or hover it, and Alt-click to
-                dismiss), or hide them all with the eye button to read blind.</p>
+                select a marked line and press <kbd>M</kbd> to read or reject it (or hover it, and Alt-click to
+                reject), or hide them all with the eye button to read blind.</p>
             )}
             {runState.end?.kind === "done" && runState.tally.landed === 0 && runState.tally.unusable === 0 && (
               <p className="about-lede">That's a fine result: the scans only mark what's clearly there.</p>
