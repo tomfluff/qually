@@ -8,7 +8,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LineEditor } from "./components/TranscriptView";
 import { eventSec } from "./components/AddEventModal";
-import { anchorMarkers, fmtLike, type Marker } from "./markers";
+import { anchorMarkers, fmtLike, timeAfter, type Marker } from "./markers";
 import { viewLines } from "./lineText";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -79,4 +79,13 @@ test("clicking a timecode leaves Space and the speed keys to the media", () => {
   expect(view.match(/className="ts"/g)).toHaveLength(2);
   expect(view.match(/playFrom\(e, /g)).toHaveLength(2);
   expect(view).toMatch(/function playFrom[\s\S]{0,200}closest<HTMLElement>\("\.tviewlist"\)\?\.focus\(/);
+});
+
+test("an event added after a line with no timecode stays near that line", () => {
+  const L = (id: number, ts: string) => ({ id, ts, speaker: "P", text: "x" });
+  const lines = [L(1, "00:10"), L(2, "00:50"), L(3, ""), L(4, "01:20"), L(5, ""), L(6, "")];
+  expect(timeAfter(lines, 1)).toBe(49);
+  expect(timeAfter(lines, 3)).toBe(79);
+  expect(timeAfter(lines, 6)).toBe(85); // was 5: above line 1
+  expect(anchorMarkers([{ mid: 1, t: timeAfter(lines, 6) } as Marker], lines, 0).tail).toHaveLength(1);
 });

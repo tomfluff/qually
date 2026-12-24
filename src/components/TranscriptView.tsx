@@ -26,10 +26,9 @@ import { savedScroll, positioned, rememberScroll } from "../scrollMemory";
 import { announce } from "../announce";
 import { tinyDiff } from "../diff";
 import { useMarkers } from "../useMarkers";
-import { fmtLike, markerColor, markerKey, type Marker } from "../markers";
+import { fmtLike, markerColor, markerKey, timeAfter, type Marker } from "../markers";
 import { openColorPicker } from "../colorPicker";
 import { AddEventModal } from "./AddEventModal";
-import { tsToSec } from "../video/seek";
 import type { ReactNode } from "react";
 import { stretchLabelPlacement } from "../stretchLabelPosition";
 import { searchHighlight } from "./SearchHighlight";
@@ -568,15 +567,7 @@ export function TranscriptView() {
     // the reverse direction; this clear keeps the store honest so the dock card
     // doesn't reappear the moment this one closes.
     setEventAt(null);
-    const start = tsToSec(g.ts.trim() || "") ?? 0;
-    const ls = transcript?.lines ?? [];
-    const i = ls.findIndex((l) => l.id === g.endId);
-    const next = i >= 0 ? ls.slice(i + 1).find((l) => l.ts.trim()) : undefined;
-    const nextSec = next ? tsToSec(next.ts) : null;
-    setAddEv({
-      t: nextSec !== null && nextSec !== undefined ? Math.max(start, nextSec - 1) : start + 5,
-      lid: g.startId,
-    });
+    setAddEv({ t: timeAfter(transcript?.lines ?? [], g.endId), lid: g.startId });
   };
   const [hoverSid, setHoverSid] = useState<number | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);

@@ -172,6 +172,18 @@ export function anchorMarkers(markers: Marker[], lines: Line[], offset: number):
   return { before, tail };
 }
 
+// The time a new event "after line N" starts from: a second before the next timed
+// line, so it lands between the two, or a little after the last timed one. A line
+// with no timecode takes the clock of the timed line above it — read as 0:00, an
+// event added at an untimed ending landed at the top of the transcript.
+export function timeAfter(lines: Line[], endId: number): number {
+  const i = lines.findIndex((l) => l.id === endId);
+  let start = 0;
+  for (let k = i; k >= 0; k--) { const s = secOf(lines[k].ts); if (s !== null) { start = s; break; } }
+  for (const l of lines.slice(i + 1)) { const s = secOf(l.ts); if (s !== null) return Math.max(start, s - 1); }
+  return start + 5;
+}
+
 // Export: every column the imported rows carried, in first-appearance order, with
 // the in-app edits (label, code) winning over the stored copy. A marker that never
 // came from a file still writes the canonical columns.
