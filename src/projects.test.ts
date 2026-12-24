@@ -104,6 +104,7 @@ async function boot(data: Map<string, unknown>, faults?: Faults, ls = new Map<st
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -923,4 +924,58 @@ it("a saved project that can't be brought up to date still finishes loading, as 
   t!.s().setProjectNotes("x");
   await vi.advanceTimersByTimeAsync(1000);
   expect(data.get(FIRST)).toEqual(bad); // and nothing is written over it
+});
+
+// The crash screen's save, then what it shows: the file that went out (if any)
+// and the buttons beside it. `null.map` in the export and a file the import
+// door refuses are two different failures; neither is a backup.
+async function crashSave(envelopeAt?: unknown, damage?: object) {
+  vi.useFakeTimers();
+  const app = await boot(new Map(envelopeAt ? [[FIRST, envelopeAt]] : []));
+  if (damage) app.useStore.setState(damage);
+  const files: { name: string; blob: Blob }[] = [];
+  let blob!: Blob;
+  vi.stubGlobal("document", { createElement: () => {
+    const a = { href: "", download: "", click: () => files.push({ name: a.download, blob }) };
+    return a;
+  } });
+  vi.spyOn(URL, "createObjectURL").mockImplementation((b) => { blob = b as Blob; return "blob:x"; });
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const { CrashScreen } = await import("./components/CrashScreen");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const screen = new CrashScreen({ children: null });
+  screen.state = { ...screen.state, error: new Error("boom") };
+  screen.setState = (p: unknown) => { screen.state = { ...screen.state, ...p as object }; };
+  const html = () => renderToStaticMarkup(screen.render() as never);
+  const before = html();
+  await (screen as unknown as { saveRaw: () => Promise<void> }).saveRaw();
+  return { files, before, after: html() };
+}
+// the button in the main row; the way out without a copy is folded away below it
+const offersRemoval = (html: string) => html.split("<details")[0].includes("Remove this project");
+
+it("the crash screen offers to remove the project only once it saved a file QuAlly can open", async () => {
+  const { files, before, after } = await crashSave(envelope("Study A", "Ann"));
+  const { parseProject } = await import("./project");
+  expect(files.map((f) => f.name)).toEqual(["qually-project.json"]);
+  expect(Object.keys(parseProject(await files[0].blob.text()).transcripts)).toEqual(["P01"]);
+  expect(offersRemoval(before)).toBe(false);
+  expect(offersRemoval(after)).toBe(true);
+});
+
+it.each([["segments", "the export throws"], ["codebook", "the export writes a file the import refuses"]])(
+  "a copy QuAlly can't open is never called a backup (%s damaged: %s)", async (field) => {
+    const e = envelope("Study A", "Ann");
+    const { files, after } = await crashSave({ ...e, state: { ...e.state, [field]: null } });
+    expect(files.map((f) => f.name)).toEqual(["qually-raw-state.json"]);
+    expect(await files[0].blob.text()).toContain("Study A talking"); // the work is out of the browser
+    expect(after).toContain("can&#x27;t open this file");
+    expect(offersRemoval(after)).toBe(false);
+  });
+
+it("with nothing to save the crash screen says so, and downloads no empty file", async () => {
+  const { files, after } = await crashSave(undefined, { segments: null });
+  expect(files).toEqual([]);
+  expect(after).toContain("couldn&#x27;t save a copy");
+  expect(offersRemoval(after)).toBe(false);
 });
