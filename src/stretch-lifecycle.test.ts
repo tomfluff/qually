@@ -97,3 +97,27 @@ test("marking or relabelling a section to one the AI has waiting is not lost", (
   s().undo();
   expect(s().stretches).toEqual([{ ...own, value: "task 2" }, waiting]);
 });
+
+test("two sections made the same by a drag or an accept become one", () => {
+  const s = () => useStore.getState();
+  const own = { pid: "P01", start: 1, end: 2, dim: "phase", value: "task 1" };
+  const said = { ...own, status: "candidate" as const, proposedBy: "AI · Terra" };
+  useStore.setState({ stretches: [own, { ...own, end: 1 }], undoStack: [], redoStack: [] });
+  s().pushUndo(); s().setStretchRange(1, 1, 2); // the drag, as the view runs it
+  expect(s().stretches).toHaveLength(2);        // crossing it mid-drag must not fold
+  s().endStretchResize();
+  expect(s().stretches).toEqual([own]);
+  s().undo();
+  expect(s().stretches).toEqual([own, { ...own, end: 1 }]);
+
+  useStore.setState({ stretches: [own, said] });
+  s().setStretchStatus(1, "accepted");
+  expect(s().stretches).toEqual([own]);
+  useStore.setState({ stretches: [said, own] });
+  s().acceptSections("P01");
+  expect(s().stretches).toHaveLength(1);
+  // a rejection is memory, never a duplicate
+  useStore.setState({ stretches: [own, { ...said, status: "rejected" }] });
+  s().endStretchResize();
+  expect(s().stretches).toHaveLength(2);
+});

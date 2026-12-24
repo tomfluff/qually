@@ -876,6 +876,8 @@ export interface State {
   endSegmentResize: () => void;
   /** per drag-move like setSegmentRange: the caller owns the one pushUndo */
   setStretchRange: (i: number, start: number, end: number) => void;
+  /** as endSegmentResize, for sections */
+  endStretchResize: () => void;
   deleteSegment: (sid: number) => void;
   // Bulk cleanup of a status across one transcript or all of them. Returns how
   // many went, so the caller can say it out loud.
@@ -1281,6 +1283,16 @@ function foldTwins(segments: Segment[]): Segment[] {
     out.set(key, kept ? withNote(kept, x) : x);
   }
   return [...out.values()];
+}
+
+// The same for sections: an edit that leaves one on the lines and label of
+// another keeps one of them, and a settled one answers a proposal still waiting.
+// A rejection is memory, drawn nowhere, and never a duplicate.
+function foldSections(list: State["stretches"]): State["stretches"] {
+  const settled = (x: State["stretches"][number]) => x.status !== "candidate";
+  return list.filter((x, i) => x.status === "rejected" || !list.some((y, j) => j !== i && y.status !== "rejected"
+    && y.pid === x.pid && y.start === x.start && y.end === x.end && y.dim === x.dim && y.value === x.value
+    && (settled(y) === settled(x) ? j < i : settled(y))));
 }
 
 function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: string, into: string) {
@@ -1781,14 +1793,12 @@ export const useStore = create<State>()(
               const r = remapSegment(seg, map);
               return r ? [{ ...seg, start: r.start, end: r.end }] : [];
             }));
-            keptStretches = s.stretches
+            keptStretches = foldSections(s.stretches
               .filter((x) => x.pid === p.pid)
               .flatMap((st) => {
                 const r = remapSegment(st, map);
                 return r ? [{ ...st, start: r.start, end: r.end }] : [];
-              })
-              .filter((x, i, all) => i === all.findIndex((y) => y.start === x.start && y.end === x.end
-                && y.dim === x.dim && y.value === x.value && y.status === x.status));
+              }));
             lineMap = map;
           }
           const saved = { ...s.savedSelections };
@@ -3017,6 +3027,10 @@ export const useStore = create<State>()(
       // would otherwise overwrite the edit and resurrect undone coding.
       setStretchRange: (i, start, end) =>
         set({ stretches: get().stretches.map((x, k) => k === i ? { ...x, start, end } : x), redoStack: [] }),
+      endStretchResize: () => {
+        const stretches = foldSections(get().stretches);
+        if (stretches.length !== get().stretches.length) set({ stretches });
+      },
       setSegmentRange: (sid, start, end) =>
         set({ segments: get().segments.map((x) => x.sid === sid ? { ...x, start, end } : x), redoStack: [] }),
       endSegmentResize: () => {
@@ -3225,7 +3239,7 @@ export const useStore = create<State>()(
         const stretch = cur[i];
         if (!stretch || stretch.status === status) return;
         get().pushUndo();
-        set({ stretches: cur.map((x, k) => k === i ? { ...x, status } : x) });
+        set({ stretches: foldSections(cur.map((x, k) => k === i ? { ...x, status } : x)) });
         // A later change of mind is another decision in the history. Hand-drawn
         // sections have no AI prefix and remain ordinary edits rather than
         // model-proposal verdicts.
@@ -3247,8 +3261,8 @@ export const useStore = create<State>()(
         const n = candidates.length;
         if (!n) return 0;
         get().pushUndo();
-        set({ stretches: cur.map((x) =>
-          x.pid === pid && x.status === "candidate" ? { ...x, status: "accepted" as const } : x) });
+        set({ stretches: foldSections(cur.map((x) =>
+          x.pid === pid && x.status === "candidate" ? { ...x, status: "accepted" as const } : x)) });
         const proposed = candidates.filter((x) => isAiProposed(x.proposedBy));
         if (proposed.length) {
           get().logDecision({ kind: "accept-section", codes: sectionDecisionLabels(proposed),

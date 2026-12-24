@@ -273,7 +273,9 @@ export function TranscriptView() {
       };
       const up = () => {
         document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
-        if (snapped) earcon.settle();
+        if (!snapped) return;
+        if (projectGeneration() === home) useStore.getState().endStretchResize();
+        earcon.settle();
       };
       document.addEventListener("mousemove", move);
       document.addEventListener("mouseup", up);
