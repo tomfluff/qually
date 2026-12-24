@@ -4,7 +4,9 @@
 // device), the content hash (stale flags), and the guard against a hallucinated
 // quote being rendered over text that doesn't exist.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { redactor } from "./redact";
+import { readFileSync } from "node:fs";
+import { redactor, splitTerms } from "./redact";
+import { termsInPlain } from "./travels";
 import { hashLine, renderChunk, chunksOf, scanChunk, buildSystem, LENSES } from "./flag";
 import { MODELS, DEFAULT_MODEL, modelOf, costOf, worthCaching, MIN_CACHEABLE_TOKENS } from "./openai";
 import type { Line } from "../state/store";
@@ -50,6 +52,27 @@ describe("redaction", () => {
   });
 
   // JS \b is ASCII-only: these names used to pass through UNREDACTED (PII leak)
+  // Settings split what was typed on commas only, so a list typed one per line
+  // became a single term that matched nothing, and every name went out
+  it("reads a list however it was typed or pasted", () => {
+    const said = "Ann Lee met Bo at Acme.";
+    const hidden = "[REDACTED_1] met [REDACTED_2] at [REDACTED_3].";
+    for (const typed of ["Ann Lee, Bo, Acme", "Ann Lee\nBo\nAcme", "Ann Lee\r\nBo\r\nAcme\r\n",
+      "Ann Lee; Bo; Acme", "Ann Lee\tBo\tAcme", "  Ann Lee  ,\n\n , Bo ;\n;Acme  "]) {
+      expect(redactor(splitTerms([typed])).redact(said)).toBe(hidden);
+      expect(redactor([typed]).redact(said)).toBe(hidden); // a list saved before the fix
+    }
+    expect(redactor(["田中、佐藤\nマイケル・スミス"]).redact("田中さんと佐藤さんとマイケル・スミスさん"))
+      .toBe("[REDACTED_1]さんと[REDACTED_2]さんと[REDACTED_3]さん");
+    expect(splitTerms([" ,\n;、 "])).toEqual([]);
+    expect(termsInPlain([{ what: "code name", plural: "code names", values: ["asked Bo"] }], ["Ann Lee\nBo"])).toHaveLength(1);
+  });
+
+  it("the Settings field reads its list the same way", () => {
+    const ui = readFileSync(new URL("../components/SettingsButton.tsx", import.meta.url), "utf8");
+    expect(ui).toMatch(/redactTerms: splitTerms\(\[v\]\)/);
+  });
+
   it("redacts names that start or end in non-ASCII letters", () => {
     const u = redactor(["José", "Łukasz", "田中"]);
     expect(u.redact("José said so.")).toBe("[REDACTED_1] said so.");

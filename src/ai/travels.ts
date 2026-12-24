@@ -7,7 +7,7 @@
 // called "Maya's trick" took a participant's name past a redaction list that
 // held "Maya", from a gate whose "redacted N" said the opposite. The gate now
 // names these fields and catches redaction terms hiding in them.
-import { redactor } from "./redact";
+import { redactor, splitTerms } from "./redact";
 
 /** One kind of unredacted material in a run, e.g. the code names it sends. */
 export interface TravelField { what: string; plural: string; values: string[] }
@@ -19,7 +19,7 @@ export interface TermHit { what: string; value: string; term: string }
     at a time, so this agrees exactly with what redaction catches elsewhere:
     whole words in spaced scripts, bare matches in CJK. */
 export function termsInPlain(fields: TravelField[], terms: string[]): TermHit[] {
-  const list = [...new Set(terms.map((t) => t.trim()).filter(Boolean))];
+  const list = [...new Set(splitTerms(terms))];
   if (!list.length) return [];
   const one = list.map((term) => ({ term, r: redactor([term]) }));
   const hits: TermHit[] = [];

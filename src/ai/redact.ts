@@ -34,9 +34,16 @@ const canon = (s: string) => s.normalize("NFC").toLowerCase().replace(/[’ʼ]/g
 const spellings = (t: string) => `(?:${[...new Set([t.normalize("NFC"), t.normalize("NFD")])]
   .map((f) => esc(f).replace(/['’ʼ]/g, "['’ʼ]").replace(/\s+/g, "\\s+")).join("|")})`;
 
+/** The names in a typed or pasted list: commas (Japanese ones too), semicolons,
+    new lines or tabs between them. The one place that decides, for the Settings
+    field and for everything that uses a stored list: a list read as ONE term
+    matches nothing, and every name in it goes out. */
+export const splitTerms = (terms: string[]): string[] =>
+  terms.flatMap((t) => t.split(/[,;，；、\r\n\t]+/)).map((t) => t.trim()).filter(Boolean);
+
 export function redactor(terms: string[]): Redaction {
   const hasPlaceholder = (t: string) => PLACEHOLDER_RE.test(t);
-  const list = terms.map((t) => t.trim()).filter(Boolean);
+  const list = splitTerms(terms);
   if (!list.length) {
     return { redact: (t) => t, restore: (t) => t, count: () => 0, hasPlaceholder };
   }

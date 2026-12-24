@@ -7,6 +7,7 @@ import { openColorPicker } from "../colorPicker";
 import { PALETTES } from "../palettes";
 import { MODELS, modelOf } from "../ai/openai";
 import { getKey, setKey, isRemembered } from "../ai/key";
+import { splitTerms } from "../ai/redact";
 import { useDialogFocus } from "../useDialogFocus";
 import { Icon } from "./Icon";
 import { announce } from "../announce";
@@ -509,7 +510,7 @@ function AiSettings() {
   const commitKey = (k: string, r: boolean) => { setKeyInput(k); setRemember(r); setKey(k.trim(), r); };
   const commitTerms = (v: string) => {
     setTerms(v);
-    setAi({ redactTerms: v.split(",").map((t) => t.trim()).filter(Boolean) });
+    setAi({ redactTerms: splitTerms([v]) });
   };
 
   return (
@@ -560,7 +561,7 @@ function AiSettings() {
           value={terms} onChange={(e) => commitTerms(e.target.value)} />
       </label>
       <div className="settings-note">
-        Comma-separated. Participant names, employers, and places are replaced with
+        Separate with commas or new lines. Participant names, employers, and places are replaced with
         <code> [REDACTED_n]</code> on the way out and restored on the way back.
         Three things travel as written, so the AI can name them exactly: code{" "}
         <em>names</em>, section labels, and the [terms] you write in a contextualize
