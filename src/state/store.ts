@@ -1255,6 +1255,9 @@ function mergeInto(get: () => State, set: (p: Partial<State>) => void, from: str
   const cb = { ...s.codebook }; delete cb[from];
   if (!cb[into].def && s.codebook[from].def)
     cb[into] = { ...cb[into], def: s.codebook[from].def, defAi: s.codebook[from].defAi };
+  // live work folded into a code set aside (renaming onto its name does this)
+  // would leave every list you code from without a word: the code comes back
+  if (cb[into].parked && !s.codebook[from].parked) cb[into] = { ...cb[into], parked: undefined };
   set({
     // the survivor may have just inherited a definition
     ...staleGrounds(s, cb),

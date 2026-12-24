@@ -236,3 +236,19 @@ test("leaving the name field with nothing to sign keeps your redo", () => {
   S().redo();
   expect(S().segments).toHaveLength(1);
 });
+
+test("folding a live code into one set aside brings that one back, so nothing is hidden", () => {
+  S().ensureCode("Alpha"); S().ensureCode("Beta");
+  S().addSegment("P01", 1, 1, "Alpha");
+  S().setParked("Beta", true);
+  S().renameCode("Alpha", "beta"); // a name collision merges
+  expect(S().segments.map((x) => x.code)).toEqual(["Beta"]);
+  expect(S().codebook.Beta.parked).toBeFalsy();
+  expect(S().hotbarCache).toContain("Beta");
+  S().undo();
+  expect(S().codebook.Beta.parked).toBe(true);
+  // two codes both set aside stay set aside
+  S().setParked("Alpha", true);
+  S().mergeCode("Alpha", "Beta");
+  expect(S().codebook.Beta.parked).toBe(true);
+});
