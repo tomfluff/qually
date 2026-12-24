@@ -247,3 +247,15 @@ test("unpinning moves the tab out of the pinned block, not just off the pin list
   expect(s().pinnedTabs).toEqual([]);
   expect(s().tabs).toEqual(["D", "C", "A", "B"]);
 });
+
+test("deleting another transcript leaves the lines you have selected alone", () => {
+  const s = () => useStore.getState();
+  const lines = [1, 2, 3].map((id) => ({ id, ts: "", speaker: "P", text: `line ${id}` }));
+  useStore.setState({ transcripts: { A: { lines }, B: { lines } }, tabs: ["A", "B"], active: "A", savedSelections: {} });
+  s().startSelection(1);
+  s().setActive("B"); s().setActive("A"); // parks A's selection as it was
+  s().startSelection(3);
+  s().deleteTranscript("B");
+  // the parked copy (line 1) used to come back: the next digit key coded it
+  expect([...s().selection.lines]).toEqual([3]);
+});

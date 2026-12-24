@@ -1966,7 +1966,8 @@ export const useStore = create<State>()(
           summaries, studyBrief, substBrief, video, savedSelections: saved,
           tabs, pinnedTabs: s.pinnedTabs.filter((p) => p !== pid),
           active,
-          selection: s.selection.pid === pid ? emptySel() : (saved[active] ?? s.selection),
+          // the parked copy is for the tab being opened; the one you are on has its live selection
+          selection: active !== s.active ? saved[active] ?? emptySel() : s.selection.pid === pid ? emptySel() : s.selection,
           ui: { ...s.ui, speakerFocus },
           undoStack: [], redoStack: [],
         });
