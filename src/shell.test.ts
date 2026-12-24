@@ -8,11 +8,13 @@ import { expect, test } from "vitest";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
-test("a reading position is only recorded once the top headroom has its real height", () => {
+test("the top headroom is only recorded as a reading position once it has its real height", () => {
   // opening another project recorded virtua's 40px estimate as "in the headroom",
-  // and the transcript then opened on a blank screen
+  // and the transcript then opened on a blank screen. Only the headroom (index 0)
+  // waits: asked of every row, a window resized or text enlarged further down
+  // stopped the position being recorded at all, and a reload went to an old place
   expect(src("./components/TranscriptView.tsx"))
-    .toMatch(/positioned\.has\(active\) && !positioning\.current && Math\.abs\(v\.getItemOffset\(1\) - \(pad \?\? 0\)\) < 2/);
+    .toMatch(/positioned\.has\(active\) && !positioning\.current\s+&& \(index > 0 \|\| Math\.abs\(v\.getItemOffset\(1\) - \(pad \?\? 0\)\) < 2\)/);
 });
 
 test("a coder name typed in Settings signs the work however the dialog closes", () => {
