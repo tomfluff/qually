@@ -23,6 +23,12 @@ import { useDialogFocus } from "../useDialogFocus";
 import { GAP, widthFor } from "./CommandPalette"; // the palette's sizing — one anchored-card family
 const chromeFor = (fs: number) => Math.round(fs * 14.5); // hint + note + meta row + button
 
+/** The time to save. The field shows whole seconds; a time nobody retyped keeps
+    the exact one behind it, or fixing a word in a note recorded at 2:09.5 moved
+    it to 2:10, past the line that starts there. */
+export const eventSec = (typed: string, shown: string, exact: number): number | null =>
+  typed === shown ? exact : typed.trim() ? tsToSec(typed) : null;
+
 export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onClose }: {
   pid: string;
   defaultT: number;                // transcript-clock seconds (prefill for a NEW event)
@@ -41,7 +47,9 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
   // the same setting that places the code palette (Settings → Coding → Popup
   // cards): "auto" anchors this card to its row/dock, "centered" always centers
   const palettePos = useStore((s) => s.ui.palettePos);
-  const [time, setTime] = useState(fmtLike(marker ? marker.t - offset : defaultT, tsSample));
+  const [exact] = useState(marker ? marker.t - offset : defaultT);
+  const shown = fmtLike(exact, tsSample);
+  const [time, setTime] = useState(shown);
   const [type, setType] = useState(marker ? markerKey(marker) : "");
   const [text, setText] = useState(marker?.label ?? "");
   const [err, setErr] = useState<string | null>(null);
@@ -83,9 +91,9 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
   const anchored = pos !== null;
 
   const save = () => {
-    const sec = time.trim() ? tsToSec(time) : null;
+    const sec = eventSec(time, shown, exact);
     if (sec === null) { setErr("Time must look like 24:53 or 0:24:53."); return; }
-    if (marker) useStore.getState().updateMarker(marker.mid, { t: sec + offset, code: type, label: text });
+    if (marker) useStore.getState().updateMarker(marker.mid, { t: time === shown ? marker.t : sec + offset, code: type, label: text });
     else useStore.getState().addMarker(pid, { t: sec + offset, code: type, label: text });
     onClose();
   };

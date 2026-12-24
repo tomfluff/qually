@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LineEditor } from "./components/TranscriptView";
+import { eventSec } from "./components/AddEventModal";
+import { anchorMarkers, fmtLike, type Marker } from "./markers";
 import { viewLines } from "./lineText";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -32,4 +34,15 @@ test("Ctrl+C copies the selected lines in the language being read", () => {
 
 test("the event type menu is kept on screen, and again when it grows into the rename form", () => {
   expect(src("./components/EventList.tsx")).toMatch(/useClampToViewport\(ref, \[x, y, renaming, fs\]\)/);
+});
+
+test("saving an event whose time was not retyped leaves it on the same side of its line", () => {
+  const lines = [{ id: 1, ts: "02:04", speaker: "R", text: "a" }, { id: 2, ts: "02:10", speaker: "R", text: "b" }];
+  const above = (t: number) => [...anchorMarkers([{ mid: 1, t } as Marker], lines, 0).before.keys()];
+  const shown = fmtLike(129.5, "02:04");
+  expect(above(129.5)).toEqual([2]);
+  expect(above(eventSec(shown, shown, 129.5)!)).toEqual([2]);
+  expect(eventSec("02:20", shown, 129.5)).toBe(140); // a retyped one is what was typed
+  expect(eventSec("  ", shown, 129.5)).toBeNull();
+  expect(eventSec("abc", shown, 129.5)).toBeNull();
 });
