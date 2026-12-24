@@ -291,7 +291,7 @@ export function App() {
         return;
       }
       const t = e.target as HTMLElement;
-      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
+      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
       // A dialog or popover owns the keyboard while it's up. Without this, arrows and
       // digit hotkeys reached through an open Help modal or segment popover and moved
       // the selection — or applied a code — on the transcript underneath it. Checked

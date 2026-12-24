@@ -55,3 +55,9 @@ test("E and M reach the selected line from anywhere on the page, not only the li
   // after the guards that keep it out of fields and open dialogs
   expect(onWindow).toMatch(/overlayOpen\(\)[\s\S]*selectionKey\.current\(e\)/);
 });
+
+test("a dropdown keeps its own keys: choosing a speaker by typing must not code a line", () => {
+  const typing = /if \(t\.tagName === "INPUT" \|\| t\.tagName === "TEXTAREA" \|\| t\.tagName === "SELECT"\) return;/;
+  expect(src("./App.tsx")).toMatch(typing);
+  expect(src("./components/TranscriptView.tsx")).toMatch(typing);
+});

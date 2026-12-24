@@ -1001,7 +1001,7 @@ export function TranscriptView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
+      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
       // a key some owner already handled, or one pressed inside an overlay (a
       // long "Merge into" list scrolls on PageDown), is not the transcript's:
       // paging the list behind an open menu moved the page out from under it
