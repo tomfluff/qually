@@ -108,7 +108,8 @@ export function AboutButton() {
                   All optional and <b>off by default</b>. Nothing reaches a model until you add your own
                   OpenAI key in <b>Settings → AI</b> and approve that particular run: every one opens a gate
                   showing the lines it would send, with names you listed replaced first, the number of
-                  substitutions, and a cost estimate. Every request is written to the AI log — including one
+                  substitutions, and a cost estimate. Code names, section labels and the [terms] of a
+                  contextualize brief are sent as written, so keep names out of them. Every request is written to the AI log — including one
                   you stopped or that failed, because the material had already left. Nothing an AI proposes
                   counts as your analysis until you accept it.
                 </p>
