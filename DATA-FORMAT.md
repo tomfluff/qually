@@ -1,7 +1,7 @@
 # QuAlly — Transcript format & import
 
-This mirrors the in-app **Transcript format & import** modal (the *File format*
-button in the toolbar). Keep the two in sync — the prompt below is duplicated in
+The longer version of the in-app **File format** page (the button in the
+toolbar). Keep the facts in sync — the prompt below is duplicated in
 `src/components/DataFormatButton.tsx`.
 
 ## The CSV format
@@ -39,10 +39,10 @@ line_id,timestamp,end_timestamp,speaker,text,text_en,codes
 
 Markers and field notes captured *while the session ran* — hotkey presses, break
 flags, free-text observations — import as their own CSV, **per transcript**, from
-the tab's right-click menu → *Load events…*. It attaches to the tab you clicked,
+the tab's right-click menu → *Import events…*. It attaches to the tab you clicked,
 so a recorder's file is never guessed onto the wrong participant.
 
-*Export session events* writes **every** transcript's events to one file, so each
+*Export → Events* writes **every** transcript's events to one file, so each
 row names its own transcript in a `pid` column. Re-importing that file onto a tab
 loads only the rows belonging to it and reports the rest as "belong to other
 transcripts" — the round trip is a no-op however many transcripts are open. A
@@ -63,7 +63,7 @@ The format is deliberately loose. Only two things are required, an `event` colum
 | `pid` | Which transcript the row belongs to. Written by the app's own export; optional on a recorder's file, where the drop target decides. |
 
 Every other column (`epoch_ms`, `session`, `local_time`, whatever your recorder
-writes) is kept verbatim and written back out by *Export session events*.
+writes) is kept verbatim and written back out by *Export → Events*.
 
 Times are read on the **video** clock, so events follow the offset set in the
 video dock: correcting the offset re-places every event rather than stranding it.

@@ -45,6 +45,7 @@
   padding:0 4px; font-size:.9em; }
 .about-keys { width:100%; border-collapse:collapse; }
 .about-keys td { padding:4px 8px 4px 0; vertical-align:top; line-height:1.4; }
+.about-keys th { text-align:left; padding:10px 0 2px; }
 .about-keys td:first-child { white-space:nowrap; width:1%; }
 .about-keys kbd { display:inline-block; background:var(--panel); border:1px solid var(--line);
   border-bottom-width:2px; border-radius:5px; padding:1px 6px; font:inherit; font-size:.82em; color:var(--fg); }

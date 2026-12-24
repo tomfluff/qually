@@ -83,7 +83,7 @@ export function DataFormatButton() {
 
   return (
     <>
-      <button className="btn dfbtn" title="Transcript format & import guide" onClick={() => setOpen(true)}>
+      <button className="btn dfbtn" title="What files work, and how to convert yours" onClick={() => setOpen(true)}>
         <Icon name="file-text" size={15} /> <span className="blabel">File format</span>
       </button>
       {open && (
@@ -91,69 +91,61 @@ export function DataFormatButton() {
           <div className="about" ref={dialogRef} role="dialog" aria-modal="true"
             aria-labelledby="data-format-title" onMouseDown={(e) => e.stopPropagation()}>
             <div className="about-head">
-              <h2 id="data-format-title">Transcript format &amp; import</h2>
+              <h2 id="data-format-title">File format</h2>
               <button className="btn iconbtn" onClick={() => setOpen(false)} title="Close (Esc)"><Icon name="x" size={16} /></button>
             </div>
             <p className="about-lede">
-              Transcripts import as CSV. The easiest path: use the AI prompt below to convert
-              whatever you have into the right shape, then <b>Import</b> it.
+              QuAlly reads transcripts as CSV, one row per line. No CSV? Use the prompt below to convert what you have.
             </p>
 
             <div className="about-body nicescroll">
               <section>
-                <h3>The CSV format</h3>
-                <p>One row per line. Columns (header row required):</p>
-                <table className="fmt-table">
-                  <tbody>
-                    <tr><td><code>line_id</code></td><td>Whole numbers, unique within the file. Gaps are fine and order does not matter — rows are sorted by this. <b>Required.</b></td></tr>
-                    <tr><td><code>timestamp</code></td><td>Line start time, <code>H:MM:SS</code> or <code>MM:SS</code> (milliseconds ignored). Powers the play-from-here chip. Optional.</td></tr>
-                    <tr><td><code>end_timestamp</code></td><td>Line end time, same shape. Makes the merge-by-pause gap exact (otherwise it's estimated from the text's length). Optional.</td></tr>
-                    <tr><td><code>speaker</code></td><td>Any consistent label, reused per speaker — a full name is fine, it needn't be short. Optional (defaults to <code>P</code>).</td></tr>
-                    <tr><td><code>text</code></td><td>The spoken text for that line. <b>Required.</b></td></tr>
-                    <tr><td><code>text_en</code></td><td>An English translation of that line. With one, the transcript can be read in either language (the ⚙ button at its bottom right, or right-click its tab), and what you read is also what a code quotes, what an export writes and what the AI is sent. Per line: leave it empty and that line stays as it was spoken. Optional.</td></tr>
-                    <tr><td><code>codes</code></td><td>Pre-existing codes, <code>;</code>-separated, or empty. Loaded as segments. Optional.</td></tr>
-                  </tbody>
-                </table>
-                <p className="fmt-note">Real CSV: any <code>text</code> with a comma, quote or newline must be double-quoted. Let the prompt below write it.</p>
-                <p className="fmt-note">Rows labelled exactly <code>R</code>, <code>I</code>, <code>Int</code>, <code>Interviewer</code>, <code>Researcher</code>, <code>Moderator</code>, <code>Facilitator</code> (or <code>R1</code>, <code>R2</code>…) are dimmed as the interviewer's. A guess; change it per speaker in <b>Settings → Speakers</b>.</p>
-                <button className="btn" onClick={downloadExample}>Download example-transcript.csv</button>
-              </section>
-
-              <section>
-                <h3>Session events (optional)</h3>
-                <p>A separate CSV of markers and field notes recorded while the session ran.
-                  Load it from the <b>transcript tab's right-click menu → Load events…</b>, so it
-                  attaches to the participant you picked rather than to a guess from the filename.</p>
-                <p className="fmt-note">Two things are needed: an <code>event</code> column and a time
-                  (<code>video_time_s</code>, <code>rec_offset_s</code> or <code>video_time_hms</code>).
-                  Put the note itself in <code>label</code>. A <code>code</code> column groups and colours
-                  them. Other columns are kept and written back on export.</p>
-                <p className="fmt-note">Times are on the <b>video</b> clock, so events follow the dock's
-                  offset. Each appears as a row in the transcript, in the sidebar's <b>Events</b> list,
-                  and as a coloured tick on the minimap. Double-click to edit, right-click to recolour
-                  its type. Add one by hand with <kbd>E</kbd>, or right-click a line.</p>
-              </section>
-
-              <section>
-                <h3>Working with your data</h3>
-                <ul>
-                  <li><b>Autosave:</b> everything (transcripts, codes, segments) is saved in this browser automatically — no accounts, no server.</li>
-                  <li><b>Back up / hand off:</b> <b>Export → Project (.qually.json)</b> writes the whole project, except the video or audio. Do this regularly — clearing the browser's site data wipes the local copy. <code>coded-segments.csv</code> is not a backup: it holds only the coding.</li>
-                  <li><b>Round-trip:</b> re-importing an exported <code>coded-segments.csv</code> (with the transcripts) restores the segments; imported rows for transcripts you haven't loaded pass through untouched on the next export.</li>
-                  <li><b>Decision record:</b> <code>decisions.csv</code> lists each recorded codebook change and proposal disposition. Its <code>count</code> column is the number of codings, sections or excerpts affected, according to the row's <code>kind</code>.</li>
-                  <li><b>Multiple transcripts:</b> import several CSVs — each becomes a tab; the Codebook tab reads codes across all of them.</li>
-                </ul>
-              </section>
-
-              <section>
-                <h3>Convert any transcript with AI</h3>
-                <p>Paste this into ChatGPT or Claude, add a sample of your transcript where noted, run the Python script it gives you, then import the resulting <code>transcript.csv</code>.</p>
+                <h3>Convert a transcript with AI</h3>
+                <p>Paste this into ChatGPT or Claude and add a sample of your transcript. Run the script it gives you, then import the CSV.</p>
                 <div className="aiprompt-wrap">
                   <button className="btn copyprompt" onClick={copyPrompt}>
                     <Icon name="copy" size={14} /> {copied ? "Copied!" : "Copy prompt"}
                   </button>
                   <pre className="aiprompt nicescroll">{AI_PROMPT}</pre>
                 </div>
+              </section>
+
+              <section>
+                <h3>Columns</h3>
+                <p>The first row holds the column names.</p>
+                <table className="fmt-table">
+                  <tbody>
+                    <tr><td><code>line_id</code></td><td><b>Required.</b> A whole number, different on every row. Gaps are fine. Lines are sorted by it.</td></tr>
+                    <tr><td><code>text</code></td><td><b>Required.</b> What was said.</td></tr>
+                    <tr><td><code>speaker</code></td><td>A name or label, the same each time.</td></tr>
+                    <tr><td><code>timestamp</code></td><td>Start time, <code>H:MM:SS</code> or <code>MM:SS</code>. Lets you play from a line.</td></tr>
+                    <tr><td><code>end_timestamp</code></td><td>End time. Makes merging by pause exact.</td></tr>
+                    <tr><td><code>text_en</code></td><td>An English translation. You can then switch languages.</td></tr>
+                    <tr><td><code>codes</code></td><td>Codes you already have, separated by <code>;</code>.</td></tr>
+                  </tbody>
+                </table>
+                <p className="fmt-note">Put quotes around any text that has a comma, quote or line break.</p>
+                <p className="fmt-note">Speakers named <code>R</code>, <code>I</code>, <code>Int</code>, <code>Interviewer</code>, <code>Researcher</code>, <code>Moderator</code> or <code>Facilitator</code> (or <code>R1</code>, <code>R2</code>…) are dimmed. Change this in <b>Settings → Speakers</b>.</p>
+                <button className="btn" onClick={downloadExample}>Download example-transcript.csv</button>
+              </section>
+
+              <section>
+                <h3>Events (optional)</h3>
+                <p>Notes and markers recorded during the session, in their own CSV. Right-click the
+                  transcript's tab and choose <b>Import events…</b></p>
+                <p className="fmt-note">It needs an <code>event</code> column and a time on the video
+                  clock: <code>video_time_s</code>, <code>rec_offset_s</code> or <code>video_time_hms</code>.
+                  Put the note in <code>label</code>. <code>code</code> groups and colours events. Other
+                  columns are kept and exported again.</p>
+              </section>
+
+              <section>
+                <h3>Keeping your work safe</h3>
+                <ul>
+                  <li>Everything is saved in this browser. Clearing its data deletes it.</li>
+                  <li><b>Export → Project</b> is your backup. It holds everything except video and audio.</li>
+                  <li><code>coded-segments.csv</code> holds only the coding. You can import it again if the same transcripts are loaded.</li>
+                </ul>
               </section>
             </div>
           </div>
