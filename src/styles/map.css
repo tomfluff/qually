@@ -13,8 +13,14 @@
   position:absolute; top:10px; left:12px; z-index:6;
   display:flex; align-items:center; gap:6px;
   padding:5px 8px; border:1px solid var(--line); border-radius:10px;
-  background:var(--panel); box-shadow:0 4px 14px rgba(0,0,0,.22); }
+  background:var(--panel); box-shadow:0 4px 14px rgba(0,0,0,.22);
+  /* in a narrow window the view's own actions (after the second divider)
+     shorten their labels; without a limit the last one ran off the edge */
+  max-width:calc(100% - 24px); box-sizing:border-box; }
 .mapBar > .btn { flex:0 0 auto; }
+.mapBar > .mapBarDivider ~ .mapBarDivider ~ .btn { flex:0 1 auto; min-width:var(--ctl-h); overflow:hidden; }
+.mapBar > .btn > .blabel { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.mapBar > .btn > :not(.blabel) { flex:none; }
 
 /* one height for every control, and labels get room to breathe — the pill
    reads as one instrument, not a pile of differently-sized buttons */

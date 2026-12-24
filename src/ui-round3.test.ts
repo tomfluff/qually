@@ -185,3 +185,7 @@ test("a new group from a selection gets a number no group already has", () => {
 test("comparing on the map falls back to every dimension when the ticked ones are gone", () => {
   expect(code("./components/CodeMapView.tsx")).toContain("return on.length ? on : allDims;");
 });
+
+test("the map's bar stays inside a narrow window, so its last button is in reach", () => {
+  expect(src("./styles/map.css")).toMatch(/\.mapBar \{[^}]*max-width:calc\(100% - 24px\)/);
+});
