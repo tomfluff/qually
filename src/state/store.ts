@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
-import { FIRST_KEY, activeKey, markHydrated, projectStorage, setOnSaveResult } from "./persistence";
+import { FIRST_KEY, activeKey, markHydrated, markLoaded, projectStorage, setOnOvertaken, setOnSaveResult, setWorkOf } from "./persistence";
 import { parseCSV, toCSV } from "../contract/csv";
 import { collapseRuns, formatSegRef, norm, type CodedLine } from "../contract/segments";
 import { excerptOf, RESEARCHER } from "../contract/excerpt";
@@ -668,6 +668,7 @@ export interface State {
   pendingSegUpdates: SegUpdate[];  // status/notes overwrites awaiting consent
   pendingImportSign: { sids: number[] } | null; // just-imported (default) rows: "whose are these?"
   pendingCoderAsk: boolean; // a transcript is loaded but the coder is still (default): "who's coding?"
+  overtaken: boolean; // another tab saved this project since: this one no longer saves (persistence.ts)
   saveFailed: boolean; // browser persistence write failed — autosave is NOT happening
 
   importFiles: (files: FileList | File[]) => Promise<void>;
@@ -1476,7 +1477,7 @@ export const useStore = create<State>()(
       selection: emptySel(), savedSelections: {}, undoStack: [], redoStack: [], selRun: false, nextSid: 1, nextMid: 1, jump: null, paletteOpen: false, eventAt: null, formatOpen: false,
       answers: [], nextAid: 1,
       search: NO_SEARCH,
-      pendingImports: [], pendingProject: null, pendingSegUpdates: [], pendingImportSign: null, pendingCoderAsk: false, saveFailed: false,
+      pendingImports: [], pendingProject: null, pendingSegUpdates: [], pendingImportSign: null, pendingCoderAsk: false, saveFailed: false, overtaken: false,
 
       newProject: (name = "") => {
         // a project cleared in place (no saving, so no other key) takes its
@@ -1505,6 +1506,7 @@ export const useStore = create<State>()(
         const next = { ...s, ...blank, ...p, ui: { ...blank.ui, ...own } } as State;
         migrateState(next);
         set(next);
+        markLoaded(next);
         projectSwapped();
         logInterrupted();
       },
@@ -4155,7 +4157,7 @@ export const useStore = create<State>()(
         // hydration, or a fresh workspace would never save at all
         markHydrated();
         scrollFor(activeKey()); // the project that opened brings its own reading positions
-        if (s) migrateState(s);
+        if (s) { migrateState(s); markLoaded(s); }
         // after create() returns: a synchronous storage hydrates inside it,
         // before useStore exists
         queueMicrotask(logInterrupted);
@@ -4225,6 +4227,13 @@ export function logRunDecision(kind: RunDecisionKind,
     ...(moved !== undefined ? { moved } : {}), ...(pid ? { pid } : {}),
   });
 }
+
+// What another tab's copy can be behind on: everything saved, less which views
+// and tabs are open and the personal half of ui.
+setWorkOf((state: Partial<State>) => {
+  const { active: _a, tabs: _t, pinnedTabs: _p, ui, ...work } = useStore.persist.getOptions().partialize!(state as State);
+  return [...Object.values(work), ui?.speakerColors, ui?.speakerWeight, ui?.markerColors, ui?.stretchColors];
+});
 
 // Bring a persisted state written by any older build into today's shape.
 // Boot's hydration and a project switch (loadProjectState) both pass through
@@ -4332,6 +4341,7 @@ function migrateState(s: State) {
 
 // Save health → the App's autosave-failing banner. Deferred a microtask so the
 // flag's own persist attempt can't recurse into the write path mid-flush.
+setOnOvertaken(() => useStore.setState({ overtaken: true }));
 setOnSaveResult((ok) => {
   const failed = !ok;
   if (useStore.getState().saveFailed === failed) return;

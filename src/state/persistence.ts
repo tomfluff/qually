@@ -188,6 +188,38 @@ let pending: { key: string; value: unknown } | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 const FLUSH_MS = 500;
 
+// ── one project, two tabs ─────────────────────────────────────────────────
+// Each tab saves the WHOLE project from its own memory, so the last tab to save
+// anything (a click on another view is enough) put its older copy over the
+// other's work, and nobody was told. Every save names its project in one
+// localStorage entry; the browser hands that to the OTHER tabs as a storage
+// event, and a tab holding the same project stops saving, for good: its copy is
+// behind, and only a reload brings it up to date.
+const SAVED = "qually-saved";
+const announceSave = (key: string) => {
+  // the time makes every value new: an unchanged one raises no event
+  try { localStorage.setItem(SAVED, `${key}|${Date.now()}|${Math.random()}`); } catch { /* storage off: no word to pass on */ }
+};
+// Only a save that CHANGES the project counts. Opening a second tab saves too,
+// and so does looking around in it: those carry the same work, so the first tab
+// is not behind and keeps saving. The store says which fields are the work; they
+// are replaced, never edited in place, so comparing them is comparing references.
+let workOf: (state: unknown) => unknown[] = (state) => [state];
+export const setWorkOf = (fn: (state: never) => unknown[]) => { workOf = fn as typeof workOf; };
+let known: unknown[] = []; // the work as last loaded or saved here
+/** the project as just loaded: what is on disk, so not a change */
+export const markLoaded = (state: unknown) => { known = workOf(state); };
+let onOvertaken: () => void = () => {};
+export const setOnOvertaken = (fn: () => void) => { onOvertaken = fn; };
+export const savedElsewhere = (mark: string | null) => {
+  if (!hydrated || mark?.split("|")[0] !== index.active) return;
+  pending = null; // built on the older copy: it must not land either
+  stopSaving();
+  onOvertaken();
+};
+if (typeof window !== "undefined")
+  window.addEventListener("storage", (e) => { if (e.key === SAVED) savedElsewhere(e.newValue); });
+
 let lastSave: Promise<void> = Promise.resolve(); // the newest envelope write
 const flush = () => {
   if (timer) { clearTimeout(timer); timer = null; }
@@ -196,6 +228,9 @@ const flush = () => {
   pending = null;
   index.meta[key] = metaOf(value);
   lastSave = idbWrite([[key, value], [INDEX, index]]);
+  const work = workOf((value as { state?: unknown } | null)?.state);
+  if (work.length !== known.length || work.some((x, i) => x !== known[i])) announceSave(key);
+  known = work;
   lastSave.then(() => onSaveResult(true), () => onSaveResult(false));
 };
 /** Write the open project now and see it land. An envelope is a whole
@@ -252,6 +287,7 @@ export const dropRawState = async (key: string): Promise<void> => {
   // the legacy copy (all there is when its migration never landed) goes only
   // once the delete has.
   await idbWrite([], [key]);
+  announceSave(key); // a tab still holding it would bring it back
   dropLegacy();
   delete index.meta[key];
   // best effort: a stale entry for a gone key shows nowhere (the list comes

@@ -73,7 +73,10 @@ use for the Projects menu; the list itself is derived from the envelope keys pre
 so a lost index cannot hide a project. Writes are throttled and flushed when the page
 is hidden or unloaded. Moving between projects (`src/state/projects.ts`) saves the
 project being left under its own key, points autosave at the next and swaps the store
-in one synchronous step, one move at a time. If IndexedDB is unavailable, the adapter
+in one synchronous step, one move at a time. With one project open in two tabs, the
+first save that changes it (not a change of view) tells the other tab through a
+localStorage entry (`qually-saved`); that tab stops saving and asks for a reload, since
+every save writes the whole project and its older copy would replace the newer. If IndexedDB is unavailable, the adapter
 falls back to localStorage with a single project; localStorage is also the one-time
 migration source for builds that predate IndexedDB and the synchronous storage used
 by tests.

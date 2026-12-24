@@ -456,7 +456,8 @@ export function App() {
 // profile): everything coded from this moment on exists only in memory. This
 // must out-shout everything else.
 function SaveWarning() {
-  const saveFailed = useStore((s) => s.saveFailed);
+  const overtaken = useStore((s) => s.overtaken);
+  const saveFailed = useStore((s) => s.saveFailed) || overtaken;
   // dismissible, but it re-arms: if saves recover and then fail AGAIN, that is a
   // new emergency, not the one that was already acknowledged
   const [dismissed, setDismissed] = useState(false);
@@ -469,8 +470,12 @@ function SaveWarning() {
   return (
     <div className="savewarn" role="alert">
       <Icon name="alert-triangle" size={16} />
-      <span><b>Autosave is failing</b> — the browser is refusing to store the project. Nothing
-        saves until it recovers. Export your project now, so this session's work is safe.</span>
+      {overtaken
+        ? <span><b>This project changed in another tab</b>, so this tab has stopped saving. Reload to get
+          the latest. Export first if you changed something here that you want to keep.</span>
+        : <span><b>Autosave is failing</b> — the browser is refusing to store the project. Nothing
+          saves until it recovers. Export your project now, so this session's work is safe.</span>}
+      {overtaken && <button className="btn primary" onClick={() => location.reload()}>Reload</button>}
       <button className="btn" onClick={exportProject}>Export project</button>
       <button className="btn iconbtn" onClick={() => setDismissed(true)} title="Dismiss — saving is still broken"
         aria-label="Dismiss warning"><Icon name="x" size={14} /></button>

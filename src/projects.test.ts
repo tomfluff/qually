@@ -861,3 +861,29 @@ it("a request cut off by a reload is logged at boot, its mark outlives a boot th
   expect(interrupted(app)).toHaveLength(1);
   expect(ls.has("qually-ai-inflight")).toBe(false);
 });
+
+it("a tab whose project another tab has saved since stops saving over it, and says so", async () => {
+  vi.useFakeTimers();
+  const data = new Map<string, unknown>([[FIRST, envelope("Study", "P")]]);
+  const ls = new Map<string, string>();
+  const t = await boot(data, undefined, ls);
+  t.s().setActive("browse"); // looking around is saved, but puts no other tab behind
+  await vi.advanceTimersByTimeAsync(600);
+  expect((data.get(FIRST) as { state: { active: string } }).state.active).toBe("browse");
+  expect(ls.has("qually-saved")).toBe(false);
+  t.s().setProjectNotes("mine");
+  await vi.advanceTimersByTimeAsync(600);
+  // each save leaves the mark other tabs hear about, naming the project
+  const mark = ls.get("qually-saved")!;
+  expect(mark.startsWith(`${FIRST}|`)).toBe(true);
+  t.savedElsewhere(`${FIRST}:other|1`); // another project's: nothing to do with this tab
+  expect(t.s().overtaken).toBe(false);
+  // the other tab saves this project, with an edit of this tab's still queued
+  t.s().setProjectNotes("mine, stale");
+  data.set(FIRST, envelope("Study, as the other tab left it", "P"));
+  t.savedElsewhere(mark);
+  t.s().setProjectNotes("mine, staler");
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(nameAt(data, FIRST)).toBe("Study, as the other tab left it");
+  expect(t.s().overtaken).toBe(true);
+});
