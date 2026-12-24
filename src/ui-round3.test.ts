@@ -10,6 +10,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { useStore } from "./state/store";
 import { collectNotices } from "./notices";
 import { hashLine } from "./ai/flag";
+// not inside a test: loading the views takes seconds on a busy machine, and
+// there it would count against the test's own time limit
+import { draftFlags } from "./components/AssistView";
+import { TellApartModal } from "./components/TellApartModal";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const code = (p: string) => src(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -50,8 +54,7 @@ test("Accept all leaves a draft that is open in its editor", () => {
   expect(view).toMatch(/draftWaiting\(codebook\[c\]\) && !inEdit\.has\(c\)/);
 });
 
-test("Accept all asks about a draft whose definition was cleared since it was drafted", async () => {
-  const { draftFlags } = await import("./components/AssistView");
+test("Accept all asks about a draft whose definition was cleared since it was drafted", () => {
   const draft = (prev: string) => ({ text: "new", prev, status: "waiting" as const, model: "", modelName: "", at: "" });
   const book = {
     cleared: { def: "", color: "", status: "", defDraft: draft("what I wrote") },
@@ -63,8 +66,7 @@ test("Accept all asks about a draft whose definition was cleared since it was dr
 
 // Accepting a pair renamed onto a name another code holds also folds that
 // code in: the dialog says so on the button that does it
-test("What separates these two names a third code the merge would fold in", async () => {
-  const { TellApartModal } = await import("./components/TellApartModal");
+test("What separates these two names a third code the merge would fold in", () => {
   // useDialogFocus asks whether focus is on an element; on the server nothing is
   (globalThis as { HTMLElement?: unknown }).HTMLElement ??= class {};
   const initial = useStore.getInitialState();
