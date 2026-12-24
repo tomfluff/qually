@@ -117,7 +117,7 @@ html[data-search-tall] .backtosel .retlbl { display:none; }
    fields: the arrow is the panel text + 2px wide with 16px of padding, 6px in,
    plus 4px of air before the bar. */
 html[data-search-tall] #content:has(.backtosel) .searchbar {
-  width:min(500px, calc(100% - var(--mm-w) - var(--panel-fs, 13px) - 44px)); }
+  width:min(640px, calc(100% - var(--mm-w) - var(--panel-fs, 13px) - 44px)); }
 /* …and if the bar reaches the hotbar too (568x320), the hotbar steps aside
    while it does: it covered the bar's Replace row. Its digit keys still code. */
 html[data-search-over-hotbar] .hotbar { visibility:hidden; }
