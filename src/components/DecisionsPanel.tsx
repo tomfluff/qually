@@ -30,7 +30,9 @@ const KIND_LABEL: Record<Decision["kind"], string> = {
   "reject-mark": "rejected mark",
 };
 export const decisionKindLabel = (d: Decision) => KIND_LABEL[d.kind] ?? d.kind;
-export const decisionRowKey = (d: Decision) => `${d.at}:${d.kind}`;
+/** `n`: the row's place counted from the oldest. A batch logs several rows of one
+    kind in one millisecond, so the time and kind alone are not a key. */
+export const decisionRowKey = (d: Decision, n: number) => `${n}:${d.at}:${d.kind}`;
 // where the idea came from — never who performed it. Every row is your decision.
 const SOURCE_LABEL: Record<Decision["source"], string> = {
   you: "your call", wording: "matched on wording", ai: "AI proposal",
@@ -253,8 +255,8 @@ export function DecisionsList() {
         <p>{para}</p>
       </div>
       <ol className="dvList">
-        {rows.map((d) => (
-          <li key={decisionRowKey(d)} className={"dvRow" + (d.undone ? " undone" : "")}>
+        {rows.map((d, i) => (
+          <li key={decisionRowKey(d, rows.length - i)} className={"dvRow" + (d.undone ? " undone" : "")}>
             <span className={"dvKind " + d.kind}>{decisionKindLabel(d)}</span>
             <div className="dvBody">
               <div className={"dvCodes" + (decisionCodesAreAFold(d) ? "" : " list")}>

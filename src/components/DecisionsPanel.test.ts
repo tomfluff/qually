@@ -25,9 +25,16 @@ describe("Decisions panel code links", () => {
     const section = { ...row("discard-section"), at: "2026-08-26T00:01:00.000Z" };
     expect(decisionKindLabel(coding)).toBe("discarded");
     expect(decisionKindLabel(section)).toBe("discarded");
-    const keys = [coding, section].map(decisionRowKey);
-    expect([section, coding].map(decisionRowKey)).toEqual([...keys].reverse());
+    const keys = [coding, section].map((d, n) => decisionRowKey(d, n));
+    expect([decisionRowKey(section, 1), decisionRowKey(coding, 0)]).toEqual([...keys].reverse());
     expect(keys.every((key) => key.includes("2026-08-26") && key.includes("discard-"))).toBe(true);
+  });
+
+  // Accept all writes a row per definition in one millisecond: shared keys made
+  // React leave stale rows behind, and the list grew on every Ctrl+Z
+  it("gives rows logged in the same instant keys of their own", () => {
+    const batch = ["a", "b", "c"].map((c) => ({ ...row("accept-definition"), codes: [c] }));
+    expect(new Set(batch.map((d, n) => decisionRowKey(d, n))).size).toBe(3);
   });
 
   it("shows an unknown persisted kind verbatim instead of an empty chip", () => {
