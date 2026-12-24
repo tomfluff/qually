@@ -293,7 +293,7 @@ export function GroundModal({ initial, onClose }: {
                   <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: todo.map((t) => t.code) }]} />
                   {model.id.includes("luna") && (
                     <div className="settings-note" style={{ marginTop: 6 }}>
-                      <b>Terra</b> (Settings → AI) usually reads coded excerpts better than Luna.
+                      <b>Terra</b> usually reads coded excerpts better than Luna. Pick it above.
                     </div>
                   )}
                 </>
