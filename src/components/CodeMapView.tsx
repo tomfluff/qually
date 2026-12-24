@@ -327,15 +327,20 @@ const LOOSE = "\u0000loose";
 // the box React Flow measures. Fitted evenly, the first capsule's verdict sat
 // under the bar.
 const FIT = { padding: { top: "100px", x: 0.15, bottom: 0.15 } } as const;
-// The revision plan stands on the canvas too, at whichever side it was dragged
-// to: a fit leaves that side to it, or the first group lands underneath.
+// The revision plan stands on the canvas too, in whichever top corner it was
+// dragged to, so a fit goes beside it or under it: whichever shows `box` (what is
+// being fitted) larger. Always beside shrank the codes until the groups' names,
+// which do not shrink, ran into each other in a 1000px window.
 // Nothing when there is no plan, or it is folded into the room FIT keeps on top.
-const besidePlan = (canvas: HTMLElement | null) => {
+const besidePlan = (canvas: HTMLElement | null, box: { width: number; height: number }) => {
   const plan = canvas?.querySelector(".mapPlan")?.getBoundingClientRect(), c = canvas?.getBoundingClientRect();
   if (!plan || !c || plan.bottom < c.top + 100) return {};
-  const px = (n: number) => `${Math.round(n) + 24}px` as const;
-  return { padding: { ...FIT.padding, ...(plan.left + plan.right < c.left + c.right
-    ? { left: px(plan.right - c.left) } : { right: px(c.right - plan.left) }) } };
+  const onLeft = plan.left + plan.right < c.left + c.right;
+  const side = Math.round(onLeft ? plan.right - c.left : c.right - plan.left) + 24;
+  const top = Math.round(plan.bottom - c.top) + 42; // the caption's room, as FIT leaves under the bar
+  const zoom = (w: number, h: number) => Math.min(w / box.width, h / box.height, 1.1);
+  return { padding: { ...FIT.padding, ...(zoom(c.width, c.height - top) > zoom(c.width - side, c.height - 100)
+    ? { top: `${top}px` as const } : { [onLeft ? "left" : "right"]: `${side}px` as const }) } };
 };
 
 // Four targets, not a cycle: the old button stepped to "the next corner", so
@@ -1088,7 +1093,7 @@ function MapInner() {
   const setUi = useStore((s) => s.setUi);
   const mapPositions = useStore((s) => s.mapPositions);
   const mapIslandPos = useStore((s) => s.mapIslandPos);
-  const { setNodes: rfSetNodes, getNodes, getInternalNode, fitView, getZoom, getViewport, setViewport } = useReactFlow();
+  const { setNodes: rfSetNodes, getNodes, getNodesBounds, getInternalNode, fitView, getZoom, getViewport, setViewport } = useReactFlow();
   // menu state carries the selection it acts on, captured at open — the menu
   // needs no live subscription
   const [menu, setMenu] = useState<{ x: number; y: number; sel: string[];
@@ -2501,7 +2506,7 @@ function MapInner() {
         if (tries++ < 12) settleFrame.current = requestAnimationFrame(tick);
         return;
       }
-      void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1, ...besidePlan(canvasRef.current) });
+      void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1, ...besidePlan(canvasRef.current, getNodesBounds(live)) });
       // the chips inside also carry the selection, so the answer is legible
       // the moment the camera lands
       const pick = new Set(live.flatMap((n) =>
@@ -2511,7 +2516,7 @@ function MapInner() {
       else if (say) announce(say);
     };
     settleFrame.current = requestAnimationFrame(tick);
-  }, [getNodes, fitView, rfSetNodes]);
+  }, [getNodes, getNodesBounds, fitView, rfSetNodes]);
 
   // Switching view: keep the ZOOM. Every switch used to fitView, which on 178
   // codes lands near 20% where nothing is readable — the losing-your-place bug.
@@ -3239,7 +3244,7 @@ function MapInner() {
             onNodeContextMenu={onNodeContextMenu}
             onPaneContextMenu={onPaneContextMenu}>
             <Controls showInteractive={false} fitViewOptions={FIT}
-              onFitView={() => { void fitView({ ...FIT, ...besidePlan(canvasRef.current) }); }} />
+              onFitView={() => { void fitView({ ...FIT, ...besidePlan(canvasRef.current, getNodesBounds(getNodes())) }); }} />
             {/* the MiniMap re-scans the store on every write; unmounting it for
                 the duration of a box-drag costs one render at gesture start/end
                 instead of aggregate scans per membership change (codex consult) */}
@@ -3667,7 +3672,7 @@ function MapInner() {
                 }
                 if (slot && useStore.getState().resetMapLayout(slot)) {
                   earcon.settle();
-                  requestAnimationFrame(() => fitView({ duration: 200, ...FIT, ...besidePlan(canvasRef.current) }));
+                  requestAnimationFrame(() => fitView({ duration: 200, ...FIT, ...besidePlan(canvasRef.current, getNodesBounds(getNodes())) }));
                 }
               }}>Re-layout</button>
             <button className="btn" onClick={() => setConfirmRelayout(null)}>Cancel</button>
