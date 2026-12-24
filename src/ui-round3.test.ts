@@ -177,3 +177,7 @@ test("confirming a Japanese word while renaming a group on the map does not end 
   expect(code("./components/CodeMapView.tsx")
     .match(/if \(e\.nativeEvent\.isComposing\) return;.*\s*if \(e\.key === "Enter"\) \{ rename\(\); refocus\(\); \}/g)).toHaveLength(2);
 });
+
+test("a new group from a selection gets a number no group already has", () => {
+  expect(code("./components/CodeMapView.tsx")).toContain("while (codeGroups.some((g) => g.name === `Group ${n}`)) n++;");
+});

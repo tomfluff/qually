@@ -2670,7 +2670,10 @@ function MapInner() {
 
   const groupSelection = (sel: string[]) => {
     const cleaned = codeGroups.map((g) => ({ ...g, codes: g.codes.filter((c) => !sel.includes(c)) }));
-    setCodeGroups([...cleaned, { name: `Group ${codeGroups.length + 1}`, codes: sel }]);
+    // the count alone repeated a name once an earlier group was dissolved
+    let n = codeGroups.length + 1;
+    while (codeGroups.some((g) => g.name === `Group ${n}`)) n++;
+    setCodeGroups([...cleaned, { name: `Group ${n}`, codes: sel }]);
     setMenu(null);
   };
   // by-hand merge proposal: a new halo from the selection
