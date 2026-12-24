@@ -121,7 +121,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
           <>
             <AiBody busy={busy}>
               <p className="about-lede">
-                Proposes, from your codebook, {transient
+                Adds to the map at once, from your codebook, {transient
                   ? <>a handful of broad areas: shelves for finding your way around a long
                     codebook. A way of looking — saved with the project as the map's areas, but no
                     code is renamed, merged, or removed.</>

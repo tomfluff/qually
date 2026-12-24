@@ -50,8 +50,10 @@ support in particular is **not** there yet.
   near-duplicate codes to merge, mark up the shape of a session — which stretch is the
   warm-up, which the second task — against labels you declare yourself, and resolve
   “the first one” and “it” into the condition's name, written `[in brackets]` from terms
-  you name yourself. Every one is a
-  proposal — it applies nothing without your decision. Two of those runs work from a
+  you name yourself. Each waits
+  for your decision, except grounding: that is added at once, as are the themes and map
+  areas it can sort your codes into. Those change no code or coding, and one undo takes
+  them back. Two of those runs work from a
   CLOSED vocabulary and cannot step outside it: candidate codings use only codes already
   in your codebook, and sections use only the labels you declared in your brief. (The
   codebook consolidation pass is the exception, and says so: asked to merge or rename, it

@@ -211,7 +211,7 @@ export function GroundModal({ initial, onClose }: {
             <AiBody busy={busy}>
               <p className="about-lede">
                 Quotes the passage that earned each code — the evidence for <b>your</b>{" "}
-                coding. It proposes nothing.
+                coding. The quotes are added at once; it suggests no codes.
               </p>
               {/* what leaves, stated before the controls that change it. The consent
                   sentence itself is in the pinned footer (SendFooter): up here it

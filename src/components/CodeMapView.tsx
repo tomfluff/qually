@@ -3141,7 +3141,7 @@ function MapInner() {
         )}
         {view === "themes" && (
           <button className="btn iconlabel" onClick={() => setThemeAiOpen(true)}
-            title="AI theme islands for you to reshape (nothing is applied until you accept)">
+            title="Group your codes into themes with AI: you approve what is sent, the themes are applied at once, and one undo takes them back">
             <Icon name="sparkle" size={16} /> <span className="blabel">Group with AI</span>
           </button>
         )}

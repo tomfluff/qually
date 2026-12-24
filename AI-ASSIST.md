@@ -3,8 +3,10 @@
 Branch: `feat/ai-coding-assist`. Decided 2026-07-24 (Yotam + Claude).
 
 The line that governs all three features: **the AI proposes, the researcher
-decides.** Nothing is applied without an explicit accept. This extends the
-existing promise ("marks instances, never codes") — the Welcome/README/AI-tab
+decides.** No code, coding, section, definition or line changes without an explicit
+accept. What only annotates or arranges is applied when the answer arrives: grounding,
+theme groups and map areas (each one undo step), map notes, and Ask's answers. This
+extends the existing promise ("marks instances, never codes") — the Welcome/README/AI-tab
 copy must be updated honestly when F2/F3 ship (see "Copy changes").
 
 Build order: **F1 → F2 → F3** (as originally listed).

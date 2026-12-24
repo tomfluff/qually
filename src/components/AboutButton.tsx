@@ -110,8 +110,9 @@ export function AboutButton() {
                   showing the lines it would send, with names you listed replaced first, the number of
                   substitutions, and a cost estimate. Code names, section labels and the [terms] of a
                   contextualize brief are sent as written, so keep names out of them. Every request is written to the AI log — including one
-                  you stopped or that failed, because the material had already left. Nothing an AI proposes
-                  counts as your analysis until you accept it.
+                  you stopped or that failed, because the material had already left. Codings, sections, merges,
+                  renames, definitions and fixes count only once you accept them. Grounding, themes and map
+                  areas are added at once, and Ctrl+Z takes them back.
                 </p>
                 <ul>
                   <li><b>On one transcript</b> — from its code sidebar or the <b>Assist</b> tab.{" "}

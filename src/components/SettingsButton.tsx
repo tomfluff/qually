@@ -520,7 +520,9 @@ function AiSettings() {
     <>
       <div className="settings-note">
         Off until you add a key. Every run shows what it will send and waits for your
-        approval. The AI proposes; nothing is applied without your decision.
+        approval. Most results then wait for your decision. Grounding, themes, areas, map
+        notes and answers from Ask are added at once and change no code or coding; Ctrl+Z
+        takes back grounding, themes and areas.
       </div>
 
       <div className="set-h">Access</div>
