@@ -4,7 +4,8 @@
 // list of codes in the app (transcript sidebar, Codebook, Assist Definitions,
 // Draft-definitions picker) reads the same because they all come through here —
 // and the first three share one ui.codeSort setting on top of it.
-import type { Segment } from "./state/store";
+import { norm } from "./contract/segments";
+import type { Segment, State } from "./state/store";
 
 export interface CodeStat { segs: number; pids: number }
 
@@ -50,3 +51,19 @@ export const codeRange = (shown: string[], anchor: string, code: string): string
   const [lo, hi] = [shown.indexOf(anchor), shown.indexOf(code)].sort((a, b) => a - b);
   return shown.slice(lo, hi + 1);
 };
+
+type Coded = Pick<State, "codebook" | "segments">;
+/** The names these codes go by now: a rename keeps the codebook entry, a merge
+    moves the excerpts. A name that can't be followed (a deleted code) stays, so
+    undoing the delete finds it still chosen. */
+export function followCodes(names: string[], was: Coded, now: Coded): string[] {
+  return names.map((name) => {
+    if (Object.hasOwn(now.codebook, name) || !Object.hasOwn(was.codebook, name)) return name;
+    const codes = Object.keys(now.codebook);
+    const same = codes.find((c) => now.codebook[c] === was.codebook[name]);
+    if (same) return same;
+    const sids = new Set(was.segments.filter((s) => norm(s.code) === norm(name)).map((s) => s.sid));
+    const moved = now.segments.find((s) => sids.has(s.sid));
+    return (moved && codes.find((c) => norm(c) === norm(moved.code))) ?? name;
+  });
+}

@@ -5,7 +5,7 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch,
   type FocusEvent, type ReactNode, type SetStateAction } from "react";
 import { Virtualizer, type VirtualizerHandle } from "virtua";
-import { linesOf, useStore, liveCodes, parkedCodes, clampEventHeight, EVENT_H, type Segment, type Line } from "../state/store";
+import { linesOf, useStore, liveCodes, parkedCodes, clampEventHeight, EVENT_H, type Segment, type Line, type State } from "../state/store";
 import type { Lang } from "../lineText";
 import { stretchesAt, stretchColorOf } from "../stretches";
 import { norm } from "../contract/segments";
@@ -26,7 +26,7 @@ import { Icon, countIconSize } from "./Icon";
 import { CodeCounts } from "./CodeCounts";
 import { announce } from "../announce";
 import { onProjectSwap, projectGeneration } from "../sessionReset";
-import { codeRange, codeStats, sortCodes, SORTS, type SortBy } from "../codeStats";
+import { codeRange, codeStats, followCodes, sortCodes, SORTS, type SortBy } from "../codeStats";
 import { linesIn, parkOnLeave, unpark, type Parked } from "../segIndex";
 import { CodeSortChip } from "./CodeSortChip";
 import { EMPTY_CODEBOOK_FACETS, hasCodebookFacets, matchesCodebookFacets,
@@ -43,6 +43,9 @@ const remembered = {
   filter: "",
   showRejected: false,
   facets: EMPTY_CODEBOOK_FACETS,
+  // the coding those names were chosen in, to follow a code renamed or merged
+  // since — from its own menu, by an undo, or in another view (see followCodes)
+  seen: null as (Pick<State, "codebook" | "segments"> & { gen: number }) | null,
 };
 
 // The Code map's "Open in Codebook": arrive with exactly these codes chosen,
@@ -52,6 +55,7 @@ export function preselectBrowse(codes: string[]) {
   remembered.anchor = null;
   remembered.filter = "";
   remembered.facets = EMPTY_CODEBOOK_FACETS;
+  remembered.seen = null;
   excerptAt = null;
 }
 
@@ -65,6 +69,7 @@ let codeListScroll = 0;
 onProjectSwap(() => {
   remembered.selected = new Set(); remembered.anchor = null;
   remembered.filter = ""; remembered.facets = EMPTY_CODEBOOK_FACETS;
+  remembered.seen = null;
   excerptAt = null; codeListScroll = 0;
 });
 
@@ -132,6 +137,15 @@ export function BrowseView() {
   const parkHeight = useStore((s) => s.ui.parkListHeight);
   const [selected, setSelected] = useState<Set<string>>(remembered.selected);
   const [anchor, setAnchor] = useState<string | null>(remembered.anchor);
+  const [seen, setSeen] = useState(() => remembered.seen ?? { codebook, segments, gen: projectGeneration() });
+  // (not across a project swap: this view is about to be replaced, and the next
+  // project reuses names and segment ids for other things)
+  if (seen.codebook !== codebook && seen.gen === projectGeneration()) {
+    const was = [...selected], now = followCodes(was, seen, { codebook, segments });
+    setSeen({ codebook, segments, gen: seen.gen });
+    if (now.some((c, i) => c !== was[i])) setSelected(new Set(now));
+    if (anchor) setAnchor(followCodes([anchor], seen, { codebook, segments })[0]);
+  }
   const [filter, setFilter] = useState(remembered.filter);
   const [showRejected, setShowRejected] = useState(remembered.showRejected);
   const [facets, setFacets] = useState(remembered.facets);
@@ -150,8 +164,8 @@ export function BrowseView() {
   const [focusTitle, setFocusTitle] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ code: string; x: number; y: number } | null>(null);
   const [recolor, setRecolor] = useState<{ x: number; y: number } | null>(null);
-  useEffect(() => { Object.assign(remembered, { selected, anchor, filter, showRejected, facets }); },
-    [selected, anchor, filter, showRejected, facets]);
+  useEffect(() => { Object.assign(remembered, { selected, anchor, filter, showRejected, facets, seen }); },
+    [selected, anchor, filter, showRejected, facets, seen]);
   const counts = useMemo(() => codeStats(segments, transcripts), [segments, transcripts]);
   const cntIcon = countIconSize(sidebarFontSize);
 
