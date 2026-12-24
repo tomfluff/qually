@@ -539,7 +539,7 @@ function AiSettings() {
       <div className="settings-note">
         {remember
           ? "Stored in this browser until you clear it. Don't tick this on a shared machine."
-          : "Kept for this session only — you'll re-enter it next time."}
+          : "Forgotten when you close this tab — you'll re-enter it next time."}
       </div>
 
       <div className="set-h">Model</div>
