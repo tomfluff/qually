@@ -5,6 +5,7 @@
 import { beforeAll, beforeEach, test, expect } from "vitest";
 
 let useStore: typeof import("./state/store").useStore;
+let backFromNotes: typeof import("./state/store").backFromNotes;
 
 beforeAll(async () => {
   const mem: Record<string, string> = {};
@@ -15,7 +16,7 @@ beforeAll(async () => {
     clear: () => { for (const k in mem) delete mem[k]; },
     key: () => null, length: 0,
   } as Storage;
-  ({ useStore } = await import("./state/store"));
+  ({ useStore, backFromNotes } = await import("./state/store"));
 });
 
 beforeEach(() => {
@@ -258,4 +259,24 @@ test("deleting another transcript leaves the lines you have selected alone", () 
   s().deleteTranscript("B");
   // the parked copy (line 1) used to come back: the next digit key coded it
   expect([...s().selection.lines]).toEqual([3]);
+});
+
+test("going to a transcript whose tab is closed brings the tab back", () => {
+  // Escape or N in Notes, or a stamp without a line: the transcript showed with
+  // no tab lit, no way to close it, and undo refusing to restore it
+  const t = { lines: [], source: "a.csv" } as never;
+  useStore.setState({ transcripts: { A: t, B: t }, tabs: ["A"], active: "notes" });
+  useStore.getState().setActive("B");
+  expect(useStore.getState().tabs).toEqual(["A", "B"]);
+  useStore.getState().setActive("browse"); // a view is never a tab
+  expect(useStore.getState().tabs).toEqual(["A", "B"]);
+});
+
+test("the way back from Notes is the last transcript while its tab is open, else an open one", () => {
+  useStore.setState({ tabs: ["A", "B"], lastPid: "B" });
+  expect(backFromNotes(useStore.getState())).toBe("B");
+  useStore.setState({ tabs: ["A"], lastPid: "B" });
+  expect(backFromNotes(useStore.getState())).toBe("A");
+  useStore.setState({ tabs: [], lastPid: "B" });
+  expect(backFromNotes(useStore.getState())).toBe("browse");
 });

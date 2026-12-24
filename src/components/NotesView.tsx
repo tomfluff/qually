@@ -7,7 +7,7 @@
 // when the thought arrived (transcript, selected line, playhead), inserted at
 // the cursor so future-you can re-find the moment behind the memo.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useStore } from "../state/store";
+import { useStore, backFromNotes } from "../state/store";
 import { fmtTime } from "../markers";
 import { playheadSecFor, seekVideo } from "../video/seek";
 import { Icon } from "./Icon";
@@ -242,7 +242,7 @@ export function NotesView() {
             e.stopPropagation();
             if (findOpen) { setFindOpen(false); return; }
             const st = useStore.getState();
-            st.setActive(st.lastPid || st.tabs[0] || "browse");
+            st.setActive(backFromNotes(st));
           }}
           placeholder={"What are you noticing across the study?\n\nStamp context drops a line like “— 21 Aug 2026 14:30 · P07 · line 214 · video 0:14:03” so a memo keeps the moment it came from."}
           onScroll={(e) => { notesScroll = e.currentTarget.scrollTop; const m = mRef.current; if (m) m.scrollTop = e.currentTarget.scrollTop; }}

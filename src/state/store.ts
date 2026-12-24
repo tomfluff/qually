@@ -1407,6 +1407,11 @@ function placeTab(s: State, pid: string): string[] {
   return [...front, ...s.tabs.filter((t) => !front.includes(t))];
 }
 
+/** Where Escape and N go from Notes: the transcript you were last on while its
+    tab is still open — leaving Notes must not reopen one you closed. */
+export const backFromNotes = (s: Pick<State, "tabs" | "lastPid">) =>
+  s.tabs.includes(s.lastPid) ? s.lastPid : s.tabs[0] || "browse";
+
 // a citation ref is "<pid>:2-3" or "<pid>@0:12:30" — rewrite only the pid part,
 // and only on an exact match, so a transcript whose name is a prefix of another's
 // is left alone
@@ -1908,7 +1913,9 @@ export const useStore = create<State>()(
         const s = get();
         if (pid === s.active) return; // same-tab: stashing live over saved would wipe a cleared selection
         const saved = { ...s.savedSelections, [s.active]: s.selection };
-        set({ active: pid, selection: saved[pid] ?? emptySel(), savedSelections: saved });
+        // a closed transcript gets its tab back, for the reason jumpTo gives below
+        const tabs = isTranscriptView(pid) && s.transcripts[pid] ? placeTab(s, pid) : s.tabs;
+        set({ active: pid, tabs, selection: saved[pid] ?? emptySel(), savedSelections: saved });
       },
       jumpTo: (pid, line) => {
         const s = get();
