@@ -321,8 +321,7 @@ export function BrowseView() {
           <span className="cnt">
             {facetsOn ? <>
               <span aria-hidden="true">{listed.length} of {namedCodes.length}</span>
-              <span className="sr-only">{listed.length} code{listed.length === 1 ? "" : "s"}
-                showing out of {namedCodes.length}</span>
+              <span className="sr-only">{listed.length} of {namedCodes.length} code{namedCodes.length === 1 ? "" : "s"} showing</span>
             </> : listed.length}
           </span>
           <CodeSortChip value={codeSort} onChange={(value) => setUi({ codeSort: value })} />
