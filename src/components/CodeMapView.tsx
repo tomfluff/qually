@@ -131,7 +131,7 @@ type HaloData = { name: string; renamed: boolean; joins: boolean; ci: number; co
   /** whose idea this merge was — the capsule says so on its face (see SOURCE_MARK) */
   source?: DecisionSource };
 type HaloNodeT = Node<HaloData, "halo">;
-type CardData = { ci: number; gen: boolean; // gen: a glimpse is being written
+type CardData = { ci: number; gen?: "describe" | "against"; // the note being written on it
   /** how often a PAIR's two codes land on the same lines — cited against the merge */
   co?: number };
 type CardNodeT = Node<CardData, "card">;
@@ -693,6 +693,10 @@ const focusAfterCard = (ci: number, also: string[] = []) => {
   };
   requestAnimationFrame(go);
 };
+const NoteGen = ({ says, label }: { says: string; label: string }) => (
+  <div className="mapNoteGen">{says}
+    <div className="ai-run"><progress className="ai-bar" aria-label={label} /></div></div>
+);
 const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
   const cluster = useStore((st) => st.codeClusters[data.ci]);
   // A proposed name a code OUTSIDE the group has taken since the plan landed:
@@ -730,25 +734,24 @@ const CardNode = memo(function CardNode({ data }: NodeProps<CardNodeT>) {
           different things about one moment.
         </div>
       )}
-      {(c.against || c.againstWeak) && (
+      {(data.gen === "against" || c.against || c.againstWeak) && (
         // the case against sits with the case for, not in a dialog you dismiss
         // before deciding — and a shrug is drawn as a shrug, not as an objection
-        <div className={"mapCardAgainst" + (c.againstWeak ? " weak" : "")}>
+        <div className={"mapCardAgainst" + (c.againstWeak && data.gen !== "against" ? " weak" : "")}>
           <span className="mapNoteWho">
-            {c.againstWeak ? "No real case against" : "The case against"}
+            {c.againstWeak && data.gen !== "against" ? "No real case against" : "The case against"}
             {againstStale && <span className="mapGlimpseStale" title="The group's members changed after this was written — ask again for a fresh one">may be outdated</span>}
           </span>
           {/* an AI's words, labelled as such like the glimpse below */}
-          <Provenance model={c.againstModel} at={c.againstAt} />
-          <div>{c.against}</div>
+          {data.gen === "against" ? <NoteGen says="Reading the codes and their excerpts…" label="Arguing against this merge" />
+            : <><Provenance model={c.againstModel} at={c.againstAt} /><div>{c.against}</div></>}
         </div>
       )}
-      {(data.gen || c.desc) && (
+      {(data.gen === "describe" || c.desc) && (
         <div className="mapCardGlimpse">
           <span className="mapNoteWho">AI glimpse{stale && <span className="mapGlimpseStale" title="The group's members changed after this was written — re-run “Describe this group” for a fresh one">may be outdated</span>}</span>
-          {data.gen
-            ? <div className="mapNoteGen">Reading the codes and their excerpts…
-                <div className="ai-run"><progress className="ai-bar" aria-label="Describing this group" /></div></div>
+          {data.gen === "describe"
+            ? <NoteGen says="Reading the codes and their excerpts…" label="Describing this group" />
             : <><Provenance model={c.descModel} at={c.descAt} /><div>{c.desc}</div></>}
         </div>
       )}
@@ -1170,7 +1173,7 @@ function MapInner() {
   const [openCards, setOpenCards] = useState<Set<number>>(remembered.openCards);
   const cardOpened = useRef<number | null>(null); // the card just unfolded, to pan to
   useEffect(() => { remembered.openCards = openCards; }, [openCards]);
-  const [genCid, setGenCid] = useState<number | null>(null);
+  const [genNote, setGenNote] = useState<{ cid: number; ask: "describe" | "against" } | null>(null);
   // one cost gate, two questions: describing the group and arguing against it
   // send the same payload and differ only in what they ask of it
   const [confirmAi, setConfirmAi] = useState<
@@ -1663,7 +1666,7 @@ function MapInner() {
         // actions), so neighbors never sit under it
         const cardW = Math.max(280, Math.min(420, (packed.w + 2 * HALO_PAD) - 24));
         const open = c.cid !== undefined && openCards.has(c.cid);
-        const gen = c.cid !== undefined && genCid === c.cid;
+        const gen = c.cid !== undefined && genNote?.cid === c.cid && genNote.ask === "describe";
         const showGlimpse = gen || !!c.desc;
         const lines = (text: string, width: number) =>
           text ? Math.ceil(text.length * (fs * 0.52) / width) : 0;
@@ -1738,7 +1741,7 @@ function MapInner() {
             // floor matches .mapCardNode's min-width:400px, so RF's box for
             // the node is the box the card actually paints
             width: Math.max(400, Math.min(420, b.w - 24)),
-            data: { ci: b.c.ci, gen: b.c.cid !== undefined && genCid === b.c.cid,
+            data: { ci: b.c.ci, gen: b.c.cid !== undefined && genNote?.cid === b.c.cid ? genNote.ask : undefined,
               ...(b.c.codes.length === 2
                 ? { co: pairOf(cooc, b.c.codes[0], b.c.codes[1])?.count } : {}) },
           });
@@ -1802,7 +1805,7 @@ function MapInner() {
     // similar.ticked for the same reason — ticking one checkbox must not
     // re-layout a 178-code map. NOT audited beyond that; see FUTURE.md.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [codes, codebook, stats, cooc, codeGroups, plan, clusters, view, slot, mapPositions, mapIslandPos, openCards, genCid, segments, transcripts, topicGroups, similar, simTokens, bucketRev, stretches, activeDims]);
+  }, [codes, codebook, stats, cooc, codeGroups, plan, clusters, view, slot, mapPositions, mapIslandPos, openCards, genNote, segments, transcripts, topicGroups, similar, simTokens, bucketRev, stretches, activeDims]);
   const build = useCallback(() => layout.nodes, [layout]);
 
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -2111,7 +2114,7 @@ function MapInner() {
       requests: 1,
       fingerprint: () => { const i = ciNow(); return i < 0 ? "" : JSON.stringify([model, glimpseInputs(i), useStore.getState().ai.redactTerms]); },
       // the note streams into the card: open it so the pulse shows
-      onAttempt: () => { if (ciNow() >= 0) { setOpenCards((old) => new Set(old).add(cid)); setGenCid(cid); } },
+      onAttempt: () => { if (ciNow() >= 0) { setOpenCards((old) => new Set(old).add(cid)); setGenNote({ cid, ask }); } },
       call: () => ({ model, task: against ? "against" : "glimpse", pid: "(codebook)",
         lines: inputs.length, redactions: countRed(inputs, red) }),
       send: async (_i, { signal }) => {
@@ -2447,7 +2450,7 @@ function MapInner() {
   useEffect(() => {
     const job = jobRef.current;
     if (!mapEnd || !job) return;
-    setGenCid(null);
+    setGenNote(null);
     if (mapEnd.kind === "done") {
       if (job.done && !job.quiet) announce(job.done);
       focusMapSoon(job.focus ?? [], job.show ? ".mapFocusNote:not(.mapSkipNote) button" : undefined);
