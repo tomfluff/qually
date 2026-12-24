@@ -29,3 +29,11 @@ test("a quote inside an unquoted cell is just a character, not the start of a qu
   expect(parseCSV('a,b\n"x"y,"1""2"\n')).toEqual([{ a: "xy", b: '1"2' }]);
   expect(parseCSV('a,b\n1, "x, y"\n')).toEqual([{ a: "1", b: " x, y" }]); // a space before the quote
 });
+
+// A download cut short, or a missing closing quote: everything after the open
+// quote became the last line's text, and the import said it had worked.
+test("a CSV whose last quote is never closed is refused, with the row it starts on", async () => {
+  await expect(S().importFiles([csv("P01.csv", 'line_id,speaker,text\n1,P,fine\n2,P,"never closed\n3,P,lost\n')]))
+    .rejects.toThrow(/P01\.csv: .*row 3/);
+  expect(S().transcripts.P01).toBeUndefined();
+});

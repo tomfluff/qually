@@ -41,6 +41,9 @@ export function parseCSV(text: string): Record<string, string>[] {
       row = []; quoted = false; cellQuoted = false;
     } else field += c;
   }
+  // Everything after that quote went into one cell: refuse it, never import it.
+  // (Blank lines are not counted, as in the row numbers of every other refusal.)
+  if (q) throw new Error(`the quoted text that starts on row ${rows.length + 1} is never closed, so the file may be cut off`);
   if (field !== "" || row.length || quoted) { row.push(field); rows.push(row.map(unguard)); }
   if (!rows.length) return [];
   const head = rows[0].map((h) => h.trim());
