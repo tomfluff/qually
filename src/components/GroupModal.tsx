@@ -69,11 +69,12 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
   const enough = codes.length >= 4;
 
   const name = transient ? "Sort into areas" : "Group into themes";
+  const task = transient ? "areas" : "group";
   const noun: [string, string] = transient ? ["area", "areas"] : ["theme group", "theme groups"];
   const spec: RunSpec = {
     requests: 1,
     fingerprint: () => JSON.stringify([model.id, codes, ai.redactTerms, transient]),
-    call: () => ({ model: model.id, task: "group", pid: "(codebook)", lines: codes.length, redactions }),
+    call: () => ({ model: model.id, task, pid: "(codebook)", lines: codes.length, redactions }),
     send: async (_i, { signal, runId }) => {
       const key = runKey();
       if (!key) throw Object.assign(new AiError("No API key set. Add one in Settings → AI."), { notSent: true });
@@ -93,7 +94,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
           before: transient ? { codeAreas, codeAreasFp, islands: mapIslandPos.areas }
             : { codeGroups, positions: mapPositions.themes, islands: mapIslandPos.themes } });
         // after the change and its undo step: Undo this run then marks the row
-        logRunDecision(transient ? "areas" : "group",
+        logRunDecision(task,
           { codes: [...new Set(kept.flatMap((g) => g.codes))], moved: kept.length, model: model.id });
       }
       return { got: { landed: kept.length, unusable }, usage };
@@ -154,7 +155,7 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
                   and up to {MERGE_EXEMPLARS} excerpts each, from any transcript and speaker.</b>
                 </p>
               )}
-              <RunReadoutLine name="Group into themes and Sort into areas" task="group" />
+              <RunReadoutLine name={name} task={task} />
               <ModelPicker modelId={modelId} onPick={setModelId} disabled={busy} />
               {!enough ? (
                 <p className="about-lede" style={{ marginTop: 10 }}>

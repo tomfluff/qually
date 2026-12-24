@@ -284,7 +284,8 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
     old inline confirm (which did not re-check its counts, bug 8) is gone.
 - **The run readout** now also heads Find duplicates (with what is waiting),
   Group into themes / Sort into areas, Consolidate (with what is pending) and the
-  Summarize picker (`RunReadoutLine.tsx`).
+  Summarize picker (`RunReadoutLine.tsx`). Group into themes and Sort into areas
+  each report their own runs (logged as `group` and `areas`).
 
 ## The map shortcuts (2026-12-18, wave 5: change 11)
 

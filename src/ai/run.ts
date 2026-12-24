@@ -155,6 +155,17 @@ export function runReadout(rows: readonly { at: string; outcome?: string; runId?
   return `last run ${day(last.at)}, ${last.ended}` + (done ? ` · last finished ${day(done.at)}` : " · never finished");
 }
 
+/** The log rows of one of the two whole-codebook grouping runs. Both logged as
+    "group" until 2026-12-25, so such a row counts for Sort into areas only when
+    the areas on the map came from it; naming one area ("areas" too, but over the
+    codes picked) counts for neither. */
+export function groupingRows<T extends { task: string; pid: string; runId?: string }>(
+  log: readonly T[], kind: "group" | "areas", areas: readonly { runId?: string }[]): T[] {
+  const laid = new Set(areas.map((a) => a.runId));
+  return log.filter((c) => c.pid === "(codebook)" && kind === (
+    c.task === "group" && c.runId && laid.has(c.runId) ? "areas" : c.task));
+}
+
 export type LineJob = { pid: string; lines: Line[] };
 
 function briefFor(briefs: Record<string, string>, pid: string) {

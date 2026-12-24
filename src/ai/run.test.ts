@@ -4,7 +4,7 @@
 // silence; the first receipt draft then said "the rest was not sent" while one
 // request was still on the wire. These pin what each request is called.
 import { describe, expect, it } from "vitest";
-import { clock, planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
+import { groupingRows, clock, planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
 
 const N: [string, string] = ["candidate coding", "candidate codings"];
 
@@ -93,4 +93,18 @@ describe("run receipts", () => {
     expect(runReadout([{ at: "2026-12-18T01", runId: "r" }, { at: "2026-12-18T02", outcome: "failed", runId: "r" },
       { at: "2026-12-18T03", runId: "r" }], day)).toBe("last run 2026-12-18");
   });
+});
+
+it("Group into themes and Sort into areas each count only their own runs", () => {
+  const row = (task: string, runId?: string, pid = "(codebook)") => ({ task, pid, runId });
+  const themes = row("group", "t"), areas = row("areas", "a"), named = row("areas", "n", "(name area: 3 codes)");
+  const log = [themes, areas, named, row("merge")];
+  expect(groupingRows(log, "group", [])).toEqual([themes]);
+  expect(groupingRows(log, "areas", [])).toEqual([areas]);
+  // an areas run from before they were logged apart, known by the areas it left
+  const old = row("group", "old");
+  expect(groupingRows([themes, old], "areas", [{ runId: "old" }])).toEqual([old]);
+  expect(groupingRows([themes, old], "group", [{ runId: "old" }])).toEqual([themes]);
+  // a hand-made area has no run id, and neither has a row from before run ids
+  expect(groupingRows([row("group")], "areas", [{}])).toEqual([]);
 });
