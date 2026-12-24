@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 // Code evidence counts and the orders the Definitions surfaces offer.
 import { test, expect } from "vitest";
-import { codeStats, sortCodes } from "./codeStats";
+import { codeRange, codeStats, sortCodes } from "./codeStats";
 import type { Segment } from "./state/store";
 
 const seg = (sid: number, pid: string, code: string, status = "accepted"): Segment =>
@@ -36,4 +36,10 @@ test("each sort orders by its own measure, ties falling back to the name", () =>
 
 test("a code with no stats sorts as zero rather than throwing", () => {
   expect(sortCodes(["b", "a"], {}, "excerpts")).toEqual(["a", "b"]);
+});
+
+test("a range runs through the set-aside shelf in the order shown", () => {
+  const shown = ["a", "b", "c", "parked1", "parked2"];
+  expect(codeRange(shown, "b", "parked1")).toEqual(["b", "c", "parked1"]);
+  expect(codeRange(shown, "parked2", "c")).toEqual(["c", "parked1", "parked2"]);
 });

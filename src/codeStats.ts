@@ -44,3 +44,9 @@ export function sortCodes(names: string[], stats: Record<string, CodeStat>, by: 
     return a.localeCompare(b);
   });
 }
+
+/** Codes from `anchor` to `code`, either way round, in the order they are shown. */
+export const codeRange = (shown: string[], anchor: string, code: string): string[] => {
+  const [lo, hi] = [shown.indexOf(anchor), shown.indexOf(code)].sort((a, b) => a - b);
+  return shown.slice(lo, hi + 1);
+};

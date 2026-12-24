@@ -26,7 +26,7 @@ import { Icon, countIconSize } from "./Icon";
 import { CodeCounts } from "./CodeCounts";
 import { announce } from "../announce";
 import { onProjectSwap, projectGeneration } from "../sessionReset";
-import { codeStats, sortCodes, SORTS, type SortBy } from "../codeStats";
+import { codeRange, codeStats, sortCodes, SORTS, type SortBy } from "../codeStats";
 import { linesIn, parkOnLeave, unpark, type Parked } from "../segIndex";
 import { CodeSortChip } from "./CodeSortChip";
 import { EMPTY_CODEBOOK_FACETS, hasCodebookFacets, matchesCodebookFacets,
@@ -261,10 +261,10 @@ export function BrowseView() {
 
   // selection mirrors transcript lines: plain = one (or deselect), Shift = range, Ctrl = toggle
   const select = (c: string, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
-    if (e.shiftKey && anchor && listed.includes(anchor)) {
-      const a = listed.indexOf(anchor), b = listed.indexOf(c);
-      const [lo, hi] = a < b ? [a, b] : [b, a];
-      setSelected(new Set(listed.slice(lo, hi + 1)));
+    // the shelf is part of the list on screen, so a range runs on into it
+    const shown = parkOpen ? [...listed, ...listedParked] : listed;
+    if (e.shiftKey && anchor && shown.includes(anchor)) {
+      setSelected(new Set(codeRange(shown, anchor, c)));
       return; // keep anchor
     }
     if (e.ctrlKey || e.metaKey) {
