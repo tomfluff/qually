@@ -7,7 +7,7 @@
 .sumRight { flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
 /* the layout choice sits in the sidebar with the picker */
 .cbSide .sumSideLayout { display:flex; margin:2px 0 8px; }
-.cbSide .sumSideLayout .seg { flex:1; }
+.cbSide .sumSideLayout .seg { flex:1 1 auto; } /* by their words: equal thirds cut "Stacked" at larger panel text */
 /* the one action floats the summary's bottom corner — pill, shadowed, above
    the panes; the overscroll below means it never permanently covers text */
 .sumRight { position:relative; }
@@ -70,8 +70,8 @@
 .sumEv .sumEvText { flex:1; min-width:0; line-height:1.4; margin-top: -1px;}
 .sumEv .mkempty { color:var(--muted); }
 .sumSeg { flex-direction:column; gap:3px; }
-.sumSegHead { display:flex; align-items:baseline; gap:6px; }
-.sumSegHead .sumCode { font-weight:600; font-size:.9em; }
+.sumSegHead { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; } /* large text: the time drops under the name */
+.sumSegHead .sumCode { flex:1; min-width:min-content; font-weight:600; font-size:.9em; }
 .sumSegHead .sumRef { margin-left:auto; }
 /* the excerpt is a preview, not the reading copy — clip it after a few lines */
 .sumExcerpt { color:var(--fg-dim); line-height:1.4; font-family:var(--read-font);

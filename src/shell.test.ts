@@ -93,3 +93,9 @@ test("buttons in the Codebook and Notes bars follow the panel text size", () => 
   expect(src("./styles/browse.css")).toMatch(/\.cbFilterRow \.btn \{[^}]*font-size:inherit/);
   expect(src("./styles/notes.css")).toMatch(/\.notesBar \.btn \{[^}]*font-size:inherit/);
 });
+
+test("Summary times and layout names are never cut off at large text", () => {
+  const css = src("./styles/summary.css");
+  expect(css).toMatch(/\.sumSegHead \{[^}]*flex-wrap:wrap/);
+  expect(css).toMatch(/\.sumSideLayout \.seg \{[^}]*flex:1 1 auto/);
+});
