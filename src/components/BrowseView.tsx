@@ -256,7 +256,7 @@ export function BrowseView() {
     if (!pane) return;
     pane.tabIndex = -1;
     pane.focus();
-    announce(`Renamed — “${focusTitle}” is not shown here`);
+    announce(`Renamed. “${focusTitle}” is hidden by the current filters.`);
   }, [focusTitle, chosen]);
 
   const changeFacets = (next: CodebookFacets) => {
@@ -266,9 +266,9 @@ export function BrowseView() {
   useEffect(() => {
     if (!announceFacetChange.current) return;
     announceFacetChange.current = false;
-    const live = `${listed.length} code${listed.length === 1 ? "" : "s"} showing out of ${namedCodes.length}`;
+    const live = `${listed.length} of ${namedCodes.length} codes`;
     const setAside = namedParked.length
-      ? ` ${listedParked.length} set-aside code${listedParked.length === 1 ? "" : "s"} showing out of ${namedParked.length}.`
+      ? ` ${listedParked.length} of ${namedParked.length} set-aside codes.`
       : "";
     announce(`${live}.${setAside}`);
   }, [facets, listed.length, listedParked.length, namedCodes.length, namedParked.length]);
@@ -346,7 +346,7 @@ export function BrowseView() {
               {/* right-click only, matching the main sidebar's swatch: native title,
                   empty data-tip blocks the row's tip from doubling over it */}
               <span className="codebar"
-                style={{ background: codebook[c].color }} title="Right-click to recolor" data-tip=""
+                style={{ background: codebook[c].color }} title="Right-click to recolour" data-tip=""
                 onContextMenu={(e) => {
                   e.preventDefault(); e.stopPropagation();
                   openColorPicker(codebook[c].color, (v) => setColor(c, v), e.currentTarget);
@@ -375,14 +375,13 @@ export function BrowseView() {
               onHeight={(h) => setUi({ parkListHeight: clampEventHeight(h) })} />}
             <button className="codeHead cbParkHead" aria-expanded={parkOpen}
               onClick={() => setParkOpen((v) => !v)}
-              title={parkOpen ? "Hide the codes you set aside" : "Show the codes you set aside"}>
+              title={parkOpen ? "Hide set-aside codes" : "Show set-aside codes"}>
               <Icon name={parkOpen ? "chevron-down" : "chevron-up"} size={sidebarFontSize} />
               <span className="codeTitle">Set aside</span>
               <span className="cnt">
                 {facetsOn ? <>
                   <span aria-hidden="true">{listedParked.length} of {namedParked.length}</span>
-                  <span className="sr-only">{listedParked.length} set-aside
-                    code{listedParked.length === 1 ? "" : "s"} showing out of {namedParked.length}</span>
+                  <span className="sr-only">{listedParked.length} of {namedParked.length} set-aside codes</span>
                 </> : listedParked.length}
               </span>
             </button>
@@ -402,13 +401,13 @@ export function BrowseView() {
                   }
                 }}
                 onContextMenu={(e) => { e.preventDefault(); setMenu({ code: c, x: e.clientX, y: e.clientY }); }}
-                data-tip={`${c} — set aside; its excerpts are untouched`}>
+                data-tip={`${c} is set aside. Its excerpts are kept.`}>
                 <div className="bCodeMain">
                   <span className="codebar" style={{ background: codebook[c].color }} data-tip="" />
                   <span className="bCodeName">{c}</span>
                   <CodeCounts stat={counts[c]} size={cntIcon} />
-                  <button className="rowMenu" aria-label={`Bring ${c} back into the codebook`}
-                    title="Bring back into the codebook"
+                  <button className="rowMenu" aria-label={`Bring back ${c}`}
+                    title="Bring back"
                     onClick={(e) => { e.stopPropagation(); setParked(c, false); }}>
                     <Icon name="undo" size={sidebarFontSize} />
                   </button>
@@ -610,7 +609,6 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
           return (
             <>
               <button className="bDrop bSrcBtn" aria-expanded={open}
-                title={open ? "Hide the source text" : "Show what was said, in the source language"}
                 onClick={() => {
                   const next = new Set(sourceOpen);
                   open ? next.delete(s.sid) : next.add(s.sid);
@@ -629,7 +627,7 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
           const hidden = ex.dropped.reduce((n, d) => n + d.lines, 0);
           const names = ex.dropped.map((d) => d.speaker || "unlabelled");
           const action = isOpen
-            ? `Show only ${ex.speaker || "unlabelled"}`
+            ? "Hide other speakers"
             : "Show every speaker in this excerpt";
           return (
             <button className={"bDrop" + (ex.closeCall ? " warn" : "")}
@@ -640,8 +638,8 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
                 setExpanded(next);
               }}>
               {isOpen
-                ? "Showing every speaker — hide again"
-                : `${hidden} line${hidden === 1 ? "" : "s"} hidden — ${names.join(", ")}`}
+                ? "Hide other speakers"
+                : `${hidden} line${hidden === 1 ? "" : "s"} from ${names.join(", ")} hidden`}
             </button>
           );
         })()}
@@ -668,7 +666,7 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
               ))}
               {others.map((c) => (
                 <button key={c} className="bCtxChip"
-                  title={`Also coded here — show “${c}”`}
+                  title={`Also coded “${c}”. Click to show it.`}
                   onClick={() => { setSelected(new Set([c])); setAnchor(c); }}>
                   <span className="swatch" style={{ background: codebook[c]?.color ?? "var(--line)" }} />
                   {c}
@@ -697,7 +695,7 @@ const ExcerptPane = memo(function ExcerptPane({ chosen, segIndex, showRejected, 
     // AssistView, and scrollMemory for the transcript itself)
     <div className="browse-right nicescroll">
       {chosen.length === 0 ? (
-        <div className="empty">Select a code on the left to see its excerpts.</div>
+        <div className="empty">Pick a code to read its excerpts.</div>
       ) : (
         // the Virtualizer scrolls with this pane, its direct parent
         <Virtualizer ref={vref} data={rows} keepMounted={keepMounted}>
@@ -766,7 +764,7 @@ function CodeTitle({ code, defOpen, takeFocus, onFocused, onEditing, onRenamed }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [takeFocus]);
   const start = () => {
-    if (defOpen) { announce("Save or cancel the definition first — renaming would discard it"); return; }
+    if (defOpen) { announce("Save or cancel the definition first."); return; }
     setV(code); setEditing(true);
   };
   const stop = () => { backToName.current = true; setEditing(false); };
@@ -812,9 +810,8 @@ function CodeTitle({ code, defOpen, takeFocus, onFocused, onEditing, onRenamed }
             code moving, so it cannot be a colour a reader has to notice */}
         {collides && (
           <span className="bTitleWarn" id={warnId} role="alert">
-            “{collides}”{codebook[collides]?.parked ? " (a set-aside code)" : ""} already
-            exists — saving MERGES this code into it.
-            {codebook[collides]?.parked && !codebook[code]?.parked && " It comes back into the working codebook."}
+            “{collides}” already exists{codebook[collides]?.parked ? " (set aside)" : ""}. Saving merges this code into it
+            {codebook[collides]?.parked && !codebook[code]?.parked ? " and brings it back." : "."}
           </span>
         )}
       </span>
@@ -826,14 +823,14 @@ function CodeTitle({ code, defOpen, takeFocus, onFocused, onEditing, onRenamed }
           one click is right — unlike the name, where one click would fire while
           you were only pointing at it */}
       <button className="swatch swatchBtn" style={{ background: color }}
-        aria-label={`Colour for ${code}`} title="Pick this code's colour"
+        aria-label={`Colour for ${code}`} title="Recolour"
         onClick={(e) => openColorPicker(color, (c) => useStore.getState().setColor(code, c),
           e.currentTarget)} />
       <span className="bTitleName" ref={nameRef} role="button" tabIndex={0} onDoubleClick={start}
         aria-label={`Rename ${code}`}
         title={defOpen
-          ? "Save or cancel the definition below before renaming"
-          : "Double-click or press Enter to rename this code"}
+          ? "Save or cancel the definition first."
+          : "Double-click or press Enter to rename"}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " " || e.key === "F2") { e.preventDefault(); start(); }
         }}>{code}</span>
@@ -858,17 +855,17 @@ function CbAiMenu({ onGround, onDescribe, onFind, fontSize }: {
         <div className="ctxmenu cbMenu" ref={menuRef} role="menu" aria-label="Codebook AI"
           onKeyDown={arrows} style={{ fontSize }}>
           <button role="menuitem" onClick={() => { onGround(); setOpen(false); }}>
-            <Icon name="sparkle" size={fontSize} /> Ground codes
+            <Icon name="sparkle" size={fontSize} /> Ground codes…
           </button>
           <button role="menuitem" onClick={() => { onDescribe(); setOpen(false); }}>
-            <Icon name="sparkle" size={fontSize} /> Draft definitions
+            <Icon name="sparkle" size={fontSize} /> Draft definitions…
           </button>
           {/* the corpus-wide search a code's own menu offers as "Find more of
               this…" — here for the codes ticked in the list, set-aside ones
               included, because "more of everything I set aside" is a question
               only this view can ask */}
           <button role="menuitem" onClick={() => { onFind(); setOpen(false); }}>
-            <Icon name="sparkle" size={fontSize} /> Find more excerpts…
+            <Icon name="sparkle" size={fontSize} /> Find passages…
           </button>
         </div>
       )}
@@ -892,7 +889,7 @@ function RecolorConfirm({ x, y, onClose }: { x: number; y: number; onClose: () =
   const locked = codes.filter((c) => codebook[c].colorLock).length;
   const run = (keepManual: boolean) => {
     const n = useStore.getState().recolorCodes(keepManual);
-    announce(n ? `${n} code colour${n === 1 ? "" : "s"} changed.` : "Colours already distinct — nothing changed.");
+    announce(n ? `${n} code colour${n === 1 ? "" : "s"} changed.` : "No change. The colours are already distinct.");
     onClose();
   };
   return (
@@ -900,14 +897,13 @@ function RecolorConfirm({ x, y, onClose }: { x: number; y: number; onClose: () =
       style={{ left: Math.min(x, window.innerWidth - 280), top: y, fontSize: fs }}>
       <div className="ctxhead">Recolour {codes.length} code{codes.length === 1 ? "" : "s"}</div>
       <div className="ctxnote">
-        Codes that appear on the same line get clearly different colours. Undo (Ctrl+Z) puts the old ones back.
+        Gives codes on the same line clearly different colours. You can undo this.
       </div>
       <div className="ctxform">
         <div className="ctxrow">
           {locked > 0 ? (
             <>
-              <button className="btn" autoFocus onClick={() => run(true)}
-                title={`${locked} colour${locked === 1 ? "" : "s"} you picked by hand stay as they are`}>
+              <button className="btn" autoFocus onClick={() => run(true)}>
                 Keep my {locked} colour{locked === 1 ? "" : "s"}
               </button>
               <button className="btn" onClick={() => run(false)}>Recolour all</button>
@@ -945,7 +941,7 @@ function CbViewMenu({ showRejected, setShowRejected, facets, setFacets, ui, setU
       {/* no aria-haspopup: the popup is a labelled group of checkboxes and
           buttons (a disclosure), and "menu" promised a role=menu it is not */}
       <button className="btn cbMenuBtn cbViewBtn" ref={btnRef} aria-expanded={open}
-        title="Codebook options" onClick={() => setOpen((v) => !v)}>
+        onClick={() => setOpen((v) => !v)}>
         Options <Icon name={open ? "chevron-up" : "chevron-down"} size={12} />
         {nonDefault && <span className="cbDot" aria-hidden="true" />}
       </button>
@@ -963,7 +959,7 @@ function CbViewMenu({ showRejected, setShowRejected, facets, setFacets, ui, setU
           <label className="cbChk"><input type="checkbox" checked={facets.mixedSpeakers}
             onChange={(e) => setFacets({ ...facets, mixedSpeakers: e.target.checked })} /> Mixed speakers</label>
           <label className="cbChk"><input type="checkbox" checked={facets.nearBalanced}
-            onChange={(e) => setFacets({ ...facets, nearBalanced: e.target.checked })} /> Near-balanced</label>
+            onChange={(e) => setFacets({ ...facets, nearBalanced: e.target.checked })} /> Evenly mixed speakers</label>
           <label className="cbChk"><input type="checkbox" checked={facets.withNote}
             onChange={(e) => setFacets({ ...facets, withNote: e.target.checked })} /> With a note</label>
           <div className="cbMenuGrp">Filter codes</div>
@@ -980,11 +976,11 @@ function CbViewMenu({ showRejected, setShowRejected, facets, setFacets, ui, setU
           )}
           {hasGrounds && (
             <>
-              <div className="cbMenuGrp">Grounding emphasis</div>
+              <div className="cbMenuGrp">Highlight grounded words</div>
               <label className="cbChk"><input type="checkbox" checked={ui.groundBold}
                 onChange={() => setUi({ groundBold: !ui.groundBold })} /> Bold</label>
               <label className="cbChk"><input type="checkbox" checked={ui.groundWash}
-                onChange={() => setUi({ groundWash: !ui.groundWash })} /> Wash</label>
+                onChange={() => setUi({ groundWash: !ui.groundWash })} /> Shade</label>
               <label className="cbChk"><input type="checkbox" checked={ui.groundUnderline}
                 onChange={() => setUi({ groundUnderline: !ui.groundUnderline })} /> Underline</label>
             </>
@@ -1011,13 +1007,13 @@ function CbViewMenu({ showRejected, setShowRejected, facets, setFacets, ui, setU
               that is never "on" read as broken. announce() carries the
               outcome; one undo step reverses either. */}
           <div className="cbMenuGrp">Names</div>
-          <button className="cbAct" title="Make every code name start lowercase — one undo step"
+          <button className="cbAct" title="You can undo this"
             onClick={() => { setOpen(false); useStore.getState().normalizeCodeCase("lower"); }}>
-            start all lowercase
+            Lowercase first letters
           </button>
-          <button className="cbAct" title="Make every code name start with a capital — one undo step"
+          <button className="cbAct" title="You can undo this"
             onClick={() => { setOpen(false); useStore.getState().normalizeCodeCase("capital"); }}>
-            Start all with a capital
+            Capitalise first letters
           </button>
         </div>
       )}

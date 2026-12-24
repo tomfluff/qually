@@ -223,10 +223,10 @@ export function NotesView() {
     <div id="notes" style={{ fontSize }}>
       <div className="notesBar" style={{ fontSize: sidebarFontSize }}>
         <span className="notesTitle">Project notes</span>
-        <span className="notesHint">Memos, hunches, decisions — one document for the whole study. Saved as you type; travels with the project file. <b>Ctrl+click</b> a stamp to jump back to its moment.</span>
+        <span className="notesHint">One page for the whole study. <b>Ctrl+click</b> a stamp to jump back to it.</span>
         <button className="btn iconlabel" onClick={stamp}
-          title="Insert a breadcrumb of what you were just doing — transcript, line, playhead (Ctrl+M)">
-          <Icon name="pin" size={15} /> <span className="blabel">Stamp context</span>
+          title="Insert the time, transcript and line you were on (Ctrl+M)">
+          <Icon name="pin" size={15} /> <span className="blabel">Add stamp</span>
         </button>
       </div>
       <div className="notesWrap">
@@ -260,7 +260,7 @@ export function NotesView() {
             if (findOpen) { setFindOpen(false); return; }
             leaveNotes();
           }}
-          placeholder={"What are you noticing across the study?\n\nStamp context drops a line like “— 21 Aug 2026 14:30 · P07 · line 214 · video 0:14:03” so a memo keeps the moment it came from."}
+          placeholder={"What are you noticing across the study?\n\nAdd stamp records where you were, like “21 Aug 2026 14:30 · P07 · line 214”."}
           onScroll={(e) => { notesScroll = e.currentTarget.scrollTop; const m = mRef.current; if (m) m.scrollTop = e.currentTarget.scrollTop; }}
           onChange={(e) => setNotes(e.target.value)} />
         {findOpen && (

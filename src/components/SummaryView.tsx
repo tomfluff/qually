@@ -61,8 +61,8 @@ export function SummaryView() {
           {(["side", "stack", "one"] as const).map((l) => (
             <button key={l} className={"seg" + (layout === l ? " on" : "")}
               aria-pressed={layout === l} onClick={() => setUi({ summaryLayout: l })}
-              title={l === "side" ? "Detailed and summary side by side"
-                : l === "stack" ? "Detailed above, summary below" : "One pane at a time"}>
+              title={l === "side" ? "Side by side"
+                : l === "stack" ? "Timeline above, summary below" : "One pane at a time"}>
               {l === "side" ? "Side" : l === "stack" ? "Stacked" : "One"}
             </button>
           ))}
@@ -70,7 +70,7 @@ export function SummaryView() {
         {layout === "one" && (
           <div className="segmented sumSideLayout" role="group" aria-label="Pane">
             <button className={"seg" + (pane === "detail" ? " on" : "")}
-              aria-pressed={pane === "detail"} onClick={() => setPane("detail")}>Detailed</button>
+              aria-pressed={pane === "detail"} onClick={() => setPane("detail")}>Timeline</button>
             <button className={"seg" + (pane === "text" ? " on" : "")}
               aria-pressed={pane === "text"} onClick={() => setPane("text")}>Summary</button>
           </div>
@@ -78,7 +78,7 @@ export function SummaryView() {
         <div className="bSideHead">Summary</div>
         <div className="cbList nicescroll">
           {allPids.length === 0 ? (
-            <div className="bSideNote">No transcripts yet. Import one to summarize its session.</div>
+            <div className="bSideNote">No transcripts yet. Import one to start.</div>
           ) : allPids.map((p) => {
             const ev = markers.filter((m) => m.pid === p).length;
             const seg = segments.filter((s) => s.pid === p && s.status === "accepted").length;
@@ -90,7 +90,7 @@ export function SummaryView() {
                 <span className="nName">{p}</span>
                 {/* the pencil marks a written summary — the tab's own artifact */}
                 {hasSummary(p) && <Icon name="pencil" size={sidebarFontSize} />}
-                <span className="cnt">{ev + seg || "—"}</span>
+                <span className="cnt" title={`${ev} event${ev === 1 ? "" : "s"}, ${seg} coded segment${seg === 1 ? "" : "s"}`}>{ev + seg || "—"}</span>
               </div>
             );
           })}
@@ -106,8 +106,8 @@ export function SummaryView() {
               a reader lands on; the pane scrolls past its own end anyway. */}
           <button className="btn sumFab" onClick={() => setGenOpen(true)}
             style={{ fontSize: sidebarFontSize }}
-            title={`Draft ${pid}'s summary with AI from its events and coded excerpts (sends them to OpenAI after your approval)`}>
-            <Icon name="sparkle" size={14} /> Generate
+            title="Drafts a summary from the events and coded excerpts. Asks before sending.">
+            <Icon name="sparkle" size={14} /> Draft with AI…
           </button>
           <div className={"sumSplit " + layout}>
             {(layout !== "one" || pane === "detail") && <DetailPane pid={pid} />}
@@ -117,7 +117,7 @@ export function SummaryView() {
         </div>
       ) : (
         <div className="browse-right nicescroll">
-          <div className="empty">Import a transcript first — its events and coded segments show up here as one session record.</div>
+          <div className="empty">Import a transcript. Its events and coded segments appear here in order.</div>
         </div>
       )}
       {genOpen && <SummarizeModal pid={pid} onClose={() => setGenOpen(false)} />}
@@ -185,7 +185,7 @@ function DetailPane({ pid }: { pid: string }) {
           <span className="sumCode">{seg.code}</span>
           <span className="sumRef">{time || `${seg.start}${seg.end !== seg.start ? `–${seg.end}` : ""}`}</span>
         </span>
-        <span className="sumExcerpt">{excerpt || "(excerpt unavailable)"}</span>
+        <span className="sumExcerpt">{excerpt || "(no text on these lines)"}</span>
       </button>
     );
   };
@@ -194,7 +194,7 @@ function DetailPane({ pid }: { pid: string }) {
     <div className="sumPane nicescroll" style={style} ref={paneRef}
       onScroll={(e) => { sumScroll[pid] = e.currentTarget.scrollTop; }}>
       {items.length === 0
-        ? <div className="empty">Nothing here yet — load an events CSV onto this transcript (right-click its tab) or accept some codings, and the session record builds itself.</div>
+        ? <div className="empty">Nothing here yet. Code some lines, or right-click the transcript's tab to import events.</div>
         : items.map(row)}
     </div>
   );
@@ -210,8 +210,8 @@ function TextPane({ pid }: { pid: string }) {
     <div className="sumPane sumTextPane">
       <textarea className="sumText" value={text} spellCheck ref={taRef}
         onScroll={(e) => { sumTextScroll[pid] = e.currentTarget.scrollTop; }}
-        aria-label={`Session summary for ${pid}`}
-        placeholder="Write the session summary here — what happened, what was expressed and why, what was observed, highlights. Or let the AI draft one (Generate…) and edit it."
+        aria-label={`Summary of ${pid}`}
+        placeholder="What happened in this session? What stood out? Write it here, or use Draft with AI."
         onChange={(e) => setSummary(pid, e.target.value)} />
     </div>
   );

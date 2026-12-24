@@ -93,7 +93,7 @@ export function DefineHost() {
 // are not told apart (defAi is false for both), so "edited" was a guess.
 function DefBadge({ def, ai }: { def: string; ai?: boolean }) {
   return def && ai
-    ? <span className="defTag ai" title="AI-generated — not yet edited by a person">AI</span>
+    ? <span className="defTag ai" title="Written by AI, not edited yet">AI</span>
     : null;
 }
 
@@ -214,8 +214,8 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " " || e.key === "F2") { e.preventDefault(); start(); }
         }}
-        title={entry.def ? "Double-click or press Enter to edit the definition" : "Double-click or press Enter to write the definition"}>
-        {entry.def || "No definition yet — double-click to write one."}
+        title={entry.def ? "Double-click or press Enter to edit the definition" : undefined}>
+        {entry.def || "No definition yet. Double-click to write one."}
         <DefBadge def={entry.def} ai={entry.defAi} />
       </div>
       {excerpts && (
