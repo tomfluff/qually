@@ -4,6 +4,10 @@
 // what lives in a handler is read as text, the way ui-round3.test.ts reads it.
 import { expect, test } from "vitest";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AskList } from "./components/AskPanel";
+import { useStore, type Answer } from "./state/store";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const code = (p: string) => src(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
@@ -40,4 +44,15 @@ test("the queue says what is true of an empty shelf and of a code with nothing t
   const tail = code("./components/TailQueue.tsx");
   expect(tail).toMatch(/\{scope === "parked" \? "Nothing is set aside\." : /);
   expect(tail).not.toMatch(/segs\.length \|\| "one"/);
+});
+
+const answer = (extra: Partial<Answer>): Answer => ({ aid: 1, at: "", question: "Why?", points: [], unsupported: [],
+  scope: { pids: ["P1"], codes: [], events: true, excerpts: true }, model: "m", costUsd: 0, ...extra });
+const askList = (a: Answer) => renderToStaticMarkup(createElement(AskList,
+  { answers: [a], question: "", setQuestion: () => {}, onAsk: () => {}, canAsk: false, why: "" }));
+
+// Ask's receipt promises "the note says so"; the note was a bare question
+test("an answer that found nothing says so", () => {
+  expect(askList(answer({}))).toContain("Nothing in the material in scope answers this.");
+  expect(askList(answer({ unsupported: ["a claim"] }))).not.toContain("Nothing in the material");
 });

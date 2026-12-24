@@ -128,6 +128,9 @@ export function AskList({ answers, question, setQuestion, onAsk, canAsk, why }: 
                   </div>
                 </div>
               ))}
+              {!a.points.length && !a.unsupported.length && (
+                <div className="askPoint"><div className="askPointText">Nothing in the material in scope answers this.</div></div>
+              )}
               {a.unsupported.length > 0 && (
                 <div className="askUnsup">
                   {/* named, not hidden: a claim the material could not carry is
