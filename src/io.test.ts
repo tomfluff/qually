@@ -260,3 +260,10 @@ test("AI observations export: a line marked in both readings writes both, and a 
   S().editLine("J01", 2, "doce");
   expect(noticeRows(S())).toHaveLength(2);
 });
+
+test("a file separated by semicolons or tabs is refused for that, not for a comma in someone's words", async () => {
+  const lines = (sep: string) => `line_id${sep}speaker${sep}text\n1${sep}P${sep}Well, I zoom in, then pan\n`;
+  await expect(S().importFiles([csv("P01.csv", lines(";"))])).rejects.toThrow(/P01\.csv: its columns are separated by semicolons/);
+  await expect(S().importFiles([csv("P01.csv", lines("\t"))])).rejects.toThrow(/separated by tabs/);
+  expect(S().transcripts).toEqual({});
+});
