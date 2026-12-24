@@ -213,7 +213,7 @@ export function BrowseView() {
   // stopped offering it, so this list is the only way back
   const parked = useMemo(
     () => sortCodes(parkedCodes(codebook), counts, codeSort), [codebook, counts, codeSort]);
-  const hit = (c: string) => c.toLowerCase().includes(filter.toLowerCase());
+  const hit = (c: string) => c.toLowerCase().includes(filter.trim().toLowerCase());
   // memoised so the lists below can be: a fresh array every render would defeat
   // their dependency arrays and re-run the whole predicate on every keystroke,
   // which is the cost those memos exist to avoid
