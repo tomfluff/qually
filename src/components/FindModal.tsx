@@ -527,7 +527,7 @@ export function FindModal({ initialCodes = [], onClose }: {
                     reads the raw transcript. Two question boxes that behave
                     differently is a trap, so each says which it is. */}
                 <p className="settings-note">
-                  Kept as a code of your own; hits land under it as candidates.
+                  Send adds it to your codebook as a code, even if nothing is found; hits land under it as candidates.
                   <em> Ask answers from work you have already coded — this reads the transcripts.</em>
                 </p>
               </>
