@@ -66,6 +66,7 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
   const jobs = rows.filter((j) => picked.has(j.pid));
   const lines = jobs.flatMap((j) => j.lines);
   const markers = jobs.flatMap((j) => j.markers);
+  const settled = jobs.reduce((n, j) => n + j.settled.length, 0);
   const inTok = jobs.reduce((n, j) => n + j.inTok, 0);
   const redactions = jobs.reduce((n, j) => n + j.redactions, 0);
   const tooBig = jobs.some((j) => j.inTok > SECTIONS_TOKEN_CAP);
@@ -134,8 +135,9 @@ export function SectionsModal({ pid: initial, choose, onClose }: {
             {ready && (
               <p className="ai-sends">
                 <b>This sends all {lines.length} lines {pid ? `of “${pid}”` : `from ${jobs.length} transcripts`}
-                {markers.length > 0 && <> and {pid && "its "}{markers.length} session event{markers.length === 1 ? "" : "s"}</>}
-                {" "}{pid ? "in one request." : "in one request per transcript."}</b>
+                {markers.length > 0 && <>, {pid && "its "}{markers.length} session event{markers.length === 1 ? "" : "s"}</>}
+                {settled > 0 && <>, {pid && "its "}{settled} section{settled === 1 ? "" : "s"} already marked or rejected</>}
+                {" "}and your study brief{" "}{pid ? "in one request." : "in one request per transcript."}</b>
               </p>
             )}
 
