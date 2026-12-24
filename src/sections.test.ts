@@ -544,3 +544,12 @@ describe("what the request says is already decided", () => {
     expect(renderSections(lines, vocab, "", r, [], 0, 0, [])).not.toContain("ALREADY DECIDED");
   });
 });
+
+it("a brief typed on a Japanese keyboard declares its labels: full-width colon, comma and bullet", () => {
+  const v = parseBrief("在宅勤務のインタビュー：二回目\n- 段階：導入、本題，まとめ\n・条件: 在宅, 出社");
+  expect(v.axes).toEqual([
+    { dim: "段階", values: ["導入", "本題", "まとめ"] },
+    { dim: "条件", values: ["在宅", "出社"] },
+  ]);
+  expect(briefProse("在宅勤務のインタビュー：二回目\n- 段階：導入、本題")).toBe("在宅勤務のインタビュー：二回目");
+});

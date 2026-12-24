@@ -52,7 +52,9 @@ export interface Vocab {
 // beginning "- word:" by accident, and a bulleted list of axes is what a
 // researcher would write anyway. Order is free, and the lines may sit anywhere
 // in the brief, so the prose can lead.
-const DECL = /^\s*[-*•]\s*([^:\n]+?)\s*:\s*(.+?)\s*$/;
+// A Japanese keyboard types the same line as "・段階：導入、本題", and "- 段階：…"
+// looks right on screen, so its bullet, colon and comma count too.
+const DECL = /^\s*[-*•・－]\s*([^:：\n]+?)\s*[:：]\s*(.+?)\s*$/;
 
 /** The key two spellings of the same label share: NFC (so "é" typed two ways is
     one label), lowercased, inner whitespace collapsed, control characters
@@ -111,7 +113,7 @@ export function parseBrief(text: string, existing: Pick<Stretch, "dim" | "value"
     const axis = byDim.get(dk) ?? { dim, values: new Map<string, string>() };
     // a repeated axis MERGES rather than replacing: two lines naming the same
     // dimension are one researcher adding to their own list, not contradicting it
-    for (const raw of m[2].split(",")) {
+    for (const raw of m[2].split(/[,，、]/)) {
       const v = spell(raw, knownValues);
       if (!v) continue;
       const vk = canonKey(v);
