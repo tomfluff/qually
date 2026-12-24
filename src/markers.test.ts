@@ -5,7 +5,7 @@
 // the store — an events file that loses columns or lands on the wrong line is worse
 // than no events file at all.
 import { beforeAll, test, expect } from "vitest";
-import { anchorMarkers, fmtLike, fmtTime, isMarkerRows, markerKey, markerRows, parseMarkers } from "./markers";
+import { anchorMarkers, fmtLike, fmtTime, isMarkerRows, markerColor, markerColorsOf, markerKey, markerRows, parseMarkers } from "./markers";
 import { parseCSV } from "./contract/csv";
 import type { Line } from "./state/store";
 
@@ -263,4 +263,19 @@ test("a row with no pid still loads onto the tab it was dropped on", () => {
   expect(s().importMarkers("P01", [{ video_time_s: "44", event: "trial", label: "no pid column" }]))
     .toMatchObject({ added: 1, skipped: 0 });
   expect(s().markers.length).toBe(before + 1);
+});
+
+test("event types get different colours, and recolouring one leaves the others", () => {
+  const types = ["TASK_START", "STUCK", "NOTE", "TASK_END", "BREAK", "HELP", "constructor", "__proto__"];
+  const mk = (names: string[]) => names.map((code, i) => ({ mid: i + 1, code, event: "marker" }));
+  const auto = markerColorsOf(mk(types), {});
+  const shown = (map: Record<string, string>) => types.map((t) => markerColor(t, map));
+  expect(new Set(shown(auto)).size).toBe(8);
+  // a later type never moves an earlier one, whichever order the rows are held in
+  expect(markerColorsOf(mk(types.slice(0, 2)).reverse(), {}).STUCK).toBe(auto.STUCK);
+  // a chosen colour wins, and frees nothing: STUCK does not slide into the old slot
+  const picked = markerColorsOf(mk(types), { TASK_START: "#123456" });
+  expect(shown(picked)).toEqual(["#123456", ...shown(auto).slice(1)]);
+  // more types than colours: every one still has a colour
+  expect(Object.values(markerColorsOf(mk([...types, "a", "b"]), {})).every((c) => /^#/.test(c))).toBe(true);
 });

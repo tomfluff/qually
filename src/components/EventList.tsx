@@ -10,7 +10,7 @@
 // transcript you were reading, not to the next study.
 import { useMemo, useRef, useState } from "react";
 import { clampEventHeight, EVENT_H, useStore } from "../state/store";
-import { useMarkers } from "../useMarkers";
+import { useMarkerColors, useMarkers } from "../useMarkers";
 import { fmtLike, markerColor, markerKey, type Marker } from "../markers";
 import { openColorPicker } from "../colorPicker";
 import { useClampToViewport, useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
@@ -29,7 +29,7 @@ const eventsRoom = () => (document.querySelector(".vdock.docked:not(.collapsed)"
 
 export function EventList({ pid }: { pid: string }) {
   const { list, lineOf, offset, tsSample } = useMarkers(pid);
-  const colors = useStore((s) => s.ui.markerColors);
+  const colors = useMarkerColors();
   const fs = useStore((s) => s.ui.sidebarFontSize);
   const height = useStore((s) => s.ui.eventListHeight);
   const sort = useStore((s) => s.ui.eventSort);

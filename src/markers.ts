@@ -72,14 +72,35 @@ const MARKER_COLORS = ["#7c5cd6", "#2f8f8f", "#c2703c", "#3d7fd6",
   "#a8478f", "#5f8c37", "#c0603f", "#4a6fb5"];
 // A chosen colour (ui.markerColors, set by right-clicking the type) always wins;
 // otherwise the hash gives every kind of event a stable one with nothing to store.
-export const markerColor = (key: string, chosen?: Record<string, string>): string => {
-  const own = chosen?.[key];
-  if (own) return own;
+const slotOf = (key: string): number => {
   let h = 0x811c9dc5;
   const s = key.trim().toLowerCase();
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-  return MARKER_COLORS[(h >>> 0) % MARKER_COLORS.length];
+  return (h >>> 0) % MARKER_COLORS.length;
 };
+export const markerColor = (key: string, chosen?: Record<string, string>): string =>
+  chosen?.[key] || MARKER_COLORS[slotOf(key)];
+
+// The colour of every type in the project, for markerColor to look up. The hash
+// alone gives two of five types one colour four times in five, so the type that
+// came first keeps its slot and a later one moves on to the next free; past eight
+// types colours repeat. A chosen colour still holds the type's slot, so recolouring
+// one type never changes another.
+export function markerColorsOf(markers: Pick<Marker, "mid" | "code" | "event">[],
+  chosen: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = Object.create(null);
+  const taken = new Set<number>();
+  for (const m of [...markers].sort((a, b) => a.mid - b.mid)) {
+    const key = markerKey(m);
+    if (key in out) continue;
+    const n = MARKER_COLORS.length;
+    let i = slotOf(key);
+    if (taken.size < n) while (taken.has(i)) i = (i + 1) % n;
+    taken.add(i);
+    out[key] = MARKER_COLORS[i];
+  }
+  return Object.assign(out, chosen);
+}
 
 // seconds -> H:MM:SS
 export function fmtTime(sec: number): string {

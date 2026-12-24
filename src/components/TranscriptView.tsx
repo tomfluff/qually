@@ -25,7 +25,7 @@ import { excerptOf } from "../contract/excerpt";
 import { savedScroll, positioned, rememberScroll } from "../scrollMemory";
 import { announce } from "../announce";
 import { tinyDiff } from "../diff";
-import { useMarkers } from "../useMarkers";
+import { useMarkerColors, useMarkers } from "../useMarkers";
 import { fmtLike, markerColor, markerKey, timeAfter, type Marker } from "../markers";
 import { openColorPicker } from "../colorPicker";
 import { AddEventModal } from "./AddEventModal";
@@ -160,7 +160,7 @@ export function TranscriptView() {
   const speakerColors = useStore((s) => s.ui.speakerColors);
   const speakerWeight = useStore((s) => s.ui.speakerWeight);
   const speakerFocus = useStore((s) => s.ui.speakerFocus);
-  const markerColors = useStore((s) => s.ui.markerColors);
+  const markerColors = useMarkerColors();
   const focusDim = useStore((s) => s.ui.focusDim);
   const focusCollapse = useStore((s) => s.ui.focusCollapse);
   const sidebarFontSize = useStore((s) => s.ui.sidebarFontSize);

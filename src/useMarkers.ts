@@ -7,7 +7,14 @@
 // nudges the offset.
 import { useMemo } from "react";
 import { useStore } from "./state/store";
-import { anchorMarkers } from "./markers";
+import { anchorMarkers, markerColorsOf } from "./markers";
+
+// every type's colour, over the whole project: a type keeps it in every transcript
+export function useMarkerColors() {
+  const markers = useStore((s) => s.markers);
+  const chosen = useStore((s) => s.ui.markerColors);
+  return useMemo(() => markerColorsOf(markers, chosen), [markers, chosen]);
+}
 
 export function useMarkers(pid: string) {
   const markers = useStore((s) => s.markers);

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "r
 import { clampSummarySplit, useStore } from "../state/store";
 import { useSummaryData, type SumItem } from "../useSummaryData";
 import { fmtLike, markerColor, markerKey } from "../markers";
+import { useMarkerColors } from "../useMarkers";
 import { Resizer } from "./Resizer";
 import { SummarizeModal } from "./SummarizeModal";
 import { Icon } from "./Icon";
@@ -144,7 +145,7 @@ onProjectSwap(() => {
 
 function DetailPane({ pid }: { pid: string }) {
   const { items, lineOf, offset, tsSample } = useSummaryData(pid);
-  const colors = useStore((s) => s.ui.markerColors);
+  const colors = useMarkerColors();
   const codebook = useStore((s) => s.codebook);
   const split = useStore((s) => s.ui.summarySplit);
   const layout = useStore((s) => s.ui.summaryLayout);

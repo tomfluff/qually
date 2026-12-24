@@ -16,6 +16,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import { useStore } from "../state/store";
 import { fmtLike, markerColor, markerKey, type Marker } from "../markers";
+import { useMarkerColors } from "../useMarkers";
 import { tsToSec } from "../video/seek";
 import { CreatableCombobox } from "./CreatableCombobox";
 import { useDialogFocus } from "../useDialogFocus";
@@ -166,7 +167,7 @@ export function AddEventModal({ pid, defaultT, marker, tsSample, anchorSel, onCl
 // Event-specific evidence stays here; interaction belongs to the shared control.
 function TypeCombobox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const markers = useStore((s) => s.markers);
-  const colors = useStore((s) => s.ui.markerColors);
+  const colors = useMarkerColors();
 
   // every type in use, with its count — most-used first, like the hotbar thinks
   const types = useMemo(() => {
