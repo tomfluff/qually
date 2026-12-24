@@ -619,7 +619,7 @@ export function FindModal({ initialCodes = [], onClose }: {
           <SendFooter busy={busy} requests={requests} doing="Searching"
             run={runState} noun={noun} label={runner.label}
             onSend={() => runner.start(spec)} disabled={!ready}
-            blockedLabel={mode === "codes" && !picked.length ? "Pick at least one code"
+            blockedLabel={mode === "codes" && !picked.length ? "Tick a code"
               : mode === "question" && !named ? "Add a name and description"
               : clash ? "Use another name"
                 : !chosen.length ? "Pick at least one transcript"

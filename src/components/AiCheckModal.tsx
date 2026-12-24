@@ -145,8 +145,8 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
             where={<>In {runner.where} and in <b>Assist → Observations</b></>}
             reviewLabel="Review in Assist → Observations" onReview={review} undo="flags" onClose={onClose}>
             {counts.errors > 0 && (
-              <p className="about-lede"><b>{counts.errors} possible transcription error{counts.errors === 1 ? "" : "s"}</b> (amber,
-                dotted): select the line and press <kbd>M</kbd> to read the fix, or double-click it to correct it against the audio.</p>
+              <p className="about-lede"><b>{counts.errors} possible transcription error{counts.errors === 1 ? "" : "s"}, dotted in amber.</b> Select
+                a line and press <kbd>M</kbd> to see the fix, or double-click the line to correct it.</p>
             )}
             {counts.notices > 0 && (
               <p className="about-lede"><b>{counts.notices} observation{counts.notices === 1 ? "" : "s"}.</b> Select a marked line and
