@@ -2089,6 +2089,7 @@ export const useStore = create<State>()(
         set({
           transcripts,
           ui: { ...s.ui, speakerColors: move(s.ui.speakerColors), speakerWeight: move(s.ui.speakerWeight), speakerFocus },
+          search: s.search.speaker === from ? { ...s.search, speaker: to } : s.search,
           undoStack: fixStack(s.undoStack), redoStack: fixStack(s.redoStack),
         });
         return null;

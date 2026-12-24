@@ -152,3 +152,13 @@ test("renaming a transcript carries its scroll position, it does not forget it",
   expect(savedScroll["P9-final"]).toMatchObject({ line: 120 });
   expect(savedScroll.P9).toBeUndefined();
 });
+
+test("renaming a speaker carries an open search's speaker filter", () => {
+  const s = () => useStore.getState();
+  useStore.setState({ transcripts: { F: { lines: [{ id: 1, ts: "", speaker: "Pat", text: "x" }] } }, tabs: ["F"] });
+  s().setSearch({ open: true, query: "x", speaker: "Pat" });
+  expect(s().renameSpeaker("Pat", "Ana")).toBeNull();
+  // left on "Pat" the filter matched no line, and the search found nothing
+  expect(s().search.speaker).toBe("Ana");
+  s().closeSearch();
+});
