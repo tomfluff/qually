@@ -62,6 +62,8 @@ export function GroundModal({ initial, onClose }: {
     const by = new Map<string, { segs: number; pids: Set<string> }>();
     for (const sg of segments) {
       if (sg.status !== "accepted" || !transcripts[sg.pid]) continue;
+      // a set-aside code never rides along; ticked in the Codebook, it was asked for
+      if (codebook[sg.code]?.parked && !initial?.includes(sg.code)) continue;
       const e = by.get(sg.code) ?? { segs: 0, pids: new Set<string>() };
       e.segs++; e.pids.add(sg.pid); by.set(sg.code, e);
     }
@@ -69,23 +71,23 @@ export function GroundModal({ initial, onClose }: {
     return [...by.keys()].map((name) => ({
       name, def: codebook[name]?.def ?? "", segs: by.get(name)!.segs, pids: by.get(name)!.pids.size,
     }));
-  }, [segments, transcripts, codebook]);
+  }, [segments, transcripts, codebook, initial]);
   const shownRows = useMemo(() => {
     const q = codeQuery.trim().toLowerCase();
     const stats = Object.fromEntries(rows.map((r) => [r.name, { segs: r.segs, pids: r.pids }]));
     return sortCodes(rows.map((r) => r.name), stats, sortBy).map((n) => rows.find((r) => r.name === n)!)
       .filter((r) => !q || checked?.has(r.name) || r.name.toLowerCase().includes(q));
   }, [rows, codeQuery, checked, sortBy]);
-  const on = checked ?? new Set(rows.map((r) => r.name));
+  const on = useMemo(() => new Set(rows.map((r) => r.name).filter((n) => !checked || checked.has(n))), [rows, checked]);
 
   const eligible = useMemo<GroundItem[]>(() => segments
-    .filter((s) => s.status === "accepted" && transcripts[s.pid] && (!checked || checked.has(s.code)))
+    .filter((s) => s.status === "accepted" && transcripts[s.pid] && on.has(s.code))
     .map((s) => {
       const excerpt = segExcerpt(s, linesOf(transcripts, lang, s.pid)).excerpt;
       return { sid: s.sid, code: s.code, def: codebook[s.code]?.def ?? "", excerpt };
     })
     .filter((it) => !!it.excerpt),
-  [segments, transcripts, lang, codebook, checked]);
+  [segments, transcripts, lang, codebook, on]);
   const aiLog = useStore((s) => s.aiLog);
   const groundLog = useMemo(() => aiLog.filter((c) => c.task === "ground"), [aiLog]);
   const alreadyGrounded = useMemo(
@@ -241,7 +243,7 @@ export function GroundModal({ initial, onClose }: {
                   </CodePickBar>
                   <div className="ai-cbox" role="group" aria-label="Codes to ground">
                     {shownRows.map((c) => (
-                      <CodePickRow key={c.name} code={c} color={codebook[c.name]?.color ?? ""}
+                      <CodePickRow key={c.name} code={c} color={codebook[c.name]?.color ?? ""} parked={codebook[c.name]?.parked}
                         on={on.has(c.name)} disabled={busy} onToggle={() => setChecked((cur) => {
                           const n = new Set(cur ?? rows.map((r) => r.name));
                           n.has(c.name) ? n.delete(c.name) : n.add(c.name); return n;
