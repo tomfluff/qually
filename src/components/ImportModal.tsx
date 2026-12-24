@@ -73,8 +73,9 @@ export function ImportModal() {
 
         {p.corrections > 0 && (
           <div className="ai-warn">
-            <b>{n(p.corrections, "line correction")}</b> made here {p.corrections === 1 ? "is" : "are"} not
-            in the new file. Update and Replace both lose {p.corrections === 1 ? "it" : "them"}.
+            <b>{p.corrections} line {p.corrections === 1 ? "correction or translation" : "corrections or translations"}</b>{" "}
+            here {p.corrections === 1 ? "is" : "are"} not in the new file. Update and Replace both
+            lose {p.corrections === 1 ? "it" : "them"}.
           </div>
         )}
 

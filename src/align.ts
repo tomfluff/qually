@@ -121,8 +121,8 @@ export interface ImportPreview {
   // codes" and then discard all three.
   sections: number;
   sectionsDropped: number;
-  // Corrections made in the app, to a line or its translation, that the new
-  // file does not have. Its wording wins whichever way the import goes in, so
+  // Corrections made in the app, and translations (one that came with the old
+  // file looks the same as one written here), that the new file does not have. Its wording wins whichever way the import goes in, so
   // a transcript whose only work is corrections must not read "0 codes" here.
   corrections: number;
 }
