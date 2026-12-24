@@ -160,3 +160,9 @@ test("Review on the map goes to the plan when a run landed renames and no capsul
   const map = code("./components/CodeMapView.tsx");
   expect(map).toMatch(/landed\.current = halos\.length \? halos\s*: now\.codePlan\.filter\(\(a\) => !pending\.has\(a\)\)\.map\(\(a\) => a\.code\)/);
 });
+
+test("a drop on the map says what changed, not that a loose code left a group", () => {
+  const map = code("./components/CodeMapView.tsx");
+  expect(map).toContain("if (was >= 0) freed++; else placed++;");
+  expect(map).toMatch(/if \(was !== \(view === "areas" \? d!\.ai : view === "themes" \? d!\.gi : d!\.ci\)\) \{ joined\+\+;/);
+});

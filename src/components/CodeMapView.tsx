@@ -2788,7 +2788,10 @@ function MapInner() {
     const areas: { code: string; ai: number }[] = [];
     const absOf = (x: Node) => getInternalNode(x.id)?.internals.positionAbsolute ?? x.position;
     const containers = getNodes().filter((x) => x.type === (view === "reconcile" ? "halo" : "island"));
-    let joined = 0, freed = 0, tidied = 0, into = "";
+    let joined = 0, freed = 0, tidied = 0, placed = 0, into = "";
+    const st = useStore.getState();
+    const membershipOf = (code: string) => (view === "reconcile" ? st.codeClusters
+      : view === "themes" ? st.codeGroups : st.codeAreas).findIndex((g) => g.codes.includes(code));
 
     for (const x of carried) {
       if (x.type === "island" || x.type === "halo") { islands[x.id] = x.position; continue; }
@@ -2803,9 +2806,15 @@ function MapInner() {
       const isCatchAll = view !== "reconcile" && !!hit && (d?.gi === -1 || d?.ai === -1);
       const inside = !!hit && !isCatchAll;
 
-      if (inside) { tidy.push(x.id); joined++; into = d?.gkey ?? d?.name ?? into; }
-      else if (isCatchAll) { tidy.push(x.id); tidied++; }
-      else { chips[x.id] = abs; freed++; }
+      // counted against where the code WAS: a chip set down again inside its own
+      // group joined nothing, and one that was in no group left nothing
+      const was = membershipOf(x.id);
+      if (inside) {
+        tidy.push(x.id);
+        if (was !== (view === "areas" ? d!.ai : view === "themes" ? d!.gi : d!.ci)) { joined++; into = d?.gkey ?? d?.name ?? into; }
+      }
+      else if (isCatchAll) { tidy.push(x.id); if (was >= 0 || Object.hasOwn(st.mapPositions[slot], x.id)) tidied++; }
+      else { chips[x.id] = abs; if (was >= 0) freed++; else placed++; }
 
       if (view === "reconcile") reconcile.push({ code: x.id, ci: inside ? d!.ci : null });
       else if (view === "themes") themes.push({ code: x.id, gi: inside ? d!.gi : -1 });
@@ -2813,19 +2822,12 @@ function MapInner() {
     }
     if (view === "reconcile") clearWill();
 
-    const st = useStore.getState();
-    const membershipOf = (code: string) => view === "reconcile"
-      ? st.codeClusters.findIndex((c) => c.codes.includes(code))
-      : view === "themes"
-        ? st.codeGroups.findIndex((g) => g.codes.includes(code))
-        : st.codeAreas.findIndex((a) => a.codes.includes(code));
-    const before = new Map([...reconcile, ...themes, ...areas].map((m) => [m.code, membershipOf(m.code)]));
     st.applyMapDrop({ stage: slot, chips, islands, tidy, reconcile, themes, areas });
 
     // Say what actually happened — every drop, single or not. A count ("moved 3
     // things") is not a consequence, and a lone drag used to make no sound at
     // all beyond an earcon.
-    if (!before.size) {
+    if (!reconcile.length && !themes.length && !areas.length) {
       if (Object.keys(islands).length) {
         announce(`Moved ${Object.keys(islands).length === 1 ? "a group" : `${Object.keys(islands).length} groups`}`);
       }
@@ -2833,11 +2835,12 @@ function MapInner() {
     }
     const noun = (k: number) => `${k} code${k === 1 ? "" : "s"}`;
     const what = view === "reconcile" ? "the merge" : view === "themes" ? "the theme" : "the area";
-    if (joined) earcon.join(); else if (freed || tidied) earcon.evict();
+    if (joined) earcon.join(); else if (freed || tidied) earcon.evict(); else if (placed) earcon.settle();
     const parts: string[] = [];
     if (joined) parts.push(`${noun(joined)} joined ${into ? `“${into}”` : what}`);
     if (tidied) parts.push(`${noun(tidied)} moved to ${view === "themes" ? "Ungrouped" : "Unassigned"}`);
     if (freed) parts.push(`${noun(freed)} left ${what} and stayed where you dropped ${freed === 1 ? "it" : "them"}`);
+    if (placed) parts.push(`Moved ${noun(placed)}`);
     if (parts.length) announce(parts.join("; "));
   }, [getNodes, getInternalNode, view, slot]);
   // a drag can end by unmount too; never leave a frame pointed at dead nodes
