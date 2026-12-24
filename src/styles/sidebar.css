@@ -12,6 +12,7 @@
 .codeItem { display:flex; align-items:center; gap:8px; padding:4px 6px;
   border-radius:6px; cursor:pointer; }
 .codeItem:hover { background:var(--sel); }
+.codeItem.idle { cursor:default; } /* no line selected: a press codes nothing */
 /* color pill indicator (shared with the Browse code list) */
 .codebar { width:10px; align-self:stretch; border-radius:3px; flex-shrink:0; cursor:pointer;
   position:relative; } /* anchors the .lp* pattern overlay — same one the lane bars use */

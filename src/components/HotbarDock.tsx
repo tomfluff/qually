@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useStore, inkOn } from "../state/store";
 import { onProjectSwap } from "../sessionReset";
+import { announce } from "../announce";
 import { CodeMenu } from "./CodeMenu";
 import { Icon } from "./Icon";
 
@@ -36,7 +37,7 @@ export function HotbarDock() {
   // still shows the "0" palette tile (the way to CREATE that first code) + refresh
   const tiles = codes.filter((c) => Object.hasOwn(codebook, c)).slice(0, 9);
 
-  const apply = (code: string) => { if (hasSel) applyCode(code); };
+  const apply = (code: string) => { if (hasSel) applyCode(code); else announce("Select a line first."); };
 
   return (
     <>
@@ -55,8 +56,8 @@ export function HotbarDock() {
                 code colours are user-picked, same fix as the speaker chip */}
             {/* the initials are visual shorthand — the full code name is one hover/focus
                 away (shared Tooltip); the accessible name carries it plus the number key */}
-            <button className="tile" aria-label={`Apply code ${code} (key ${i + 1})`}
-              data-tip={code}
+            <button className={"tile" + (hasSel ? "" : " idle")} aria-label={`Apply code ${code} (key ${i + 1})`}
+              data-tip={hasSel ? code : `${code}: select a line first`}
               style={{ background: codebook[code].color, color: inkOn(codebook[code].color) }}
               onClick={() => apply(code)}
               onContextMenu={(e) => { e.preventDefault(); setMenu({ code, x: e.clientX, y: e.clientY }); }}

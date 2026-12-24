@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 import { useMemo, useState, type Ref } from "react";
+import { announce } from "../announce";
 import { useStore, patternOf, liveCodes } from "../state/store";
 import { codeStats, sortCodes } from "../codeStats";
 import { CodeMenu } from "./CodeMenu";
@@ -61,6 +62,8 @@ export function CodeSidebar({ drawerRef }: { drawerRef?: Ref<HTMLDivElement> }) 
   // narrow, and the separator dot never did say which number was which
   const cntIcon = countIconSize(sidebarFontSize);
 
+  const apply = (code: string) => { if (hasSel) applyCode(code); else announce("Select a line first."); };
+
   return (
     <div id="sidebar" style={{ fontSize: sidebarFontSize, width: sidebarWidth }}
       {...(drawerRef && { ref: drawerRef, className: "sbdrawer", role: "dialog", "aria-modal": true,
@@ -119,22 +122,22 @@ export function CodeSidebar({ drawerRef }: { drawerRef?: Ref<HTMLDivElement> }) 
         const slot = hotbarCache.indexOf(code);
         const c = counts[code];
         return (
-          <div key={code} className="codeItem" tabIndex={0} role="button"
+          <div key={code} className={"codeItem" + (hasSel ? "" : " idle")} tabIndex={0} role="button"
             aria-label={`Apply code ${code}`
               + (slot >= 0 && slot < 9 ? `, hotkey ${slot + 1}` : "")
               + `, ${c?.segs ?? 0} excerpt${c?.segs === 1 ? "" : "s"}`
               + ` in ${c?.pids ?? 0} transcript${c?.pids === 1 ? "" : "s"}`
               + (pinned.includes(code) ? ", pinned" : "")}
-            onClick={() => { if (hasSel) applyCode(code); }}
+            onClick={() => apply(code)}
             onKeyDown={(e) => {
               if (e.target !== e.currentTarget) return; // let the ⋯ button's keys be its own
-              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (hasSel) applyCode(code); }
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); apply(code); }
               if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
                 e.preventDefault(); openMenuAt(code, e.currentTarget);
               }
             }}
             onContextMenu={(e) => { e.preventDefault(); setMenu({ code, x: e.clientX, y: e.clientY }); }}
-            data-tip={code}>
+            data-tip={hasSel ? code : `${code}: select a line first`}>
             {/* the keycap leads the row so the number reads before the colour;
                 hotkey + count are already in the row's aria-label, so the badge
                 is decorative. Codes without a hotkey keep the slot (hidden) —

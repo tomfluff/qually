@@ -29,6 +29,9 @@
   align-items:center; justify-content:center; }
 .tile .tinit { letter-spacing:.5px; font-size:15px; font-weight:800; }
 .tile:hover { filter:brightness(1.08); }
+/* nothing selected: a press codes nothing, so the tile does not promise one */
+.tile.idle { cursor:default; }
+.tile.idle:hover { filter:none; }
 .tile.refresh { background:var(--bg); color:var(--fg);
   border-color:var(--muted); }
 .tile.newcode { background:var(--panel); color:var(--accent);
