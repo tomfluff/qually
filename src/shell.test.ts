@@ -22,3 +22,13 @@ test("a coder name typed in Settings signs the work however the dialog closes", 
   expect(s).toMatch(/nameEdited\.current = true; setUi\(\{ coderName/);
   expect(s).toMatch(/if \(!open && nameEdited\.current\) \{ nameEdited\.current = false; claimUnattributed\(\); \}/);
 });
+
+test("menus opened at the pointer measure themselves to stay inside the window", () => {
+  // a guessed width put them off the right or bottom edge at larger panel text
+  for (const f of ["Tabs", "BrowseView", "EventList"]) {
+    const s = src(`./components/${f}.tsx`);
+    // every one of them, not just the first
+    const guessed = s.match(/left: Math\.min\(x, window\.innerWidth/g)!.length;
+    expect(s.match(/useClampToViewport\(ref, \[x, y, fs/g)).toHaveLength(guessed);
+  }
+});

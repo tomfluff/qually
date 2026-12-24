@@ -314,6 +314,7 @@ function CloseConfirm({ pid, x, y, onClose }: { pid: string; x: number; y: numbe
   const fs = useStore((s) => s.ui.sidebarFontSize);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose);
+  useClampToViewport(ref, [x, y, fs]);
   // confirming CLOSES the tab, destroying the × that opened this — fall back to
   // the tab bar rather than dropping the caret to <body>
   useMenuFocus(ref, { home: "#tabs" });
@@ -344,6 +345,7 @@ function ReopenMenu({ pids, x, y, onClose }: {
   const ref = useRef<HTMLDivElement>(null);
   // the + button toggles; its own mousedown must not count as "outside"
   useDismiss(ref, onClose, { ignore: (e) => !!(e.target as Element | null)?.closest?.(".tabadd") });
+  useClampToViewport(ref, [x, y, fs]);
   useMenuFocus(ref, { home: "#tabs" });
   const arrows = useMenuArrows(ref);
   return (
@@ -386,6 +388,7 @@ function TabMenu({ pid, x, y, onClose }: { pid: string; x: number; y: number; on
   const evRef = useRef<HTMLInputElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose);
+  useClampToViewport(ref, [x, y, fs, renaming, confirming, err, note]);
   // pinning and closing both re-order the bar, so the opening tab can be gone
   useMenuFocus(ref, { home: "#tabs" });
   const arrows = useMenuArrows(ref);

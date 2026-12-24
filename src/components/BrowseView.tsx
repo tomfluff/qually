@@ -21,7 +21,7 @@ import { groundHash } from "../ai/ground";
 import { GroundModal } from "./GroundModal";
 import { openFind } from "./FindModal";
 import { DescribeModal } from "./DescribeModal";
-import { useToggleMenu, useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
+import { useClampToViewport, useToggleMenu, useDismiss, useMenuArrows, useMenuFocus } from "../usePopover";
 import { Icon, countIconSize } from "./Icon";
 import { CodeCounts } from "./CodeCounts";
 import { announce } from "../announce";
@@ -886,6 +886,7 @@ function RecolorConfirm({ x, y, onClose }: { x: number; y: number; onClose: () =
   const codebook = useStore((s) => s.codebook);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, onClose);
+  useClampToViewport(ref, [x, y, fs]);
   useMenuFocus(ref);
   const arrows = useMenuArrows(ref);
   const codes = Object.keys(codebook);
