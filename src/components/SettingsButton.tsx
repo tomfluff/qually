@@ -566,8 +566,9 @@ function AiSettings() {
           value={terms} onChange={(e) => commitTerms(e.target.value)} />
       </label>
       <div className="settings-note">
-        Separate with commas or new lines. Participant names, employers, and places are replaced with
-        <code> [REDACTED_n]</code> on the way out and restored on the way back.
+        List the names, employers and places to hide, separated by commas or new lines. Only
+        the terms you list are replaced, with <code>[REDACTED_n]</code>, and restored on the way
+        back. Capitals don't matter, but add nicknames and other spellings yourself.
         Three things travel as written, so the AI can name them exactly: code{" "}
         <em>names</em>, section labels, and the [terms] you write in a contextualize
         brief. Keep identifying details out of them.

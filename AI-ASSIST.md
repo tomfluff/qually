@@ -16,6 +16,10 @@ Build order: **F1 → F2 → F3** (as originally listed).
 - `callJson` structured output, redaction, per-request approval preview
   (AiCheckModal pattern: what's sent, cost estimate), `aiLog` for the methods
   appendix, model tiers (Terra/Sol hinted for interpretive tasks).
+- **Redaction finds only what is listed** (`ai/redact.ts`): no names are guessed. A term
+  matches as a whole word (anywhere, in scripts without spaces), whatever its capitals,
+  apostrophe style or spacing. A nickname, another spelling or a dropped accent is a
+  different term.
 - **How a run splits into requests** (`ai/pack.ts`, 2026-08-31; corrected after
   review 2026-09-01). Every chunker used to count items — 40 lines, 12 excerpts
   — which is a proxy for size that a real transcript breaks both ways. Measured
