@@ -176,3 +176,14 @@ export const overlapsExisting = (
 ): boolean =>
   segments.some((s) => s.pid === pid && s.code === p.code
     && s.start <= p.endLine && p.startLine <= s.end);
+
+/** Why a proposal must not land, for the receipt. "decided": it overlaps a
+    coding that was there before, or one you have ruled on. "repeat": all that
+    is in its way is a candidate THIS run just landed — the model overlapping
+    its own answer, which nobody decided; counted with the unusable answers. */
+export const overlapKind = (
+  segments: { pid: string; start: number; end: number; code: string; status: string; runId?: string }[],
+  pid: string, p: SuggestProposal, runId: string,
+): "decided" | "repeat" | null =>
+  !overlapsExisting(segments, pid, p) ? null
+    : overlapsExisting(segments.filter((s) => s.runId !== runId || s.status !== "candidate"), pid, p) ? "decided" : "repeat";

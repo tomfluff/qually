@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Yotam Sechayk
 // F3 suggest: the trust boundary (sanitizeSuggestReply) and overlap memory.
 import { test, expect } from "vitest";
-import { renderSuggestChunk, sanitizeSuggestReply, overlapsExisting, type SuggestCode, type SuggestProposal } from "./ai/suggest";
+import { renderSuggestChunk, sanitizeSuggestReply, overlapsExisting, overlapKind, type SuggestCode, type SuggestProposal } from "./ai/suggest";
 import { redactor } from "./ai/redact";
 import type { Line } from "./state/store";
 
@@ -43,6 +43,21 @@ test("overlapsExisting skips a range already carrying that code (any status)", (
   expect(overlapsExisting(segs, "P01", p)).toBe(true);
   expect(overlapsExisting(segs, "P01", { startLine: 6, endLine: 7, code: "magnification" })).toBe(false);
   expect(overlapsExisting(segs, "P01", { startLine: 3, endLine: 5, code: "frustration" })).toBe(false);
+});
+
+// One answer proposing 3–5 and then 4–6 for the same code: the second must not
+// land twice over, but nothing was "already decided" — the receipt said 72 were.
+test("a proposal overlapping one this run just landed is a repeat, not something decided", () => {
+  const mine = { pid: "P01", start: 3, end: 5, code: "magnification", status: "candidate", runId: "run_a" };
+  const p: SuggestProposal = { startLine: 4, endLine: 6, code: "magnification" };
+  expect(overlapKind([mine], "P01", p, "run_a")).toBe("repeat");
+  // an earlier run's candidate, one you coded yourself, or one you rejected: decided
+  expect(overlapKind([{ ...mine, runId: "run_b" }], "P01", p, "run_a")).toBe("decided");
+  expect(overlapKind([{ ...mine, runId: undefined, status: "accepted" }], "P01", p, "run_a")).toBe("decided");
+  expect(overlapKind([{ ...mine, status: "rejected" }], "P01", p, "run_a")).toBe("decided");
+  // both in its way: what you decided is the reason given
+  expect(overlapKind([mine, { ...mine, start: 6, end: 6, status: "rejected", runId: undefined }], "P01", p, "run_a")).toBe("decided");
+  expect(overlapKind([mine], "P01", { startLine: 6, endLine: 7, code: "magnification" }, "run_a")).toBe(null);
 });
 
 // ── context speakers (researcher lines ride along, never coded) ─────────────

@@ -33,7 +33,7 @@ import { redactor, type Redaction } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
 import { norm } from "../contract/segments";
 import { chunksOf, estimateSuggestTokens, renderSuggestChunk, suggestChunk,
-  overlapsExisting, SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
+  overlapKind, SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
 import { findChunksOf, estimateFindTokens, renderFindChunk, findChunk } from "../ai/find";
 import { lineSize, WINDOW_PACK, codedLines } from "../ai/pack";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
@@ -370,7 +370,7 @@ export function FindModal({ initialCodes = [], onClose }: {
       // an answer that lands after Stop is ignored: the receipt says so
       if (signal.aborted) return { got: {}, usage };
       const by = `AI · ${model.name}`;
-      let landed = 0, skipped = 0;
+      let landed = 0, skipped = 0, repeated = 0;
       for (const p of props) {
         const st = useStore.getState();
         // hasOwn, not truthiness: a code legitimately named "toString" or
@@ -381,12 +381,14 @@ export function FindModal({ initialCodes = [], onClose }: {
         // ones you asked not to see.
         if (!Object.hasOwn(st.codebook, p.code)
           || (st.codebook[p.code]?.parked && !parkedAtSend.current.has(p.code))) { skipped++; continue; } // renamed or deleted mid-run
-        if (overlapsExisting(st.segments, pid, p)) { skipped++; continue; }
+        // as in SuggestModal: an overlap with this run's own candidate is a repeat
+        const over = overlapKind(st.segments, pid, p, runId);
+        if (over) { if (over === "repeat") repeated++; else skipped++; continue; }
         if (!pushed.current) { st.pushUndo(); pushed.current = true; } // one undo entry for the whole run
         st.addSegment(pid, p.startLine, p.endLine, p.code, by, "candidate", "", runId);
         landed++;
       }
-      return { got: { landed, skipped, unusable: rejected }, usage };
+      return { got: { landed, skipped, unusable: rejected + repeated }, usage };
     },
   };
 

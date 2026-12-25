@@ -13,7 +13,7 @@ import { AI_PROPOSED_BY_PREFIX, linesOf, liveCodes, useStore } from "../state/st
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
-import { chunksOf, renderSuggestChunk, estimateSuggestTokens, suggestChunk, overlapsExisting,
+import { chunksOf, renderSuggestChunk, estimateSuggestTokens, suggestChunk, overlapKind,
   SUGGEST_EXEMPLARS, type SuggestCode } from "../ai/suggest";
 import { windowJobs, jobFingerprint, lineInputs, runReadout } from "../ai/run";
 import { reviewRun } from "../reviewRun";
@@ -191,7 +191,7 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
       // an answer that lands after Stop is ignored: the receipt says so
       if (signal.aborted) return { got: {}, usage };
       const by = AI_PROPOSED_BY_PREFIX + model.name;
-      let landed = 0, skipped = 0;
+      let landed = 0, skipped = 0, repeated = 0;
       for (const p of proposals) {
         // read live each time: catches candidates added earlier in THIS run and
         // any the user accepted/added in another view during the async run
@@ -201,14 +201,17 @@ export function SuggestModal({ pid: initial, choose, onClose }: {
         // deleted. Parked counts as gone too — a proposal for a code you set
         // aside is one you asked not to see.
         if (!Object.hasOwn(st.codebook, p.code) || st.codebook[p.code]?.parked) { skipped++; continue; } // renamed/deleted mid-run
-        if (overlapsExisting(st.segments, pid, p)) { skipped++; continue; }
+        // overlapping what this run itself just proposed is the model repeating
+        // itself, not something already decided
+        const over = overlapKind(st.segments, pid, p, runId);
+        if (over) { if (over === "repeat") repeated++; else skipped++; continue; }
         // one undo entry for the whole run; a Try again adds its own, since
         // you may have decided things in between
         if (undoFor.current !== runId) { st.pushUndo(); undoFor.current = runId; }
         st.addSegment(pid, p.startLine, p.endLine, p.code, by, "candidate", "", runId);
         landed++;
       }
-      return { got: { landed, skipped, unusable: rejected }, usage };
+      return { got: { landed, skipped, unusable: rejected + repeated }, usage };
     },
   };
   // which run has pushed its undo step; cleared on each Send and Try again

@@ -158,7 +158,9 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   gives the count (`replaces` on `SendFooter`), the receipt says how many went, and Undo
   this run brings them back.
 - **Unusable answers are explained per feature** (`unusableWhy` on the receipt):
-  Suggest and Find name a line or code not sent for coding, or repeat an answer; Scan quotes words not in the
+  Suggest and Find name a line or code not sent for coding, or repeat an answer (a
+  proposal overlapping one the same run just landed for that code is a repeat, not
+  "already decided": `overlapKind`); Scan quotes words not in the
   line; Contextualize a quote not found once, or a term not in the brief; Ground
   codes quotes words not in the excerpt (the segment keeps the grounding it had,
   and stays eligible); Find duplicates, Find similar, Group, Sort into areas and
