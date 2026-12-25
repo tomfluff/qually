@@ -1182,7 +1182,8 @@ function MapInner() {
   // keyed by the capsule's cid, not its index: settling one capsule shifts
   // every later index, and an open card or a loading pulse moved with it
   const [openCards, setOpenCards] = useState<Set<number>>(remembered.openCards);
-  const cardOpened = useRef<number | null>(null); // the card just unfolded, to pan to
+  // the card just unfolded, to pan to; `note`: or the one an AI answer just landed on
+  const cardOpened = useRef<{ ci: number; note?: boolean } | null>(null);
   useEffect(() => { remembered.openCards = openCards; }, [openCards]);
   const [genNote, setGenNote] = useState<{ cid: number; ask: "describe" | "against" } | null>(null);
   // one cost gate, two questions: describing the group and arguing against it
@@ -1234,7 +1235,7 @@ function MapInner() {
       const cid = useStore.getState().codeClusters[ci]?.cid;
       if (cid === undefined) return old;
       const n = new Set(old);
-      if (n.has(cid)) n.delete(cid); else { n.add(cid); cardOpened.current = ci; }
+      if (n.has(cid)) n.delete(cid); else { n.add(cid); cardOpened.current = { ci }; }
       return n;
     });
     window.addEventListener("qually:togglecard", onToggle);
@@ -2483,7 +2484,7 @@ function MapInner() {
     // effect below, which now also runs as the note stops being written)
     if (mapEnd.kind === "done" && job.card !== undefined) {
       const ci = useStore.getState().codeClusters.findIndex((c) => c.cid === job.card);
-      if (ci >= 0) cardOpened.current = ci;
+      if (ci >= 0) cardOpened.current = { ci, note: true };
     }
     setGenNote(null);
     if (mapEnd.kind === "done") {
@@ -2652,9 +2653,10 @@ function MapInner() {
   // AI note has landed on it: the answer adds lines, and the buttons under them
   // went below the minimap and the selection toolbar.
   useEffect(() => {
-    const ci = cardOpened.current;
+    const opened = cardOpened.current;
     cardOpened.current = null;
-    if (ci === null) return;
+    if (!opened) return;
+    const { ci, note } = opened;
     let frame = 0, tries = 0;
     const settle = () => {
       const canvas = canvasRef.current;
@@ -2665,6 +2667,19 @@ function MapInner() {
       // in clear view already, so nothing moved (about one answer in four).
       if ((!canvas || !el || el.querySelector(".mapNoteGen")) && tries++ < 12) { frame = requestAnimationFrame(settle); return; }
       if (!canvas || !el) return;
+      // An answer lands seconds after it was asked for. A researcher who has
+      // panned away since, with neither the group nor its card on screen, is
+      // reading something else: the map stays where they put it (the rule
+      // focusMapSoon keeps for the keyboard).
+      if (note) {
+        const box = canvas.getBoundingClientRect();
+        const cid = useStore.getState().codeClusters[ci]?.cid;
+        const seen = [el, ...haloIdOf(cid).map((id) => canvas.querySelector(`.react-flow__node[data-id="${id}"]`))].some((e) => {
+          const r = e?.getBoundingClientRect();
+          return !!r && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom;
+        });
+        if (!seen) return;
+      }
       const { dx, dy } = intoView(el, canvas);
       if (!dx && !dy) return;
       const vp = getViewport();
