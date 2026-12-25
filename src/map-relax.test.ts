@@ -114,3 +114,18 @@ test("grows around the crowding instead of translating the whole map", () => {
   // would be tens of px
   expect(Math.abs(mid(out) - mid(boxes))).toBeLessThan(3);
 });
+
+// 80 passes were the whole budget, and a real pile-up needs more: 200 chips
+// thrown into 600x600 kept 30 to 40 overlaps, and the app still announced that
+// nothing overlapped. Called as the map calls it, with no pass count of its own.
+test("a pile-up of 200 boxes in a small square is cleared in one go", () => {
+  for (const seed0 of [1, 2, 3]) {
+    let seed = seed0;
+    const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+    const pile: RBox[] = Array.from({ length: 200 }, (_, i) => ({
+      id: `c${i}`, x: r() * 600, y: r() * 600, w: 150 * (0.5 + r()), h: 30,
+    }));
+    expect(overlaps(pile)).toBeGreaterThan(500);
+    expect(overlaps(relaxBoxes(pile, { pad: 10, horizontalBias: 3 }))).toBe(0);
+  }
+});

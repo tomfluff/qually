@@ -44,7 +44,13 @@ interface RelaxOpts {
 }
 
 export function relaxBoxes(boxes: RBox[], opts: RelaxOpts = {}): RBox[] {
-  const { pad = 10, iterations = 80, horizontalBias = 3, anchored } = opts;
+  // The passes are a ceiling, not a cost: the loop stops at the first pass that
+  // finds nothing touching, which a real map reaches in a handful. 80 was the
+  // ceiling and a pile-up ran out of it with overlaps left (200 chips dropped in
+  // 600x600 need up to 320, 400 of them up to 640).
+  // ponytail: O(n²) a pass; a map that can never settle pays all 1000 (about a
+  // second at 600 boxes). Sweep-and-prune if maps grow past that.
+  const { pad = 10, iterations = 1000, horizontalBias = 3, anchored } = opts;
   const out = boxes.map((b) => ({ ...b }));
   if (out.length < 2) return out;
 
