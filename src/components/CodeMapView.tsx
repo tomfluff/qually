@@ -2532,11 +2532,14 @@ function MapInner() {
         return;
       }
       const hand = handMoves.current;
+      const asked = performance.now();
       void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1, ...besidePlan(canvasRef.current, getNodesBounds(live)) }).then(() => {
         // A fit the researcher cut short with their own pan or zoom never ends:
         // React Flow keeps its promise for the next fit, whichever that is, and
         // this ran after it. Fit view, seconds later, then slid towards the card.
-        if (handMoves.current !== hand) return;
+        // The zoom buttons cut a fit short too, and carry no event to count:
+        // a 420 ms fit that ends a second late was not this one.
+        if (handMoves.current !== hand || performance.now() - asked > 1000) return;
         // The fit centres the boxes. The note this was pressed from, the plan and
         // the selection toolbar raised below all float over the canvas, and a
         // group's name sits above its box: the name landed under the note, or a
