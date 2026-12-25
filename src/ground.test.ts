@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Yotam Sechayk
 // F1 grounding: the trust boundary (sanitizeGroundReply) and the hash contract.
-import { test, expect } from "vitest";
-import { sanitizeGroundReply, groundHash, type GroundItem } from "./ai/ground";
+import { test, expect, vi } from "vitest";
+import { sanitizeGroundReply, groundChunk, groundHash, type GroundItem } from "./ai/ground";
 import { redactor } from "./ai/redact";
 
 const items: GroundItem[] = [
@@ -85,4 +85,17 @@ test("an item answered twice keeps its quotes when the other answer is empty", (
   const some = { sid: 1, quotes: ["zoomed in"] }, none = { sid: 1, quotes: [] };
   for (const reply of [[some, none], [none, some]])
     expect(sanitizeGroundReply(items, reply, red)[1].quotes).toEqual(["zoomed in"]);
+});
+
+test("a run counts the excerpts the model never answered about, apart from the answers it could not use", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({
+    output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ items: [
+      { sid: 1, quotes: ["zoomed in"] }, { sid: 2, quotes: ["words not there"] }, { sid: 99, quotes: [] }] }) }] }],
+    usage: { input_tokens: 1, output_tokens: 1 },
+  })));
+  const three = [...items, { sid: 3, code: "c", def: "", excerpt: "never mentioned in the reply" }];
+  const r = await groundChunk({ key: "k", model: "gpt-5.6-luna", items: three, redaction: red });
+  vi.unstubAllGlobals();
+  // #2 was answered (unusably) and #99 is invented: only #3 went unanswered
+  expect([Object.keys(r.recs), r.unusable, r.unanswered]).toEqual([["1"], 2, 1]);
 });

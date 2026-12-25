@@ -40,7 +40,7 @@ export function GroundModal({ initial, onClose }: {
   // each record this run replaced, as it was (null: there was none), for
   // Undo this run
   const before = useRef<Record<number, GroundRec | null>>({});
-  const [counts, setCounts] = useState({ grounded: 0, empty: 0, emptied: 0 });
+  const [counts, setCounts] = useState({ grounded: 0, empty: 0, emptied: 0, unanswered: 0 });
   const pushed = useRef(false);
   const logged = useRef(-1);
   const moved = useRef(0); // codings this run highlighted or cleared, Try again included
@@ -138,14 +138,14 @@ export function GroundModal({ initial, onClose }: {
     onAttempt: (kind) => {
       if (kind === "start") {
         plan.current = chunks; before.current = {}; pushed.current = false; logged.current = -1; moved.current = 0;
-        setCounts({ grounded: 0, empty: 0, emptied: 0 });
+        setCounts({ grounded: 0, empty: 0, emptied: 0, unanswered: 0 });
       }
     },
     call: (i) => ({ model: model.id, task: "ground", pid: pids.join("+"), lines: plan.current[i].length, redactions: redOf(plan.current[i]) }),
     send: async (i, { signal, runId }) => {
       const key = runKey();
       if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
-      const { recs, unusable, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
+      const { recs, unusable, unanswered, usage } = await groundChunk({ key, model: model.id, items: plan.current[i], redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
       const st = useStore.getState();
       // the run is one undo step, taken before its first landing: Ctrl+Z
@@ -158,7 +158,8 @@ export function GroundModal({ initial, onClose }: {
         else { empty++; if (st.aiGrounds[+sid]?.quotes.length) emptied++; }
       }
       st.addGrounds(Object.fromEntries(Object.entries(recs).map(([sid, r]) => [sid, { ...r, runId }])));
-      setCounts((c) => ({ grounded: c.grounded + grounded, empty: c.empty + empty, emptied: c.emptied + emptied }));
+      setCounts((c) => ({ grounded: c.grounded + grounded, empty: c.empty + empty, emptied: c.emptied + emptied,
+        unanswered: c.unanswered + unanswered }));
       moved.current += grounded + emptied;
       record();
       // a segment with no single span standing out is a finding, not a failure
@@ -201,6 +202,13 @@ export function GroundModal({ initial, onClose }: {
             )}
             {counts.empty > 0 && (
               <p className="about-lede">{counts.empty} excerpt{counts.empty === 1 ? "" : "s"} had no clear quote.</p>
+            )}
+            {/* sent, and the reply never named it: no record, so it is asked about
+                again next time. Said here, or the run reads as having covered them. */}
+            {counts.unanswered > 0 && (
+              <p className="about-lede">{counts.unanswered} excerpt{counts.unanswered === 1 ? "" : "s"} got no answer
+                from the model. {counts.unanswered === 1 ? "It is" : "They are"} not grounded yet: run Ground codes
+                again to ask about {counts.unanswered === 1 ? "it" : "them"}.</p>
             )}
           </RunReceipt>
         ) : (

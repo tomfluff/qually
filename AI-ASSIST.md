@@ -166,7 +166,9 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   line; Contextualize a quote not found once, or a term not in the brief; Ground
   codes quotes words not in the excerpt (the segment keeps the grounding it had,
   and stays eligible); Find duplicates, Find similar, Group, Sort into areas and
-  Consolidate name a code not sent, or repeat one.
+  Consolidate name a code not sent, or repeat one. Ground codes also says how many
+  excerpts it sent got no answer at all (`unanswered` from `groundChunk`): they
+  hold no record, so the next run asks about them again.
 - **An answer that arrives as Stop is pressed** is logged with its cost and
   ignored: the request stays "in flight" on the receipt.
 - **Summarize** ends in "Draft ready" (focus on that heading, never on Use). A

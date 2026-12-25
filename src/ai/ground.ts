@@ -71,7 +71,7 @@ const SCHEMA = {
 
 export async function groundChunk(opts: {
   key: string; model: string; items: GroundItem[]; redaction: Redaction; signal?: AbortSignal;
-}): Promise<{ recs: Record<number, GroundRec>; unusable: number; usage: Usage }> {
+}): Promise<{ recs: Record<number, GroundRec>; unusable: number; unanswered: number; usage: Usage }> {
   const { data, usage } = await callJson<{ items: { sid: number; quotes: string[] }[] }>({
     key: opts.key,
     model: opts.model,
@@ -84,7 +84,11 @@ export async function groundChunk(opts: {
 
   const reply = data.items ?? [];
   const recs = sanitizeGroundReply(opts.items, reply, opts.redaction);
-  return { recs, unusable: reply.filter((r) => !recs[r.sid]).length, usage };
+  // an excerpt the reply never names gets no record and stays to be grounded:
+  // counted, so the receipt can say the run did not cover everything it sent
+  const named = new Set(reply.map((r) => r.sid));
+  return { recs, unusable: reply.filter((r) => !recs[r.sid]).length,
+    unanswered: opts.items.filter((it) => !named.has(it.sid)).length, usage };
 }
 
 // The trust boundary, separated so it's testable without the network.
