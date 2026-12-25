@@ -190,7 +190,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
           <div className="ai-body nicescroll ai-receipt">
             <h3 ref={savedHead} tabIndex={-1} className="ai-receipt-head">Saved</h3>
             <p className="about-lede">
-              {pid} is saved in the Summary tab.
+              The summary of {pid} is saved in the Summary tab.
               {saved.prev != null && <> Your old summary can be restored until you close this.</>}
             </p>
             {others}
