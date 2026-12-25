@@ -568,7 +568,7 @@ function AiSettings() {
       </label>
       <div className="settings-note">
         List the names, employers and places to hide, separated by commas or new lines. Only these
-        exact words are hidden (capitals don't matter), so add nicknames and other spellings.
+        exact words are hidden (capitals don't matter), so add nicknames and other spellings.{" "}
         <b>Never hidden:</b> code names, section labels and [terms]. Keep names out of those.
       </div>
     </>
