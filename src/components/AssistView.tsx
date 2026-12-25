@@ -1049,7 +1049,10 @@ function DraftProposal({ code, draft, current, color, onEditing }: {
   const next = (from: HTMLElement | null) => from && refocusNeighbour(from, ".defDraft", ".nActs button", ".bSideHead");
   const quit = () => {
     setEditing(false); onEditing(false);
-    requestAnimationFrame(() => editRef.current?.focus());
+    // back to Edit; or, when the Show filter kept this card only while its
+    // editor was open and takes it now, to the panel's heading (never to the
+    // next draft's Accept, where a second Enter would decide it unread)
+    requestAnimationFrame(() => (editRef.current ?? document.querySelector<HTMLElement>(".bSideHead"))?.focus());
   };
   return (
     <div ref={cardRef} className="nInst defDraft" style={{ "--lens-c": color } as CSSProperties}
