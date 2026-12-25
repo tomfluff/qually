@@ -2474,6 +2474,12 @@ function MapInner() {
   useEffect(() => {
     const job = jobRef.current;
     if (!mapEnd || !job) return;
+    // the answer made its card taller: bring the card back into clear view (the
+    // effect below, which now also runs as the note stops being written)
+    if (mapEnd.kind === "done" && job.card !== undefined) {
+      const ci = useStore.getState().codeClusters.findIndex((c) => c.cid === job.card);
+      if (ci >= 0) cardOpened.current = ci;
+    }
     setGenNote(null);
     if (mapEnd.kind === "done") {
       if (job.done && !job.quiet) announce(job.done);
@@ -2614,7 +2620,9 @@ function MapInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [similar?.source, similar?.ai, getViewport, setViewport]);
   // An unfolded card hangs below its halo, so the same applies to it: its
-  // verdict buttons are at its foot. Once, as it opens.
+  // verdict buttons are at its foot. Once, as it opens, and once more when an
+  // AI note has landed on it: the answer adds lines, and the buttons under them
+  // went below the minimap and the selection toolbar.
   useEffect(() => {
     const ci = cardOpened.current;
     cardOpened.current = null;
@@ -2631,7 +2639,7 @@ function MapInner() {
     };
     frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
-  }, [openCards, getViewport, setViewport]);
+  }, [openCards, genNote, getViewport, setViewport]);
 
   // Adjust to zoom: measure what is on screen — every top-level thing plus the
   // caption floating above it, at THIS zoom — then nudge only the boxes that
