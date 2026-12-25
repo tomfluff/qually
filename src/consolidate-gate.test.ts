@@ -17,6 +17,8 @@ it("counts the context codes among the codes sent", () => {
     const html = renderToStaticMarkup(createElement(ReconcileModal,
       { groups: [], initialScope: { focus: ["a"] }, selected: ["a"], onPlan: () => {}, onClose: () => {} }));
     expect(html).toContain("Sends your whole codebook");
+    // one focus code, in the singular: the count of picked codes is part of what the gate says
+    expect(html).toMatch(/excerpts for (<!-- -->)?the code(<!-- -->)? you picked/);
     expect(html).toContain("<span>codes <b>3</b></span>");
   } finally { Object.assign(state, previous); vi.unstubAllGlobals(); }
 });
