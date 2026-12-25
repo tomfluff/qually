@@ -8,17 +8,18 @@
 // Removing the project is offered beside them only once a file QuAlly can open
 // has been saved; without one it is folded away and says what it costs.
 import { Component, type ReactNode } from "react";
-import { useStore } from "../state/store";
+import { hasProjectWork, useStore } from "../state/store";
 import { parseProject } from "../project";
-import { activeKey, dropRawState, readRawState, stopSaving } from "../state/persistence";
+import { activeKey, dropRawState, readRawState, stopSaving, unread } from "../state/persistence";
 import { dropScroll } from "../scrollMemory";
 
-const FILES = { project: "qually-project.json", raw: "qually-raw-state.json" };
+const FILES = { project: "qually-project.json", own: "qually-project.json", raw: "qually-raw-state.json" };
 
 interface State {
   error: Error | null;
-  /** what the last press of Save got out: a file QuAlly opens, one it doesn't, or nothing */
-  saved: "project" | "raw" | "none" | null;
+  /** what the last press of Save got out: a file QuAlly opens (the whole
+      project, or only this tab's own work), one it doesn't, or nothing */
+  saved: "project" | "own" | "raw" | "none" | null;
 }
 
 export class CrashScreen extends Component<{ children: ReactNode }, State> {
@@ -32,9 +33,17 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
     // can export without a word into a file the import refuses. Only then fall
     // back to the raw persistence envelope (not loadable as-is, but the data is
     // out of the browser).
-    let raw = "", saved: State["saved"] = "project";
-    try { raw = useStore.getState().exportProject(); parseProject(raw); }
-    catch {
+    // The store is not always the stored project. When boot could not read it
+    // the app opened blank over it, and when another tab has saved it since,
+    // this tab is behind: the file then holds this tab's work only, and
+    // removing the project would delete the rest. A store still blank after
+    // such a boot is no copy of anything: the stored data goes out instead.
+    const s = useStore.getState();
+    let raw = "", saved: State["saved"] = unread() || s.overtaken ? "own" : "project";
+    try {
+      if (unread() && !hasProjectWork(s)) throw new Error("nothing of the project is in the store");
+      raw = s.exportProject(); parseProject(raw);
+    } catch {
       const stored = await readRawState(activeKey());
       if (stored) raw = JSON.stringify(stored, null, 1);
       saved = raw ? "raw" : "none";
@@ -74,6 +83,9 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
         {saved === "project" ? (
           <p>Saved {FILES.project}. Check that it is in your downloads, then remove this project and
             import the file. Your other projects are not affected.</p>
+        ) : saved === "own" ? (
+          <p>Saved {FILES.own}. It holds this tab's work only. The project stored in this browser may hold
+            work that isn't in the file, so don't remove it.</p>
         ) : saved === "raw" ? (
           <p>Saved {FILES.raw}, but QuAlly can't open this copy. Keep it safe, and don't remove the project.</p>
         ) : saved === "none" ? (

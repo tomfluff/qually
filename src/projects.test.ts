@@ -929,10 +929,12 @@ it("a saved project that can't be brought up to date still finishes loading, as 
 // The crash screen's save, then what it shows: the file that went out (if any)
 // and the buttons beside it. `null.map` in the export and a file the import
 // door refuses are two different failures; neither is a backup.
-async function crashSave(envelopeAt?: unknown, damage?: object) {
+type Booted = Awaited<ReturnType<typeof boot>>;
+async function crashSave(envelopeAt?: unknown, damage?: object, faults?: Faults, then?: (app: Booted) => unknown) {
   vi.useFakeTimers();
-  const app = await boot(new Map(envelopeAt ? [[FIRST, envelopeAt]] : []));
+  const app = await boot(new Map(envelopeAt ? [[FIRST, envelopeAt]] : []), faults);
   if (damage) app.useStore.setState(damage);
+  await then?.(app);
   const files: { name: string; blob: Blob }[] = [];
   let blob!: Blob;
   vi.stubGlobal("document", { createElement: () => {
@@ -948,7 +950,9 @@ async function crashSave(envelopeAt?: unknown, damage?: object) {
   screen.setState = (p: unknown) => { screen.state = { ...screen.state, ...p as object }; };
   const html = () => renderToStaticMarkup(screen.render() as never);
   const before = html();
-  await (screen as unknown as { saveRaw: () => Promise<void> }).saveRaw();
+  const saving = (screen as unknown as { saveRaw: () => Promise<void> }).saveRaw();
+  await vi.advanceTimersByTimeAsync(6000); // a slow read answers, or is given up on
+  await saving;
   return { files, before, after: html() };
 }
 // the button in the main row; the way out without a copy is folded away below it
@@ -977,6 +981,41 @@ it("with nothing to save the crash screen says so, and downloads no empty file",
   const { files, after } = await crashSave(undefined, { segments: null });
   expect(files).toEqual([]);
   expect(after).toContain("couldn&#x27;t save a copy");
+  expect(offersRemoval(after)).toBe(false);
+});
+
+// Boot's read timed out, so the app opened blank over a project it never saw.
+// The crash screen exported that blank store as "a copy of my work", called it
+// one QuAlly can open, and put Remove beside it: the real project's delete.
+it("after a boot that couldn't read the project, the crash screen never calls a blank file the copy", async () => {
+  const faults = { slow: new Map([[FIRST, 3200]]) }; // boot gives up at 3 s; later reads answer
+  const { files, after } = await crashSave(envelope("Study A", "Ann"), undefined, faults, () => faults.slow.clear());
+  expect(files.map((f) => f.name)).toEqual(["qually-raw-state.json"]);
+  expect(await files[0].blob.text()).toContain("Study A talking"); // the stored work, not the blank store
+  expect(offersRemoval(after)).toBe(false);
+});
+
+it("...and when the stored project still can't be read, it says no copy was saved instead of waiting for ever", async () => {
+  const { files, after } = await crashSave(envelope("Study A", "Ann"), undefined, { slow: new Map([[FIRST, 1e9]]) });
+  expect(files).toEqual([]);
+  expect(after).toContain("couldn&#x27;t save a copy");
+  expect(offersRemoval(after)).toBe(false);
+});
+
+// Work done in that session is in the store and nowhere else, so it is what
+// gets saved: but the unread project is not in that file, and neither is what
+// another tab saved after this one fell behind.
+it.each<[string, Faults | undefined, (app: Booted) => unknown]>([
+  ["boot couldn't read the stored project", { slow: new Map([[FIRST, 4000]]) }, () => {}],
+  ["another tab has saved the project since", undefined, (app) => app.savedElsewhere(`${FIRST}|1`)],
+])("a copy of this tab's work is not a reason to remove the project when %s", async (_why, faults, then) => {
+  const { files, after } = await crashSave(envelope("Study A", "Ann"), undefined, faults, (app) => {
+    app.s().setProjectNotes("written in this tab");
+    return then(app);
+  });
+  expect(files.map((f) => f.name)).toEqual(["qually-project.json"]);
+  expect(await files[0].blob.text()).toContain("written in this tab");
+  expect(after).toContain("don&#x27;t remove it");
   expect(offersRemoval(after)).toBe(false);
 });
 

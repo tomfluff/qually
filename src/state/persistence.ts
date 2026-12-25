@@ -176,6 +176,8 @@ let hydrated = false;
     over it would destroy the researcher's work to no purpose. So the write gate
     stays shut for the session, and the banner says saving is not happening. */
 let readFailed = false;
+/** boot could not read the stored project, so what the app holds is not it */
+export const unread = () => readFailed;
 let hydrateAnnounced = false; // markHydrated already ran (a late all-clear must finish its job)
 export const markHydrated = () => {
   hydrateAnnounced = true;
@@ -294,7 +296,10 @@ if (typeof window !== "undefined") {
 /** read the raw persisted envelope (CrashScreen's last-resort export) */
 export const readRawState = async (key: string): Promise<unknown> => {
   try {
-    const v = await idbGet(key);
+    // the race: after a boot read that never answered this one may not either,
+    // and the crash screen must get to say that no copy was saved
+    const v = await Promise.race([idbGet(key),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("IndexedDB read timed out")), 3000))]);
     if (v !== undefined) return v;
   } catch { /* fall through to the legacy copy */ }
   try {
