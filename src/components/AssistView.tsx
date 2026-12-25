@@ -729,7 +729,7 @@ export function AssistView() {
               />
             </>
           ) : noticesElsewhere ? (
-            <OtherReading n={noticesElsewhere} noun={["mark", "marks"]} />
+            <OtherReading n={noticesElsewhere} noun={["observation", "observations"]} />
           ) : (
             <div className="empty">
               No observations yet. Run <b>Scan for observations</b> to start.
