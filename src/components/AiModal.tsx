@@ -10,6 +10,7 @@ import { splitTerms } from "../ai/redact";
 import { termsInPlain, travelSummary, type TravelField } from "../ai/travels";
 import { announce, cancelAnnouncements } from "../announce";
 import { progressLine } from "../ai/run";
+import { CODEBOOK_TOKEN_CAP } from "../ai/pack";
 import type { RunState } from "./useAiRun";
 import { guarded } from "../runGuard";
 import { useStore } from "../state/store";
@@ -161,6 +162,17 @@ function Consent({ className = "" }: { className?: string }) {
 
 /** Under every "Exactly what leaves your device": the preview shows the
     material, and the request also carries the task's instructions. */
+/** A codebook run over its ceiling, said above a Send that is disabled for it
+    (the words Summarize, Find sections and Contextualize use for theirs).
+    `children`: why there is no smaller request, and the way out if there is one. */
+export const tooMuch = (inTok: number) => inTok > CODEBOOK_TOKEN_CAP;
+export const TooMuch = ({ inTok, children }: { inTok: number; children: ReactNode }) => tooMuch(inTok) && (
+  <div className="ai-warn" role="alert">
+    <b>This is too much to send in one request</b> (about {Math.round(inTok / 1000)}k
+    tokens; the limit is {Math.round(CODEBOOK_TOKEN_CAP / 1000)}k). {children}
+  </div>
+);
+
 export const AlsoSent = () => (
   <p className="ai-payload-more">The app's instructions to the AI are sent too. They contain no transcript text.</p>
 );
@@ -328,12 +340,13 @@ export function MapAiGate({ textId, title, sends, inTok, outTok, redactions, pay
         </details>
         <TravelsAsWritten fields={[{ what: "code name", plural: "code names", values: names }]} />
         <p className="mapAiOutcome">{outcome}</p>
+        <TooMuch inTok={inTok}>It is read at once, so there is no window to fall back to.</TooMuch>
         <Consent className=" mapAiConsent" />
       </div>
       <div className="mapCardActions">
         {/* the same element with or without a key, so closing Settings hands
             focus back to it and it is Send by then */}
-        <button className="btn primary" disabled={busy}
+        <button className="btn primary" disabled={busy || (hasKey && tooMuch(inTok))}
           onClick={hasKey ? () => onSend(model) : openAiSettings}>
           {busy ? "Wait: another request is running" : hasKey ? "Send to OpenAI" : "Add your OpenAI key"}
         </button>

@@ -15,7 +15,7 @@ import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { reconcileCodes, reconcileFocus, estimateReconcileTokens, estimateFocusTokens, renderFocusPayload, mergeFocusResults, DEFAULT_ASKS, type ReconcilePlan, type ReconcileAsks } from "../ai/reconcile";
 import { refusedPairs } from "../sweep";
-import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TooMuch, tooMuch, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
@@ -279,13 +279,20 @@ export function ReconcileModal({ groups, initialScope = "all", selected = [], on
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
+              <>
+              <TooMuch inTok={inTok}>{focusMode
+                ? "The rest of the codebook goes with the selected codes as context, all at once, so there is no window to fall back to."
+                : scope === "all"
+                  ? "The codes are read at once, so there is no window to fall back to. On the Code map, Consolidate can read one theme (its menu), or the codes you select there."
+                  : "The codes of this theme are read at once, so there is no window to fall back to."}</TooMuch>
               <SendFooter busy={busy} requests={1} doing="Consolidating" onSend={() => { setDone(null); runner.start(spec); }}
                 run={runState} noun={noun}
                 replaces={touched > 0 && (scope === "all"
                   ? <>Replaces the <b>{touched} suggestion{touched === 1 ? "" : "s"} still waiting</b>, unless it finds none.</>
                   : <>Replaces the <b>{touched} suggestion{touched === 1 ? "" : "s"} still waiting</b> for these codes, and any other it overlaps.</>)}
-                disabled={!askable} blockedLabel="Tick something to suggest"
+                disabled={!askable || tooMuch(inTok)} blockedLabel={askable ? undefined : "Tick something to suggest"}
                 onStop={busy ? runner.stop : onClose} />
+              </>
             )}
           </>
         )}

@@ -10,7 +10,7 @@ import { AiError, costOf, estimateTokens, modelOf } from "../ai/openai";
 import { redactor } from "../ai/redact";
 import { estimateSimilarTokens, findSimilarWithAi, similarPayload, type SemanticMatch } from "../ai/similar";
 import type { MergeCodeInput } from "../ai/dedupe";
-import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TooMuch, tooMuch, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 
@@ -103,9 +103,13 @@ export function SimilarModal({ focus, book, onMatches, onClose }: {
           {!ready ? (
             <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
           ) : (
+            <>
+            <TooMuch inTok={inTok}>The code is compared with every other at once, so there is no
+              window to fall back to.</TooMuch>
             <SendFooter busy={busy} requests={1} doing="Finding matches"
-              run={runState} noun={noun}
+              run={runState} noun={noun} disabled={tooMuch(inTok)}
               onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
+            </>
           )}
         </>
       )}

@@ -18,7 +18,7 @@ import { describeCodes, renderDescribePayload, estimateDescribeTokens, DESC_EXEM
 import { refocusSoon } from "../useDialogFocus";
 import { sortCodes, type SortBy } from "../codeStats";
 import { CodePickBar, CodePickRow } from "./CodePicker";
-import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TooMuch, tooMuch, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { runReadout } from "../ai/run";
@@ -234,11 +234,15 @@ export function DescribeModal({ initial, onClose }: {
           {codes.length === 0 ? (
             <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
           ) : (
+            <>
+            <TooMuch inTok={inTok}>The ticked codes are read at once, so there is no window to
+              fall back to. Untick some above, and draft the rest in another run.</TooMuch>
             <SendFooter busy={busy} requests={1} doing="Drafting" onSend={() => runner.start(spec)}
               run={runState} noun={noun}
               replaces={waitingHere > 0 && <>New drafts replace the <b>{waitingHere} still waiting</b> for these codes.</>}
-              disabled={!enough} blockedLabel="Tick at least one code"
+              disabled={!enough || tooMuch(inTok)} blockedLabel={enough ? undefined : "Tick at least one code"}
               onStop={busy ? runner.stop : onClose} />
+            </>
           )}
         </>
       )}

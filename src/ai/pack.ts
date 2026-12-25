@@ -110,6 +110,14 @@ export const WINDOW_PACK: PackOpts = { budget: 2500, minItems: 15, maxItems: 200
 /** Excerpts stand alone — no floor, and a tighter ceiling since each is big. */
 export const ITEM_PACK: PackOpts = { budget: 2500, minItems: 1, maxItems: 24, hardCap: 24_000 };
 
+/** The most estimated input tokens a codebook run may send. Draft definitions,
+    Find duplicates, Group into themes, Sort into areas and Consolidate each read
+    their codes in ONE request, with no window to fall back to, and callJson has
+    no preflight: without a ceiling a very large codebook is a failed call the
+    researcher has already consented to. The same number as SECTIONS_TOKEN_CAP
+    and CONTEXT_TOKEN_CAP, the other whole-in-one-request runs. */
+export const CODEBOOK_TOKEN_CAP = 180_000;
+
 export interface Packed<T> {
   chunks: T[][];
   /** items whose own rendered size exceeds hardCap. They are still sent, each

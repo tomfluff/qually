@@ -13,7 +13,7 @@ import { dedupeCodes, renderMergePayload, estimateMergeTokens, MERGE_EXEMPLARS,
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { pairKey, refusedPairs } from "../sweep";
-import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TooMuch, tooMuch, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
@@ -135,9 +135,14 @@ export function MergeModal({ onClose }: { onClose: () => void }) {
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
+              <>
+              <TooMuch inTok={inTok}>Every code is compared with every other at once, so there is
+                no window to fall back to. Consolidate, on the Code map, can read one theme or
+                the codes you select there.</TooMuch>
               <SendFooter busy={busy} requests={1} doing="Finding duplicates"
-                run={runState} noun={noun}
+                run={runState} noun={noun} disabled={tooMuch(inTok)}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
+              </>
             )}
           </>
         )}

@@ -54,7 +54,13 @@ Build order: **F1 → F2 → F3** (as originally listed).
   `summarize` was the last run with no token cap at all — one call over the
   whole selection, no window to fall back to — and now carries the same 120k
   ceiling as `ask`, so every AI run in the app is bounded before it is consented
-  to. Trimming the codebook was
+  to. (It was not: the codebook runs sent one request of any size, and long
+  coded passages reach 300k tokens on a 16-code book. Since 2026-12-25 Draft
+  definitions, Find duplicates, Group into themes, Sort into areas, Consolidate,
+  Find similar codes and the map's confirms refuse above `CODEBOOK_TOKEN_CAP`,
+  180k as for sections and contextualize, with `TooMuch` saying so above a
+  disabled Send. Not bounded yet: the codebook that rides every Suggest and Find
+  request.) Trimming the codebook was
   measured and rejected: 1.4x on its own against packing's 8x, and it costs the
   exemplars that anchor a code's meaning.
 

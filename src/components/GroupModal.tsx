@@ -12,7 +12,7 @@ import { MERGE_EXEMPLARS, renderMergePayload, type MergeCodeInput } from "../ai/
 import { gatherCodeEvidence } from "../codeEvidence";
 import { viewTranscripts } from "../lineText";
 import { clusterCodes, estimateClusterTokens } from "../ai/cluster";
-import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
+import { AiBody, AlsoSent, AiModal, LangFact, ModelPicker, SendFooter, TooMuch, tooMuch, TravelsAsWritten } from "./AiModal";
 import { RunReceipt } from "./RunReceipt";
 import { RunReadoutLine } from "./RunReadoutLine";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
@@ -179,11 +179,15 @@ export function GroupModal({ transient = false, onGroups, onReconcileInstead, on
             {!enough ? (
               <div className="imp-actions"><button className="btn" onClick={onClose}>Close</button></div>
             ) : (
+              <>
+              <TooMuch inTok={inTok}>The codes are {transient ? "sorted" : "grouped"} by reading all of
+                them at once, so there is no window to fall back to.</TooMuch>
               <SendFooter busy={busy} requests={1} doing="Sorting codes"
                 run={runState} noun={noun}
-                disabled={replacing && !replaceOk}
-                blockedLabel={`Tick “Replace…” to send`}
+                disabled={(replacing && !replaceOk) || tooMuch(inTok)}
+                blockedLabel={tooMuch(inTok) ? undefined : `Tick “Replace…” to send`}
                 onSend={() => runner.start(spec)} onStop={busy ? runner.stop : onClose} />
+              </>
             )}
           </>
         )}
