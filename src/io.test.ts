@@ -69,6 +69,20 @@ test("Excel's separator hint on the first line is skipped, not read as the heade
   expect(parseCSV("a\nsep=x\n")).toEqual([{ a: "sep=x" }]);
 });
 
+// `line_id,text,text`: one name can hold one value, and the later column took
+// it. With the second one empty, every line came in blank and nothing said so.
+test("two columns with one name are refused when they differ, never one dropped unseen", async () => {
+  await expect(S().importFiles([csv("P01.csv", "line_id,text,speaker,text\n1,uno,P,\n2,dos,P,two\n")]))
+    .rejects.toThrow(/P01\.csv: two columns are named “text”.*row 2/);
+  expect(S().transcripts.P01).toBeUndefined();
+  // the same words twice lose nothing, and nameless columns are a spreadsheet's trailing commas
+  await S().importFiles([csv("P02.csv", "line_id,text,speaker,text,,\n1,uno,P,uno,, \n")]);
+  expect(S().transcripts.P02.lines[0].text).toBe("uno");
+  // a short row's missing cell is an empty one
+  expect(() => parseCSV("a,b,a\nx,1\n")).toThrow(/named “a”.*row 2/);
+  expect(parseCSV("a,b,a\n,1\n")).toEqual([{ a: "", b: "1" }]);
+});
+
 const coded = () => S().importFiles([csv("P01.csv", "line_id,speaker,text,codes\n1,P,uno,x\n2,P,dos,x\n3,P,tres,\n")]);
 
 test("a segments row that names no code is refused and said, never a nameless code", async () => {

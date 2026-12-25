@@ -26,7 +26,8 @@ double-quoted (and internal quotes doubled). Don't hand-write it — use the AI
 prompt below, which emits correctly-quoted CSV. A row with more cells than the
 header (an unquoted comma) or a quote that is never closed is refused, with its
 row number, rather than imported with text missing. A first line `sep=,`
-(Excel's separator hint) is skipped.
+(Excel's separator hint) is skipped. Two columns with the same name are
+refused where they differ, since only one could be kept.
 
 Example:
 

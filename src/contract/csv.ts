@@ -66,6 +66,15 @@ export function parseCSV(text: string): Record<string, string>[] {
   // cell, and dropping it would cut a line of speech short without a word.
   const long = rows.findIndex((r) => r.slice(head.length).some((x) => x.trim()));
   if (long > 0) throw new Error(`row ${long + 1} has more cells than the header. Put text that has a comma in double quotes`);
+  // One name holds one value, so of two columns with the same name only the
+  // later was kept. Where they say the same in every row nothing is lost;
+  // where they differ, which one is meant is not ours to guess.
+  head.forEach((h, i) => {
+    const first = head.indexOf(h);
+    if (!h || first === i) return;
+    const at = rows.findIndex((r, n) => n > 0 && (r[first] ?? "") !== (r[i] ?? ""));
+    if (at > 0) throw new Error(`two columns are named “${h}”, and they differ in row ${at + 1}: rename or remove one of them`);
+  });
   return rows.slice(1).map((r) =>
     Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""]))
   );
