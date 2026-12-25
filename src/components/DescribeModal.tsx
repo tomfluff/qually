@@ -120,6 +120,7 @@ export function DescribeModal({ initial, onClose }: {
   const enough = sent.length >= 1;
   const waitingHere = sent.filter((c) => Object.hasOwn(codebook, c.name) && draftWaiting(codebook[c.name])).length;
   const [replaced, setReplaced] = useState(0);
+  const [unanswered, setUnanswered] = useState(0);
 
   const noun: [string, string] = ["draft definition", "draft definitions"];
   const spec: RunSpec = {
@@ -129,8 +130,9 @@ export function DescribeModal({ initial, onClose }: {
     send: async (_i, { signal, runId }) => {
       const key = runKey();
       if (!key) throw Object.assign(new AiError("Add your OpenAI key in Settings → AI first."), { notSent: true });
-      const { drafts, unusable, usage } = await describeCodes({ key, model: model.id, codes: sent, redaction: red, signal });
+      const { drafts, unusable, unanswered, usage } = await describeCodes({ key, model: model.id, codes: sent, redaction: red, signal });
       if (signal.aborted) return { got: {}, usage };
+      setUnanswered(unanswered);
       // Proposed, not written: each draft waits on its code in the Definitions
       // panel. The counts are what was KEPT, not what came back: a draft
       // identical to the stored definition proposes nothing.
@@ -162,6 +164,11 @@ export function DescribeModal({ initial, onClose }: {
           {replaced > 0 && (
             <p className="about-lede">{replaced} earlier draft{replaced === 1 ? " was" : "s were"} replaced.
               Undo this run restores {replaced === 1 ? "it" : "them"}.</p>
+          )}
+          {/* sent, and the reply never named it */}
+          {unanswered > 0 && runState.end?.kind === "done" && (
+            <p className="about-lede">{unanswered} code{unanswered === 1 ? "" : "s"} got no draft from the model.
+              Run Draft definitions again to ask about {unanswered === 1 ? "it" : "them"}.</p>
           )}
         </RunReceipt>
       ) : (

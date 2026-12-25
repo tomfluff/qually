@@ -174,7 +174,8 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   and stays eligible); Find duplicates, Find similar, Group, Sort into areas and
   Consolidate name a code not sent, or repeat one. Ground codes also says how many
   excerpts it sent got no answer at all (`unanswered` from `groundChunk`): they
-  hold no record, so the next run asks about them again.
+  hold no record, so the next run asks about them again. Draft definitions says
+  the same of codes it sent that got no draft (`unanswered` from `describeCodes`).
 - **An answer that arrives as Stop is pressed** is logged with its cost and
   ignored: the request stays "in flight" on the receipt.
 - **Summarize** ends in "Draft ready" (focus on that heading, never on Use). A

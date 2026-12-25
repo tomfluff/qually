@@ -59,7 +59,7 @@ const SCHEMA = {
 
 export async function describeCodes(opts: {
   key: string; model: string; codes: DescCodeInput[]; redaction: Redaction; signal?: AbortSignal;
-}): Promise<{ drafts: DescDraft[]; unusable: number; usage: Usage }> {
+}): Promise<{ drafts: DescDraft[]; unusable: number; unanswered: number; usage: Usage }> {
   const { data, usage } = await callJson<{ descriptions: DescDraft[] }>({
     key: opts.key,
     model: opts.model,
@@ -73,7 +73,11 @@ export async function describeCodes(opts: {
   const drafts = sanitizeDescribeReply(opts.codes, reply, opts.redaction);
   // counted, not dropped in silence: a receipt that says "no definitions" when
   // the model answered for codes it was never sent describes the wrong failure
-  return { drafts, unusable: reply.length - drafts.length, usage };
+  // and a code the reply never names got no draft: counted too, as Ground
+  // codes counts its excerpts, so the receipt does not read as covering them
+  const named = new Set(reply.map((d) => (d.code ?? "").trim()));
+  return { drafts, unusable: reply.length - drafts.length,
+    unanswered: opts.codes.filter((c) => !named.has(c.name)).length, usage };
 }
 
 // The trust boundary, testable without the network: a draft is only usable for
