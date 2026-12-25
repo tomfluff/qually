@@ -187,7 +187,10 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   (`runReadout` in `ai/run.ts`: "last run 18 Dec, stopped · last finished 10 Dec"),
   then coverage and what is waiting. A stopped or failed run never reads as "run".
   Find's candidates wait in the Suggest list and say "Find · model"; the Suggest
-  choose list counts them apart ("5 waiting (2 from Find)").
+  choose list counts them apart ("5 waiting (2 from Find)"). Consolidate's line
+  leaves out the map's Where does this belong: same task in the log, told apart
+  by its `pid`, "(where: N codes)" (`consolidateRows`; rows from before
+  2026-12-25 read "(focus: N codes)" like Consolidate for chosen codes, and count).
 - **A reload mid-run** re-sends nothing. Each request is marked in localStorage
   before it leaves (`ai/inflight.ts`) and cleared once its row is saved to disk; a mark
   left at the next boot becomes an AI log row with outcome `interrupted`, counted

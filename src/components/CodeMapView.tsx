@@ -55,6 +55,7 @@ import { TellApartModal } from "./TellApartModal";
 import { DescribeModal } from "./DescribeModal";
 import { estimateSimilarTokens, type SemanticMatch } from "../ai/similar";
 import { gateIndex, mergeScopedClusters, dropAction, estimateGlimpseTokens, glimpseCluster, argueAgainst, estimateAgainstTokens, reconcileFocus, mergeFocusResults, estimateFocusTokens, haloIdsFor, renameTaken, nameArea, estimateNameAreaTokens, renderFocusPayload, type CodeAction, type ReconcilePlan } from "../ai/reconcile";
+import { wherePid } from "../ai/run";
 import { useMenuArrows, useMenuToggleFocus } from "../usePopover";
 import { SimilarModal } from "./SimilarModal";
 import { CodeMenu } from "./CodeMenu";
@@ -2401,7 +2402,7 @@ function MapInner() {
     const spec: RunSpec = {
       requests: 1,
       fingerprint: () => JSON.stringify([model, focusInputs(codes), useStore.getState().ai.redactTerms]),
-      call: () => ({ model, task: "reconcile", pid: `(focus: ${focus.length} codes)`,
+      call: () => ({ model, task: "reconcile", pid: wherePid(focus.length),
         lines: inputs.length, redactions: countRed(inputs, red) }),
       send: async (_i, { signal }) => {
         const key = runKey();

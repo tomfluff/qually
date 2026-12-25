@@ -183,6 +183,14 @@ export function groupingRows<T extends { task: string; pid: string; runId?: stri
     c.task === "group" && c.runId && laid.has(c.runId) ? "areas" : c.task));
 }
 
+/** What the map's "Where does this belong" writes as its log row's `pid`. */
+export const wherePid = (codes: number) => `(where: ${codes} codes)`;
+/** Consolidate's own log rows. "Where does this belong" logs the same task
+    with its own `pid` since 2026-12-25; before that it wrote the one Consolidate
+    for chosen codes writes, so an older row of it still counts here. */
+export const consolidateRows = <T extends { task: string; pid: string }>(log: readonly T[]): T[] =>
+  log.filter((c) => c.task === "reconcile" && !c.pid.startsWith("(where:"));
+
 export type LineJob = { pid: string; lines: Line[] };
 
 function briefFor(briefs: Record<string, string>, pid: string) {

@@ -4,7 +4,7 @@
 // silence; the first receipt draft then said "the rest was not sent" while one
 // request was still on the wire. These pin what each request is called.
 import { describe, expect, it } from "vitest";
-import { costUnknown, groupingRows, clock, planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
+import { costUnknown, groupingRows, consolidateRows, wherePid, clock, planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
 
 const N: [string, string] = ["candidate coding", "candidate codings"];
 
@@ -116,4 +116,10 @@ it("costUnknown: only a request that left and never reported its cost", () => {
   expect(costUnknown(["done", "never"], { kind: "stopped" })).toBe(false); // nothing was on the way
   expect(costUnknown(["done"], { kind: "done" })).toBe(false);
   expect(costUnknown([], null)).toBe(false);
+it("Consolidate's last run is not a Where does this belong from the map", () => {
+  const row = (task: string, pid: string) => ({ task, pid });
+  const whole = row("reconcile", "(codebook)"), island = row("reconcile", "(island: Access)"), chosen = row("reconcile", "(focus: 2 codes)");
+  expect(consolidateRows([whole, row("reconcile", wherePid(2)), island, row("merge", "(codebook)"), chosen]))
+    .toEqual([whole, island, chosen]);
+  expect(consolidateRows([row("reconcile", wherePid(1))])).toEqual([]);
 });
