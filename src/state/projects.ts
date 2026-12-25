@@ -19,7 +19,7 @@ let queue: Promise<unknown> = Promise.resolve();
 const serial = <T,>(fn: () => Promise<T> | T): Promise<T> => {
   const run = queue.then(() => {
     if (!projectsAvailable())
-      throw new Error("this browser isn't saving projects");
+      throw new Error("this browser can keep only one project");
     return fn();
   });
   queue = run.catch(() => { /* the caller reports it; the next move still runs */ });

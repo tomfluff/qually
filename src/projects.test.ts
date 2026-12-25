@@ -822,7 +822,7 @@ it("without IndexedDB there is one project, and moves are refused", async () => 
   vi.resetModules();
   const projects = await import("./state/projects");
   expect(projects.projectsAvailable()).toBe(false);
-  await expect(projects.createProject()).rejects.toThrow(/isn.t saving projects/);
+  await expect(projects.createProject()).rejects.toThrow(/can keep only one project/);
 });
 
 it("clearing the one project a session can keep waits for a running AI request", async () => {

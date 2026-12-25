@@ -242,7 +242,7 @@ export function ProjectMenu() {
               );
             })}
           </ul>
-          {!available && <div className="ctxnote">This browser can't save projects, so you can only keep one open. Export it before you close the page.</div>}
+          {!available && <div className="ctxnote">This browser can keep only one project, and may not be saving it. Export it before you close the page.</div>}
           <div className="ctxdiv" />
           {renaming ? (
             <div className="ctxform">
