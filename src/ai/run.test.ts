@@ -116,6 +116,8 @@ it("costUnknown: only a request that left and never reported its cost", () => {
   expect(costUnknown(["done", "never"], { kind: "stopped" })).toBe(false); // nothing was on the way
   expect(costUnknown(["done"], { kind: "done" })).toBe(false);
   expect(costUnknown([], null)).toBe(false);
+});
+
 it("Consolidate's last run is not a Where does this belong from the map", () => {
   const row = (task: string, pid: string) => ({ task, pid });
   const whole = row("reconcile", "(codebook)"), island = row("reconcile", "(island: Access)"), chosen = row("reconcile", "(focus: 2 codes)");
