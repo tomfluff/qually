@@ -4,7 +4,7 @@
 // reads them: the behaviour is a string or a rule, so the test is too.
 import { test, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { codesInList, nameTaken } from "./components/FindModal";
+import { codesInList, nameTaken, voiceCounts } from "./components/FindModal";
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 // comments may keep the old name for history; what is SHOWN or SPOKEN may not
@@ -71,4 +71,17 @@ test("the name of a Find is not taken by the code that same Find made", () => {
   expect(nameTaken(book, "Giving  up", null)).toBe(true);
   expect(nameTaken(book, "Giving  up", "giving up")).toBe(false);
   expect(nameTaken(book, "Other", "giving up")).toBe(true);
+});
+
+// rev-ai-modals: "Coded excerpts only" sends a handful of lines, and the Whose
+// speech list still gave each speaker's count for the whole transcript
+test("Find counts each speaker's lines in the scope that will be sent", () => {
+  const lines = ["P", "R", "P", "P", "R "].map((speaker, i) => ({ id: i + 1, speaker, ts: "", text: "x" }));
+  const seg = (start: number, end: number, status: string, pid = "P01") => ({ sid: start, pid, start, end, code: "c", status, notes: "" });
+  const segments = [seg(1, 2, "accepted"), seg(2, 2, "accepted"), seg(4, 5, "candidate"), seg(3, 5, "accepted", "P02")] as never[];
+  const per = [{ pid: "P01", lines }];
+  expect(voiceCounts(per, segments, "all")).toEqual([["P", 3], ["R", 2]]);
+  // lines 1 and 2 only, each once; a speaker with nothing in scope stays listed
+  expect(voiceCounts(per, segments, "coded")).toEqual([["P", 1], ["R", 1]]);
+  expect(voiceCounts(per, [], "coded")).toEqual([["P", 0], ["R", 0]]);
 });

@@ -27,7 +27,7 @@
 // (the worklist, accept/reject, rejection memory, undo, exports, the ledger)
 // works without knowing this feature happened.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { linesOf, parkedCodes, useStore, guessQuiet, type Line } from "../state/store";
+import { linesOf, parkedCodes, useStore, guessQuiet, type Line, type Segment } from "../state/store";
 import { modelOf, estimateTokens, costOf, AiError } from "../ai/openai";
 import { redactor, type Redaction } from "../ai/redact";
 import { segExcerpt } from "../contract/excerpt";
@@ -134,13 +134,8 @@ export function FindModal({ initialCodes = [], onClose }: {
   // per-transcript matrix would be a grid to operate at a large text size for a
   // distinction almost nobody draws. A label absent from a transcript simply
   // does not apply there.
-  const voices = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of chosen) {
-      for (const l of linesOf(transcripts, lang, p)) m.set(l.speaker.trim(), (m.get(l.speaker.trim()) ?? 0) + 1);
-    }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [chosen, transcripts, lang]);
+  const voices = useMemo(() => voiceCounts(chosen.map((p) => ({ pid: p, lines: linesOf(transcripts, lang, p) })), segments, scope),
+    [chosen, transcripts, lang, segments, scope]);
   const [voice, setVoice] = useState<Record<string, Voice>>({});
   // Default the interviewer to context by the same whole-label guess the speaker
   // map uses. Recomputed as the selection grows, but never over a choice already
@@ -634,6 +629,18 @@ export function FindModal({ initialCodes = [], onClose }: {
       )}
     </AiModal>
   );
+}
+
+/** Each speaker of the chosen transcripts with how many of their lines are in
+    scope: all of them, or only those inside an accepted excerpt. A speaker with
+    none in scope stays listed, so the setting made for them stays in view. */
+export function voiceCounts(per: { pid: string; lines: readonly Line[] }[], segments: readonly Segment[], scope: "all" | "coded"): [string, number][] {
+  const m = new Map<string, number>();
+  for (const { pid, lines } of per) {
+    const coded = scope === "coded" ? codedLines(lines, segments, pid) : null;
+    for (const l of lines) m.set(l.speaker.trim(), (m.get(l.speaker.trim()) ?? 0) + (!coded || coded.has(l.id) ? 1 : 0));
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
 }
 
 const requestCount = (per: { chunks: unknown[] }[]) => per.reduce((n, x) => n + x.chunks.length, 0);
