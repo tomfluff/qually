@@ -70,13 +70,13 @@ Every consent gate is built from the same pieces in `components/AiModal.tsx`, so
 what it promises is said once:
 
 - **One consent sentence** in the pinned footer, the same in all thirteen gates and
-  the map's confirms: "This goes to OpenAI. Transcripts are participant data: send
-  them only if your consent form and ethics approval allow it." Each gate keeps a
-  plain statement of what it sends ("This sends 23 lines of P01…") above its
+  the map's confirms: "This goes to OpenAI. Check that your consent form and ethics
+  approval allow sending participant data." Each gate keeps a
+  plain statement of what it sends ("Sends 23 lines of P01…") above its
   controls; the consent itself can no longer scroll out of view while Send stays
   visible (`SendFooter`). While no redaction terms are listed, it adds that no names are
   hidden, in every gate and the map's confirms.
-- **The preview is the material, and says so.** "Exactly what leaves your device" shows
+- **The preview is the material, and says so.** "Exactly what will be sent" shows
   the redacted material; a line under it says the app's instructions go too (counted in
   the tokens). They hold no transcript text; Consolidate, Where does this belong and
   Name this area add a few of your code names to them as examples of your naming style.
@@ -89,7 +89,7 @@ what it promises is said once:
   redactor's own rule, so the warning and redaction agree. It warns; it does not
   block.
 - **The key is checked before Send.** With no key set, the primary button reads
-  "Add your OpenAI key to send" and opens Settings → AI on top of the gate
+  "Add your OpenAI key" and opens Settings → AI on top of the gate
   (`openAiSettings`, a `qually:settings` event); `onKeyChange` turns it back into
   Send as soon as a key is saved, and focus returns to the same button. The check
   inside each run stays as a last resort.
@@ -106,7 +106,7 @@ what it promises is said once:
   feature: Scan for observations, Suggest codes, Find passages, Find sections,
   Contextualize, Summarize session, Ask, Ground codes, Draft definitions, Find
   duplicates, Consolidate, Group into themes, Sort into areas, Find similar codes.
-  Launchers may say more ("Find more of this…") but open the gate of that name.
+  Launchers may say more ("Consolidate with AI") but open the gate of that name.
   The log's task ids (`suggest`, `group`, …) are data and did not change.
 
 ## A run, and how it ends (2026-12-18, waves 2 and 3: every gate)
@@ -125,13 +125,13 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   run, not only while each request is out, so a project switch between two
   requests cannot let the rest answer into the project switched to.
 - **Each request has a state**: never sent, in flight, done. The dialog shows one
-  `role=status` line while the run is out ("Request 2 of 3 · 4 candidate codings so
-  far") instead of announcing through the app-wide region.
+  `role=status` line while the run is out ("Request 2 of 3 sent. 4 suggestions so
+  far.") instead of announcing through the app-wide region.
 - **The gate never closes on its own.** Done, Nothing found, Nothing new
   (all already decided), Nothing usable (answers unusable, with or without some already
   decided), Stopped
   and Failed are all receipts in the gate. Focus goes to the receipt's heading,
-  which carries the count ("Done: 4 candidate codings"), never to a button. A
+  which carries the count ("Done: 4 suggestions"), never to a button. A
   failure is `role=alert`, in one place. Stopped and Failed say which requests
   finished and what they landed (kept), which one was in flight (it left the
   device and may be billed; its answer is ignored), and which were never sent. When
@@ -157,7 +157,7 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   this also when the run replaced earlier groundings with none.
 - **An empty answer keeps what is waiting**: Find duplicates keeps its waiting
   pairs, Consolidate (whole codebook) its pending plan and placements, Group and
-  Sort into areas their layout. "Nothing landed" stays true.
+  Sort into areas their layout.
 - **What a re-run replaces is said before Send and on the receipt.** Contextualize
   answers again for every line it may rewrite, so the substitutions still waiting there
   go, even when it finds nothing. A whole-codebook Consolidate replaces the pending plan;
@@ -182,7 +182,7 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   draft not used yet, and the summary one replaced, are kept nowhere else, so a
   click beside the dialog does not close it.
   After Use or Replace the gate stays, with "Saved": Replace offers "Restore my
-  previous summary" until the gate closes, which also marks the summary's
+  old summary" until the gate closes, which also marks the summary's
   Decisions row reversed. Summaries are outside Ctrl+Z, so this is their way back.
 - **Ask** lands one answer, even one that finds nothing ("the note says so");
   "Read the answer" puts focus on its question at the top of Assist → Ask. A
@@ -222,7 +222,7 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   its row; its receipt's Undo this run puts back each segment's earlier grounding
   even after other steps, and marks the row too. Try again revises the run's one
   row (`reviseRunDecision`) rather than adding a second. A summary is outside the
-  undo history, so Ctrl+Z never marks its row reversed; Restore my previous
+  undo history, so Ctrl+Z never marks its row reversed; Restore my old
   summary does, with `markDecisionUndone`. These kinds need a v3 file (a v2 build
   counts every AI row as a codebook proposal) and no new version: every v3+ build
   counts from a fixed list of kinds and keeps an unknown kind as written.
@@ -316,10 +316,10 @@ The four asks on the map (Describe this group, Argue against this merge, Where
 does this belong, Name this area) open a compact gate (`MapAiGate` in
 `AiModal.tsx`), small enough to leave the map in view, with a full gate's parts:
 the feature's name marked "(AI)"; what is sent to OpenAI with the redaction count,
-tokens and price; this run's model; "Exactly what leaves your device" (the
-redacted payload, built when opened); "Travels as written" with its redaction
+tokens and price; this run's model; "Exactly what will be sent" (the
+redacted payload, built when opened); the "Not redacted" note with its redaction
 warning; one line saying what Send changes; the consent sentence; Send and
-"Cancel — send nothing". Escape cancels.
+"Cancel". Escape cancels.
 
 - **One at a time, through `useAiRun`.** Stop, the project hold, the AI log and
   Try again come with it. While one runs, a strip under the map's bar says what
@@ -567,9 +567,9 @@ studyBrief: Record<string, string>   // "" = the project default, [pid] = an ove
 Project data: it describes the study, so it travels with the project file. One
 field covers all three things asked for — remembered, reused across transcripts,
 adaptable per transcript. The gate opens on `studyBrief[pid] ?? studyBrief[""]`;
-edits apply to that run alone unless *Save as the study default* or *Save for
+edits apply to that run alone unless *Save as shared notes* or *Save for
 this transcript* is pressed. A run never silently rewrites the brief.
-An override is removed by *Use the study default again*, which **deletes the
+An override is removed by *Use the shared notes again*, which **deletes the
 key** — storing `""` would otherwise read as a deliberate empty override and
 suppress the default (**[review]**).
 
@@ -714,7 +714,7 @@ gesture. **Accept all is offered per transcript, not corpus-wide**: a run is per
 transcript, and "I read that one and it was right" is a thing a researcher can
 truthfully say about one session and not about six.
 
-**Clear sections** discards in bulk, and deliberately does not offer "reject in
+**Delete sections…** discards in bulk, and deliberately does not offer "reject in
 bulk": rejecting is a verdict the next run consults, and a verdict on thirty
 boundaries nobody read is not a verdict. Clearing the rejected ones forgets
 their memory, which the menu says, because that memory is the only reason a
@@ -816,8 +816,8 @@ as an empty transcript.
 ### Where it opens
 
 The Assist tab's Suggest panel (beside *Suggest codes*, which reads the
-other axis), **Find more of this…** in any code's own menu, which preselects
-that code, and **Find more excerpts…** in the Codebook's AI menu, which
+other axis), **Find passages…** in any code's own menu, which preselects
+that code, and **Find passages…** in the Codebook's AI menu, which
 preselects the codes ticked there — set-aside ones included. The menu route goes through `FindHost`, which captures the opener
 before the dialog attaches — the same pattern and the same reason as
 `DefineHost`. Capturing is not enough on its own: opened from a code's menu the

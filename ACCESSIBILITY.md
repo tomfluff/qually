@@ -146,15 +146,15 @@ most valuable thing anyone could do for this project:
 - An AI consent gate locks every control while its run is in flight (a disabled
   `fieldset`), so focus that the disabled Send drops lands on Stop, the one control
   left. Stopping clears the run's progress line from the live region and announces
-  "Stopped. Nothing more will be sent." With no key set, the gate's primary button
+  "Stopped. Nothing more is sent." With no key set, the gate's primary button
   says so before anything is sent and opens Settings → AI over the gate; Escape there
   closes Settings only. A redaction term found in a code name or label is named in
   visible text, not marked by colour. Settings' default-model buttons carry
   `aria-pressed`, like the gate's picker.
 - A run in any AI gate reports progress in one `role=status`
   line inside the dialog, and ends in a receipt in the same dialog: focus goes to
-  its heading, which carries the outcome ("Done: 4 candidate codings", "Stopped: 2
-  candidate codings kept"), never to Try again or Undo, which a stray Enter would
+  its heading, which carries the outcome ("Done: 4 suggestions", "Stopped. 2
+  suggestions kept"), never to Try again or Undo, which a stray Enter would
   press. A failure is `role=alert`. Review lands on the first result still waiting,
   with a visible "Show all" to leave the run filter. Summarize's "Draft ready" and
   "Saved" are headings that take focus the same way.

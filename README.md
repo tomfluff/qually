@@ -59,7 +59,7 @@ support in particular is **not** there yet.
   codebook consolidation pass is the exception, and says so: asked to merge or rename, it
   may propose a clearer name — which is still a proposal you accept or reject.)
 - **Merge split lines**, line numbers, full/short speaker names, a resizable transcript
-  minimap, and "near-balance" speaker warnings on mixed excerpts.
+  minimap, and a mixed-speaker badge on excerpts that speakers share almost evenly.
 - **Save & continue** — export a `.qually.json` project (transcripts + codebook + corrections)
   and reopen it later, or export everything as CSVs in a zip. Several projects can live in
   the browser side by side: switch, start, rename or delete them from the Projects menu.
