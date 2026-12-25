@@ -131,7 +131,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
 
 // Hidden counts as lost: a panel closed by display:none (the code drawer) still
 // names its control as active until the browser's next frame drops it to <body>
-const focusLost = () => {
+export const focusLost = () => {
   const a = document.activeElement;
   return !a || a === document.body || !a.isConnected || !a.getClientRects().length;
 };

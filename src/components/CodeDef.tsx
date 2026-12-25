@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { linesOf, useStore } from "../state/store";
 import { segExcerpt } from "../contract/excerpt";
-import { useDialogFocus } from "../useDialogFocus";
+import { focusLost, refocusNeighbour, useDialogFocus } from "../useDialogFocus";
 import { Icon } from "./Icon";
 import { withSubs } from "../markup";
 import { onProjectSwap } from "../sessionReset";
@@ -176,7 +176,18 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
   // reopened with its draft, not asked for: the caret stays where it is
   const [resumed, setResumed] = useState(editing && !autoEdit);
   const [open, setOpen] = useState(false);
-  const stop = () => { drafts.delete(code); setEditing(false); onEditing?.(false); onDone?.(); };
+  const textRef = useRef<HTMLDivElement>(null);
+  const stop = () => { drafts.delete(code); setEditing(false); onEditing?.(false); onDone?.();
+    // The editor goes, and focus fell to the page with it: after Escape or
+    // Save the next Tab started from the top of the window. Back to the line
+    // it opened from; when a filter takes the row as the edit ends (Show: no
+    // definition yet, and you just wrote one), on to the next line, else the
+    // panel's heading. The dialog route (onDone) hands focus back itself.
+    const from = document.activeElement as HTMLElement | null;
+    if (onDone || !from) return;
+    requestAnimationFrame(() => { if (focusLost()) textRef.current?.focus(); });
+    refocusNeighbour(from, ".defLine", ".defText", ".bSideHead");
+  };
 
   // the row can still go away for reasons the list doesn't control (the code is
   // deleted or merged) — don't leave it pinned open forever
@@ -209,7 +220,7 @@ export function DefLine({ code, excerpts = false, className = "", autoEdit = fal
           definitions — with no keyboard route in at all, and its rows carry no
           context menu to fall back on. Focusable also gives the affordance a
           visible ring instead of a hover title. */}
-      <div className={"defText" + (entry.def ? "" : " none")} onDoubleClick={start}
+      <div ref={textRef} className={"defText" + (entry.def ? "" : " none")} onDoubleClick={start}
         tabIndex={0} role="button" aria-label={`Edit definition for ${code}`}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " " || e.key === "F2") { e.preventDefault(); start(); }
