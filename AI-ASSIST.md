@@ -937,8 +937,11 @@ the AI proposes, the researcher decides.
   the current definition.
 - **Not stored:** a draft identical (trimmed) to the current definition (the model
   is told to refine the existing one, so echoes are routine); and a draft whose
-  text you already rejected against the same definition. A different text, or a
-  definition you have changed since, is a new proposal.
+  text you already rejected against the same definition: any of them, not only
+  the last (`refused` on the draft lists the earlier ones, up to 20; before
+  2026-12-25 one slot held the last rejection, so rejecting a second wording let
+  the first come back). A different text, or a definition you have changed
+  since, is a new proposal.
 - **Review** is in Assist → Definitions, under each code's definition: "AI ·
   {model} · {date}", the draft, "Replaces your definition: …" or "No definition
   yet", and "Out of date" in words when your definition changed after the draft

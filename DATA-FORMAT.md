@@ -155,6 +155,10 @@ through the project file, where they ride with everything else.
   is a no-op — events already loaded are recognised and skipped.
 - **Session summaries:** the Summary tab's per-transcript text rides in the
   project file (`summaries`), alongside everything else the file carries.
+- **Draft definitions:** a drafted definition still waiting, or the last one you
+  rejected, rides on its code in the project file (`defDraft`); the wordings you
+  rejected before it for the same definition ride with it (`refused`, optional,
+  absent in older files).
 - **Sections:** ride in the project file, and export as `sections.csv` (alone or
   in the CSV bundle) — see above. The study brief that AI proposals were made
   against rides in the project file too (`studyBrief`).

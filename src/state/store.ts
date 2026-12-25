@@ -558,7 +558,15 @@ export interface DefDraft {
   // "rejected" is kept so a re-run proposing the SAME text against the SAME
   // definition does not bring it back. Rejected drafts are never listed.
   status: "waiting" | "rejected";
+  // The drafts rejected BEFORE this one against the same `prev`, newest last.
+  // One slot remembered only the last rejection, so turning down a second
+  // wording let the first come back. Optional: absent in files written before
+  // 2026-12-25, and a build that does not know it remembers the last one only.
+  refused?: string[];
 }
+/** how many earlier rejected wordings a draft carries: far more than a run of
+    re-drafts produces, and a bound on what a code adds to the project file */
+const REFUSED_MAX = 20;
 /** A draft that still asks for a verdict. One that has come to equal the
     definition since it landed (typed in, imported, merged over) proposes
     nothing, as an echo at landing proposes nothing (landDefDrafts). */
@@ -3869,9 +3877,13 @@ export const useStore = create<State>()(
           // already turned down; a new text, or a definition that has changed
           // since, is a new question and may be asked again.
           const old = cur.defDraft;
-          if (old?.status === "rejected" && old.text === text && old.prev === cur.def) { rejected++; continue; }
+          // every wording turned down against this definition, not only the last
+          const refused = old?.prev === cur.def
+            ? [...(old.refused ?? []), ...(old.status === "rejected" ? [old.text] : [])].slice(-REFUSED_MAX) : [];
+          if (refused.includes(text)) { rejected++; continue; }
           next[d.code] = { ...cur, defDraft: {
-            text, prev: cur.def, ...(runId ? { runId, [displaced]: old } : {}), model: model.id, modelName: model.name, at, status: "waiting" } };
+            text, prev: cur.def, ...(runId ? { runId, [displaced]: old } : {}), model: model.id, modelName: model.name, at, status: "waiting",
+            ...(refused.length ? { refused } : {}) } };
           waiting.push(d.code);
         }
         if (waiting.length) {

@@ -59,7 +59,8 @@ export interface Project {
   // segments are untouched, so a build that does not know the flag simply shows
   // the code again — the safe direction for an unknown field.
   // defDraft (optional) is an AI-drafted definition still waiting for a verdict,
-  // or one rejected (kept so a re-run does not bring it back). It never stands
+  // or one rejected (kept so a re-run does not bring it back; `refused` on it,
+  // optional, lists the wordings rejected before it). It never stands
   // in for `def`: a build that does not know it shows the definition as is.
   codebook: Record<string, { color: string; def: string; status: string; colorLock?: boolean; defAi?: boolean; parked?: boolean; defDraft?: DefDraft }>;
   extSegRows: Record<string, string>[];
@@ -328,7 +329,10 @@ function cleanDefDraft(v: unknown): DefDraft | undefined {
     ...(typeof d.runId === "string" ? { runId: d.runId } : {}),
     model: typeof d.model === "string" ? d.model : "",
     modelName: typeof d.modelName === "string" ? d.modelName : "",
-    at: typeof d.at === "string" ? d.at : "" };
+    at: typeof d.at === "string" ? d.at : "",
+    // optional: the wordings rejected before this one (see DefDraft.refused)
+    ...(Array.isArray(d.refused) && d.refused.some((t) => typeof t === "string" && t)
+      ? { refused: d.refused.filter((t): t is string => typeof t === "string" && !!t) } : {}) };
 }
 
 // Tabs.tsx maps over this every render, so a string here is a white screen.

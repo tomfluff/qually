@@ -154,3 +154,47 @@ test("a hand-edited draft the panel could not render is dropped, not loaded", ()
   expect(p.codebook.mine.defDraft).toBeUndefined();
   expect(p.codebook.other.defDraft).toMatchObject({ text: "Fine.", model: "", modelName: "" });
 });
+
+// rev-ai-modals: one slot held the last rejected draft, so rejecting a second
+// wording forgot the first, and the next run could bring the first one back
+test("every wording you rejected for the same definition stays rejected, not only the last", () => {
+  const reject = (def: string) => { land([{ code: "mine", def }]); useStore.getState().rejectDefDraft("mine"); };
+  reject("First wording.");
+  reject("Second wording.");
+  expect(land([{ code: "mine", def: "First wording." }])).toEqual({ waiting: [], same: 0, rejected: 1 });
+  expect(land([{ code: "mine", def: "Second wording." }])).toEqual({ waiting: [], same: 0, rejected: 1 });
+  // also while a third one waits, and after it is turned down too
+  expect(land([{ code: "mine", def: "Third wording." }]).waiting).toEqual(["mine"]);
+  expect(land([{ code: "mine", def: "First wording." }])).toEqual({ waiting: [], same: 0, rejected: 1 });
+  expect(cb().mine.defDraft).toMatchObject({ text: "Third wording.", status: "waiting" });
+  useStore.getState().rejectDefDraft("mine");
+  for (const def of ["First wording.", "Second wording.", "Third wording."])
+    expect(land([{ code: "mine", def }]).rejected).toBe(1);
+
+  // through the project file, and gone once the definition they answered changes
+  const p = parseProject(useStore.getState().exportProject());
+  useStore.setState({ codebook: {} });
+  useStore.getState().openProject(p);
+  expect(land([{ code: "mine", def: "First wording." }]).rejected).toBe(1);
+  useStore.getState().setDef("mine", "Rewritten by hand.");
+  expect(land([{ code: "mine", def: "First wording." }]).waiting).toEqual(["mine"]);
+  expect(cb().mine.defDraft?.refused).toBeUndefined();
+});
+
+test("a draft that only replaced a waiting one was never rejected, and may come back", () => {
+  land([{ code: "a", def: "First wording." }]);
+  land([{ code: "a", def: "Second wording." }]); // replaces the waiting one: no verdict was given
+  expect(land([{ code: "a", def: "First wording." }]).waiting).toEqual(["a"]);
+});
+
+test("a file without the list, or with a broken one, loads as before", () => {
+  land([{ code: "a", def: "Marks A." }]);
+  const j = JSON.parse(useStore.getState().exportProject());
+  expect("refused" in j.codebook.a.defDraft).toBe(false);
+  j.codebook.a.defDraft.refused = ["kept", 3, "", null];
+  j.codebook.other.defDraft = { text: "Fine.", prev: "", status: "waiting", refused: "not a list" };
+  const p = parseProject(JSON.stringify(j));
+  expect(p.codebook.a.defDraft?.refused).toEqual(["kept"]);
+  expect(p.codebook.other.defDraft).toMatchObject({ text: "Fine." });
+  expect(p.codebook.other.defDraft?.refused).toBeUndefined();
+});
