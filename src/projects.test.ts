@@ -889,6 +889,23 @@ it("a tab whose project another tab has saved since stops saving over it, and sa
   expect(t.s().overtaken).toBe(true);
 });
 
+// Nothing is saved yet, so neither tab read anything the other could put it
+// behind on: the guard still holds, because both sit under the first key.
+it("of two tabs that both started on an empty browser, the first to save stops the other", async () => {
+  vi.useFakeTimers();
+  const data = new Map<string, unknown>(), ls = new Map<string, string>();
+  const a = await boot(data, undefined, ls);
+  const b = await boot(data, undefined, ls);
+  expect(data.size).toBe(0); // starting up wrote nothing
+  a.s().setProjectNotes("from the first tab");
+  await vi.advanceTimersByTimeAsync(600);
+  b.savedElsewhere(ls.get("qually-saved")!); // what the browser hands the other tab
+  expect(b.s().overtaken).toBe(true);
+  b.s().setProjectNotes("from the second tab");
+  await vi.advanceTimersByTimeAsync(2000);
+  expect((data.get(FIRST) as { state: { projectNotes: string } }).state.projectNotes).toBe("from the first tab");
+});
+
 it("a project another tab made or renamed is listed by its own name", async () => {
   vi.useFakeTimers();
   const data = new Map<string, unknown>([[FIRST, envelope("Study A", "Ann")]]);
