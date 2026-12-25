@@ -60,6 +60,9 @@
 /* a line imported without a timecode has nothing to play from: its empty chip drew
    as a stray dash beside the speaker */
 .lineRow .ts:empty { visibility:hidden; }
+/* …and every chip is as wide as the transcript's widest (--ts-w, measureTs), so the
+   speaker labels and the text keep one edge where some lines have no timecode */
+.lineRow .ts { min-width:var(--ts-w, 0); }
 /* hover deepens the speaker's OWN tint rather than jumping to the accent — the chip
    shouldn't change identity just because the pointer is over it */
 .lineRow .ts:hover, .markerRow .ts:hover { background:color-mix(in srgb, var(--spk-c, var(--muted)) 42%, var(--bg));

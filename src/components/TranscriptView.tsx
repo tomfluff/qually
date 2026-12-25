@@ -1094,7 +1094,8 @@ export function TranscriptView() {
     // length. Measuring the real glyphs is what keeps every row's text on one edge.
     const spkWidth = measureSpk(transcript.lines.map((l) => spkLabel(l.speaker)), fontSize);
     const lidChars = groups.reduce((m, g) => Math.max(m, lidLabel(g).length), 1);
-    return { shorts, spkWidth, lidWidth: `${Math.max(2, lidChars)}ch` };
+    const tsWidth = measureTs(groups.map((g) => g.ts.split(".")[0]), fontSize);
+    return { shorts, spkWidth, tsWidth, lidWidth: `${Math.max(2, lidChars)}ch` };
   }, [transcript, speakerNames, fontSize, groups]);
 
   // drag a segment edge to another unit (elementFromPoint -> that unit's boundary line id)
@@ -1194,7 +1195,7 @@ export function TranscriptView() {
     return <div className="empty">Import a transcript to begin.</div>;
   }
 
-  const { shorts, spkWidth, lidWidth } = spkCols!; // guarded by the !transcript return above
+  const { shorts, spkWidth, tsWidth, lidWidth } = spkCols!; // guarded by the !transcript return above
 
   // bracket the hovered (or popover-open) segment's first/last lines
   const activeSid = hoverSid ?? pop?.sid ?? null;
@@ -1217,7 +1218,7 @@ export function TranscriptView() {
       <VList ref={vref} className="tviewlist" onScroll={onListScroll} keepMounted={keepMounted}
         id="transcript" role="region" tabIndex={0} onKeyDown={onListKeyDown}
         aria-label={`Transcript ${active}. Press the down arrow to select a line, 1 to 9 to apply a code, Enter to play from the selected line, M to review the selected line's AI observations.`}
-        style={{ height: "100%", flex: 1, minWidth: 0, fontSize, "--spk-w": spkWidth, "--lid-w": lidWidth, "--lane-w": `${LANE_W[laneWidth]}px`,
+        style={{ height: "100%", flex: 1, minWidth: 0, fontSize, "--spk-w": spkWidth, "--ts-w": tsWidth, "--lid-w": lidWidth, "--lane-w": `${LANE_W[laneWidth]}px`,
           // for the stacked row's lane-width formula (transcript.css)
           "--lanes": cols, "--st-w": stretchCtx?.width ?? "0px" } as CSSProperties}>
         {[
@@ -2011,6 +2012,20 @@ function measureSpk(labels: string[], fontSize: number): string {
   let w = chip * 2.5; // floor: a two-initial chip still reads as a chip
   for (const l of labels) w = Math.max(w, ctx.measureText(l).width);
   return `${Math.min(Math.ceil(w) + 13, chip * 14)}px`; // +13 = the chip's 6px side padding, +1 for rounding
+}
+
+// The timecode chips are a column as well: a line imported without a timecode, or
+// with a shorter one ("00:14" beside "01:02:38"), takes the widest chip's width, or
+// its speaker label and its text start further left than their neighbours'.
+function measureTs(labels: string[], fontSize: number): string | undefined {
+  const ctx = spkCanvas?.getContext("2d");
+  if (!ctx) return undefined; // SSR/jsdom: the chips keep their own widths
+  ctx.font = `${fontSize * 0.8}px system-ui, Segoe UI, Roboto, sans-serif`; // .lineRow .ts
+  let w = 0;
+  for (const l of labels) w = Math.max(w, ctx.measureText(l).width);
+  // +20 = the chip's 9px side padding and 1px border. Not rounded up: where every
+  // line has the same shape of timecode this must change nothing at all.
+  return `${w + 20}px`;
 }
 
 // Everything that answers "what am I reading right now", in one floating button
