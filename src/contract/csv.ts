@@ -16,6 +16,10 @@ const PLAIN_NUMBER = /^[+-]?\d+(\.\d+)?$/;
 const unguard = (s: string) => (s[0] === "'" && RISKY.test(s.slice(1)) ? s.slice(1) : s);
 
 export function parseCSV(text: string): Record<string, string>[] {
+  // Excel's separator hint, `sep=,` on a first line of its own, is not a row:
+  // Excel hides it, so the rows named in a refusal count from the header too.
+  // (One that names another separator leaves a header the check below refuses.)
+  text = text.replace(/^\uFEFF?sep=.(\r\n|\r|\n|$)/i, "");
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";

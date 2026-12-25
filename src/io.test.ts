@@ -53,6 +53,22 @@ test("a row with more cells than the header is refused, not cut short at the com
   expect(S().transcripts.P02.lines[0].text).toBe("fine");
 });
 
+// Excel reads a first line `sep=,` as "these are commas" and hides it; some
+// tools write it for that reason. It was taken for the header, so the real one
+// was "row 2 has more cells".
+test("Excel's separator hint on the first line is skipped, not read as the header", async () => {
+  await S().importFiles([csv("P01.csv", "sep=,\r\nline_id,speaker,text\r\n1,P,uno\r\n2,P,\"dos, tres\"\r\n")]);
+  expect(S().transcripts.P01.lines.map((l) => l.text)).toEqual(["uno", "dos, tres"]);
+  // rows are counted from the header, as Excel shows them
+  await expect(S().importFiles([csv("P02.csv", "sep=,\nline_id,speaker,text\n1,P,well, I zoom in\n")]))
+    .rejects.toThrow(/P02\.csv: row 2 has more cells/);
+  // a hint that names another separator is still that file's own problem
+  await expect(S().importFiles([csv("P03.csv", "sep=;\nline_id;speaker;text\n1;P;uno\n")]))
+    .rejects.toThrow(/P03\.csv: its columns are separated by semicolons/);
+  // only on the first line: further down it is somebody's words
+  expect(parseCSV("a\nsep=x\n")).toEqual([{ a: "sep=x" }]);
+});
+
 const coded = () => S().importFiles([csv("P01.csv", "line_id,speaker,text,codes\n1,P,uno,x\n2,P,dos,x\n3,P,tres,\n")]);
 
 test("a segments row that names no code is refused and said, never a nameless code", async () => {
