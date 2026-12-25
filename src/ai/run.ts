@@ -28,6 +28,23 @@ export type RunEnd =
   | { kind: "stopped"; billed?: boolean }
   | { kind: "failed"; at: number; error: string; billed?: boolean };
 
+/** The run ended on a request that had left the device and never reported
+    what it cost: the receipt's total leaves that request out, and says so. */
+export const costUnknown = (statuses: ReqStatus[], end: RunEnd | null): boolean =>
+  !!end && end.kind !== "done" && !end.billed && statuses.includes("inflight");
+
+/** The receipt's cost, with what the total cannot include: the request that
+    just failed or was stopped, and any such request of an earlier attempt
+    (`earlier`), which a Try again that then succeeds must not make forgotten. */
+export function costWords(statuses: ReqStatus[], end: RunEnd, earlier = 0): { label: string; left: string } {
+  const now = costUnknown(statuses, end);
+  const was = earlier ? `${earlier === 1 ? "an earlier attempt" : `${earlier} earlier attempts`} that may have been billed` : "";
+  return {
+    label: now ? "Cost so far" : "Cost",
+    left: [now && `the request that ${end.kind === "failed" ? "failed" : "was stopped"}`, was].filter(Boolean).join(", or "),
+  };
+}
+
 /** The four ways a finished run can have landed nothing, plus "some". */
 export type Yield = "landed" | "nothing-found" | "all-unusable" | "all-decided" | "mixed-nothing";
 export function yieldOf(t: RunTally): Yield {

@@ -16,7 +16,7 @@ import { useSummaryMaterials } from "../useSummaryData";
 import { announce } from "../announce";
 import { AiBody, AiModal, LangFact, ModelPicker, SendFooter, TravelsAsWritten } from "./AiModal";
 import { RequestPreview, TranscriptList, tokenLimit, useTranscriptPick } from "./TranscriptList";
-import { RunReceipt } from "./RunReceipt";
+import { RunCost, RunReceipt } from "./RunReceipt";
 import { useAiRun, type RunSpec, runKey } from "./useAiRun";
 import { jobFingerprint, runReadout } from "../ai/run";
 import { localDay } from "../format";
@@ -147,7 +147,6 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     // the view, and focus fell to the page
     refocusSoon(".sumText", ".sumFab");
   };
-  const cost = runState.tally.costUsd;
 
   return (
     <AiModal title={pid ? <>Summarize session “{pid}”</> : <>Summarize session</>} busy={busy} unsaved={onlyHere(drafts, saves)} onClose={onClose}>
@@ -214,7 +213,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
               </div>
               <pre className="nicescroll sumDraft">{draft}</pre>
             </div>
-            <div className="imp-stats"><div>Cost: <b>${cost.toFixed(4)}</b>. Details are in Export → AI log.</div></div>
+            <RunCost state={runState} />
           </div>
           <div className="imp-actions">
             <button className="btn primary" onClick={() => saveDraft(pid)}>

@@ -38,3 +38,18 @@ it("says the cost leaves out a request whose cost never came back, and only then
   // stopped between requests: nothing was on the way
   expect(ended(["done", "never"], { kind: "stopped" })).toContain("Cost: $0.0100.");
 });
+
+// Try again clears the failed request's state; its possible bill must not go with it
+it("still says so after a Try again that went through: an earlier attempt may have been billed", () => {
+  const ended = (statuses: RunState["statuses"], end: RunState["end"], uncosted?: number) => renderToStaticMarkup(createElement(RunReceipt, {
+    name: "Suggest codes", noun: ["candidate coding", "candidate codings"], where: "waiting", onClose: () => {},
+    state: { phase: "ended", runId: "r", statuses, tally: { ...emptyTally(), landed: 1, costUsd: 0.01 }, end, fingerprint: "", at: "", uncosted } as RunState,
+  })).replace(/<[^>]+>/g, "");
+  expect(ended(["done"], { kind: "done" }, 1))
+    .toContain("Cost: $0.0100, not counting an earlier attempt that may have been billed · every request");
+  expect(ended(["done"], { kind: "done" }, 2)).toContain("not counting 2 earlier attempts that may have been billed");
+  // and a second failure names both
+  expect(ended(["inflight"], { kind: "failed", at: 0, error: "x" }, 1))
+    .toContain("Cost so far: $0.0100, not counting the request that failed, or an earlier attempt that may have been billed");
+  expect(ended(["done"], { kind: "done" })).toContain("Cost: $0.0100 · every request");
+});

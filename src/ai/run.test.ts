@@ -4,7 +4,7 @@
 // silence; the first receipt draft then said "the rest was not sent" while one
 // request was still on the wire. These pin what each request is called.
 import { describe, expect, it } from "vitest";
-import { groupingRows, clock, planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
+import { costUnknown, groupingRows, clock, planNow, progressLine, runReadout, requestStory, retryPlan, spanWords, yieldOf, emptyTally } from "./run";
 
 const N: [string, string] = ["candidate coding", "candidate codings"];
 
@@ -107,4 +107,13 @@ it("Group into themes and Sort into areas each count only their own runs", () =>
   expect(groupingRows([themes, old], "group", [{ runId: "old" }])).toEqual([themes]);
   // a hand-made area has no run id, and neither has a row from before run ids
   expect(groupingRows([row("group")], "areas", [{}])).toEqual([]);
+});
+
+it("costUnknown: only a request that left and never reported its cost", () => {
+  expect(costUnknown(["done", "inflight"], { kind: "failed", at: 1, error: "x" })).toBe(true);
+  expect(costUnknown(["inflight"], { kind: "stopped" })).toBe(true);
+  expect(costUnknown(["inflight"], { kind: "stopped", billed: true })).toBe(false);
+  expect(costUnknown(["done", "never"], { kind: "stopped" })).toBe(false); // nothing was on the way
+  expect(costUnknown(["done"], { kind: "done" })).toBe(false);
+  expect(costUnknown([], null)).toBe(false);
 });

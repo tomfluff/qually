@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AiError, holdAi, type Usage } from "../ai/openai";
 import { getKey } from "../ai/key";
 import { clearInflight, markInflight, pageGoing, type InflightCall } from "../ai/inflight";
-import { addTally, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
+import { addTally, costUnknown, emptyTally, retryPlan, type ReqStatus, type RunEnd, type RunTally } from "../ai/run";
 import { earcon } from "../earcons";
 import { useStore } from "../state/store";
 import { activeKey, saveNow, saving } from "../state/persistence";
@@ -60,6 +60,9 @@ export interface RunState {
   tally: RunTally;
   end: RunEnd | null;
   fingerprint: string;
+  /** requests of earlier attempts that left the device and never reported a
+      cost: Try again clears their state, and the total still leaves them out */
+  uncosted?: number;
   /** when the run started, for "from the run at 01:31" */
   at: string;
   /** when this attempt (Send or Try again) started, for the gate's clock */
@@ -201,7 +204,8 @@ export function useAiRun() {
     bound.current ||= getKey();
     const statuses = state.statuses.map((s) => (s === "done" ? s : "never" as const));
     spec.onAttempt?.("retry");
-    void loop(spec, { ...state, statuses }, which);
+    const uncosted = (state.uncosted ?? 0) + +costUnknown(state.statuses, state.end);
+    void loop(spec, { ...state, statuses, uncosted }, which);
   }, [loop, state]);
 
   const stop = useCallback(() => abort.current?.abort(), []);

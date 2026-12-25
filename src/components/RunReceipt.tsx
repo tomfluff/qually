@@ -5,10 +5,23 @@
 // Failed, with what it cost and what landed. Focus goes to the heading — never
 // straight onto Try again or Undo, which a stray Enter would then press.
 import { useEffect, useRef, type ReactNode } from "react";
-import { requestStory, spanWords, yieldOf } from "../ai/run";
+import { costWords, requestStory, spanWords, yieldOf } from "../ai/run";
 import { facing, hashLine } from "../ai/flag";
 import { draftWaiting, linesOf, useStore } from "../state/store";
 import type { RunState } from "./useAiRun";
+
+/** The cost line of a run that ended. The total holds only what OpenAI
+    reported: a request cut off on the way may be billed on top, in this
+    attempt or in one before a Try again. */
+export function RunCost({ state: { tally, statuses, end, uncosted } }: { state: RunState }) {
+  if (!end) return null;
+  const { label, left } = costWords(statuses, end, uncosted);
+  return (
+    <div className="imp-stats"><div>
+      {label}: <b>${tally.costUsd.toFixed(4)}</b>{left && `, not counting ${left}`}. Details are in Export → AI log.
+    </div></div>
+  );
+}
 
 export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, onBack, onClose, label, decided, unusableWhy, undo, reviewLabel, children }: {
   /** the feature's stable name, e.g. "Suggest codes" */
@@ -109,12 +122,7 @@ export function RunReceipt({ name, state, noun, where, onReview, onUndo, retry, 
           </>
         )}
         {children}
-        {/* the total holds only what OpenAI reported: a request cut off on the way may be billed on top */}
-        <div className="imp-stats"><div>
-          {end.kind !== "done" && !end.billed && statuses.includes("inflight")
-            ? <>Cost so far: <b>${tally.costUsd.toFixed(4)}</b>, not counting the request that {end.kind === "failed" ? "failed" : "was stopped"}</>
-            : <>Cost: <b>${tally.costUsd.toFixed(4)}</b></>}. Details are in Export → AI log.
-        </div></div>
+        <RunCost state={state} />
       </div>
       <div className="imp-actions">
         {landed && onReview && <button className="btn primary" onClick={onReview}>{reviewLabel ?? "Show on map"}</button>}
