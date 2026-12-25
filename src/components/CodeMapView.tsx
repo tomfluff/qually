@@ -2516,6 +2516,7 @@ function MapInner() {
   // layout, and a superseded loop left running would announce (and frame) the
   // wrong thing when its gate finally opened
   const settleFrame = useRef(0);
+  const handMoving = useRef(false); // a pan or zoom of theirs is under way: nothing moves the map under a held pointer
   const handMoves = useRef(0); // pans and zooms the researcher made themselves (onMoveStart)
   const showNodes = useCallback((ids: string[], wanted: MapView = "reconcile",
     say: string | null = "auto") => {
@@ -2680,6 +2681,7 @@ function MapInner() {
       // panned away since, with neither the group nor its card on screen, is
       // reading something else: the map stays where they put it (the rule
       // focusMapSoon keeps for the keyboard).
+      if (note && handMoving.current) return;
       if (note) {
         const box = canvas.getBoundingClientRect();
         const cid = useStore.getState().codeClusters[ci]?.cid;
@@ -3314,7 +3316,7 @@ function MapInner() {
             colorMode={dark ? "dark" : "light"}
             fitView={!initialViewport} fitViewOptions={FIT}
             defaultViewport={initialViewport ?? undefined}
-            onMoveStart={(e) => { if (e) handMoves.current++; }} onMoveEnd={onMoveEnd}
+            onMoveStart={(e) => { if (e) { handMoves.current++; handMoving.current = true; } }} onMoveEnd={(e, vp) => { handMoving.current = false; onMoveEnd(e, vp); }}
             minZoom={0.1} maxZoom={3}
             selectionOnDrag panOnDrag={[1, 2]} selectionMode={SelectionMode.Partial}
             autoPanOnSelection={false}
