@@ -123,7 +123,8 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     logRunDecision("summary", { codes: [], model: madeBy.current.get(pid) ?? model.id, pid });
     const rows = [...(was?.rows ?? []), useStore.getState().ledger.length - 1];
     setSaves((s) => new Map(s).set(pid, { prev, rows, text }));
-    if (jobs.length > 1 || pid !== shown) announce(`Saved the summary for ${pid}.`);
+    // an earlier draft used from the request screen has no Saved screen to say it
+    if (jobs.length > 1 || pid !== shown || runState.phase !== "ended") announce(`Saved the summary for ${pid}.`);
   };
   const restore = (p: string) => {
     const saved = saves.get(p);
