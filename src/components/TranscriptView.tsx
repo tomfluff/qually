@@ -499,6 +499,11 @@ export function TranscriptView() {
     return () => ro.disconnect();
   }, [active]);
   const positioning = useRef(false); // true while the effect below is moving the list itself
+  // Where the list is scrolled to NOW. virtua's scrollOffset is as of the last scroll
+  // EVENT, which the browser delivers a frame later (longer when a frame stalls): a
+  // press or key landing in between judged "is this line on screen" against the old
+  // position and scrolled a line that was in plain view out from under the pointer.
+  const liveTop = (v: VListHandle) => tviewRef.current?.querySelector(".tviewlist")?.scrollTop ?? v.scrollOffset;
   const syncMinimap = () => {
     const v = vref.current;
     if (!v) return;
@@ -918,7 +923,7 @@ export function TranscriptView() {
     e.stopPropagation();
     // -1: the top vpad is item 0. The top row may be a marker, which has no line to
     // select — walk down to the first real one (and back up if the list ends in markers).
-    const at = Math.min(items.length - 1, Math.max(0, v.findItemIndex(v.scrollOffset) - 1));
+    const at = Math.min(items.length - 1, Math.max(0, v.findItemIndex(liveTop(v)) - 1));
     const seed = items.slice(at).find((it) => it.kind === "g")
       ?? [...items.slice(0, at)].reverse().find((it) => it.kind === "g");
     if (!seed || seed.kind !== "g") return;
@@ -955,8 +960,9 @@ export function TranscriptView() {
     const gi = itemIdxRef.current.get(headId);
     if (gi === undefined) return;
     const idx = gi + 1; // +1 for the top vpad
-    const first = v.findItemIndex(v.scrollOffset);
-    const last = v.findItemIndex(v.scrollOffset + v.viewportSize);
+    const top = liveTop(v);
+    const first = v.findItemIndex(top);
+    const last = v.findItemIndex(top + v.viewportSize);
     // Bottom edge is treated symmetrically with the top — no hotbar offset: the dock
     // resizes (collapsed->expanded) the moment a selection exists, and keying the scroll
     // to its height fights that change.
