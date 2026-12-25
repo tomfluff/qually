@@ -1491,7 +1491,8 @@ function NoticeList({ notices, groupBy, pidOrder, onlyUncoded, setOnlyUncoded }:
       {shown.length === 0 && (
         <div className="empty">
           {notices.length === 0
-            ? "None of this kind. Tick it in a new scan to look for it."
+            ? groupBy === "transcript" ? "None of this kind. Tick it in a new scan to look for it."
+              : "None in this transcript. Scan it to look for some."
             : "All coded."}
         </div>
       )}
