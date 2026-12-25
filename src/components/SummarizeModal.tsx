@@ -132,8 +132,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     for (const row of saved.rows) useStore.getState().markDecisionUndone(row);
     announce(`Your old summary for ${p} is back.`);
     // from this transcript's Saved screen, done; otherwise stay: another
-    // save's way back, or a draft not yet used, is still on screen
-    if (jobs.length === 1 && p === pid && saved.text === draft && ![...saves.keys()].some((k) => k !== p)
+    // save's way back, or a draft not yet used, is still on screen (and so is
+    // the request, after Change the request…: restoring there is not leaving)
+    if (runState.phase === "ended" && jobs.length === 1 && p === pid && saved.text === draft && ![...saves.keys()].some((k) => k !== p)
       && ![...unusedDrafts(drafts, saves).keys()].some((k) => k !== p)) onClose();
     else setSaves((s) => { const next = new Map(s); next.delete(p); return next; });
   };
