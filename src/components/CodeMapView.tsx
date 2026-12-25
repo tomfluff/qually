@@ -2516,6 +2516,7 @@ function MapInner() {
   // layout, and a superseded loop left running would announce (and frame) the
   // wrong thing when its gate finally opened
   const settleFrame = useRef(0);
+  const handMoves = useRef(0); // pans and zooms the researcher made themselves (onMoveStart)
   const showNodes = useCallback((ids: string[], wanted: MapView = "reconcile",
     say: string | null = "auto") => {
     if (!ids.length) return;
@@ -2530,7 +2531,12 @@ function MapInner() {
         if (tries++ < 12) settleFrame.current = requestAnimationFrame(tick);
         return;
       }
+      const hand = handMoves.current;
       void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1, ...besidePlan(canvasRef.current, getNodesBounds(live)) }).then(() => {
+        // A fit the researcher cut short with their own pan or zoom never ends:
+        // React Flow keeps its promise for the next fit, whichever that is, and
+        // this ran after it. Fit view, seconds later, then slid towards the card.
+        if (handMoves.current !== hand) return;
         // The fit centres the boxes. The note this was pressed from, the plan and
         // the selection toolbar raised below all float over the canvas, and a
         // group's name sits above its box: the name landed under the note, or a
@@ -3305,7 +3311,7 @@ function MapInner() {
             colorMode={dark ? "dark" : "light"}
             fitView={!initialViewport} fitViewOptions={FIT}
             defaultViewport={initialViewport ?? undefined}
-            onMoveEnd={onMoveEnd}
+            onMoveStart={(e) => { if (e) handMoves.current++; }} onMoveEnd={onMoveEnd}
             minZoom={0.1} maxZoom={3}
             selectionOnDrag panOnDrag={[1, 2]} selectionMode={SelectionMode.Partial}
             autoPanOnSelection={false}
