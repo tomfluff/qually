@@ -120,10 +120,13 @@ export async function askQuestion(opts: {
 // or worse at the wrong excerpt, and the whole feature rests on a citation
 // meaning what it says. A point that loses ALL of its refs stops being an answer
 // and joins `unsupported`, where it reads as a claim the material didn't carry
-// rather than a finding.
+// rather than a finding. A point said twice is one point (its refs join), as an
+// exact repeat is one answer in every sibling sanitizer; and a claim is listed
+// as unsupported once, and not at all when the same words stand as a point.
 export function sanitizeAskReply(reply: AskReply, corpus: AskCorpus, r?: Redaction): AskReply {
   const points: AskPoint[] = [];
   const unsupported: string[] = [];
+  const said = new Map<string, AskPoint>();
   // A ref carries the transcript name, which is usually a filename and can
   // therefore carry a participant's name — so it goes out redacted like
   // everything else, and is matched as it went out: restoring it gives the term
@@ -136,12 +139,14 @@ export function sanitizeAskReply(reply: AskReply, corpus: AskCorpus, r?: Redacti
     const refs = (p?.refs ?? [])
       .map((x) => sent.get((x ?? "").trim()))
       .filter((x): x is string => !!x && !seen.has(x) && (seen.add(x), true));
-    if (refs.length) points.push({ text, refs });
-    else unsupported.push(text);
+    const had = said.get(text);
+    if (had) had.refs.push(...refs.filter((x) => !had.refs.includes(x)));
+    else if (refs.length) { const point = { text, refs }; said.set(text, point); points.push(point); }
+    else if (!unsupported.includes(text)) unsupported.push(text);
   }
   for (const u of reply?.unsupported ?? []) {
     const text = restore(r, (u ?? "").trim());
-    if (text) unsupported.push(text);
+    if (text && !unsupported.includes(text)) unsupported.push(text);
   }
-  return { points, unsupported };
+  return { points, unsupported: unsupported.filter((u) => !said.has(u)) };
 }

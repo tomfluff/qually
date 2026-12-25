@@ -91,6 +91,27 @@ test("duplicate refs on one point collapse", () => {
   expect(out.points[0].refs).toEqual(["P01:2-3"]);
 });
 
+// Every sibling sanitizer drops an exact repeat (suggest, find, describe, merge,
+// similar); Ask showed the point twice, each copy with its citations.
+test("a point the model says twice is one point, with the refs of both", () => {
+  const c = buildCorpus(useStore.getState(), all);
+  const refs = [...c.where.keys()];
+  expect(refs.length).toBeGreaterThan(1);
+  const out = sanitizeAskReply({
+    points: [
+      { text: "Zooming loses the labels.", refs: [refs[0]] },
+      { text: "Zooming loses the labels.", refs: [refs[0]] },             // the same, again
+      { text: " Zooming loses the labels. ", refs: [refs[1], "P44:1"] },   // again, citing something else too
+      { text: "Everyone found it exhausting.", refs: ["P44:1"] },
+      { text: "Everyone found it exhausting.", refs: ["P45:1"] },          // unsupported, twice
+      { text: "Zooming loses the labels.", refs: ["P46:1"] },              // a supported point, repeated with nothing real
+    ],
+    unsupported: ["Everyone found it exhausting.", "nothing here speaks to cost", "nothing here speaks to cost"],
+  }, c);
+  expect(out.points).toEqual([{ text: "Zooming loses the labels.", refs: [refs[0], refs[1]] }]);
+  expect(out.unsupported).toEqual(["Everyone found it exhausting.", "nothing here speaks to cost"]);
+});
+
 test("an empty corpus can support no citation at all", () => {
   const out = sanitizeAskReply({ points: [{ text: "x", refs: ["P01:2-3"] }], unsupported: [] }, emptyCorpus());
   expect(out.points).toEqual([]);

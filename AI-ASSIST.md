@@ -176,7 +176,9 @@ Sort into areas, Match with AI, Consolidate, Draft definitions, Ground codes).
   previous summary" until the gate closes, which also marks the summary's
   Decisions row reversed. Summaries are outside Ctrl+Z, so this is their way back.
 - **Ask** lands one answer, even one that finds nothing ("the note says so");
-  "Read the answer" puts focus on its question at the top of Assist → Ask.
+  "Read the answer" puts focus on its question at the top of Assist → Ask. A
+  point the model says twice is kept once, with the citations of both
+  (`sanitizeAskReply`), like an exact repeat in every other feature.
 - **The run readout** in each per-transcript list (Suggest, Scan, Find sections,
   Contextualize) and on the codebook gates (Ground, Draft definitions) says the
   last attempt and how it ended, apart from the last run that finished
