@@ -45,6 +45,9 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const runner = useAiRun();
   const { state: runState, busy } = runner;
   const [drafts, setDrafts] = useState(new Map<string, string>());
+  // the model that wrote each draft: one kept from an earlier request may not
+  // be the model picked now, and its Decisions row names who wrote it
+  const madeBy = useRef(new Map<string, string>());
   // Per transcript: the summary a save replaced, kept across attempts (Change
   // the request… and Send again) until restored or the dialog closes —
   // summaries are outside Ctrl+Z, so this is the only copy. `text` is what
@@ -102,7 +105,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
         key, model: model.id, events: evSel, excerpts: exSel, context, redaction: red, sections, signal,
       });
       if (signal.aborted) return { got: {}, usage };
-      if (summary.trim()) setDrafts((d) => new Map(d).set(pid, summary));
+      if (summary.trim()) { madeBy.current.set(pid, model.id); setDrafts((d) => new Map(d).set(pid, summary)); }
       return { got: { landed: summary.trim() ? 1 : 0 }, usage };
     },
   };
@@ -117,7 +120,7 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
     const prev = was ? was.prev : useStore.getState().summaries[pid]?.trim() ? useStore.getState().summaries[pid] : null;
     const text = drafts.get(pid)!;
     useStore.getState().setSummary(pid, text);
-    logRunDecision("summary", { codes: [], model: model.id, pid });
+    logRunDecision("summary", { codes: [], model: madeBy.current.get(pid) ?? model.id, pid });
     const rows = [...(was?.rows ?? []), useStore.getState().ledger.length - 1];
     setSaves((s) => new Map(s).set(pid, { prev, rows, text }));
     if (jobs.length > 1 || pid !== shown) announce(`Saved the summary for ${pid}.`);
