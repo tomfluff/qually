@@ -2659,7 +2659,12 @@ function MapInner() {
     const settle = () => {
       const canvas = canvasRef.current;
       const el = canvas?.querySelector(`.react-flow__node[data-id="card:${ci}"]`);
-      if (!canvas || !el) { if (tries++ < 12) frame = requestAnimationFrame(settle); return; }
+      // Not drawn yet, or still showing "Writing…" where the answer goes: React
+      // Flow redraws the card a render or two after the note stops being written,
+      // and this frame can come first. The card measured then is the short one,
+      // in clear view already, so nothing moved (about one answer in four).
+      if ((!canvas || !el || el.querySelector(".mapNoteGen")) && tries++ < 12) { frame = requestAnimationFrame(settle); return; }
+      if (!canvas || !el) return;
       const { dx, dy } = intoView(el, canvas);
       if (!dx && !dy) return;
       const vp = getViewport();
