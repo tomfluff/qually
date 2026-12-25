@@ -147,7 +147,8 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
   const otherBacks = backs(false);
   // the request screen after Change the request…: every way back, any number
   // of transcripts, or closing from here would lose the replaced summary
-  const requestBacks = [...saves].filter(([, x]) => x.prev != null).map(([p]) => (
+  // (one whose draft is listed on that screen has its way back beside the draft)
+  const requestBacks = [...saves].filter(([p, x]) => x.prev != null && !drafts.has(p)).map(([p]) => (
     <button key={p} className="btn" onClick={() => restore(p)}>Restore my old summary for {p}</button>));
   const open = (pid: string) => {
     onClose();
@@ -252,6 +253,15 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
             </p>
             {requestBacks.length > 0 && (
               <div className="imp-actions">{requestBacks}</div>
+            )}
+            {/* the drafts the receipt said were kept: Change the request… hid the
+                receipt, and they could then be read or used only by sending again
+                (not during a run: its own drafts land in the same list) */}
+            {!busy && drafts.size > 0 && (
+              <>
+                <div className="ai-sec">Earlier drafts</div>
+                {draftList([...drafts])}
+              </>
             )}
             {/* what leaves, stated before the controls that change it. The consent
                 sentence itself is in the pinned footer (SendFooter): up here it
