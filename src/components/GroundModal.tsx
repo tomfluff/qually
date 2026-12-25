@@ -193,7 +193,7 @@ export function GroundModal({ initial, onClose }: {
     <AiModal title="Ground codes" busy={busy} onClose={onClose}>
         {runState.phase === "ended" ? (
           <RunReceipt name="Ground codes" noun={noun} {...runner.receipt(spec)}
-            where={<>Highlighted in the Codebook and in your transcripts</>}
+            where={<>Highlighted in the Codebook, and listed in each segment's popover</>}
             unusableWhy="the quoted words weren't in the excerpt"
             onUndo={Object.values(aiGrounds).some((r) => r.hash && r.runId === runState.runId) ? undoRun : undefined} onClose={onClose}>
             {counts.emptied > 0 && (
