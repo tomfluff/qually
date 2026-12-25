@@ -43,7 +43,7 @@ import { announce } from "../announce";
 import { Provenance } from "./Provenance";
 import { onProjectSwap } from "../sessionReset";
 import { relaxBoxes } from "../mapRelax";
-import { moveClear } from "../mapSpot";
+import { isClear, moveClear } from "../mapSpot";
 import { earcon } from "../earcons";
 import { norm } from "../contract/segments";
 import { cooccurrence, pairOf, companionsOf, type Companion } from "../cooccur";
@@ -596,9 +596,10 @@ const IslandNode = memo(function IslandNode({ id, data }: NodeProps<IslandNodeT>
 // The least camera move that brings `el` into clear view (see mapSpot.ts), past
 // everything that floats over the canvas, the bar included.
 const COVERS = ".mapBar, .mapFind, .mapNotes, .mapPlan, .mapSelPanel, .react-flow__minimap, .react-flow__controls";
-const intoView = (el: Element, canvas: HTMLElement) => moveClear(el.getBoundingClientRect(), canvas.getBoundingClientRect(),
-  [...canvas.parentElement!.querySelectorAll<HTMLElement>(COVERS)]
-    .filter((c) => c.style.visibility !== "hidden").map((c) => c.getBoundingClientRect()));
+const coversOf = (canvas: HTMLElement) => [...canvas.parentElement!.querySelectorAll<HTMLElement>(COVERS)]
+  .filter((c) => c.style.visibility !== "hidden").map((c) => c.getBoundingClientRect());
+const intoView = (el: Element, canvas: HTMLElement) =>
+  moveClear(el.getBoundingClientRect(), canvas.getBoundingClientRect(), coversOf(canvas));
 // A halo: the capsule field that IS the merge proposal. Containment is
 // membership; the caption above names the merged code and is the halo's drag
 // handle and right-click target.
@@ -2524,7 +2525,30 @@ function MapInner() {
         if (tries++ < 12) settleFrame.current = requestAnimationFrame(tick);
         return;
       }
-      void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1, ...besidePlan(canvasRef.current, getNodesBounds(live)) });
+      void fitView({ nodes: live.map((n) => ({ id: n.id })), padding: 0.35, duration: 420, maxZoom: 1.1, ...besidePlan(canvasRef.current, getNodesBounds(live)) }).then(() => {
+        // The fit centres the boxes. The note this was pressed from, the plan and
+        // the selection toolbar raised below all float over the canvas, and a
+        // group's name sits above its box: the name landed under the note, or a
+        // card's Reject under the toolbar. Where all of it has room in clear view,
+        // pan there; where it has not, a card at least, as when one is opened.
+        const canvas = canvasRef.current;
+        if (!canvas || committedView.current !== wanted) return;
+        const els = live.map((n) => canvas.querySelector(`.react-flow__node[data-id="${CSS.escape(n.id)}"]`)).filter((e) => !!e);
+        const rs = els.flatMap((e) => [e, ...e.querySelectorAll(".mapIslandLabel")]).map((e) => e.getBoundingClientRect());
+        if (!rs.length) return;
+        const all = { left: Math.min(...rs.map((r) => r.left)), top: Math.min(...rs.map((r) => r.top)),
+          right: Math.max(...rs.map((r) => r.right)), bottom: Math.max(...rs.map((r) => r.bottom)) };
+        const box = canvas.getBoundingClientRect(), covers = coversOf(canvas);
+        let d = moveClear(all, box, covers);
+        if (!isClear({ left: all.left + d.dx, top: all.top + d.dy, right: all.right + d.dx, bottom: all.bottom + d.dy }, box, covers)) {
+          const card = els.find((e) => e.getAttribute("data-id")!.startsWith("card:"));
+          if (!card) return;
+          d = intoView(card, canvas);
+        }
+        if (!d.dx && !d.dy) return;
+        const vp = getViewport();
+        void setViewport({ x: vp.x + d.dx, y: vp.y + d.dy, zoom: vp.zoom }, { duration: 240 });
+      });
       // the chips inside also carry the selection, so the answer is legible
       // the moment the camera lands
       const pick = new Set(live.flatMap((n) =>
@@ -2534,7 +2558,7 @@ function MapInner() {
       else if (say) announce(say);
     };
     settleFrame.current = requestAnimationFrame(tick);
-  }, [getNodes, getNodesBounds, fitView, rfSetNodes]);
+  }, [getNodes, getNodesBounds, fitView, rfSetNodes, getViewport, setViewport]);
 
   // Switching view: keep the ZOOM. Every switch used to fitView, which on 178
   // codes lands near 20% where nothing is readable — the losing-your-place bug.

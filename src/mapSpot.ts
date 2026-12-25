@@ -30,3 +30,8 @@ export function moveClear(el: Box, canvas: Box, covers: readonly Box[], pad = 12
         }
   return best;
 }
+
+/** Whether `el` is in clear view where it is: inside `canvas`, nothing floating over any of it. */
+export const isClear = (el: Box, canvas: Box, covers: readonly Box[]): boolean =>
+  el.left >= canvas.left && el.right <= canvas.right && el.top >= canvas.top && el.bottom <= canvas.bottom
+  && !covers.some((c) => c.left < el.right && c.right > el.left && c.top < el.bottom && c.bottom > el.top);
