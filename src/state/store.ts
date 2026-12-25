@@ -3097,7 +3097,7 @@ export const useStore = create<State>()(
             // export's `why` column with something the researcher never wrote.
             why: "No reason recorded" });
         }
-        announce(`${doomed.length} ${status} segment${doomed.length === 1 ? "" : "s"} deleted`);
+        announce(`${doomed.length} ${status === "candidate" ? "waiting" : status} segment${doomed.length === 1 ? "" : "s"} deleted`);
         return doomed.length;
       },
       setStatus: (sid, status) => {
@@ -3308,7 +3308,7 @@ export const useStore = create<State>()(
             // export's `why` column with something the researcher never wrote.
             why: "No reason recorded" });
         }
-        announce(`${doomed.length} ${status} section${doomed.length === 1 ? "" : "s"} discarded`);
+        announce(`${doomed.length} ${status === "candidate" ? "waiting" : status} section${doomed.length === 1 ? "" : "s"} deleted`);
         return doomed.length;
       },
       unmarkStretch: (i) => {
