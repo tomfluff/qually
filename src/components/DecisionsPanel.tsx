@@ -205,7 +205,7 @@ function Spend({ spend }: { spend: AiSpend }) {
           floor rather than let it read as the whole bill. */}
       {spend.unfinished > 0 && (
         <p className="dvNote">{spend.unfinished} request{spend.unfinished === 1 ? "" : "s"} did
-          not finish. {spend.unfinished === 1 ? "It may still be billed, and isn't" : "They may still be billed, and aren't"} counted here.</p>
+          not finish. {spend.unfinished === 1 ? "It" : "They"} may still be billed, so the real cost may be higher.</p>
       )}
     </div>
   );
