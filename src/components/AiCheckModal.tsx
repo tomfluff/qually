@@ -149,7 +149,7 @@ export function AiCheckModal({ pid: initial, choose, onClose }: {
                 a line and press <kbd>M</kbd> to see the fix, or double-click the line to correct it.</p>
             )}
             {counts.notices > 0 && (
-              <p className="about-lede"><b>{counts.notices} observation{counts.notices === 1 ? "" : "s"}.</b> Select a marked line and
+              <p className="about-lede"><b>{counts.notices} {counts.errors > 0 ? "other " : ""}observation{counts.notices === 1 ? "" : "s"}.</b> Select a marked line and
                 press <kbd>M</kbd> to read or reject it. The eye button hides them all.</p>
             )}
           </RunReceipt>
