@@ -1320,8 +1320,12 @@ function MapInner() {
       if (!n) return;
       const pos = { x: n.position.x + dx, y: n.position.y + dy };
       rfSetNodes((ns) => ns.map((x) => (x.id === id ? { ...x, position: pos } : x)));
-      if (slot) useStore.getState().applyMapLayout({}, { [id]: pos }, 1, slot);
+      // applyMapDrop, as the pointer's drop: this went through Clean up's own
+      // applyMapLayout, which said "Adjusted 1 position so nothing overlaps at
+      // this zoom" for every key press, of a move that may well cause an overlap
+      if (slot) useStore.getState().applyMapDrop({ stage: slot, islands: { [id]: pos } });
       else remembered.bucketPos[view] = { ...(remembered.bucketPos[view] ?? {}), [id]: pos };
+      announce("Moved a group");
     };
     window.addEventListener("qually:moveisland", onMove);
     return () => window.removeEventListener("qually:moveisland", onMove);
