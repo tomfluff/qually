@@ -418,7 +418,7 @@ export function FindModal({ initialCodes = [], onClose }: {
             {sentLines > 0 && (
               <p className="ai-sends">
                 <b>Sends {sentLines.toLocaleString()} lines from {sentCount} transcript{sentCount === 1 ? "" : "s"}, and{" "}
-                {mode === "question" ? "your name and description."
+                {mode === "question" ? "the name and description below."
                   : codes.length === 1 ? `1 code with its definition and up to ${SUGGEST_EXEMPLARS} example excerpts.`
                     : `${codes.length} codes with their definitions and up to ${SUGGEST_EXEMPLARS} example excerpts each.`}</b>
               </p>
