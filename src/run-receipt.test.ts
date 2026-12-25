@@ -46,10 +46,10 @@ it("still says so after a Try again that went through: an earlier attempt may ha
     state: { phase: "ended", runId: "r", statuses, tally: { ...emptyTally(), landed: 1, costUsd: 0.01 }, end, fingerprint: "", at: "", uncosted } as RunState,
   })).replace(/<[^>]+>/g, "");
   expect(ended(["done"], { kind: "done" }, 1))
-    .toContain("Cost: $0.0100, not counting an earlier attempt that may have been billed · every request");
+    .toContain("Cost: $0.0100, not counting an earlier attempt that may have been billed. Details are in Export");
   expect(ended(["done"], { kind: "done" }, 2)).toContain("not counting 2 earlier attempts that may have been billed");
   // and a second failure names both
   expect(ended(["inflight"], { kind: "failed", at: 0, error: "x" }, 1))
     .toContain("Cost so far: $0.0100, not counting the request that failed, or an earlier attempt that may have been billed");
-  expect(ended(["done"], { kind: "done" })).toContain("Cost: $0.0100 · every request");
+  expect(ended(["done"], { kind: "done" })).toContain("Cost: $0.0100. Details are in Export");
 });
