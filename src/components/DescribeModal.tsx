@@ -158,7 +158,7 @@ export function DescribeModal({ initial, onClose }: {
       {runState.phase === "ended" ? (
         <RunReceipt name="Draft definitions" noun={noun} {...runner.receipt(spec)}
           where={<>In <b>Assist → Definitions</b>. Accept, edit or reject each one</>}
-          decided="same as your definition, or rejected before"
+          decided="same as your definition, or rejected"
           reviewLabel="Review in Assist → Definitions"
           onReview={review} undo="proposals" onClose={onClose}>
           {replaced > 0 && (
