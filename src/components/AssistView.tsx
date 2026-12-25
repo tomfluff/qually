@@ -24,7 +24,7 @@ import { FindModal } from "./FindModal";
 import { SectionsModal } from "./SectionsModal";
 import { ContextualizeModal } from "./ContextualizeModal";
 import { suspicious } from "../ai/contextualize";
-import { focusGroupRow, refocusNeighbour } from "../useDialogFocus";
+import { focusGroupRow, refocusNeighbour, refocusSoon } from "../useDialogFocus";
 import { stretchColorOf, isEvidence } from "../stretches";
 import { AiCheckModal } from "./AiCheckModal";
 import { SummarizeModal } from "./SummarizeModal";
@@ -378,6 +378,10 @@ export function AssistView() {
   const notices = useMemo(() => collectNotices(allPids, transcripts, aiFlags, segments, lang),
     [aiFlags, allPids, transcripts, lang, segments]);
   const hasNotices = notices.length > 0;
+  // only asked when this reading has none: see OtherReading
+  const noticesElsewhere = useMemo(() => (hasNotices ? 0
+    : collectNotices(allPids, transcripts, aiFlags, [], otherReading(lang)).length),
+    [hasNotices, aiFlags, allPids, transcripts, lang]);
 
   const lensStats = (id: string) => {
     const of = notices.filter((n) => n.lens === id);
@@ -724,6 +728,8 @@ export function AssistView() {
                 setOnlyUncoded={(v) => { clearReviewRun(); setOnlyUncoded(v); }}
               />
             </>
+          ) : noticesElsewhere ? (
+            <OtherReading n={noticesElsewhere} noun={["mark", "marks"]} />
           ) : (
             <div className="empty">
               No observations yet. Run <b>Scan for observations</b> to start.
@@ -783,6 +789,31 @@ export function AssistView() {
         onClose={() => setScanFor(null)} />}
       {sumFor !== null && <SummarizeModal pid={sumFor} choose
         onClose={() => setSumFor(null)} />}
+    </div>
+  );
+}
+
+const READING: Record<Lang, string> = { source: "Source", en: "English" };
+const otherReading = (lang: Lang): Lang => (lang === "en" ? "source" : "en");
+
+/** In place of a list's empty state, when it is empty only in this reading. A
+    mark is hashed against the text it was made on, so it waits in the reading
+    it was made in: "Nothing to review yet. Run Scan…" was said of a project
+    with fourteen marks a reading away. The button unmounts with this note, so
+    the panel's heading takes focus. */
+function OtherReading({ n, noun }: { n: number; noun: [string, string] }) {
+  const lang = useStore((s) => s.ui.lang);
+  const to = otherReading(lang);
+  const what = `${n} ${n === 1 ? noun[0] : noun[1]}`;
+  return (
+    <div className="empty">
+      Nothing to review in the {READING[lang]} reading. {what} from the {READING[to]} reading{" "}
+      {n === 1 ? "is" : "are"} waiting there.{" "}
+      <button className="nBtn" onClick={() => {
+        useStore.getState().setUi({ lang: to });
+        announce(`Reading language: ${READING[to]}. ${what} to review.`);
+        refocusSoon(".bSideHead");
+      }}>Switch to the {READING[to]} reading</button>
     </div>
   );
 }
@@ -1790,6 +1821,9 @@ function ContextList({ onRun }: { onRun: (pid: string) => void }) {
     });
   }, [askStale, ask]);
   if (!pending.length) {
+    // not memoised: an empty list is the rare state, and it is one pass
+    const elsewhere = pendingSubs(transcripts, aiFlags, otherReading(lang), pids).length;
+    if (elsewhere) return <OtherReading n={elsewhere} noun={["substitution", "substitutions"]} />;
     return (
       <div className="empty">
         Nothing waiting. Run <b>Contextualize</b> to get suggestions.

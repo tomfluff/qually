@@ -847,6 +847,10 @@ the transcript whole and proposes all of them.
   project file, follows a rename, dies with a delete.
 - **Which text:** the reading. Under an English reading the translation is
   rewritten, otherwise the spoken line — as replace and repair do.
+  A substitution, like a scan's mark, waits in the reading it was made in. When
+  Assist → Contextualize or Observations is empty in this reading and the other
+  holds some, the empty state says how many and offers the switch
+  (`OtherReading` in `AssistView.tsx`), instead of "Run … on a transcript".
 
 ### The trust boundary (`sanitizeSubs`)
 
