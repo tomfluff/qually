@@ -233,6 +233,8 @@ export function SummarizeModal({ pid: initial, choose, onClose }: {
           <div className="imp-actions">
             <button className="btn primary" onClick={() => saveDraft(pid)}>
               {overwriting ? "Replace my summary" : "Use this summary"}
+              {/* another transcript's draft sits just above with the same button */}
+              {others.length > 0 && ` for ${pid}`}
             </button>
             {/* an earlier attempt in this dialog saved over your summary */}
             {kept?.prev != null && <button className="btn" onClick={() => restore(pid)}>Restore my old summary</button>}
