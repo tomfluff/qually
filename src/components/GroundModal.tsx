@@ -204,11 +204,15 @@ export function GroundModal({ initial, onClose }: {
               <p className="about-lede">{counts.empty} excerpt{counts.empty === 1 ? "" : "s"} had no clear quote.</p>
             )}
             {/* sent, and the reply never named it: no record, so it is asked about
-                again next time. Said here, or the run reads as having covered them. */}
+                again next time. Said here, or the run reads as having covered them.
+                Under Redo it may hold a quote from before, which it keeps: then it
+                is not "without a quote", and a plain re-run would not ask about it. */}
             {counts.unanswered > 0 && (
               <p className="about-lede">{counts.unanswered} excerpt{counts.unanswered === 1 ? "" : "s"} got no answer
-                from the model. {counts.unanswered === 1 ? "It is" : "They are"} not grounded yet: run Ground codes
-                again to ask about {counts.unanswered === 1 ? "it" : "them"}.</p>
+                from the model. {reground
+                  ? <>{counts.unanswered === 1 ? "It keeps the quote it" : "They keep the quote they"} had, if any.</>
+                  : <>{counts.unanswered === 1 ? "It has" : "They have"} no quote yet: run Ground codes
+                    again to ask about {counts.unanswered === 1 ? "it" : "them"}.</>}</p>
             )}
           </RunReceipt>
         ) : (
