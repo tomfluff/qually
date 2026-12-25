@@ -48,8 +48,12 @@ export function leaveNotes() {
   const s = useStore.getState();
   s.setActive(backFromNotes(s));
   requestAnimationFrame(() => {
-    if (document.activeElement === document.body)
-      document.querySelector<HTMLElement>(".tviewlist")?.focus({ preventScroll: true });
+    if (document.activeElement !== document.body) return;
+    // with every tab closed there is no transcript to land on: the tab bar
+    // then, where closing the last tab left the keyboard (CloseConfirm)
+    const to = document.querySelector<HTMLElement>(".tviewlist") ?? document.querySelector<HTMLElement>("#tabs");
+    if (to?.id === "tabs") to.tabIndex = -1; // a scroll container isn't focusable on its own
+    to?.focus({ preventScroll: true });
   });
 }
 
