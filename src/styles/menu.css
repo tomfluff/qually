@@ -75,7 +75,11 @@
    z-index above the settings modal (backdrop is 95): the speaker swatches open
    this from inside that modal. font-size comes inline from ui.sidebarFontSize. */
 .clrpop { position:fixed; z-index:120; background:var(--bg); border:1px solid var(--line);
-  border-radius:10px; box-shadow:0 10px 34px rgba(0,0,0,.35); padding:9px; }
+  border-radius:10px; box-shadow:0 10px 34px rgba(0,0,0,.35); padding:9px;
+  /* as .ctxmenu above: at a large panel text in a short window the grid is
+     taller than the window, and the clamp can only slide it — cap and scroll,
+     or "custom…" sits below the edge where nothing can reach it */
+  max-height:calc(100vh - 16px); overflow-y:auto; }
 .clrgrid { display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; }
 /* font:inherit on both: a <button> and an <input> inherit neither font-size, so
    the 1.7em below was resolving against the UA's 13.33px while the popover
